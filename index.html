@@ -17,18 +17,20 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Montserrat:wght@800;900&family=Anton&family=Quicksand:wght@300;400;600;700&display=swap" rel="stylesheet">
   
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
-  <!-- html2canvas for High Resolution Image Export -->
+  <!-- html2canvas & jsPDF for High Resolution Image / A4 PDF Export -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="flyer.css?v=20261102_pg_red">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
+  <link rel="stylesheet" href="lottery.css?v=20261211_v1">
 </head>
 <body>
   <!-- Header / Navigation Bar -->
@@ -96,6 +98,10 @@
         <button type="button" class="main-tab-btn" id="tabNav8NTTT">
           <i class="fa-solid fa-table-cells-large"></i>
           <span>8NTTT</span>
+        </button>
+        <button type="button" class="main-tab-btn" id="tabNavLottery">
+          <i class="fa-solid fa-ticket"></i>
+          <span>PHIẾU BỐC THĂM</span>
         </button>
       </div>
       <div class="nav-actions-quick" id="navFlyerQuickActions">
@@ -1879,6 +1885,201 @@
     </div>
   </main>
 
+  <!-- ========================================================================== -->
+  <!-- TAB 4: PHIẾU BỐC THĂM TRÚNG THƯỞNG (MẪU CHUẨN A4 - 4 BỘ PHIẾU / TRANG)    -->
+  <!-- ========================================================================== -->
+  <main class="main-content" id="sectionLottery" style="display: none;">
+    <div class="lt-workspace">
+      <!-- Bảng điều khiển bên trái -->
+      <aside class="lt-panel" aria-label="Cấu hình phiếu bốc thăm trúng thưởng">
+        <div class="lt-panel-header">
+          <div class="lt-panel-title-wrap">
+            <div class="lt-panel-icon"><i class="fa-solid fa-ticket"></i></div>
+            <div>
+              <h2>PHIẾU BỐC THĂM TRÚNG THƯỞNG</h2>
+              <p>Mẫu chuẩn Điện Máy XANH • A4 đứng (4 bộ/trang)</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lt-panel-body">
+          <!-- Thống kê nhanh -->
+          <div class="lt-summary-strip">
+            <div class="lt-stat-chip">
+              <span class="lt-stat-num" id="ltStatTickets">100</span>
+              <span class="lt-stat-lbl">Số bộ phiếu</span>
+            </div>
+            <div class="lt-stat-chip">
+              <span class="lt-stat-num" id="ltStatPages">25</span>
+              <span class="lt-stat-lbl">Trang A4 (4/tr)</span>
+            </div>
+            <div class="lt-stat-chip">
+              <span class="lt-stat-num" id="ltStatRange">001–100</span>
+              <span class="lt-stat-lbl">Dải mã số</span>
+            </div>
+          </div>
+
+          <!-- Nhóm 1: Chương trình & Logo -->
+          <div class="lt-group">
+            <div class="lt-group-title">
+              <i class="fa-solid fa-bullhorn"></i> Chương trình &amp; Logo
+            </div>
+
+            <div class="lt-field">
+              <label>Kiểu hiển thị góc trên trái</label>
+              <div class="lt-mode-pills">
+                <button type="button" class="lt-mode-pill active" data-mode="badge">Huy hiệu mẫu</button>
+                <button type="button" class="lt-mode-pill" data-mode="upload">Ảnh logo riêng</button>
+                <button type="button" class="lt-mode-pill" data-mode="text">Chữ thay thế</button>
+              </div>
+            </div>
+
+            <div class="lt-row-3">
+              <div class="lt-field">
+                <label for="ltInputDay">Ngày</label>
+                <input type="number" id="ltInputDay" min="1" max="31" value="12" placeholder="12">
+              </div>
+              <div class="lt-field">
+                <label for="ltInputMonth">Tháng</label>
+                <input type="number" id="ltInputMonth" min="1" max="12" value="12" placeholder="12">
+              </div>
+              <div class="lt-field">
+                <label for="ltInputYear">Năm</label>
+                <input type="number" id="ltInputYear" min="2020" max="2099" value="2026" placeholder="2026">
+              </div>
+            </div>
+
+            <label class="lt-checkbox-row">
+              <input type="checkbox" id="ltChkSyncDateHeadline" checked>
+              <span>Tự đồng bộ ngày.tháng (VD: 12.12) vào dòng chính</span>
+            </label>
+
+            <div class="lt-field">
+              <label for="ltInputCampaignHeadline">Dòng nổi bật (trên)</label>
+              <input type="text" id="ltInputCampaignHeadline" value="12.12" placeholder="VD: 12.12">
+            </div>
+
+            <div class="lt-field">
+              <label for="ltInputCampaignName">Tên chương trình khuyến mãi</label>
+              <input type="text" id="ltInputCampaignName" value="NGÀY ĐÔI SALE ĐẠIiiii" placeholder="VD: NGÀY ĐÔI SALE ĐẠIiiii">
+            </div>
+
+            <div class="lt-upload-box" id="ltCustomLogoUploadWrap" style="display: none;">
+              <div class="lt-field">
+                <label for="ltInputCustomLogoFile">Tải ảnh logo chương trình (PNG/SVG/JPG)</label>
+                <input type="file" id="ltInputCustomLogoFile" accept="image/*" style="font-size: 0.78rem;">
+              </div>
+              <div class="lt-upload-preview-row" id="ltUploadPreviewRow" style="display: none;">
+                <img id="ltUploadThumbImg" class="lt-upload-thumb" src="" alt="Logo tùy chỉnh">
+                <button type="button" class="lt-btn-secondary" id="ltBtnClearCustomLogo" style="padding: 5px 10px; font-size: 0.74rem;">
+                  <i class="fa-solid fa-trash-can"></i> Xóa ảnh
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nhóm 2: Nội dung sản phẩm -->
+          <div class="lt-group">
+            <div class="lt-group-title">
+              <i class="fa-solid fa-gift"></i> Nội dung sản phẩm (Tự co cỡ chữ)
+            </div>
+
+            <div class="lt-field">
+              <label for="ltInputPurchaseProduct">Tên sản phẩm mua hàng (Nửa trái)</label>
+              <input type="text" id="ltInputPurchaseProduct" value="Bộ hộp nhựa" placeholder="VD: Bộ hộp nhựa">
+            </div>
+
+            <div class="lt-field">
+              <label for="ltInputPrizeProduct">Tên sản phẩm trúng thưởng (Nửa phải)</label>
+              <input type="text" id="ltInputPrizeProduct" value="Nồi cơm điện tử 1,8L" placeholder="VD: Nồi cơm điện tử 1,8L">
+            </div>
+          </div>
+
+          <!-- Nhóm 3: Số lượng & Mã số -->
+          <div class="lt-group">
+            <div class="lt-group-title">
+              <i class="fa-solid fa-hashtag"></i> Đánh số tự động (Trùng 2 nửa)
+            </div>
+
+            <div class="lt-row-2">
+              <div class="lt-field">
+                <label for="ltInputQuantity">Số lượng phiếu</label>
+                <input type="number" id="ltInputQuantity" min="1" max="1000" value="100">
+              </div>
+              <div class="lt-field">
+                <label for="ltInputStartCode">Mã số bắt đầu</label>
+                <input type="text" id="ltInputStartCode" value="001" placeholder="VD: 001">
+              </div>
+            </div>
+
+            <div class="lt-presets">
+              <button type="button" class="lt-preset-btn" data-qty="4">4 phiếu (1 A4)</button>
+              <button type="button" class="lt-preset-btn" data-qty="20">20 phiếu</button>
+              <button type="button" class="lt-preset-btn" data-qty="50">50 phiếu</button>
+              <button type="button" class="lt-preset-btn active" data-qty="100">100 phiếu</button>
+              <button type="button" class="lt-preset-btn" data-qty="200">200 phiếu</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nút xuất PDF & In -->
+        <div class="lt-panel-footer">
+          <div class="lt-progress-wrap" id="ltPdfProgressWrap">
+            <div class="lt-progress-text">
+              <span id="ltPdfProgressLabel">Đang chuẩn bị xuất PDF...</span>
+              <span id="ltPdfProgressPct">0%</span>
+            </div>
+            <div class="lt-progress-bar-bg">
+              <div class="lt-progress-bar-fill" id="ltPdfProgressFill"></div>
+            </div>
+          </div>
+
+          <button type="button" class="lt-btn-pdf" id="ltBtnExportPdf">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Xuất File PDF Chuẩn A4</span>
+          </button>
+
+          <div class="lt-footer-sub-actions">
+            <button type="button" class="lt-btn-secondary" id="ltBtnPrintA4">
+              <i class="fa-solid fa-print"></i> In trực tiếp A4
+            </button>
+            <button type="button" class="lt-btn-secondary" id="ltBtnResetDefault">
+              <i class="fa-solid fa-rotate-left"></i> Khôi phục mẫu
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Khung xem trước trực tiếp A4 bên phải -->
+      <section class="lt-preview-card" aria-label="Bản xem trước phiếu A4">
+        <div class="lt-preview-toolbar">
+          <div class="lt-view-toggle">
+            <button type="button" class="lt-view-btn active" id="ltBtnViewA4">
+              <i class="fa-regular fa-file-lines"></i> Trang A4 (4 bộ/trang)
+            </button>
+            <button type="button" class="lt-view-btn" id="ltBtnViewSingle">
+              <i class="fa-solid fa-magnifying-glass-plus"></i> Phóng to 1 bộ phiếu
+            </button>
+          </div>
+
+          <div class="lt-pager" id="ltPagerControls">
+            <button type="button" class="lt-pager-btn" id="ltBtnPrevPage" title="Trang trước" aria-label="Trang trước">
+              <span style="font-size: 1.15rem; font-weight: 800; line-height: 1;">&#8249;</span>
+            </button>
+            <span class="lt-pager-info">Trang</span>
+            <input type="number" class="lt-pager-jump" id="ltPageJumpInput" min="1" max="25" value="1" aria-label="Chuyển đến trang">
+            <span class="lt-pager-info" id="ltPageInfoText">/ 25 (Mã 001–004)</span>
+            <button type="button" class="lt-pager-btn" id="ltBtnNextPage" title="Trang sau" aria-label="Trang sau">
+              <span style="font-size: 1.15rem; font-weight: 800; line-height: 1;">&#8250;</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lt-preview-stage" id="ltPreviewStage"></div>
+      </section>
+    </div>
+  </main>
+
   <!-- Modal: Auto Rotate Shifts 4 Weeks (KHO & TN) -->
   <div class="modal-backdrop hidden" id="modalAutoRotate">
     <div class="modal-card modal-lg">
@@ -2973,9 +3174,12 @@
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261102_pg_red"></script>
+  <script src="flyer.js?v=20261211_lottery"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
+
+  <!-- Lottery Ticket Module Script -->
+  <script src="lottery.js?v=20261211_v1"></script>
 </body>
 </html>

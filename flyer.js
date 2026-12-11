@@ -836,19 +836,23 @@ function setupFlyerNavTabs() {
   const tabSchedule = document.getElementById('tabNavSchedule');
   const tabFlyer = document.getElementById('tabNavFlyer');
   const tab8NTTT = document.getElementById('tabNav8NTTT');
+  const tabLottery = document.getElementById('tabNavLottery');
   const sectionSchedule = document.getElementById('sectionSchedule');
   const sectionFlyer = document.getElementById('sectionFlyer');
   const section8NTTT = document.getElementById('section8NTTT');
+  const sectionLottery = document.getElementById('sectionLottery');
   const navFlyerQuickActions = document.getElementById('navFlyerQuickActions');
 
   function switchTab(tabName) {
     if (tabSchedule) tabSchedule.classList.remove('active');
     if (tabFlyer) tabFlyer.classList.remove('active');
     if (tab8NTTT) tab8NTTT.classList.remove('active');
+    if (tabLottery) tabLottery.classList.remove('active');
 
     if (sectionSchedule) sectionSchedule.style.display = 'none';
     if (sectionFlyer) sectionFlyer.style.display = 'none';
     if (section8NTTT) section8NTTT.style.display = 'none';
+    if (sectionLottery) sectionLottery.style.display = 'none';
 
     if (tabName === 'flyer') {
       if (tabFlyer) tabFlyer.classList.add('active');
@@ -868,6 +872,15 @@ function setupFlyerNavTabs() {
         renderNTTT8AssignmentGrid();
       }
       localStorage.setItem(FLYER_STORAGE_ACTIVE_TAB, '8nttt');
+    } else if (tabName === 'lottery') {
+      if (tabLottery) tabLottery.classList.add('active');
+      if (sectionLottery) sectionLottery.style.display = 'block';
+      if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+
+      if (typeof window.renderLotteryTab === 'function') {
+        window.renderLotteryTab();
+      }
+      localStorage.setItem(FLYER_STORAGE_ACTIVE_TAB, 'lottery');
     } else {
       if (tabSchedule) tabSchedule.classList.add('active');
       if (sectionSchedule) sectionSchedule.style.display = 'block';
@@ -885,10 +898,15 @@ function setupFlyerNavTabs() {
   if (tab8NTTT) {
     tab8NTTT.addEventListener('click', () => switchTab('8nttt'));
   }
+  if (tabLottery) {
+    tabLottery.addEventListener('click', () => switchTab('lottery'));
+  }
 
   const savedTab = localStorage.getItem(FLYER_STORAGE_ACTIVE_TAB);
   const hashVal = (typeof window !== 'undefined' && window.location && window.location.hash) ? window.location.hash.toLowerCase() : '';
-  if (hashVal === '#8nttt' || savedTab === '8nttt') {
+  if (hashVal === '#phieuboctham' || hashVal === '#lottery' || savedTab === 'lottery') {
+    switchTab('lottery');
+  } else if (hashVal === '#8nttt' || savedTab === '8nttt') {
     switchTab('8nttt');
   } else if (hashVal === '#toroi' || savedTab === 'flyer') {
     switchTab('flyer');
