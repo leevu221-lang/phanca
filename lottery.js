@@ -20,6 +20,7 @@
     customLogoDataUrl: '',
     customLogoName: '',
     syncDateToHeadline: true,
+    showDateOnTicket: true,
     day: '12',
     month: '12',
     year: '2026',
@@ -115,6 +116,13 @@
     const dd = pad2(ltState.day, '12');
     const mm = pad2(ltState.month, '12');
     return dd + '.' + mm;
+  }
+
+  function getFullDateDisplayText() {
+    const dd = pad2(ltState.day, '12');
+    const mm = pad2(ltState.month, '12');
+    const yyyy = String(parseInt(ltState.year, 10) || 2026);
+    return `${dd}.${mm}.${yyyy}`;
   }
 
   function getFormattedDateSlug() {
@@ -502,6 +510,9 @@
     const purchaseText = escapeHtml(ltState.purchaseProduct || ' ');
     const prizeText = escapeHtml(ltState.prizeProduct || ' ');
     const codeFontSize = getCodeFontSize(codeStr);
+    const dateHtml = ltState.showDateOnTicket !== false
+      ? `<div class="lt-ticket-date">${escapeHtml(getFullDateDisplayText())}</div>`
+      : '';
 
     return `
       <div class="lt-ticket" data-code="${escapeHtml(codeStr)}">
@@ -530,6 +541,7 @@
               <div class="lt-code-label">MÃ SỐ</div>
               <div class="lt-code-value" style="font-size: ${codeFontSize};">${escapeHtml(codeStr)}</div>
             </div>
+            ${dateHtml}
             <div class="lt-item-slot">
               <div class="lt-item-text lt-fit-item" data-role="purchase">${purchaseText}</div>
             </div>
@@ -544,6 +556,7 @@
               <div class="lt-code-label">MÃ SỐ</div>
               <div class="lt-code-value" style="font-size: ${codeFontSize};">${escapeHtml(codeStr)}</div>
             </div>
+            ${dateHtml}
             <div class="lt-item-slot">
               <div class="lt-item-text lt-fit-item" data-role="prize">${prizeText}</div>
             </div>
@@ -910,7 +923,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Phiếu Bốc Thăm A4 (${getSafeQuantity()} bộ)</title>
-  <link rel="stylesheet" href="lottery.css?v=20261211_v1">
+  <link rel="stylesheet" href="lottery.css?v=20261212_v2">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -978,6 +991,9 @@
 
     const chkSync = document.getElementById('ltChkSyncDateHeadline');
     if (chkSync) chkSync.checked = !!ltState.syncDateToHeadline;
+
+    const chkShowDate = document.getElementById('ltChkShowDateOnTicket');
+    if (chkShowDate) chkShowDate.checked = ltState.showDateOnTicket !== false;
 
     document.querySelectorAll('.lt-mode-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === ltState.logoMode);
@@ -1072,7 +1088,17 @@
     onInput('ltInputYear', (e) => {
       ltState.year = e.target.value;
       saveLotteryState();
+      renderLotteryPreview();
     });
+
+    const chkShowDate = document.getElementById('ltChkShowDateOnTicket');
+    if (chkShowDate) {
+      chkShowDate.addEventListener('change', (e) => {
+        ltState.showDateOnTicket = !!e.target.checked;
+        saveLotteryState();
+        renderLotteryPreview();
+      });
+    }
 
     const chkSync = document.getElementById('ltChkSyncDateHeadline');
     if (chkSync) {

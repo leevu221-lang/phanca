@@ -897,13 +897,31 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Date line cleanly centered directly below MÃ SỐ box on both halves (VD: 12.12.2026) */
+.lt-ticket-date {
+  position: absolute;
+  top: 72.5px;
+  right: 7.5px;
+  width: 91px;
+  text-align: center;
+  font-family: 'UTM Avo', 'Quicksand', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1.15;
+  letter-spacing: 0.35px;
+  color: #111111;
+  white-space: nowrap;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 /* Bottom Area of BOTH Halves: Product Name / Prize Name */
 .lt-item-slot {
   position: absolute;
   left: 16px;
   right: 8px;
-  top: 94px;
-  height: 60px;
+  top: 96px;
+  height: 58px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
