@@ -191,7 +191,8 @@
   margin-top: 2px;
 }
 
-.lt-preset-btn {
+.lt-preset-btn,
+.lt-time-preset-btn {
   padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid #cbd5e1;
@@ -204,13 +205,15 @@
   transition: all 0.15s ease;
 }
 
-.lt-preset-btn:hover {
+.lt-preset-btn:hover,
+.lt-time-preset-btn:hover {
   border-color: #0284c7;
   color: #0284c7;
   background: #f0f9ff;
 }
 
-.lt-preset-btn.active {
+.lt-preset-btn.active,
+.lt-time-preset-btn.active {
   background: #0284c7;
   border-color: #0284c7;
   color: #ffffff;
@@ -926,6 +929,43 @@
   align-items: center;
   justify-content: flex-start;
   overflow: hidden;
+}
+
+.lt-ticket.has-draw-time .lt-item-slot {
+  top: 88px;
+  height: 54px;
+}
+
+/* Draw time info row neatly positioned above black footer on both halves */
+.lt-draw-time {
+  position: absolute;
+  left: 16px;
+  right: 10px;
+  bottom: 5px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.lt-draw-time-text {
+  font-family: 'UTM Avo', 'Quicksand', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.15;
+  letter-spacing: 0.15px;
+  color: #111111;
+  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.lt-draw-time-text strong {
+  font-weight: 700;
+  color: #000000;
 }
 
 .lt-item-text {

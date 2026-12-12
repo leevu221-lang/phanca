@@ -21,6 +21,8 @@
     customLogoName: '',
     syncDateToHeadline: true,
     showDateOnTicket: true,
+    drawTime: '19:00',
+    showDrawTimeOnTicket: true,
     day: '12',
     month: '12',
     year: '2026',
@@ -513,9 +515,14 @@
     const dateHtml = ltState.showDateOnTicket !== false
       ? `<div class="lt-ticket-date">${escapeHtml(getFullDateDisplayText())}</div>`
       : '';
+    const drawTimeVal = String(ltState.drawTime || '').trim();
+    const hasDrawTime = ltState.showDrawTimeOnTicket !== false && drawTimeVal.length > 0;
+    const drawTimeHtml = hasDrawTime
+      ? `<div class="lt-draw-time"><span class="lt-draw-time-text">Giờ bốc thăm: <strong>${escapeHtml(drawTimeVal)}</strong></span></div>`
+      : '';
 
     return `
-      <div class="lt-ticket" data-code="${escapeHtml(codeStr)}">
+      <div class="lt-ticket${hasDrawTime ? ' has-draw-time' : ''}" data-code="${escapeHtml(codeStr)}">
         <div class="lt-ticket-divider" aria-hidden="true"></div>
 
         <!-- PHẦN ĐẦU PHIẾU (~19.9%) -->
@@ -545,6 +552,7 @@
             <div class="lt-item-slot">
               <div class="lt-item-text lt-fit-item" data-role="purchase">${purchaseText}</div>
             </div>
+            ${drawTimeHtml}
           </div>
 
           <!-- Nửa phải: Phiếu rút thăm trúng thưởng -->
@@ -560,6 +568,7 @@
             <div class="lt-item-slot">
               <div class="lt-item-text lt-fit-item" data-role="prize">${prizeText}</div>
             </div>
+            ${drawTimeHtml}
           </div>
         </div>
 
@@ -649,6 +658,10 @@
     plainTops.forEach((el) => autoFitSingleElement(el, 28, 14, 12));
     const plainSubs = container.querySelectorAll('.lt-campaign-plain-sub');
     plainSubs.forEach((el) => autoFitSingleElement(el, 12.5, 8.5, 8));
+
+    // Also auto-fit draw time text if user enters a long schedule string
+    const drawTimeTexts = container.querySelectorAll('.lt-draw-time-text');
+    drawTimeTexts.forEach((el) => autoFitSingleElement(el, 12, 8.5, 8));
   }
 
   // --------------------------------------------------------------------------
@@ -727,6 +740,12 @@
     // Preset quantity active highlight
     document.querySelectorAll('.lt-preset-btn').forEach((btn) => {
       btn.classList.toggle('active', parseInt(btn.dataset.qty, 10) === qty);
+    });
+
+    // Preset draw time active highlight
+    const curDrawTime = String(ltState.drawTime || '').trim();
+    document.querySelectorAll('.lt-time-preset-btn').forEach((btn) => {
+      btn.classList.toggle('active', (btn.dataset.time || '').trim() === curDrawTime);
     });
   }
 
@@ -923,7 +942,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Phiếu Bốc Thăm A4 (${getSafeQuantity()} bộ)</title>
-  <link rel="stylesheet" href="lottery.css?v=20261212_v2">
+  <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -988,12 +1007,16 @@
     setVal('ltInputDay', ltState.day);
     setVal('ltInputMonth', ltState.month);
     setVal('ltInputYear', ltState.year);
+    setVal('ltInputDrawTime', ltState.drawTime);
 
     const chkSync = document.getElementById('ltChkSyncDateHeadline');
     if (chkSync) chkSync.checked = !!ltState.syncDateToHeadline;
 
     const chkShowDate = document.getElementById('ltChkShowDateOnTicket');
     if (chkShowDate) chkShowDate.checked = ltState.showDateOnTicket !== false;
+
+    const chkShowDrawTime = document.getElementById('ltChkShowDrawTimeOnTicket');
+    if (chkShowDrawTime) chkShowDrawTime.checked = ltState.showDrawTimeOnTicket !== false;
 
     document.querySelectorAll('.lt-mode-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === ltState.logoMode);
@@ -1099,6 +1122,36 @@
         renderLotteryPreview();
       });
     }
+
+    onInput('ltInputDrawTime', (e) => {
+      ltState.drawTime = e.target.value;
+      saveLotteryState();
+      renderLotteryPreview();
+    });
+
+    const chkShowDrawTime = document.getElementById('ltChkShowDrawTimeOnTicket');
+    if (chkShowDrawTime) {
+      chkShowDrawTime.addEventListener('change', (e) => {
+        ltState.showDrawTimeOnTicket = !!e.target.checked;
+        saveLotteryState();
+        renderLotteryPreview();
+      });
+    }
+
+    document.querySelectorAll('.lt-time-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = (btn.dataset.time || '').trim();
+        if (!t) return;
+        ltState.drawTime = t;
+        ltState.showDrawTimeOnTicket = true;
+        const tInput = document.getElementById('ltInputDrawTime');
+        if (tInput) tInput.value = t;
+        const tChk = document.getElementById('ltChkShowDrawTimeOnTicket');
+        if (tChk) tChk.checked = true;
+        saveLotteryState();
+        renderLotteryPreview();
+      });
+    });
 
     const chkSync = document.getElementById('ltChkSyncDateHeadline');
     if (chkSync) {

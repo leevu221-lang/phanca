@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="flyer.css?v=20261102_pg_red">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
-  <link rel="stylesheet" href="lottery.css?v=20261212_v2">
+  <link rel="stylesheet" href="lottery.css?v=20261212_v3">
 </head>
 <body>
   <!-- Header / Navigation Bar -->
@@ -1954,6 +1954,26 @@
               <span>Hiển thị ngày trên phiếu (VD: 12.12.2026)</span>
             </label>
 
+            <div class="lt-field">
+              <label for="ltInputDrawTime">
+                <span>Giờ bốc thăm</span>
+                <span style="font-size: 0.7rem; font-weight: 600; color: #64748b;">VD: 19:00, 19h30</span>
+              </label>
+              <input type="text" id="ltInputDrawTime" value="19:00" placeholder="VD: 19:00 hoặc 19h30">
+              <div class="lt-presets lt-time-presets">
+                <button type="button" class="lt-time-preset-btn" data-time="10:00">10:00</button>
+                <button type="button" class="lt-time-preset-btn" data-time="11:00">11:00</button>
+                <button type="button" class="lt-time-preset-btn" data-time="18:00">18:00</button>
+                <button type="button" class="lt-time-preset-btn active" data-time="19:00">19:00</button>
+                <button type="button" class="lt-time-preset-btn" data-time="20:00">20:00</button>
+              </div>
+            </div>
+
+            <label class="lt-checkbox-row">
+              <input type="checkbox" id="ltChkShowDrawTimeOnTicket" checked>
+              <span>Hiển thị giờ bốc thăm trên phiếu</span>
+            </label>
+
             <label class="lt-checkbox-row">
               <input type="checkbox" id="ltChkSyncDateHeadline" checked>
               <span>Tự đồng bộ ngày.tháng (VD: 12.12) vào dòng chính</span>
@@ -3185,6 +3205,6 @@
   <script src="nttt8.js?v=20261029_fb_opt"></script>
 
   <!-- Lottery Ticket Module Script -->
-  <script src="lottery.js?v=20261212_v2"></script>
+  <script src="lottery.js?v=20261212_v3"></script>
 </body>
 </html>
