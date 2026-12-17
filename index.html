@@ -31,7 +31,6 @@
   <link rel="stylesheet" href="flyer.css?v=20261217_flyer_fix">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
-  <link rel="stylesheet" href="special.css?v=20261216_v1">
 </head>
 <body>
   <!-- Header / Navigation Bar -->
@@ -103,10 +102,6 @@
         <button type="button" class="main-tab-btn" id="tabNavLottery">
           <i class="fa-solid fa-ticket"></i>
           <span>PHIẾU BỐC THĂM</span>
-        </button>
-        <button type="button" class="main-tab-btn" id="tabNavSpecial">
-          <i class="fa-solid fa-star"></i>
-          <span>SP ĐẶC QUYỀN</span>
         </button>
       </div>
       <div class="nav-actions-quick" id="navFlyerQuickActions">
@@ -2117,193 +2112,6 @@
     </div>
   </main>
 
-  <!-- ========================================================================== -->
-  <!-- TAB 5: SP ĐẶC QUYỀN — IN STICKER BỐ CỤC A4 (6 STICKER / TRANG: 2×3)       -->
-  <!-- ========================================================================== -->
-  <main class="main-content" id="sectionSpecial" style="display: none;">
-    <div class="sp-workspace">
-      <!-- Bảng điều khiển & chọn sản phẩm bên trái -->
-      <aside class="sp-panel" aria-label="Cấu hình và chọn sản phẩm in sticker SP Đặc Quyền">
-        <div class="sp-panel-header">
-          <div class="sp-panel-title-wrap">
-            <div class="sp-panel-icon"><i class="fa-solid fa-star"></i></div>
-            <div>
-              <h2>SP ĐẶC QUYỀN — IN STICKER</h2>
-              <p>Mẫu chuẩn TGDĐ • Điện Máy XANH • A4 đứng (6 sticker/trang)</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="sp-panel-body">
-          <!-- Thống kê nhanh -->
-          <div class="sp-summary-strip">
-            <div class="sp-stat-chip">
-              <span class="sp-stat-num" id="spStatTotalProducts">6/288</span>
-              <span class="sp-stat-lbl">SP đã chọn</span>
-            </div>
-            <div class="sp-stat-chip">
-              <span class="sp-stat-num" id="spStatStickers">6</span>
-              <span class="sp-stat-lbl">Tổng sticker</span>
-            </div>
-            <div class="sp-stat-chip">
-              <span class="sp-stat-num" id="spStatPages">1</span>
-              <span class="sp-stat-lbl">Trang A4 (6/tr)</span>
-            </div>
-          </div>
-
-          <!-- Nhóm 1: Tùy chỉnh tiêu đề sticker -->
-          <div class="sp-group">
-            <div class="sp-group-title">
-              <i class="fa-solid fa-pen-ruler"></i> Nội dung khung Sticker (Mẫu Hình 2)
-            </div>
-
-            <div class="sp-row-2">
-              <div class="sp-field">
-                <label for="spInputTopHeadline">Dòng tiêu đề trên</label>
-                <input type="text" id="spInputTopHeadline" value="NGÀY SALE SẬP SÀN" placeholder="VD: NGÀY SALE SẬP SÀN">
-              </div>
-              <div class="sp-field">
-                <label for="spInputBoxTitle">Chữ trong khung</label>
-                <input type="text" id="spInputBoxTitle" value="SP ĐẶC QUYỀN" placeholder="VD: SP ĐẶC QUYỀN">
-              </div>
-            </div>
-
-            <div class="sp-presets">
-              <button type="button" class="sp-preset-btn sp-top-preset" data-val="NGÀY SALE SẬP SÀN">NGÀY SALE SẬP SÀN</button>
-              <button type="button" class="sp-preset-btn sp-top-preset" data-val="CHỈ CÓ TẠI">CHỈ CÓ TẠI</button>
-              <button type="button" class="sp-preset-btn sp-box-preset" data-val="SP ĐẶC QUYỀN">Khung: SP ĐẶC QUYỀN</button>
-              <button type="button" class="sp-preset-btn sp-box-preset" data-val="ĐẶC QUYỀN">Khung: ĐẶC QUYỀN</button>
-            </div>
-
-            <div class="sp-check-options">
-              <label class="sp-checkbox-row">
-                <input type="checkbox" id="spChkUppercase" checked>
-                <span>IN HOA tên sản phẩm</span>
-              </label>
-              <label class="sp-checkbox-row">
-                <input type="checkbox" id="spChkCutGuides" checked>
-                <span>Hiện đường cắt nét đứt</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Nhóm 2: Danh sách sản phẩm -->
-          <div class="sp-group">
-            <div class="sp-group-head">
-              <div class="sp-group-title">
-                <i class="fa-solid fa-list-check"></i> Danh sách SP Đặc Quyền
-              </div>
-              <button type="button" class="sp-mini-btn primary" id="spBtnToggleAddDrawer" title="Thêm hoặc dán thêm sản phẩm mới">
-                <i class="fa-solid fa-plus"></i> Thêm SP
-              </button>
-            </div>
-
-            <!-- Hộp thêm nhanh sản phẩm -->
-            <div class="sp-add-drawer" id="spAddDrawer">
-              <div class="sp-field">
-                <label for="spInputAddProducts">Nhập / Dán thêm tên sản phẩm (mỗi dòng 1 SP)</label>
-                <textarea id="spInputAddProducts" rows="3" placeholder="VD: Tủ lạnh Aqua AQR-B360MA(WSL)&#10;Tivi QLED Samsung QA55Q60D"></textarea>
-              </div>
-              <div class="sp-add-drawer-hint">Chỉ hiển thị tên sản phẩm lên sticker. Dữ liệu thêm mới được lưu tự động trên máy.</div>
-              <button type="button" class="sp-mini-btn primary" id="spBtnConfirmAddProducts" style="align-self: flex-end; padding: 6px 12px;">
-                <i class="fa-solid fa-check"></i> Thêm &amp; Chọn in
-              </button>
-            </div>
-
-            <!-- Lọc nhóm hàng -->
-            <div class="sp-cat-pills">
-              <button type="button" class="sp-cat-pill active" data-cat="ALL" data-label="Tất cả">Tất cả</button>
-              <button type="button" class="sp-cat-pill" data-cat="SELECTED" data-label="Đã chọn">Đã chọn</button>
-              <button type="button" class="sp-cat-pill" data-cat="Tủ lạnh" data-label="Tủ lạnh">Tủ lạnh</button>
-              <button type="button" class="sp-cat-pill" data-cat="Máy giặt" data-label="Máy giặt">Máy giặt</button>
-              <button type="button" class="sp-cat-pill" data-cat="Máy lạnh" data-label="Máy lạnh">Máy lạnh</button>
-              <button type="button" class="sp-cat-pill" data-cat="Tivi" data-label="Tivi">Tivi</button>
-            </div>
-
-            <!-- Ô tìm kiếm -->
-            <div class="sp-search-wrap">
-              <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" id="spInputSearch" placeholder="Tìm tên sản phẩm, mã model, hãng..." autocomplete="off">
-            </div>
-
-            <!-- Chọn nhanh -->
-            <div class="sp-list-actions">
-              <div class="sp-list-actions-left">
-                <button type="button" class="sp-mini-btn primary" id="spBtnSelectFiltered" title="Chọn tất cả sản phẩm đang hiển thị">
-                  <i class="fa-solid fa-check-double"></i> Chọn mục đang lọc
-                </button>
-                <button type="button" class="sp-mini-btn" id="spBtnSelectAll" title="Chọn toàn bộ danh sách sản phẩm">
-                  Chọn tất cả
-                </button>
-              </div>
-              <button type="button" class="sp-mini-btn danger" id="spBtnClearAll" title="Bỏ chọn toàn bộ">
-                <i class="fa-solid fa-xmark"></i> Bỏ chọn
-              </button>
-            </div>
-
-            <!-- Danh sách cuộn -->
-            <div class="sp-product-list" id="spProductList"></div>
-          </div>
-        </div>
-
-        <!-- Chân bảng điều khiển: In trực tiếp & Xuất PDF -->
-        <div class="sp-panel-footer">
-          <div class="sp-progress-wrap" id="spPdfProgressWrap">
-            <div class="sp-progress-text">
-              <span id="spPdfProgressLabel">Đang chuẩn bị xuất PDF...</span>
-              <span id="spPdfProgressPct">0%</span>
-            </div>
-            <div class="sp-progress-bar-bg">
-              <div class="sp-progress-bar-fill" id="spPdfProgressFill"></div>
-            </div>
-          </div>
-
-          <button type="button" class="sp-btn-primary-print" id="spBtnPrintA4">
-            <i class="fa-solid fa-print"></i>
-            <span>In Trực Tiếp A4 (6 Sticker / Trang)</span>
-          </button>
-
-          <div class="sp-footer-sub">
-            <button type="button" class="sp-btn-secondary" id="spBtnExportPdf">
-              <i class="fa-solid fa-file-pdf"></i> Xuất File PDF A4
-            </button>
-            <button type="button" class="sp-btn-secondary" id="spBtnResetDefault">
-              <i class="fa-solid fa-rotate-left"></i> Khôi phục mặc định
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <!-- Khung xem trước A4 trực tiếp bên phải -->
-      <section class="sp-preview-card" aria-label="Bản xem trước trang A4 6 sticker">
-        <div class="sp-preview-toolbar">
-          <div class="sp-view-toggle">
-            <button type="button" class="sp-view-btn active" id="spBtnViewA4">
-              <i class="fa-solid fa-table-cells"></i> Trang A4 (6 sticker/trang)
-            </button>
-            <button type="button" class="sp-view-btn" id="spBtnViewSingle">
-              <i class="fa-solid fa-magnifying-glass-plus"></i> Phóng to 1 sticker
-            </button>
-          </div>
-
-          <div class="sp-pager" id="spPagerControls">
-            <button type="button" class="sp-pager-btn" id="spBtnPrevPage" title="Trang trước" aria-label="Trang trước">
-              <span style="font-size: 1.15rem; font-weight: 800; line-height: 1;">&#8249;</span>
-            </button>
-            <span class="sp-pager-info">Trang</span>
-            <input type="number" class="sp-pager-jump" id="spPageJumpInput" min="1" max="1" value="1" aria-label="Chuyển đến trang">
-            <span class="sp-pager-info" id="spPageInfoText">/ 1 (Tem 1–6)</span>
-            <button type="button" class="sp-pager-btn" id="spBtnNextPage" title="Trang sau" aria-label="Trang sau">
-              <span style="font-size: 1.15rem; font-weight: 800; line-height: 1;">&#8250;</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="sp-preview-stage" id="spPreviewStage"></div>
-      </section>
-    </div>
-  </main>
-
   <!-- Modal: Auto Rotate Shifts 4 Weeks (KHO & TN) -->
   <div class="modal-backdrop hidden" id="modalAutoRotate">
     <div class="modal-card modal-lg">
@@ -3484,15 +3292,12 @@
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261217_flyer_fix"></script>
+  <script src="flyer.js?v=20261217_remove_special"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
 
   <!-- Lottery Ticket Module Script -->
   <script src="lottery.js?v=20261212_v3"></script>
-
-  <!-- Special Products Sticker Module Script -->
-  <script src="special.js?v=20261216_v1"></script>
 </body>
 </html>
