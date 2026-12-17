@@ -20,11 +20,13 @@ const FLYER_STORAGE_SCHEDULE = 'PHANCA_TOROI_SCHEDULE_V1';
 const FLYER_STORAGE_ASSIGNMENTS = 'PHANCA_TOROI_ASSIGNMENTS_V1';
 const FLYER_STORAGE_SELECTED_DATE = 'PHANCA_TOROI_SELECTED_DATE_V1';
 const FLYER_STORAGE_DIRTY_SYNC = 'PHANCA_TOROI_DIRTY_SYNC_V1';
+const FLYER_STORAGE_BACKUP_HISTORY = 'PHANCA_TOROI_BACKUP_HISTORY_V1';
 const FLYER_STORAGE_ACTIVE_TAB = 'PHANCA_CURRENT_APP_TAB';
 
 // Cấu hình Firebase Document độc lập (Tuyệt đối không chạm vào schedule_master)
 const FLYER_FIRESTORE_COLLECTION = 'phanca_system';
 const FLYER_FIRESTORE_DOC = 'flyer_master';
+const FLYER_FIRESTORE_BACKUP_DOC = 'flyer_backup_latest';
 
 // Cấu hình danh mục Buổi mặc định
 const FLYER_SHIFTS = [
@@ -101,12 +103,375 @@ let pendingFlyerSilent = true;
 let pendingFlyerSaveAfterInFlight = null;
 let unsubscribeFlyerListener = null;
 let isInitialFlyerSnapshot = true;
+let hasSyncedInitialFlyerSnapshot = false;
 const FLYER_CLIENT_ID = 'flyer_client_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now().toString(36);
 
 function recordFlyerQuota(type, count = 1) {
   if (typeof window !== 'undefined' && typeof window.recordQuotaUsage === 'function') {
     window.recordQuotaUsage(type, count);
   }
+}
+
+// ==========================================================================
+// 0B. TIỆN ÍCH CHUẨN HÓA NGÀY, KHỚP LỊCH & SAO LƯU AN TOÀN CHỐNG MẤT DỮ LIỆU
+// ==========================================================================
+
+function parseFlyerDateParts(rawStr, fallbackYear = null) {
+  if (!rawStr) return null;
+  const clean = String(rawStr).trim();
+  if (!clean) return null;
+
+  // Định dạng ISO: YYYY-MM-DD hoặc YYYY/MM/DD
+  let m = clean.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (m) {
+    const year = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    const day = parseInt(m[3], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return {
+        day,
+        month,
+        year,
+        norm: `${day}/${month}`,
+        dateKey: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      };
+    }
+    return null;
+  }
+
+  // Định dạng D/M/YYYY hoặc DD-MM-YYYY
+  m = clean.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m) {
+    const day = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    const year = parseInt(m[3], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return {
+        day,
+        month,
+        year,
+        norm: `${day}/${month}`,
+        dateKey: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      };
+    }
+    return null;
+  }
+
+  // Định dạng D/M hoặc DD-MM (không có năm)
+  m = clean.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+  if (m) {
+    const day = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      const year = (typeof fallbackYear === 'number' && fallbackYear >= 2000) ? fallbackYear : null;
+      return {
+        day,
+        month,
+        year,
+        norm: `${day}/${month}`,
+        dateKey: year ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : ''
+      };
+    }
+    return null;
+  }
+
+  return null;
+}
+
+function getFlyerWeekdayInfo(year, monthOneBased, day) {
+  const y = (typeof year === 'number' && year >= 2000) ? year : (FlyerState.calYear || new Date().getFullYear());
+  const jsDay = new Date(y, monthOneBased - 1, day).getDay();
+  const idx = isNaN(jsDay) ? 0 : ((jsDay + 6) % 7);
+  return FLYER_DAYS[idx] || FLYER_DAYS[0];
+}
+
+function getAssignmentDateMeta(as) {
+  const strParts = (as && as.dateStr) ? parseFlyerDateParts(as.dateStr) : null;
+  const keyParts = (as && as.dateKey) ? parseFlyerDateParts(as.dateKey) : null;
+
+  if (strParts) {
+    const year = strParts.year ||
+      (keyParts && keyParts.day === strParts.day && keyParts.month === strParts.month ? keyParts.year : null);
+    const dateKey = year
+      ? `${year}-${String(strParts.month).padStart(2, '0')}-${String(strParts.day).padStart(2, '0')}`
+      : '';
+    return {
+      day: strParts.day,
+      month: strParts.month,
+      year,
+      norm: strParts.norm,
+      dateKey,
+      uniqueKey: dateKey || strParts.norm,
+      isValidDate: true
+    };
+  }
+
+  if (keyParts) {
+    return {
+      day: keyParts.day,
+      month: keyParts.month,
+      year: keyParts.year,
+      norm: keyParts.norm,
+      dateKey: keyParts.dateKey,
+      uniqueKey: keyParts.dateKey,
+      isValidDate: true
+    };
+  }
+
+  // Fallback tương thích dữ liệu cũ chưa lưu dateStr/dateKey
+  const rawStr = as && as.dateStr ? String(as.dateStr).trim() : '';
+  if (rawStr) {
+    return {
+      day: null,
+      month: null,
+      year: null,
+      norm: rawStr,
+      dateKey: '',
+      uniqueKey: rawStr,
+      isValidDate: false
+    };
+  }
+
+  return {
+    day: 22,
+    month: 10,
+    year: null,
+    norm: '22/10',
+    dateKey: '',
+    uniqueKey: '22/10',
+    isValidDate: true
+  };
+}
+
+function getActiveFlyerTargetDateMeta() {
+  const fallbackYear = FlyerState.calYear || new Date().getFullYear() || 2026;
+  const strParts = parseFlyerDateParts(FlyerState.tableDateTitle || '22/10');
+  const keyParts = parseFlyerDateParts(FlyerState.currentDateKey || '');
+
+  let day = 22;
+  let month = 10;
+  let year = fallbackYear;
+
+  if (strParts) {
+    day = strParts.day;
+    month = strParts.month;
+    year = strParts.year ||
+      (keyParts && keyParts.day === strParts.day && keyParts.month === strParts.month ? keyParts.year : fallbackYear);
+  } else if (keyParts) {
+    day = keyParts.day;
+    month = keyParts.month;
+    year = keyParts.year;
+  }
+
+  const norm = `${day}/${month}`;
+  const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const dayObj = getFlyerWeekdayInfo(year, month, day);
+
+  return {
+    day,
+    month,
+    year,
+    norm,
+    dateKey,
+    uniqueKey: dateKey,
+    dayObj
+  };
+}
+
+function doesAssignmentMatchDate(as, targetDateStr, targetDateKey = '') {
+  const asMeta = getAssignmentDateMeta(as);
+  const strParts = parseFlyerDateParts(targetDateStr);
+  const keyParts = parseFlyerDateParts(targetDateKey);
+  const targetParts = strParts || keyParts;
+
+  if (!targetParts) {
+    return asMeta.norm === normalizeFlyerDate(targetDateStr);
+  }
+
+  if (asMeta.day !== targetParts.day || asMeta.month !== targetParts.month) {
+    return false;
+  }
+
+  const targetYear = targetParts.year ||
+    (keyParts && keyParts.day === targetParts.day && keyParts.month === targetParts.month ? keyParts.year : null);
+
+  // Chỉ đối chiếu năm khi cả 2 cùng có năm hợp lệ (tương thích dữ liệu cũ chưa có dateKey)
+  if (asMeta.year && targetYear) {
+    return asMeta.year === targetYear;
+  }
+
+  return true;
+}
+
+function doesAssignmentMatchCalendarDay(as, year, monthZeroBased, day) {
+  const meta = getAssignmentDateMeta(as);
+  if (!meta.isValidDate) return false;
+  if (meta.day !== day || meta.month !== (monthZeroBased + 1)) return false;
+  if (meta.year && meta.year !== year) return false;
+  return true;
+}
+
+function isDemoOnlyAssignments(list) {
+  if (!Array.isArray(list) || list.length === 0) return false;
+  if (list.length > 11) return false;
+  return list.every(item => {
+    if (!item) return false;
+    const isDemoId = /^as_(?:[1-9]|10|11)$/.test(String(item.id || ''));
+    const meta = getAssignmentDateMeta(item);
+    const hasCustomLoc = Boolean(item.location && String(item.location).trim());
+    const hasCustomNote = Boolean(item.note && String(item.note).trim());
+    return isDemoId && meta.norm === '22/10' && !hasCustomLoc && !hasCustomNote;
+  });
+}
+
+function getDistinctScheduledDateKeys(list) {
+  const keys = new Set();
+  (Array.isArray(list) ? list : []).forEach(as => {
+    const meta = getAssignmentDateMeta(as);
+    if (meta.isValidDate) {
+      keys.add(meta.dateKey || meta.norm);
+    }
+  });
+  return keys;
+}
+
+function mergeFlyerAssignmentsByDate(primaryList, secondaryList) {
+  const primary = Array.isArray(primaryList) ? primaryList : [];
+  const secondary = Array.isArray(secondaryList) ? secondaryList : [];
+  const primaryDateNorms = new Set();
+  const primaryDateKeys = new Set();
+
+  primary.forEach(as => {
+    const meta = getAssignmentDateMeta(as);
+    if (meta.isValidDate) {
+      primaryDateNorms.add(meta.norm);
+      if (meta.dateKey) primaryDateKeys.add(meta.dateKey);
+    }
+  });
+
+  const extraFromSecondary = secondary.filter(as => {
+    const meta = getAssignmentDateMeta(as);
+    if (!meta.isValidDate) return false;
+    if (meta.dateKey && primaryDateKeys.has(meta.dateKey)) return false;
+    if (!meta.dateKey && primaryDateNorms.has(meta.norm)) return false;
+    if (meta.dateKey && primaryDateNorms.has(meta.norm)) {
+      // Kiểm tra xem primary có dữ liệu cùng ngày (kể cả legacy không năm) hay không
+      const sameDayExists = primary.some(p => doesAssignmentMatchDate(p, meta.norm, meta.dateKey));
+      if (sameDayExists) return false;
+    }
+    return true;
+  });
+
+  return [...primary, ...extraFromSecondary];
+}
+
+function recordFlyerLocalBackup(reason = 'auto', snapshotList = null) {
+  try {
+    const source = Array.isArray(snapshotList) ? snapshotList : (FlyerState.assignmentsList || []);
+    if (source.length === 0) return;
+
+    const raw = localStorage.getItem(FLYER_STORAGE_BACKUP_HISTORY);
+    let history = [];
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) history = parsed;
+    }
+
+    const dates = Array.from(getDistinctScheduledDateKeys(source));
+    history.unshift({
+      ts: new Date().toISOString(),
+      reason,
+      count: source.length,
+      dates,
+      assignmentsList: JSON.parse(JSON.stringify(source))
+    });
+
+    if (history.length > 12) {
+      history = history.slice(0, 12);
+    }
+    localStorage.setItem(FLYER_STORAGE_BACKUP_HISTORY, JSON.stringify(history));
+  } catch (e) {}
+}
+
+function saveFlyerCloudSafetyBackup(reason, prevAssignmentsList) {
+  if (!flyerDb || !isFlyerFirebaseReady) return;
+  if (!Array.isArray(prevAssignmentsList) || prevAssignmentsList.length === 0) return;
+  try {
+    const colName = window.FIRESTORE_COLLECTION || FLYER_FIRESTORE_COLLECTION;
+    flyerDb.collection(colName).doc(FLYER_FIRESTORE_BACKUP_DOC).set({
+      reason: String(reason || 'safety_backup'),
+      backedUpAt: new Date().toISOString(),
+      backedUpBy: FLYER_CLIENT_ID,
+      count: prevAssignmentsList.length,
+      dates: Array.from(getDistinctScheduledDateKeys(prevAssignmentsList)),
+      assignmentsList: prevAssignmentsList
+    }).catch(err => {
+      console.warn('Không thể ghi bản sao lưu an toàn Tờ Rơi:', err);
+    });
+  } catch (e) {}
+}
+
+function getFlyerScheduledDatesSummary(excludeTarget = false) {
+  const fallbackYear = FlyerState.calYear || new Date().getFullYear() || 2026;
+  const activeMeta = getActiveFlyerTargetDateMeta();
+  const buckets = new Map();
+
+  (FlyerState.assignmentsList || []).forEach(as => {
+    const meta = getAssignmentDateMeta(as);
+    if (!meta.isValidDate || !meta.day || !meta.month) return;
+
+    if (excludeTarget && doesAssignmentMatchDate(as, activeMeta.norm, activeMeta.dateKey)) {
+      return;
+    }
+
+    const effectiveYear = meta.year || fallbackYear;
+    const bucketKey = `${effectiveYear}-${String(meta.month).padStart(2, '0')}-${String(meta.day).padStart(2, '0')}`;
+
+    if (!buckets.has(bucketKey)) {
+      const dayObj = getFlyerWeekdayInfo(effectiveYear, meta.month, meta.day);
+      buckets.set(bucketKey, {
+        uniqueKey: bucketKey,
+        dateKey: bucketKey,
+        norm: meta.norm,
+        day: meta.day,
+        month: meta.month,
+        year: effectiveYear,
+        hasExplicitYear: Boolean(meta.year),
+        dayName: dayObj.name,
+        dayShort: dayObj.short,
+        totalCount: 0,
+        counts: { cangay: 0, sang: 0, chieu: 0, toi: 0 },
+        staffNames: [],
+        sampleLocation: '',
+        items: []
+      });
+    }
+
+    const entry = buckets.get(bucketKey);
+    entry.items.push(as);
+    entry.totalCount++;
+    if (meta.year) entry.hasExplicitYear = true;
+
+    const shiftId = as.shiftId || 'sang';
+    if (entry.counts[shiftId] !== undefined) {
+      entry.counts[shiftId]++;
+    }
+
+    const staffName = String(as.staffName || '').trim().toUpperCase();
+    if (staffName && !entry.staffNames.includes(staffName)) {
+      entry.staffNames.push(staffName);
+    }
+
+    if (!entry.sampleLocation && as.location && String(as.location).trim()) {
+      entry.sampleLocation = String(as.location).trim().replace(/\s+/g, ' ');
+    }
+  });
+
+  return Array.from(buckets.values()).sort((a, b) => {
+    if (b.year !== a.year) return b.year - a.year;
+    if (b.month !== a.month) return b.month - a.month;
+    return b.day - a.day;
+  });
 }
 
 // ==========================================================================
@@ -210,6 +575,33 @@ async function executeFlyerSaveToFirebase() {
   isFlyerSaving = true;
   try {
     const colName = window.FIRESTORE_COLLECTION || FLYER_FIRESTORE_COLLECTION;
+    const docRef = flyerDb.collection(colName).doc(FLYER_FIRESTORE_DOC);
+
+    // Chống ghi đè mất dữ liệu Firebase nếu client chưa nhận xong snapshot đầu tiên
+    if (!hasSyncedInitialFlyerSnapshot) {
+      try {
+        const existingSnap = await docRef.get();
+        recordFlyerQuota('read', 1);
+        if (existingSnap.exists) {
+          const remoteData = existingSnap.data();
+          if (remoteData && Array.isArray(remoteData.assignmentsList) && remoteData.assignmentsList.length > 0) {
+            if (isDemoOnlyAssignments(FlyerState.assignmentsList) || FlyerState.assignmentsList.length === 0) {
+              FlyerState.assignmentsList = remoteData.assignmentsList;
+            } else {
+              FlyerState.assignmentsList = mergeFlyerAssignmentsByDate(
+                FlyerState.assignmentsList,
+                remoteData.assignmentsList
+              );
+            }
+            saveFlyerAssignments(true);
+          }
+        }
+      } catch (preReadErr) {
+        console.warn('Không thể kiểm tra snapshot trước khi lưu Tờ Rơi:', preReadErr);
+      }
+      hasSyncedInitialFlyerSnapshot = true;
+    }
+
     const payload = {
       staffList: FlyerState.staffList || [],
       groupList: FlyerState.groupList || [],
@@ -220,8 +612,8 @@ async function executeFlyerSaveToFirebase() {
       lastUpdated: new Date().toISOString()
     };
 
-    await flyerDb.collection(colName).doc(FLYER_FIRESTORE_DOC).set(payload, { merge: true });
-    lastSavedFlyerSignature = nowSig;
+    await docRef.set(payload, { merge: true });
+    lastSavedFlyerSignature = getFlyerDataSignature();
     try { localStorage.removeItem(FLYER_STORAGE_DIRTY_SYNC); } catch (err) {}
     recordFlyerQuota('write', 1);
     updateFlyerSyncStatus('synced');
@@ -324,6 +716,11 @@ function applyFlyerRemoteData(data) {
   if (changed) {
     renderFlyerStats();
     renderFlyerTable();
+    renderFlyerCalendar();
+    const copyModal = document.getElementById('modalFlyerCopySchedule');
+    if (copyModal && !copyModal.classList.contains('hidden')) {
+      renderFlyerCopyModalContent();
+    }
   }
   updateFlyerSyncStatus('synced');
   return changed;
@@ -370,6 +767,7 @@ function setupFlyerRealtimeListener() {
 
       const wasInitial = isInitialFlyerSnapshot;
       isInitialFlyerSnapshot = false;
+      hasSyncedInitialFlyerSnapshot = true;
 
       if (doc.exists) {
         const data = doc.data();
@@ -377,19 +775,56 @@ function setupFlyerRealtimeListener() {
           return; // Bỏ qua phản hồi từ chính lần ghi của trình duyệt này
         }
 
-        // Nếu trình duyệt vừa lưu cục bộ (VD: bấm F5 ngay sau khi thêm nhân viên) mà chưa kịp đẩy lên Firebase,
-        // giữ nguyên dữ liệu mới nhất ở localStorage và đồng bộ ngược lên Firebase thay vì bị ghi đè.
-        let hasUnsyncedLocal = false;
+        // Nếu trình duyệt vừa lưu cục bộ (VD: bấm F5 ngay sau khi chỉnh sửa) mà chưa kịp đẩy lên Firebase,
+        // chỉ giữ bản cục bộ nếu nó thực sự là thay đổi thật (KHÔNG phải dữ liệu mẫu 22/10 hay cũ hơn Firebase).
+        let dirtyRaw = null;
         try {
-          hasUnsyncedLocal = localStorage.getItem(FLYER_STORAGE_DIRTY_SYNC) === '1';
+          dirtyRaw = localStorage.getItem(FLYER_STORAGE_DIRTY_SYNC);
         } catch (err) {}
-        if (wasInitial && hasUnsyncedLocal) {
+        if (wasInitial && dirtyRaw) {
+          const remoteAssignments = Array.isArray(data.assignmentsList) ? data.assignmentsList : [];
+          const localAssignments = Array.isArray(FlyerState.assignmentsList) ? FlyerState.assignmentsList : [];
+          const localIsDemoOrEmpty = localAssignments.length === 0 || isDemoOnlyAssignments(localAssignments);
+
+          if (localIsDemoOrEmpty && remoteAssignments.length > 0) {
+            // Tuyệt đối không dùng dữ liệu mẫu/trống ghi đè lịch thật trên Firebase
+            try { localStorage.removeItem(FLYER_STORAGE_DIRTY_SYNC); } catch (err) {}
+            recordFlyerQuota('read', 1);
+            applyFlyerRemoteData(data);
+            return;
+          }
+
+          const dirtyTs = dirtyRaw === '1' ? 0 : (Number(dirtyRaw) || 0);
+          const remoteTs = data && data.lastUpdated ? (Date.parse(data.lastUpdated) || 0) : 0;
+
+          if (remoteAssignments.length > 0 && (dirtyTs === 0 || remoteTs > dirtyTs)) {
+            // Firebase mới hơn hoặc không có mốc thời gian cục bộ -> gộp an toàn theo ngày để không mất dữ liệu
+            const merged = mergeFlyerAssignmentsByDate(remoteAssignments, localAssignments);
+            FlyerState.assignmentsList = merged;
+            saveFlyerAssignments(true);
+            if (Array.isArray(data.staffList) && data.staffList.length > 0 && (!FlyerState.staffList || FlyerState.staffList.length === 0)) {
+              FlyerState.staffList = data.staffList;
+              saveFlyerStaff(true);
+            }
+            if (data && data.customTableTitle && !FlyerState.customTableTitle) {
+              FlyerState.customTableTitle = data.customTableTitle;
+              try { localStorage.setItem('flyer_custom_table_title', data.customTableTitle); } catch (e) {}
+            }
+            renderFlyerStats();
+            renderFlyerTable();
+            renderFlyerCalendar();
+            pendingFlyerForce = true;
+            executeFlyerSaveToFirebase();
+            return;
+          }
+
           if (data && data.customTableTitle && !FlyerState.customTableTitle) {
             FlyerState.customTableTitle = data.customTableTitle;
             try { localStorage.setItem('flyer_custom_table_title', data.customTableTitle); } catch (e) {}
           }
           renderFlyerStats();
           renderFlyerTable();
+          renderFlyerCalendar();
           pendingFlyerForce = true;
           executeFlyerSaveToFirebase();
           return;
@@ -404,7 +839,13 @@ function setupFlyerRealtimeListener() {
         applyFlyerRemoteData(data);
       } else if (wasInitial && (!doc.metadata || !doc.metadata.fromCache)) {
         recordFlyerQuota('read', 1);
-        // Khởi tạo bản ghi ban đầu trên Firebase nếu trên server thực sự chưa có
+        // Khởi tạo dữ liệu mẫu 22/10 chỉ khi trên server thực sự chưa có document nào
+        if (!Array.isArray(FlyerState.assignmentsList) || FlyerState.assignmentsList.length === 0) {
+          initDemoAssignments(true);
+          renderFlyerStats();
+          renderFlyerTable();
+          renderFlyerCalendar();
+        }
         saveFlyerToFirebase(true, true);
       }
     }, err => {
@@ -445,6 +886,7 @@ function initFlyerModule() {
 
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
   updateFlyerMonthLabel();
 
   // Khởi tạo kết nối Firebase riêng biệt
@@ -517,7 +959,7 @@ function saveFlyerStaff(skipFirebase = false) {
   try {
     localStorage.setItem(FLYER_STORAGE_STAFF, JSON.stringify(FlyerState.staffList));
     if (!skipFirebase) {
-      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, '1'); } catch (err) {}
+      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, String(Date.now())); } catch (err) {}
       saveFlyerToFirebase();
     }
   } catch (e) {
@@ -561,7 +1003,7 @@ function saveFlyerGroups(skipFirebase = false) {
   try {
     localStorage.setItem(FLYER_STORAGE_GROUPS, JSON.stringify(FlyerState.groupList));
     if (!skipFirebase) {
-      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, '1'); } catch (err) {}
+      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, String(Date.now())); } catch (err) {}
       saveFlyerToFirebase();
     }
   } catch (e) {
@@ -586,7 +1028,7 @@ function saveFlyerSchedule(skipFirebase = false) {
   try {
     localStorage.setItem(FLYER_STORAGE_SCHEDULE, JSON.stringify(FlyerState.scheduleData));
     if (!skipFirebase) {
-      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, '1'); } catch (err) {}
+      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, String(Date.now())); } catch (err) {}
       saveFlyerToFirebase();
     }
   } catch (e) {
@@ -601,17 +1043,16 @@ function loadFlyerAssignments() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         FlyerState.assignmentsList = parsed;
-      } else {
-        FlyerState.assignmentsList = [];
-        initDemoAssignments();
+        return;
       }
-    } else {
-      FlyerState.assignmentsList = [];
-      initDemoAssignments();
+    }
+    // Trình duyệt mới / chưa có cache: giữ mảng rỗng chờ Firebase tải về (KHÔNG tự ghi đè bằng dữ liệu mẫu)
+    FlyerState.assignmentsList = [];
+    if (typeof firebase === 'undefined') {
+      initDemoAssignments(true);
     }
   } catch (e) {
     FlyerState.assignmentsList = [];
-    initDemoAssignments();
   }
 }
 
@@ -619,7 +1060,7 @@ function saveFlyerAssignments(skipFirebase = false) {
   try {
     localStorage.setItem(FLYER_STORAGE_ASSIGNMENTS, JSON.stringify(FlyerState.assignmentsList));
     if (!skipFirebase) {
-      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, '1'); } catch (err) {}
+      try { localStorage.setItem(FLYER_STORAGE_DIRTY_SYNC, String(Date.now())); } catch (err) {}
       saveFlyerToFirebase();
     }
   } catch (e) {
@@ -628,204 +1069,65 @@ function saveFlyerAssignments(skipFirebase = false) {
 }
 
 /**
- * Khởi tạo dữ liệu mẫu chuẩn 100% khớp bảng mẫu ảnh (Ngày 22/10: Ca sáng 7:00 & Ca chiều 15:00)
+ * Tạo bộ dữ liệu mẫu chuẩn cho Ngày 22/10 (KHÔNG bao giờ tác động hay xóa lịch các ngày khác)
  */
-function initDemoAssignments() {
-  const weekKey = getFlyerWeekKey();
-  const dateStr = FlyerState.tableDateTitle || '22/10';
-  FlyerState.assignmentsList = [
-    // 1. Ca sáng 7:00
-    {
-      id: 'as_1',
-      staffId: 'nv_1',
-      staffName: 'NGUYỄN THÚY HOA',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'sang',
-      shiftName: 'Buổi Sáng',
-      shiftTime: '7:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    // 2. Ca chiều 15:00 (10 nhân sự đúng như mẫu)
-    {
-      id: 'as_2',
-      staffId: 'nv_2',
-      staffName: 'PHẠM VĂN ĐẠI',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_3',
-      staffId: 'nv_3',
-      staffName: 'LÂM THỊ NHƯ Ý',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_4',
-      staffId: 'nv_4',
-      staffName: 'NGÔ THỊ BÉ THẮM',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_5',
-      staffId: 'nv_5',
-      staffName: 'NGUYỄN DIỄM MY',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_6',
-      staffId: 'nv_6',
-      staffName: 'HUỲNH HOÀNG PHÚC',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_7',
-      staffId: 'nv_7',
-      staffName: 'VÕ VŨ LINH',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_8',
-      staffId: 'nv_8',
-      staffName: 'KHANG HI',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_9',
-      staffId: 'nv_9',
-      staffName: 'LÊ THỊ MINH THÙY',
-      role: 'NV',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_10',
-      staffId: 'pg_1',
-      staffName: 'LAM (PG)',
-      role: 'PG',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    },
-    {
-      id: 'as_11',
-      staffId: 'pg_2',
-      staffName: 'NHƯ (PG)',
-      role: 'PG',
-      phone: '',
-      dayIdx: 2,
-      dayName: 'Thứ Tư',
-      dayShort: 'T4',
-      shiftId: 'chieu',
-      shiftName: 'Buổi Chiều',
-      shiftTime: '15:00',
-      dateStr: dateStr,
-      location: '',
-      note: '',
-      weekKey
-    }
+function buildSample22Assignments() {
+  const weekKey = 'THÁNG 10_Tuần 4';
+  const dateStr = '22/10';
+  const dateKey = '2026-10-22';
+  const dayObj = getFlyerWeekdayInfo(2026, 10, 22);
+  const sampleStaff = [
+    { id: 'as_1', staffId: 'nv_1', staffName: 'NGUYỄN THÚY HOA', role: 'NV', shiftId: 'sang', shiftName: 'Buổi Sáng', shiftTime: '7:00' },
+    { id: 'as_2', staffId: 'nv_2', staffName: 'PHẠM VĂN ĐẠI', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_3', staffId: 'nv_3', staffName: 'LÂM THỊ NHƯ Ý', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_4', staffId: 'nv_4', staffName: 'NGÔ THỊ BÉ THẮM', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_5', staffId: 'nv_5', staffName: 'NGUYỄN DIỄM MY', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_6', staffId: 'nv_6', staffName: 'HUỲNH HOÀNG PHÚC', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_7', staffId: 'nv_7', staffName: 'VÕ VŨ LINH', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_8', staffId: 'nv_8', staffName: 'KHANG HI', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_9', staffId: 'nv_9', staffName: 'LÊ THỊ MINH THÙY', role: 'NV', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_10', staffId: 'pg_1', staffName: 'LAM (PG)', role: 'PG', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' },
+    { id: 'as_11', staffId: 'pg_2', staffName: 'NHƯ (PG)', role: 'PG', shiftId: 'chieu', shiftName: 'Buổi Chiều', shiftTime: '15:00' }
   ];
 
+  return sampleStaff.map(item => ({
+    id: item.id,
+    staffId: item.staffId,
+    staffName: item.staffName,
+    role: item.role,
+    phone: '',
+    dayIdx: dayObj.key,
+    dayName: dayObj.name,
+    dayShort: dayObj.short,
+    shiftId: item.shiftId,
+    shiftName: item.shiftName,
+    shiftTime: item.shiftTime,
+    groupId: 'all',
+    groupName: 'Chung',
+    dateStr,
+    dateKey,
+    location: '',
+    note: '',
+    weekKey
+  }));
+}
+
+/**
+ * Khởi tạo dữ liệu mẫu Ngày 22/10 AN TOÀN:
+ * - TUYỆT ĐỐI GIỮ NGUYÊN 100% lịch đã sắp của tất cả các ngày khác trong tháng!
+ */
+function initDemoAssignments(onlyIfDateEmpty = true) {
+  const currentList = Array.isArray(FlyerState.assignmentsList) ? FlyerState.assignmentsList : [];
+  const existing22 = currentList.filter(as => doesAssignmentMatchDate(as, '22/10', '2026-10-22'));
+  if (onlyIfDateEmpty && existing22.length > 0) {
+    return existing22;
+  }
+
+  const otherDatesItems = currentList.filter(as => !doesAssignmentMatchDate(as, '22/10', '2026-10-22'));
+  const sampleItems = buildSample22Assignments();
+  FlyerState.assignmentsList = [...otherDatesItems, ...sampleItems];
   saveFlyerAssignments(true);
+  return sampleItems;
 }
 
 // ==========================================================================
@@ -865,6 +1167,7 @@ function setupFlyerNavTabs() {
 
       renderFlyerStats();
       renderFlyerTable();
+      renderFlyerCalendar();
       updateFlyerMonthLabel();
       localStorage.setItem(FLYER_STORAGE_ACTIVE_TAB, 'flyer');
     } else if (tabName === '8nttt') {
@@ -1078,14 +1381,11 @@ function setupFlyerControls() {
 
 function normalizeFlyerDate(str) {
   if (!str) return '22/10';
-  const clean = String(str).trim();
-  const m = clean.match(/^(\d{1,2})[\/\-](\d{1,2})/);
-  if (m) {
-    const d = parseInt(m[1], 10);
-    const mo = parseInt(m[2], 10);
-    return `${d}/${mo}`;
+  const parts = parseFlyerDateParts(str);
+  if (parts) {
+    return parts.norm;
   }
-  return clean;
+  return String(str).trim();
 }
 
 function initFlyerCalendar() {
@@ -1105,11 +1405,9 @@ function toggleFlyerCalendar(e) {
   if (!popover) return;
   const isHidden = popover.classList.contains('hidden');
   if (isHidden) {
-    const dStr = FlyerState.tableDateTitle || '22/10';
-    const m = dStr.match(/^(\d{1,2})[\/\-](\d{1,2})/);
-    if (m) {
-      FlyerState.calMonth = parseInt(m[2], 10) - 1;
-    }
+    const targetMeta = getActiveFlyerTargetDateMeta();
+    FlyerState.calYear = targetMeta.year;
+    FlyerState.calMonth = targetMeta.month - 1;
     renderFlyerCalendar();
     popover.classList.remove('hidden');
   } else {
@@ -1129,13 +1427,19 @@ function changeFlyerCalMonth(delta) {
   renderFlyerCalendar();
 }
 
+function jumpFlyerCalToMonth(year, monthZeroBased) {
+  FlyerState.calYear = year;
+  FlyerState.calMonth = monthZeroBased;
+  renderFlyerCalendar();
+}
+
 function renderFlyerCalendar() {
   const titleElem = document.getElementById('flyerCalMonthYearTitle');
   const gridElem = document.getElementById('flyerCalendarDaysGrid');
   if (!titleElem || !gridElem) return;
 
-  const y = FlyerState.calYear || 2026;
-  const m = (FlyerState.calMonth !== undefined) ? FlyerState.calMonth : 9;
+  const y = FlyerState.calYear || new Date().getFullYear() || 2026;
+  const m = (FlyerState.calMonth !== undefined) ? FlyerState.calMonth : new Date().getMonth();
 
   titleElem.textContent = `Tháng ${m + 1} / ${y}`;
 
@@ -1148,13 +1452,23 @@ function renderFlyerCalendar() {
   const isCurrentMonthNow = (now.getFullYear() === y && now.getMonth() === m);
   const todayDate = now.getDate();
 
-  const activeNorm = normalizeFlyerDate(FlyerState.tableDateTitle || '22/10');
+  const activeMeta = getActiveFlyerTargetDateMeta();
 
-  // Tập hợp các ngày đã có phân lịch
-  const datesWithSchedule = new Set();
-  FlyerState.assignmentsList.forEach(as => {
-    if (as.dateStr) {
-      datesWithSchedule.add(normalizeFlyerDate(as.dateStr));
+  // Tổng hợp số ca theo từng ngày trong tháng đang xem (hỗ trợ cả dateStr lẫn dateKey & lọc đúng năm)
+  const dayStatsMap = new Map();
+  (FlyerState.assignmentsList || []).forEach(as => {
+    const meta = getAssignmentDateMeta(as);
+    if (!meta.isValidDate || !meta.day || !meta.month) return;
+    if (meta.month !== (m + 1)) return;
+    if (meta.year && meta.year !== y) return;
+
+    if (!dayStatsMap.has(meta.day)) {
+      dayStatsMap.set(meta.day, { total: 0, cangay: 0, sang: 0, chieu: 0, toi: 0 });
+    }
+    const stat = dayStatsMap.get(meta.day);
+    stat.total++;
+    if (as.shiftId && stat[as.shiftId] !== undefined) {
+      stat[as.shiftId]++;
     }
   });
 
@@ -1164,9 +1478,9 @@ function renderFlyerCalendar() {
   }
 
   for (let d = 1; d <= totalDays; d++) {
-    const normDay = `${d}/${m + 1}`;
-    const isSelected = (normDay === activeNorm);
-    const hasSched = datesWithSchedule.has(normDay);
+    const isSelected = (activeMeta.day === d && activeMeta.month === (m + 1) && activeMeta.year === y);
+    const dayStat = dayStatsMap.get(d);
+    const hasSched = Boolean(dayStat && dayStat.total > 0);
     const isToday = (isCurrentMonthNow && d === todayDate);
 
     let classes = ['flyer-cal-day-cell'];
@@ -1174,8 +1488,18 @@ function renderFlyerCalendar() {
     if (isToday) classes.push('today');
     if (hasSched) classes.push('has-schedule');
 
+    let tooltip = `Ngày ${d}/${m + 1}/${y}`;
+    if (hasSched) {
+      const parts = [];
+      if (dayStat.cangay) parts.push(`Cả ngày: ${dayStat.cangay}`);
+      if (dayStat.sang) parts.push(`Sáng: ${dayStat.sang}`);
+      if (dayStat.chieu) parts.push(`Chiều: ${dayStat.chieu}`);
+      if (dayStat.toi) parts.push(`Tối: ${dayStat.toi}`);
+      tooltip += ` • Đã có lịch (${dayStat.total} lượt${parts.length ? ': ' + parts.join(', ') : ''})`;
+    }
+
     html += `
-      <div class="${classes.join(' ')}" onclick="selectFlyerDate(${y}, ${m}, ${d})" title="Ngày ${d}/${m + 1}/${y}${hasSched ? ' (Đã có lịch)' : ''}">
+      <div class="${classes.join(' ')}" onclick="selectFlyerDate(${y}, ${m}, ${d})" title="${tooltip}">
         <span>${d}</span>
         ${hasSched ? '<span class="flyer-cal-day-dot"></span>' : ''}
       </div>
@@ -1183,6 +1507,54 @@ function renderFlyerCalendar() {
   }
 
   gridElem.innerHTML = html;
+
+  // Cập nhật thanh tóm tắt lịch trong tháng đang xem (và gợi ý chuyển nhanh nếu tháng khác đang có lịch)
+  const summaryEl = document.getElementById('flyerCalMonthSummary');
+  if (summaryEl) {
+    const scheduledDaysCount = dayStatsMap.size;
+    if (scheduledDaysCount > 0) {
+      const sortedDays = Array.from(dayStatsMap.keys()).sort((a, b) => a - b);
+      const previewList = sortedDays.slice(0, 6).map(dayNum => `${dayNum}/${m + 1}`).join(', ');
+      const suffix = sortedDays.length > 6 ? `, +${sortedDays.length - 6}` : '';
+      summaryEl.innerHTML = `
+        <div class="flyer-cal-summary-ok">
+          <i class="fa-solid fa-calendar-check"></i>
+          <span>Tháng ${m + 1}/${y}: <strong>${scheduledDaysCount} ngày có lịch</strong> (${previewList}${suffix})</span>
+        </div>
+      `;
+    } else {
+      // Kiểm tra xem có tháng khác đang có lịch hay không để báo rõ
+      const allDates = getFlyerScheduledDatesSummary(false);
+      const otherMonthsMap = new Map();
+      allDates.forEach(item => {
+        if (item.year === y && item.month === (m + 1)) return;
+        const mk = `${item.year}-${item.month}`;
+        if (!otherMonthsMap.has(mk)) {
+          otherMonthsMap.set(mk, { year: item.year, month: item.month, count: 0 });
+        }
+        otherMonthsMap.get(mk).count++;
+      });
+
+      if (otherMonthsMap.size > 0) {
+        const chipsHtml = Array.from(otherMonthsMap.values())
+          .slice(0, 3)
+          .map(om => `<button type="button" class="flyer-cal-month-chip" onclick="event.stopPropagation(); jumpFlyerCalToMonth(${om.year}, ${om.month - 1})">T${om.month}/${om.year} (${om.count} ngày)</button>`)
+          .join('');
+        summaryEl.innerHTML = `
+          <div class="flyer-cal-summary-empty">
+            <span>Tháng ${m + 1}/${y} chưa có lịch. Tháng có lịch:</span>
+            <div class="flyer-cal-month-chips">${chipsHtml}</div>
+          </div>
+        `;
+      } else {
+        summaryEl.innerHTML = `
+          <div class="flyer-cal-summary-empty">
+            <span>Tháng ${m + 1}/${y} chưa có lịch phát tờ rơi nào.</span>
+          </div>
+        `;
+      }
+    }
+  }
 }
 
 function selectFlyerDate(year, month, day) {
@@ -1202,6 +1574,7 @@ function selectFlyerDate(year, month, day) {
   if (popover) popover.classList.add('hidden');
 
   renderFlyerScheduleTable();
+  renderFlyerCalendar();
   // Đã tắt lưu Firebase & tắt thông báo khi chuyển ngày để tránh vượt gói quota và không làm phiền người dùng
 }
 
@@ -1214,101 +1587,540 @@ function selectFlyerSample22() {
   selectFlyerDate(2026, 9, 22);
 }
 
-function generateDateKeyFromStr(dateStr) {
-  const norm = normalizeFlyerDate(dateStr);
-  const parts = norm.split('/');
-  if (parts.length === 2) {
-    const d = parts[0].padStart(2, '0');
-    const m = parts[1].padStart(2, '0');
-    const y = FlyerState.calYear || 2026;
-    return `${y}-${m}-${d}`;
+function generateDateKeyFromStr(dateStr, explicitYear = null) {
+  const fallbackYear = (typeof explicitYear === 'number' && explicitYear >= 2000)
+    ? explicitYear
+    : (FlyerState.calYear || new Date().getFullYear() || 2026);
+  const parts = parseFlyerDateParts(dateStr, fallbackYear);
+  if (parts && parts.dateKey) {
+    return parts.dateKey;
   }
   return '2026-10-22';
 }
 
-function copyFlyerScheduleFromDate(srcDateStr) {
-  const targetDateStr = (FlyerState.tableDateTitle || '22/10').trim();
-  const srcNorm = normalizeFlyerDate(srcDateStr || '22/10');
-  const targetNorm = normalizeFlyerDate(targetDateStr);
+let flyerCopyModalState = {
+  selectedSourceKey: null,
+  selectedSourceNorm: '',
+  selectedSourceDateKey: '',
+  monthFilter: 'all',
+  mode: 'replace', // 'replace' | 'merge'
+  includeLocation: true
+};
 
-  if (srcNorm === targetNorm) {
-    if (typeof showToast === 'function') showToast(`Bạn đang ở chính ngày ${targetDateStr}!`, 'info');
-    return;
+function escapeFlyerHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function copyFlyerScheduleFromDate(srcDateStr, options = {}) {
+  const opts = (options && typeof options === 'object') ? options : {};
+  const mode = opts.mode === 'merge' ? 'merge' : 'replace';
+  const includeLocation = opts.includeLocation !== false;
+
+  const targetMeta = getActiveFlyerTargetDateMeta();
+  const targetDateStr = targetMeta.norm;
+  const targetDateKey = targetMeta.dateKey;
+
+  const parsedSrc = parseFlyerDateParts(srcDateStr || '') || parseFlyerDateParts(opts.srcDateKey || '');
+  const srcNorm = parsedSrc ? parsedSrc.norm : normalizeFlyerDate(srcDateStr || '22/10');
+  const srcDateKey = opts.srcDateKey || (parsedSrc && parsedSrc.dateKey) || '';
+
+  // Kiểm tra tránh sao chép từ chính ngày đích sang chính nó
+  const isSameDay = parsedSrc
+    ? (parsedSrc.day === targetMeta.day && parsedSrc.month === targetMeta.month &&
+       (!parsedSrc.year || parsedSrc.year === targetMeta.year))
+    : (srcNorm === targetDateStr);
+
+  if (isSameDay) {
+    if (typeof showToast === 'function') showToast(`Bạn đang ở chính ngày ${targetDateStr}! Hãy chọn một ngày khác để sao chép.`, 'info');
+    return false;
   }
 
-  // 1. Tìm các ca của Ngày A (Ngày nguồn)
-  let srcItems = FlyerState.assignmentsList.filter(as => {
-    return normalizeFlyerDate(as.dateStr || '22/10') === srcNorm;
+  // 1. Tìm toàn bộ ca của Ngày nguồn (tuyệt đối KHÔNG gọi initDemoAssignments làm mất dữ liệu các ngày khác)
+  let srcItems = (FlyerState.assignmentsList || []).filter(as => {
+    return doesAssignmentMatchDate(as, srcNorm, srcDateKey);
   });
 
-  // Nếu trong bộ nhớ chưa có ca nào của Ngày A, nhưng Ngày A là '22/10' mẫu
+  // Chỉ dùng bộ mẫu 22/10 trong bộ nhớ làm template (KHÔNG ghi đè assignmentsList) nếu người dùng chọn 22/10 mà 22/10 chưa có
+  let usedBuiltInSample = false;
   if (srcItems.length === 0 && (srcNorm === '22/10' || srcNorm === '22-10')) {
-    initDemoAssignments();
-    srcItems = FlyerState.assignmentsList.filter(as => normalizeFlyerDate(as.dateStr || '22/10') === '22/10');
+    srcItems = buildSample22Assignments();
+    usedBuiltInSample = true;
   }
 
   if (srcItems.length === 0) {
-    if (typeof showToast === 'function') showToast(`Không tìm thấy dữ liệu ca của ngày ${srcDateStr} để sao chép!`, 'warning');
-    return;
+    if (typeof showToast === 'function') {
+      showToast(`Không tìm thấy lịch đã sắp của ngày ${srcDateStr || srcNorm} để sao chép!`, 'warning');
+    }
+    return false;
   }
 
-  // Đảm bảo Ngày A có đầy đủ thuộc tính dateStr và dateKey rõ ràng để không bao giờ bị mất hoặc lẫn
-  srcItems.forEach(it => {
-    it.dateStr = srcDateStr;
-    it.dateKey = it.dateKey || generateDateKeyFromStr(srcDateStr);
+  // Sao lưu an toàn trước khi thay đổi
+  const prevSnapshot = JSON.parse(JSON.stringify(FlyerState.assignmentsList || []));
+  const existingTargetItems = (FlyerState.assignmentsList || []).filter(as =>
+    doesAssignmentMatchDate(as, targetDateStr, targetDateKey)
+  );
+  if (existingTargetItems.length > 0 && mode === 'replace') {
+    recordFlyerLocalBackup(`before_copy_replace_${targetDateKey}`, prevSnapshot);
+    saveFlyerCloudSafetyBackup(`before_copy_replace_${targetDateKey}`, prevSnapshot);
+  } else if (prevSnapshot.length > 0) {
+    recordFlyerLocalBackup(`before_copy_${targetDateKey}`, prevSnapshot);
+  }
+
+  // Đảm bảo các ca nguồn (nếu có trong danh sách thật) giữ nguyên 100% không bị biến đổi dateKey
+  if (!usedBuiltInSample) {
+    srcItems.forEach(it => {
+      const m = getAssignmentDateMeta(it);
+      if (!it.dateStr && m.isValidDate) it.dateStr = m.norm;
+      if (!it.dateKey && m.dateKey) it.dateKey = m.dateKey;
+    });
+  }
+
+  // Tính thứ trong tuần & weekKey chính xác cho NGÀY ĐÍCH
+  const targetDayObj = targetMeta.dayObj || getFlyerWeekdayInfo(targetMeta.year, targetMeta.month, targetMeta.day);
+  const targetWeekKey = `THÁNG ${targetMeta.month}_${FlyerState.currentWeek || 'Tuần 1'}`;
+
+  // 2. Xác định danh sách giữ lại
+  const baseList = (mode === 'merge')
+    ? [...(FlyerState.assignmentsList || [])]
+    : (FlyerState.assignmentsList || []).filter(as => !doesAssignmentMatchDate(as, targetDateStr, targetDateKey));
+
+  // Nếu ở chế độ Gộp thêm, lọc bỏ các nhân sự đã có trong cùng ca của ngày đích
+  const existingTargetKeys = new Set();
+  if (mode === 'merge') {
+    existingTargetItems.forEach(it => {
+      const k = `${it.shiftId || 'sang'}__${String(it.staffName || '').trim().toUpperCase()}`;
+      existingTargetKeys.add(k);
+    });
+  }
+
+  // 3. Deep-clone độc lập từng ca từ Ngày nguồn sang Ngày đích với ID mới tinh
+  const nowTs = Date.now();
+  const clonedTargetItems = [];
+  let skippedDuplicateCount = 0;
+
+  srcItems.forEach((item, idx) => {
+    const dedupKey = `${item.shiftId || 'sang'}__${String(item.staffName || '').trim().toUpperCase()}`;
+    if (mode === 'merge' && existingTargetKeys.has(dedupKey)) {
+      skippedDuplicateCount++;
+      return;
+    }
+    if (mode === 'merge') existingTargetKeys.add(dedupKey);
+
+    clonedTargetItems.push({
+      id: 'as_' + nowTs + '_' + idx + '_' + Math.random().toString(36).substr(2, 6),
+      staffId: item.staffId,
+      staffName: item.staffName,
+      role: item.role || 'NV',
+      phone: item.phone || '',
+      dayIdx: targetDayObj.key,
+      dayName: targetDayObj.name,
+      dayShort: targetDayObj.short,
+      shiftId: item.shiftId || 'sang',
+      shiftName: item.shiftName || 'Buổi Sáng',
+      shiftTime: item.shiftTime || '7:00',
+      groupId: item.groupId || 'all',
+      groupName: item.groupName || 'Chung',
+      location: includeLocation ? (item.location || '') : '',
+      note: includeLocation ? (item.note || '') : '',
+      dateStr: targetDateStr,
+      dateKey: targetDateKey,
+      weekKey: targetWeekKey
+    });
   });
 
-  // 2. GIỮ NGUYÊN HOÀN TOÀN TẤT CẢ DỮ LIỆU NGÀY A VÀ CÁC NGÀY KHÁC!
-  // Chỉ lọc bỏ các ca cũ của Ngày B (ngày đích) nếu trước đó Ngày B đã có ca
-  const otherDaysItems = FlyerState.assignmentsList.filter(as => {
-    return normalizeFlyerDate(as.dateStr || '22/10') !== targetNorm;
-  });
+  if (mode === 'merge' && clonedTargetItems.length === 0) {
+    if (typeof showToast === 'function') {
+      showToast(`Tất cả ${srcItems.length} ca từ ngày ${srcNorm} đều đã tồn tại trong ngày ${targetDateStr}!`, 'info');
+    }
+    return false;
+  }
 
-  // 3. Deep-clone độc lập từng ca từ Ngày A sang Ngày B với ID mới tinh
-  const targetDateKey = FlyerState.currentDateKey || generateDateKeyFromStr(targetDateStr);
-  const clonedTargetItems = srcItems.map((item, idx) => ({
-    id: 'as_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).substr(2, 6),
-    staffId: item.staffId,
-    staffName: item.staffName,
-    role: item.role,
-    phone: item.phone || '',
-    dayIdx: item.dayIdx !== undefined ? item.dayIdx : 2,
-    dayName: item.dayName || 'Thứ Tư',
-    dayShort: item.dayShort || 'T4',
-    shiftId: item.shiftId,
-    shiftName: item.shiftName,
-    shiftTime: item.shiftTime,
-    groupId: item.groupId || 'g1',
-    groupName: item.groupName || 'Nhóm 1',
-    location: item.location || '',
-    note: item.note || '',
-    dateStr: targetDateStr,
-    dateKey: targetDateKey,
-    weekKey: item.weekKey || getFlyerWeekKey()
-  }));
+  // 4. Cập nhật state: Dữ liệu tất cả các ngày khác giữ nguyên 100% + dữ liệu mới của Ngày đích
+  FlyerState.assignmentsList = [...baseList, ...clonedTargetItems];
+  FlyerState.tableDateTitle = targetDateStr;
+  FlyerState.currentDateKey = targetDateKey;
+  saveFlyerSelectedDate();
 
-  // 4. Gộp lại: Dữ liệu Ngày A (và các ngày khác nguyên vẹn) + Dữ liệu mới độc lập của Ngày B
-  FlyerState.assignmentsList = [...otherDaysItems, ...clonedTargetItems];
+  // Mở lại bộ lọc nếu đang ẩn ca vừa sao chép
+  if (FlyerState.tableSearchQuery) {
+    FlyerState.tableSearchQuery = '';
+    const searchInputEl = document.getElementById('flyerTableSearchInput');
+    if (searchInputEl) searchInputEl.value = '';
+  }
 
-  // 5. Lưu ngay tức thì vào LocalStorage và Firebase
+  // 5. Lưu ngay tức thì vào LocalStorage và Firebase + cập nhật lịch & bảng
   saveFlyerAssignments(false);
   flushPendingFlyerSave();
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
-    showToast(`✅ Đã sao chép lịch sang Ngày ${targetDateStr}! Dữ liệu ngày ${srcDateStr} vẫn được giữ nguyên 100%.`, 'success');
+    const modeLabel = mode === 'merge'
+      ? `gộp thêm ${clonedTargetItems.length} ca${skippedDuplicateCount > 0 ? ` (bỏ qua ${skippedDuplicateCount} ca trùng)` : ''}`
+      : `sao chép ${clonedTargetItems.length} ca`;
+    showToast(`✅ Đã ${modeLabel} từ ngày ${srcNorm} sang Ngày ${targetDateStr}! Dữ liệu ngày nguồn vẫn giữ nguyên 100%.`, 'success');
   }
+  return true;
 }
 
 function promptCopyFromAnyDate() {
-  const otherScheduledDates = Array.from(new Set(
-    FlyerState.assignmentsList.map(as => as.dateStr).filter(Boolean)
-  ));
-  const defaultDate = otherScheduledDates[0] || '22/10';
-  const choice = prompt(`Nhập ngày bạn muốn sao chép sang ngày ${FlyerState.tableDateTitle}:\n(Các ngày đang có lịch: ${otherScheduledDates.join(', ')})`, defaultDate);
-  if (choice && choice.trim()) {
-    copyFlyerScheduleFromDate(choice.trim());
+  openFlyerCopyDateModal();
+}
+
+// ==========================================================================
+// 4B. MODAL SAO CHÉP LỊCH TỪ NGÀY TUỲ CHỌN ĐÃ CÓ LỊCH TRƯỚC ĐÓ
+// ==========================================================================
+
+function openFlyerCopyDateModal() {
+  const modal = document.getElementById('modalFlyerCopySchedule');
+  if (!modal) {
+    // Fallback an toàn nếu HTML chưa có modal
+    const scheduled = getFlyerScheduledDatesSummary(true);
+    const listText = scheduled.map(s => s.norm).join(', ');
+    const defaultDate = scheduled[0] ? scheduled[0].norm : '22/10';
+    const choice = typeof prompt === 'function'
+      ? prompt(`Nhập ngày bạn muốn sao chép sang ngày ${FlyerState.tableDateTitle}:\n(Các ngày đang có lịch: ${listText || '22/10'})`, defaultDate)
+      : '';
+    if (choice && choice.trim()) {
+      copyFlyerScheduleFromDate(choice.trim());
+    }
+    return;
+  }
+
+  // Đóng calendar popover nếu đang mở
+  const popover = document.getElementById('flyerCalendarPopover');
+  if (popover) popover.classList.add('hidden');
+
+  const availableDates = getFlyerScheduledDatesSummary(true);
+  const targetMeta = getActiveFlyerTargetDateMeta();
+  const targetItems = (FlyerState.assignmentsList || []).filter(as =>
+    doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey)
+  );
+
+  // Mặc định chọn ngày có lịch gần nhất (nếu có), ưu tiên cùng tháng hoặc mới nhất
+  flyerCopyModalState.monthFilter = 'all';
+  flyerCopyModalState.mode = targetItems.length > 0 ? 'replace' : 'replace';
+  flyerCopyModalState.includeLocation = true;
+
+  if (availableDates.length > 0) {
+    flyerCopyModalState.selectedSourceKey = availableDates[0].uniqueKey;
+    flyerCopyModalState.selectedSourceNorm = availableDates[0].norm;
+    flyerCopyModalState.selectedSourceDateKey = availableDates[0].dateKey;
+  } else {
+    flyerCopyModalState.selectedSourceKey = null;
+    flyerCopyModalState.selectedSourceNorm = '';
+    flyerCopyModalState.selectedSourceDateKey = '';
+  }
+
+  const includeLocCb = document.getElementById('flyerCopyIncludeLocationCb');
+  if (includeLocCb) includeLocCb.checked = true;
+
+  const textInput = document.getElementById('flyerCopySourceDateInput');
+  const nativeInput = document.getElementById('flyerCopyDateNativeInput');
+  if (textInput) textInput.value = flyerCopyModalState.selectedSourceNorm || '';
+  if (nativeInput) nativeInput.value = flyerCopyModalState.selectedSourceDateKey || '';
+
+  renderFlyerCopyModalContent();
+  modal.classList.remove('hidden');
+}
+
+function closeFlyerCopyDateModal() {
+  const modal = document.getElementById('modalFlyerCopySchedule');
+  if (modal) modal.classList.add('hidden');
+}
+
+function setFlyerCopyMonthFilter(monthKey) {
+  flyerCopyModalState.monthFilter = monthKey || 'all';
+  renderFlyerCopyModalContent();
+}
+
+function setFlyerCopyMode(mode) {
+  flyerCopyModalState.mode = mode === 'merge' ? 'merge' : 'replace';
+  updateFlyerCopyModeUI();
+}
+
+function onFlyerCopyIncludeLocChange(checked) {
+  flyerCopyModalState.includeLocation = Boolean(checked);
+}
+
+function selectFlyerCopySourceDate(uniqueKey) {
+  const availableDates = getFlyerScheduledDatesSummary(true);
+  const found = availableDates.find(d => d.uniqueKey === uniqueKey);
+  if (!found) return;
+
+  flyerCopyModalState.selectedSourceKey = found.uniqueKey;
+  flyerCopyModalState.selectedSourceNorm = found.norm;
+  flyerCopyModalState.selectedSourceDateKey = found.dateKey;
+
+  const textInput = document.getElementById('flyerCopySourceDateInput');
+  const nativeInput = document.getElementById('flyerCopyDateNativeInput');
+  if (textInput) textInput.value = found.norm;
+  if (nativeInput) nativeInput.value = found.dateKey;
+
+  renderFlyerCopyModalContent();
+}
+
+function onFlyerCopySourceInputChange(rawValue) {
+  const clean = String(rawValue || '').trim();
+  const parsed = parseFlyerDateParts(clean, FlyerState.calYear || new Date().getFullYear() || 2026);
+  const nativeInput = document.getElementById('flyerCopyDateNativeInput');
+
+  if (!parsed) {
+    flyerCopyModalState.selectedSourceKey = null;
+    flyerCopyModalState.selectedSourceNorm = clean;
+    flyerCopyModalState.selectedSourceDateKey = '';
+    updateFlyerCopyPreviewAndButton();
+    return;
+  }
+
+  const availableDates = getFlyerScheduledDatesSummary(true);
+  const matched = availableDates.find(d =>
+    d.day === parsed.day && d.month === parsed.month && (!parsed.year || d.year === parsed.year)
+  );
+
+  if (matched) {
+    flyerCopyModalState.selectedSourceKey = matched.uniqueKey;
+    flyerCopyModalState.selectedSourceNorm = matched.norm;
+    flyerCopyModalState.selectedSourceDateKey = matched.dateKey;
+    if (nativeInput) nativeInput.value = matched.dateKey;
+  } else {
+    flyerCopyModalState.selectedSourceKey = null;
+    flyerCopyModalState.selectedSourceNorm = parsed.norm;
+    flyerCopyModalState.selectedSourceDateKey = parsed.dateKey || '';
+    if (nativeInput && parsed.dateKey) nativeInput.value = parsed.dateKey;
+  }
+
+  renderFlyerCopyModalContent();
+}
+
+function onFlyerCopyNativeDateChange(isoValue) {
+  if (!isoValue) return;
+  const parsed = parseFlyerDateParts(isoValue);
+  if (!parsed) return;
+
+  const textInput = document.getElementById('flyerCopySourceDateInput');
+  if (textInput) textInput.value = parsed.norm;
+
+  onFlyerCopySourceInputChange(isoValue);
+}
+
+function updateFlyerCopyModeUI() {
+  const btnReplace = document.getElementById('btnFlyerCopyModeReplace');
+  const btnMerge = document.getElementById('btnFlyerCopyModeMerge');
+  if (btnReplace) btnReplace.classList.toggle('active', flyerCopyModalState.mode === 'replace');
+  if (btnMerge) btnMerge.classList.toggle('active', flyerCopyModalState.mode === 'merge');
+}
+
+function renderFlyerCopyModalContent() {
+  const targetMeta = getActiveFlyerTargetDateMeta();
+  const targetItems = (FlyerState.assignmentsList || []).filter(as =>
+    doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey)
+  );
+
+  // 1. Cập nhật banner ngày đích
+  const targetDateLabel = document.getElementById('flyerCopyTargetDateLabel');
+  const targetStatusBadge = document.getElementById('flyerCopyTargetStatusBadge');
+  const confirmBtnText = document.getElementById('btnConfirmCopyFlyerText');
+
+  if (targetDateLabel) {
+    targetDateLabel.textContent = `NGÀY ${targetMeta.norm}/${targetMeta.year} (${targetMeta.dayObj.name})`;
+  }
+  if (targetStatusBadge) {
+    if (targetItems.length > 0) {
+      targetStatusBadge.className = 'flyer-copy-target-badge has-data';
+      targetStatusBadge.innerHTML = `<i class="fa-solid fa-circle-info"></i> Ngày đích đang có ${targetItems.length} ca`;
+    } else {
+      targetStatusBadge.className = 'flyer-copy-target-badge is-empty';
+      targetStatusBadge.innerHTML = `<i class="fa-regular fa-calendar"></i> Ngày đích chưa có lịch`;
+    }
+  }
+  if (confirmBtnText) {
+    confirmBtnText.textContent = `Sao Chép Sang Ngày ${targetMeta.norm}`;
+  }
+
+  // 2. Lấy danh sách các ngày đã có lịch (trừ ngày đích)
+  const availableDates = getFlyerScheduledDatesSummary(true);
+
+  // 3. Render thanh lọc theo tháng
+  const monthTabsEl = document.getElementById('flyerCopyMonthFilterTabs');
+  if (monthTabsEl) {
+    const monthsMap = new Map();
+    availableDates.forEach(item => {
+      const mk = `${item.year}-${String(item.month).padStart(2, '0')}`;
+      if (!monthsMap.has(mk)) {
+        monthsMap.set(mk, { key: mk, label: `Tháng ${item.month}/${item.year}`, count: 0 });
+      }
+      monthsMap.get(mk).count++;
+    });
+
+    if (monthsMap.size > 1) {
+      let tabsHtml = `<button type="button" class="flyer-copy-month-pill ${flyerCopyModalState.monthFilter === 'all' ? 'active' : ''}" onclick="setFlyerCopyMonthFilter('all')">Tất cả (${availableDates.length} ngày)</button>`;
+      monthsMap.forEach(mItem => {
+        const isActive = flyerCopyModalState.monthFilter === mItem.key;
+        tabsHtml += `<button type="button" class="flyer-copy-month-pill ${isActive ? 'active' : ''}" onclick="setFlyerCopyMonthFilter('${mItem.key}')">${mItem.label} (${mItem.count})</button>`;
+      });
+      monthTabsEl.innerHTML = tabsHtml;
+      monthTabsEl.style.display = 'flex';
+    } else {
+      monthTabsEl.innerHTML = '';
+      monthTabsEl.style.display = 'none';
+    }
+  }
+
+  // 4. Render danh sách thẻ các ngày đã có lịch
+  const listEl = document.getElementById('flyerCopySourceDatesList');
+  if (listEl) {
+    const filteredDates = availableDates.filter(item => {
+      if (flyerCopyModalState.monthFilter === 'all') return true;
+      return `${item.year}-${String(item.month).padStart(2, '0')}` === flyerCopyModalState.monthFilter;
+    });
+
+    if (filteredDates.length === 0) {
+      listEl.innerHTML = `
+        <div class="flyer-copy-empty-dates">
+          <div style="font-size: 1.6rem; margin-bottom: 6px;">📭</div>
+          <strong>Chưa có ngày nào khác đã sắp lịch trong hệ thống.</strong>
+          <p style="margin: 4px 0 10px; font-size: 0.8rem; color: #64748b;">
+            Bạn có thể nhập trực tiếp <strong>22/10</strong> hoặc bấm nút bên dưới để dùng lịch mẫu 22/10 (11 nhân sự).
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="onFlyerCopySourceInputChange('22/10')" style="font-weight: 700; color: #0284c7;">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Chọn Lịch Mẫu 22/10
+          </button>
+        </div>
+      `;
+    } else {
+      listEl.innerHTML = filteredDates.map(item => {
+        const isSelected = flyerCopyModalState.selectedSourceKey === item.uniqueKey;
+        const shiftBadges = [];
+        if (item.counts.cangay > 0) shiftBadges.push(`<span class="flyer-copy-shift-tag tag-cangay">⭐ Cả ngày: ${item.counts.cangay}</span>`);
+        if (item.counts.sang > 0) shiftBadges.push(`<span class="flyer-copy-shift-tag tag-sang">🌅 Sáng: ${item.counts.sang}</span>`);
+        if (item.counts.chieu > 0) shiftBadges.push(`<span class="flyer-copy-shift-tag tag-chieu">☀️ Chiều: ${item.counts.chieu}</span>`);
+        if (item.counts.toi > 0) shiftBadges.push(`<span class="flyer-copy-shift-tag tag-toi">🌙 Tối: ${item.counts.toi}</span>`);
+
+        const staffPreview = item.staffNames.slice(0, 4).join(', ') +
+          (item.staffNames.length > 4 ? ` +${item.staffNames.length - 4}` : '');
+        const locPreview = item.sampleLocation
+          ? `<div class="flyer-copy-card-loc"><i class="fa-solid fa-location-dot"></i> ${escapeFlyerHtml(item.sampleLocation.slice(0, 75))}${item.sampleLocation.length > 75 ? '…' : ''}</div>`
+          : '';
+
+        return `
+          <button type="button" class="flyer-copy-date-card ${isSelected ? 'selected' : ''}" onclick="selectFlyerCopySourceDate('${item.uniqueKey}')">
+            <div class="flyer-copy-card-top">
+              <div class="flyer-copy-card-date-wrap">
+                <span class="flyer-copy-card-date">${item.norm}/${item.year}</span>
+                <span class="flyer-copy-card-weekday">${item.dayName}</span>
+              </div>
+              <span class="flyer-copy-card-count">${item.totalCount} ca</span>
+            </div>
+            <div class="flyer-copy-shift-chips">${shiftBadges.join('')}</div>
+            <div class="flyer-copy-card-staff"><i class="fa-solid fa-users"></i> ${escapeFlyerHtml(staffPreview)}</div>
+            ${locPreview}
+          </button>
+        `;
+      }).join('');
+    }
+  }
+
+  updateFlyerCopyModeUI();
+  updateFlyerCopyPreviewAndButton();
+}
+
+function updateFlyerCopyPreviewAndButton() {
+  const previewEl = document.getElementById('flyerCopySourcePreview');
+  const confirmBtn = document.getElementById('btnConfirmCopyFlyerSchedule');
+  const targetMeta = getActiveFlyerTargetDateMeta();
+
+  const srcNorm = flyerCopyModalState.selectedSourceNorm;
+  const srcDateKey = flyerCopyModalState.selectedSourceDateKey;
+
+  if (!srcNorm) {
+    if (previewEl) {
+      previewEl.innerHTML = `<div class="flyer-copy-preview-hint">👆 Chọn một ngày đã có lịch ở danh sách trên hoặc nhập ngày nguồn (VD: <strong>12/12</strong>).</div>`;
+    }
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  const parsedSrc = parseFlyerDateParts(srcNorm) || parseFlyerDateParts(srcDateKey);
+  const isSameDay = parsedSrc
+    ? (parsedSrc.day === targetMeta.day && parsedSrc.month === targetMeta.month &&
+       (!parsedSrc.year || parsedSrc.year === targetMeta.year))
+    : (normalizeFlyerDate(srcNorm) === targetMeta.norm);
+
+  if (isSameDay) {
+    if (previewEl) {
+      previewEl.innerHTML = `<div class="flyer-copy-preview-warn"><i class="fa-solid fa-triangle-exclamation"></i> Ngày nguồn trùng với ngày đích (<strong>${targetMeta.norm}</strong>). Vui lòng chọn ngày khác.</div>`;
+    }
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  let matchedItems = (FlyerState.assignmentsList || []).filter(as =>
+    doesAssignmentMatchDate(as, srcNorm, srcDateKey)
+  );
+  let isSampleFallback = false;
+  if (matchedItems.length === 0 && normalizeFlyerDate(srcNorm) === '22/10') {
+    matchedItems = buildSample22Assignments();
+    isSampleFallback = true;
+  }
+
+  if (matchedItems.length === 0) {
+    if (previewEl) {
+      previewEl.innerHTML = `<div class="flyer-copy-preview-warn"><i class="fa-solid fa-circle-xmark"></i> Ngày <strong>${escapeFlyerHtml(srcNorm)}</strong> hiện chưa có dữ liệu lịch phát tờ rơi để sao chép.</div>`;
+    }
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  // Tạo bản xem trước nhanh theo từng ca
+  const shiftLabels = {
+    cangay: '⭐ Cả Ngày',
+    sang: '🌅 Ca Sáng (7:00)',
+    chieu: '☀️ Ca Chiều (15:00)',
+    toi: '🌙 Ca Tối (19:00)'
+  };
+  const shiftLines = ['cangay', 'sang', 'chieu', 'toi'].map(sid => {
+    const items = matchedItems.filter(it => it.shiftId === sid);
+    if (items.length === 0) return '';
+    const names = items.map(it => escapeFlyerHtml(it.staffName)).join(', ');
+    return `<div class="flyer-copy-preview-row"><strong>${shiftLabels[sid]} (${items.length}):</strong> <span>${names}</span></div>`;
+  }).filter(Boolean).join('');
+
+  if (previewEl) {
+    previewEl.innerHTML = `
+      <div class="flyer-copy-preview-ready">
+        <div class="flyer-copy-preview-head">
+          <i class="fa-solid fa-circle-check text-emerald"></i>
+          <span>Sẵn sàng sao chép <strong>${matchedItems.length} ca</strong> từ <strong>NGÀY ${escapeFlyerHtml(normalizeFlyerDate(srcNorm))}${isSampleFallback ? ' (Lịch mẫu)' : ''}</strong> → <strong>NGÀY ${targetMeta.norm}</strong></span>
+        </div>
+        <div class="flyer-copy-preview-shifts">${shiftLines}</div>
+      </div>
+    `;
+  }
+  if (confirmBtn) confirmBtn.disabled = false;
+}
+
+function confirmFlyerCopyFromModal() {
+  const srcNorm = flyerCopyModalState.selectedSourceNorm;
+  if (!srcNorm) {
+    if (typeof showToast === 'function') showToast('⚠️ Vui lòng chọn một ngày nguồn đã có lịch!', 'warning');
+    return;
+  }
+
+  const ok = copyFlyerScheduleFromDate(srcNorm, {
+    srcDateKey: flyerCopyModalState.selectedSourceDateKey,
+    mode: flyerCopyModalState.mode,
+    includeLocation: flyerCopyModalState.includeLocation
+  });
+
+  if (ok) {
+    closeFlyerCopyDateModal();
   }
 }
 
@@ -1516,11 +2328,11 @@ function promptEditGroupName() {
  * Sao chép nhanh toàn bộ lịch phân công từ nhóm này sang nhóm khác
  */
 function copyFlyerScheduleFromGroup(srcGroupId = 'g1', targetGroupId = 'g2') {
-  const dateTitle = (FlyerState.tableDateTitle || '22/10').trim();
-  const activeNorm = normalizeFlyerDate(dateTitle);
+  const targetMeta = getActiveFlyerTargetDateMeta();
+  const dateTitle = targetMeta.norm;
 
   const srcItems = FlyerState.assignmentsList.filter(as => {
-    return normalizeFlyerDate(as.dateStr || '22/10') === activeNorm && (as.groupId || 'g1') === srcGroupId;
+    return doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey) && (as.groupId || 'g1') === srcGroupId;
   });
 
   if (srcItems.length === 0) {
@@ -1540,9 +2352,9 @@ function copyFlyerScheduleFromGroup(srcGroupId = 'g1', targetGroupId = 'g2') {
     staffName: item.staffName,
     role: item.role,
     phone: item.phone || '',
-    dayIdx: item.dayIdx !== undefined ? item.dayIdx : 2,
-    dayName: item.dayName || 'Thứ Tư',
-    dayShort: item.dayShort || 'T4',
+    dayIdx: item.dayIdx !== undefined ? item.dayIdx : targetMeta.dayObj.key,
+    dayName: item.dayName || targetMeta.dayObj.name,
+    dayShort: item.dayShort || targetMeta.dayObj.short,
     shiftId: item.shiftId,
     shiftName: item.shiftName,
     shiftTime: item.shiftTime,
@@ -1550,14 +2362,14 @@ function copyFlyerScheduleFromGroup(srcGroupId = 'g1', targetGroupId = 'g2') {
     groupName: targetGroup.name,
     location: item.location || '',
     note: item.note || '',
-    dateStr: item.dateStr || dateTitle,
-    dateKey: item.dateKey || FlyerState.currentDateKey,
+    dateStr: dateTitle,
+    dateKey: targetMeta.dateKey,
     weekKey: item.weekKey || getFlyerWeekKey()
   }));
 
   // Bỏ các ca cũ của targetGroup trong ngày này
   FlyerState.assignmentsList = FlyerState.assignmentsList.filter(as => {
-    const isSameDate = normalizeFlyerDate(as.dateStr || '22/10') === activeNorm;
+    const isSameDate = doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey);
     const isTargetGroup = (as.groupId || 'g1') === targetGroupId;
     return !(isSameDate && isTargetGroup);
   });
@@ -1566,6 +2378,7 @@ function copyFlyerScheduleFromGroup(srcGroupId = 'g1', targetGroupId = 'g2') {
   saveFlyerAssignments(false);
   renderFlyerScheduleTable();
   renderFlyerStats();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`✅ Đã sao chép ${cloned.length} ca sang ${targetGroup.name}!`, 'success');
@@ -1601,12 +2414,11 @@ function renderFlyerScheduleTable() {
   const switcher = document.getElementById('flyerGroupSwitcherWrapper');
   if (switcher) switcher.style.display = 'none';
 
-  const activeNorm = normalizeFlyerDate(dateTitle);
+  const targetMeta = getActiveFlyerTargetDateMeta();
 
   // Lấy toàn bộ nhân sự trong ngày đang chọn (chung 1 bảng duy nhất)
-  let rawList = FlyerState.assignmentsList.filter(as => {
-    const asNorm = normalizeFlyerDate(as.dateStr || '22/10');
-    return asNorm === activeNorm;
+  let rawList = (FlyerState.assignmentsList || []).filter(as => {
+    return doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey);
   });
 
   // Áp dụng bộ lọc tìm kiếm, ca, chức vụ
@@ -1627,6 +2439,16 @@ function renderFlyerScheduleTable() {
 
   if (filteredList.length === 0) {
     const isSearching = !!q || shiftF !== 'all' || roleF !== 'all';
+    const availableDates = getFlyerScheduledDatesSummary(true);
+    const latestOther = availableDates.length > 0 ? availableDates[0] : null;
+    const quickCopyBtnHtml = latestOther
+      ? `<button type="button" class="btn btn-secondary btn-sm" onclick="copyFlyerScheduleFromDate('${latestOther.norm}', { srcDateKey: '${latestOther.dateKey}' })" style="font-weight: 700; color: #059669; border-color: #a7f3d0; background: #ecfdf5;">
+          <i class="fa-solid fa-bolt"></i> Chép Nhanh Từ ${latestOther.norm} (${latestOther.totalCount} ca)
+        </button>`
+      : `<button type="button" class="btn btn-secondary btn-sm" onclick="copyFlyerScheduleFromDate('22/10', { srcDateKey: '2026-10-22' })" style="font-weight: 700; color: #0284c7;">
+          <i class="fa-solid fa-copy"></i> Dùng Lịch Mẫu 22/10
+        </button>`;
+
     tbody.innerHTML = `
       <tr>
         <td colspan="5" style="text-align: center; color: #64748b; padding: 40px 20px;">
@@ -1635,15 +2457,16 @@ function renderFlyerScheduleTable() {
             ${isSearching ? 'Không có ca phân lịch nào phù hợp bộ lọc.' : `Chưa có lịch phát tờ rơi cho NGÀY ${dateTitle}`}
           </strong>
           <p style="font-size: 0.82rem; color: #64748b; margin: 6px 0 14px;">
-            ${isSearching ? 'Hãy thử chọn lại ca trực hoặc từ khóa tìm kiếm.' : 'Bạn có thể bấm thêm nhân viên hoặc sao chép nhanh danh sách nhân sự từ ngày khác sang.'}
+            ${isSearching ? 'Hãy thử chọn lại ca trực hoặc từ khóa tìm kiếm.' : 'Bạn có thể thêm nhân viên mới hoặc sao chép lịch từ bất kỳ ngày nào đã sắp lịch trước đó.'}
           </p>
           <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
             <button type="button" class="btn btn-primary btn-sm" onclick="openFlyerAssignmentModal()">
               <i class="fa-solid fa-plus"></i> Thêm Nhân Viên Cho Ngày Này
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copyFlyerScheduleFromDate('22/10')" style="font-weight: 700; color: #0284c7;">
-              <i class="fa-solid fa-copy"></i> Sao Chép Lịch Mẫu 22/10
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openFlyerCopyDateModal()" style="font-weight: 700; color: #0284c7; border-color: #7dd3fc; background: #f0f9ff;">
+              <i class="fa-solid fa-copy"></i> Sao Chép Từ Ngày Đã Có Lịch...
             </button>
+            ${!isSearching ? quickCopyBtnHtml : ''}
           </div>
         </td>
       </tr>
@@ -1782,15 +2605,33 @@ function formatFlyerLocationHtml(loc) {
 }
 
 function resetFlyerToSample() {
+  const confirmMsg = 'Bạn có muốn nạp lại dữ liệu mẫu chuẩn cho riêng NGÀY 22/10 không?\n\n✅ Yên tâm: Lịch đã sắp của tất cả các ngày khác trong tháng vẫn được GIỮ NGUYÊN 100%.';
+  if (typeof confirm === 'function' && !confirm(confirmMsg)) {
+    return;
+  }
+
+  const prevSnapshot = JSON.parse(JSON.stringify(FlyerState.assignmentsList || []));
+  recordFlyerLocalBackup('before_reset_sample_22_10', prevSnapshot);
+  saveFlyerCloudSafetyBackup('before_reset_sample_22_10', prevSnapshot);
+
   FlyerState.tableDateTitle = '22/10';
+  FlyerState.currentDateKey = '2026-10-22';
+  FlyerState.calYear = 2026;
+  FlyerState.calMonth = 9;
+  saveFlyerSelectedDate();
+
   const dateInput = document.getElementById('flyerTableDateTitleInput');
   if (dateInput) dateInput.value = '22/10';
-  initDemoAssignments();
+
+  // CHỈ đặt lại riêng ngày 22/10, tuyệt đối KHÔNG xóa các ngày khác!
+  initDemoAssignments(false);
   saveFlyerAssignments(false);
+  flushPendingFlyerSave();
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
   if (typeof showToast === 'function') {
-    showToast('✅ Đã nạp lại bảng mẫu Ngày 22/10 chuẩn theo hình!', 'success');
+    showToast('✅ Đã nạp lại bảng mẫu riêng cho Ngày 22/10 (lịch các ngày khác vẫn giữ nguyên)!', 'success');
   }
 }
 
@@ -1908,12 +2749,11 @@ function saveFlyerLocationFromModal() {
   const textarea = document.getElementById('flyerLocModalInput');
   const newLoc = textarea ? textarea.value.trim() : '';
 
-  const activeNorm = normalizeFlyerDate(FlyerState.tableDateTitle || '22/10');
+  const targetMeta = getActiveFlyerTargetDateMeta();
   let updatedCount = 0;
 
   FlyerState.assignmentsList.forEach(item => {
-    const itemNorm = normalizeFlyerDate(item.dateStr || '22/10');
-    if (item.shiftId === shiftId && itemNorm === activeNorm) {
+    if (item.shiftId === shiftId && doesAssignmentMatchDate(item, targetMeta.norm, targetMeta.dateKey)) {
       item.location = newLoc;
       updatedCount++;
     }
@@ -1923,6 +2763,7 @@ function saveFlyerLocationFromModal() {
   flushPendingFlyerSave();
   closeFlyerLocationModal();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`✅ Đã cập nhật tuyến đường (${updatedCount} nhân sự) ngày ${FlyerState.tableDateTitle}!`, 'success');
@@ -2052,13 +2893,13 @@ function renderMultiStaffChecklist(autoCheckIds = []) {
   if (!container) return;
 
   const currentShift = document.getElementById('assignModalShiftSelect')?.value || 'sang';
-  const activeNorm = normalizeFlyerDate(FlyerState.tableDateTitle || '22/10');
+  const targetMeta = getActiveFlyerTargetDateMeta();
 
   // Tập hợp các nhân sự đã có trong ca này của ngày đang xem (chung cả bảng)
   const staffIdsInThisShift = new Set();
   const staffNamesInThisShift = new Set();
   FlyerState.assignmentsList.forEach(as => {
-    if (normalizeFlyerDate(as.dateStr || '22/10') === activeNorm &&
+    if (doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey) &&
         as.shiftId === currentShift) {
       if (as.staffName && String(as.staffName).trim()) {
         staffNamesInThisShift.add(String(as.staffName).trim().toUpperCase());
@@ -2269,6 +3110,7 @@ function deleteFlyerGroupShift(groupKey) {
 
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`Đã xóa ca trực ${dayName} (${shiftName})!`, 'info');
@@ -2315,6 +3157,7 @@ function saveFlyerAssignmentFromModal() {
       closeFlyerAssignmentModal();
       renderFlyerStats();
       renderFlyerTable();
+      renderFlyerCalendar();
 
       if (typeof showToast === 'function') {
         showToast(`✅ Đã cập nhật ca cho ${item.staffName}!`, 'success');
@@ -2335,10 +3178,11 @@ function saveFlyerAssignmentFromModal() {
   const shiftSelect = document.getElementById('assignModalShiftSelect');
   const shiftId = shiftSelect ? shiftSelect.value : 'sang';
 
-
-  const dateStr = (FlyerState.tableDateTitle || '22/10').trim();
-  const dateKey = FlyerState.currentDateKey || '2026-10-22';
-  const activeNorm = normalizeFlyerDate(dateStr);
+  const targetMeta = getActiveFlyerTargetDateMeta();
+  const dateStr = targetMeta.norm;
+  const dateKey = targetMeta.dateKey;
+  FlyerState.tableDateTitle = dateStr;
+  FlyerState.currentDateKey = dateKey;
 
   const shiftInfo = FLYER_SHIFTS.find(s => s.id === shiftId) || { name: 'Buổi Sáng', time: '07:30 - 09:30' };
   let defaultShiftTime = '7:00';
@@ -2350,34 +3194,22 @@ function saveFlyerAssignmentFromModal() {
 
   // Tìm tuyến đường hiện tại của ca này (dùng chung cho toàn bộ nhân sự trong ca)
   const existingShiftItems = FlyerState.assignmentsList.filter(as => {
-    return normalizeFlyerDate(as.dateStr || '22/10') === activeNorm &&
+    return doesAssignmentMatchDate(as, dateStr, dateKey) &&
       as.shiftId === shiftId;
   });
   const defaultLocation = (shiftId === 'chieu' ? 'Tuyến Công Viên & Bến Xe' : 'Tuyến Chợ & Khu Dân Cư');
   const commonLocation = existingShiftItems.find(it => it.location && it.location.trim())?.location || defaultLocation;
 
-  const weekKey = getFlyerWeekKey();
+  const weekKey = `THÁNG ${targetMeta.month}_${FlyerState.currentWeek || 'Tuần 1'}`;
   const staffPool = (Array.isArray(FlyerState.staffList) && FlyerState.staffList.length > 0)
     ? FlyerState.staffList
     : DEFAULT_FLYER_STAFF;
 
   // Tính thứ trong tuần theo ngày đang chọn (hoặc theo ô đã chọn từ bảng ma trận)
-  let computedDayIdx = (typeof FlyerState.presetDayIdx === 'number' && FlyerState.presetDayIdx >= 0 && FlyerState.presetDayIdx <= 6)
+  const computedDayIdx = (typeof FlyerState.presetDayIdx === 'number' && FlyerState.presetDayIdx >= 0 && FlyerState.presetDayIdx <= 6)
     ? FlyerState.presetDayIdx
-    : 2;
-  if (typeof FlyerState.presetDayIdx !== 'number') {
-    const mDate = activeNorm.match(/^(\d{1,2})\/(\d{1,2})$/);
-    if (mDate) {
-      const dNum = parseInt(mDate[1], 10);
-      const mNum = parseInt(mDate[2], 10) - 1;
-      const yNum = FlyerState.calYear || 2026;
-      const jsDay = new Date(yNum, mNum, dNum).getDay();
-      if (!isNaN(jsDay)) {
-        computedDayIdx = (jsDay + 6) % 7;
-      }
-    }
-  }
-  const dayObj = FLYER_DAYS[computedDayIdx] || FLYER_DAYS[0];
+    : targetMeta.dayObj.key;
+  const dayObj = FLYER_DAYS[computedDayIdx] || targetMeta.dayObj || FLYER_DAYS[0];
   const targetGroupId = FlyerState.presetGroupId || 'all';
   const targetGroupObj = FlyerState.groupList.find(g => g.id === targetGroupId);
   const targetGroupName = targetGroupObj ? targetGroupObj.name : 'Chung';
@@ -2392,7 +3224,7 @@ function saveFlyerAssignmentFromModal() {
     // Chống tạo nhân viên trùng lặp trong cùng ca trực & cùng ngày
     const normStaffName = String(staff.name || '').trim().toUpperCase();
     const alreadyExists = FlyerState.assignmentsList.some(as =>
-      normalizeFlyerDate(as.dateStr || '22/10') === activeNorm &&
+      doesAssignmentMatchDate(as, dateStr, dateKey) &&
       as.shiftId === shiftId &&
       (String(as.staffName || '').trim().toUpperCase() === normStaffName ||
        (!as.staffName && String(as.staffId) === String(staff.id)))
@@ -2451,6 +3283,7 @@ function saveFlyerAssignmentFromModal() {
   closeFlyerAssignmentModal();
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`✅ Đã thêm thành công ${addedCount} nhân viên vào ${shiftDisplayName} ngày ${dateStr}!`, 'success');
@@ -2472,6 +3305,7 @@ function deleteFlyerAssignment(assignmentId) {
 
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`Đã xóa ca phát tờ rơi của ${item.staffName}!`, 'info');
@@ -2483,12 +3317,12 @@ function deleteFlyerAssignment(assignmentId) {
  * Đồng bộ ngay lập tức lên Firebase và LocalStorage
  */
 function clearCurrentDayFlyerSchedule() {
-  const dateTitle = (FlyerState.tableDateTitle || '22/10').trim();
-  const activeNorm = normalizeFlyerDate(dateTitle);
+  const targetMeta = getActiveFlyerTargetDateMeta();
+  const dateTitle = targetMeta.norm;
 
   // Lấy danh sách các ca của ngày này
   const itemsInDay = FlyerState.assignmentsList.filter(as => {
-    return normalizeFlyerDate(as.dateStr || '22/10') === activeNorm;
+    return doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey);
   });
 
   if (itemsInDay.length === 0) {
@@ -2503,9 +3337,13 @@ function clearCurrentDayFlyerSchedule() {
     return;
   }
 
+  const prevSnapshot = JSON.parse(JSON.stringify(FlyerState.assignmentsList || []));
+  recordFlyerLocalBackup(`before_clear_day_${targetMeta.dateKey}`, prevSnapshot);
+  saveFlyerCloudSafetyBackup(`before_clear_day_${targetMeta.dateKey}`, prevSnapshot);
+
   // Giữ lại toàn bộ ca của các ngày khác
   FlyerState.assignmentsList = FlyerState.assignmentsList.filter(as => {
-    return normalizeFlyerDate(as.dateStr || '22/10') !== activeNorm;
+    return !doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey);
   });
 
   // Tự động lưu ngay lập tức lên Firebase và LocalStorage
@@ -2514,6 +3352,7 @@ function clearCurrentDayFlyerSchedule() {
 
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`🗑 Đã xóa sạch ${itemsInDay.length} ca phân lịch của NGÀY ${dateTitle}!`, 'success');
@@ -2846,6 +3685,7 @@ function handleApplyQuickAssign() {
   saveFlyerAssignments(false);
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`✅ Đã phân công ${addedCount} ca phát tờ rơi & lưu tức thì Firebase!`, 'success');
@@ -2898,8 +3738,11 @@ function runAutoBalanceFlyerSchedule() {
   const dateStr = (FlyerState.tableDateTitle || '22/10').trim();
   const dateKey = FlyerState.currentDateKey || generateDateKeyFromStr(dateStr);
 
-  // Xóa các ca cũ của tuần này nếu chia lại
-  FlyerState.assignmentsList = FlyerState.assignmentsList.filter(as => as.weekKey !== weekKey && as.weekKey);
+  // Xóa các ca cũ của tuần này nếu chia lại (KHÔNG xóa các ca không có weekKey hoặc thuộc tuần/tháng khác)
+  const prevSnapshot = JSON.parse(JSON.stringify(FlyerState.assignmentsList || []));
+  recordFlyerLocalBackup(`before_auto_balance_${weekKey}`, prevSnapshot);
+  saveFlyerCloudSafetyBackup(`before_auto_balance_${weekKey}`, prevSnapshot);
+  FlyerState.assignmentsList = FlyerState.assignmentsList.filter(as => as.weekKey !== weekKey);
 
   let staffCursor = 0;
   let totalAssigned = 0;
@@ -2941,6 +3784,7 @@ function runAutoBalanceFlyerSchedule() {
   saveFlyerAssignments(false);
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast(`⚡ Đã chia đều ${totalAssigned} ca & lưu tức thì lên Firebase!`, 'success');
@@ -2953,7 +3797,11 @@ function confirmClearFlyerWeek() {
     return;
   }
 
-  FlyerState.assignmentsList = FlyerState.assignmentsList.filter(as => as.weekKey !== weekKey && as.weekKey);
+  const prevSnapshot = JSON.parse(JSON.stringify(FlyerState.assignmentsList || []));
+  recordFlyerLocalBackup(`before_clear_week_${weekKey}`, prevSnapshot);
+  saveFlyerCloudSafetyBackup(`before_clear_week_${weekKey}`, prevSnapshot);
+
+  FlyerState.assignmentsList = FlyerState.assignmentsList.filter(as => as.weekKey !== weekKey);
   FlyerState.scheduleData[weekKey] = {};
 
   saveFlyerAssignments(true);
@@ -2961,6 +3809,7 @@ function confirmClearFlyerWeek() {
 
   renderFlyerStats();
   renderFlyerTable();
+  renderFlyerCalendar();
 
   if (typeof showToast === 'function') {
     showToast('Đã xóa toàn bộ lịch tuần và cập nhật Firebase.', 'info');
@@ -3446,9 +4295,15 @@ function openFlyerZaloModal() {
 }
 
 function generateZaloFlyerScheduleText() {
-  const dateTitle = (FlyerState.tableDateTitle || '22/10').trim();
+  const targetMeta = getActiveFlyerTargetDateMeta();
+  const dateTitle = targetMeta.norm;
+  const dayAssignments = (FlyerState.assignmentsList || []).filter(as =>
+    doesAssignmentMatchDate(as, targetMeta.norm, targetMeta.dateKey)
+  );
   const weekKey = getFlyerWeekKey();
-  const weekAssignments = FlyerState.assignmentsList.filter(as => as.weekKey === weekKey || !as.weekKey);
+  const weekAssignments = dayAssignments.length > 0
+    ? dayAssignments
+    : FlyerState.assignmentsList.filter(as => as.weekKey === weekKey || !as.weekKey);
 
   let text = `📢 BẢNG PHÂN LỊCH TỜ RƠI • NGÀY ${dateTitle}\n`;
   text += `════════════════════════════════════\n\n`;
@@ -3570,11 +4425,21 @@ window.copyFlyerImageToClipboard = copyFlyerImageToClipboard;
 window.downloadFlyerImageManual = downloadFlyerImageManual;
 window.toggleFlyerCalendar = toggleFlyerCalendar;
 window.changeFlyerCalMonth = changeFlyerCalMonth;
+window.jumpFlyerCalToMonth = jumpFlyerCalToMonth;
 window.selectFlyerDate = selectFlyerDate;
 window.selectFlyerDateToday = selectFlyerDateToday;
 window.selectFlyerSample22 = selectFlyerSample22;
 window.copyFlyerScheduleFromDate = copyFlyerScheduleFromDate;
 window.promptCopyFromAnyDate = promptCopyFromAnyDate;
+window.openFlyerCopyDateModal = openFlyerCopyDateModal;
+window.closeFlyerCopyDateModal = closeFlyerCopyDateModal;
+window.selectFlyerCopySourceDate = selectFlyerCopySourceDate;
+window.onFlyerCopySourceInputChange = onFlyerCopySourceInputChange;
+window.onFlyerCopyNativeDateChange = onFlyerCopyNativeDateChange;
+window.setFlyerCopyMonthFilter = setFlyerCopyMonthFilter;
+window.setFlyerCopyMode = setFlyerCopyMode;
+window.onFlyerCopyIncludeLocChange = onFlyerCopyIncludeLocChange;
+window.confirmFlyerCopyFromModal = confirmFlyerCopyFromModal;
 window.clearCurrentDayFlyerSchedule = clearCurrentDayFlyerSchedule;
 window.saveFlyerToFirebase = saveFlyerToFirebase;
 window.FlyerState = FlyerState;

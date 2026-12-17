@@ -28,7 +28,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261102_pg_red">
+  <link rel="stylesheet" href="flyer.css?v=20261217_flyer_fix">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="special.css?v=20261216_v1">
@@ -738,11 +738,15 @@
                 <i class="fa-solid fa-plus"></i>
                 <span>Thêm Nhân Viên</span>
               </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnOpenCopyFromDateModal" onclick="openFlyerCopyDateModal()" style="font-weight: 700; color: #059669; border-color: #a7f3d0; background: #ecfdf5;" title="Sao chép lịch tờ rơi từ một ngày đã có lịch trước đó sang ngày đang chọn">
+                <i class="fa-solid fa-copy"></i>
+                <span>Sao Chép Ngày Khác</span>
+              </button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnQuickExportSchedule" onclick="exportFlyerScheduleImage()" style="font-weight: 700; color: #0284c7;">
                 <i class="fa-solid fa-image"></i>
                 <span>Xuất Ảnh Bảng</span>
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="resetFlyerToSample()" title="Đặt lại đúng dữ liệu mẫu 22/10">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="resetFlyerToSample()" title="Nạp lại dữ liệu mẫu riêng cho ngày 22/10 (giữ nguyên các ngày khác)">
                 <i class="fa-solid fa-rotate-right"></i>
                 <span>Mẫu 22/10</span>
               </button>
@@ -787,6 +791,9 @@
                 <div id="flyerCalendarDaysGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;">
                   <!-- Dynamic JS render days -->
                 </div>
+
+                <!-- Tóm tắt số ngày có lịch trong tháng -->
+                <div id="flyerCalMonthSummary" class="flyer-cal-month-summary"></div>
 
                 <!-- Chú thích & nút nhanh -->
                 <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem;">
@@ -3387,11 +3394,97 @@
     </div>
   </div>
 
+  <!-- Modal 8: Sao Chép Lịch Tờ Rơi Từ Ngày Tuỳ Chọn Đã Có Lịch Trước Đó -->
+  <div class="modal-backdrop hidden" id="modalFlyerCopySchedule" onclick="if(event.target === this) closeFlyerCopyDateModal()">
+    <div class="modal-card flyer-copy-modal-card" style="max-width: 580px; width: 96%;">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <i class="fa-solid fa-copy text-emerald" style="font-size: 1.3rem;"></i>
+          <div>
+            <h3>Sao Chép Lịch Từ Ngày Đã Có Lịch</h3>
+            <span style="font-size: 0.78rem; color: #64748b;">Chọn bất kỳ ngày nào đã sắp lịch trước đó để chép sang ngày hiện tại (giữ nguyên 100% ngày nguồn)</span>
+          </div>
+        </div>
+        <button class="modal-close" onclick="closeFlyerCopyDateModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding: 16px 20px; max-height: 72vh; overflow-y: auto;">
+        <!-- Banner Ngày Đích -->
+        <div class="flyer-copy-target-banner">
+          <div class="flyer-copy-target-left">
+            <span class="flyer-copy-target-label">Ngày nhận lịch (đích):</span>
+            <strong id="flyerCopyTargetDateLabel">NGÀY 17/12/2026</strong>
+          </div>
+          <span id="flyerCopyTargetStatusBadge" class="flyer-copy-target-badge is-empty">Ngày đích chưa có lịch</span>
+        </div>
+
+        <!-- Ô nhập / chọn ngày nguồn tuỳ chọn -->
+        <div class="flyer-copy-custom-input-row">
+          <div style="flex: 1; min-width: 170px;">
+            <label for="flyerCopySourceDateInput" class="flyer-copy-field-label">
+              <i class="fa-solid fa-keyboard text-blue"></i> Nhập ngày nguồn (VD: 12/12 hoặc 12/12/2026):
+            </label>
+            <input type="text" id="flyerCopySourceDateInput" class="custom-select" placeholder="Nhập VD: 12/12..." oninput="onFlyerCopySourceInputChange(this.value)" onkeydown="if(event.key === 'Enter') confirmFlyerCopyFromModal()" style="width: 100%; font-weight: 700; padding: 8px 10px;">
+          </div>
+          <div style="width: 170px;">
+            <label for="flyerCopyDateNativeInput" class="flyer-copy-field-label">
+              <i class="fa-regular fa-calendar text-blue"></i> Hoặc chọn từ lịch:
+            </label>
+            <input type="date" id="flyerCopyDateNativeInput" class="custom-select" onchange="onFlyerCopyNativeDateChange(this.value)" style="width: 100%; font-weight: 700; padding: 7px 8px;">
+          </div>
+        </div>
+
+        <!-- Thanh lọc theo tháng -->
+        <div id="flyerCopyMonthFilterTabs" class="flyer-copy-month-tabs" style="display: none;"></div>
+
+        <!-- Danh sách các ngày đã có lịch trước đó -->
+        <div style="margin-bottom: 12px;">
+          <div class="flyer-copy-section-title">
+            <span><i class="fa-solid fa-calendar-check text-emerald"></i> Chọn nhanh từ các ngày đã có lịch trước đó:</span>
+          </div>
+          <div id="flyerCopySourceDatesList" class="flyer-copy-dates-list">
+            <!-- Dynamic cards rendered by flyer.js -->
+          </div>
+        </div>
+
+        <!-- Tùy chọn chế độ sao chép -->
+        <div class="flyer-copy-options-box">
+          <div class="flyer-copy-mode-group">
+            <button type="button" id="btnFlyerCopyModeReplace" class="flyer-copy-mode-btn active" onclick="setFlyerCopyMode('replace')">
+              <i class="fa-solid fa-arrows-rotate"></i>
+              <span>Ghi đè lịch ngày đích</span>
+            </button>
+            <button type="button" id="btnFlyerCopyModeMerge" class="flyer-copy-mode-btn" onclick="setFlyerCopyMode('merge')">
+              <i class="fa-solid fa-layer-group"></i>
+              <span>Gộp thêm (giữ ca cũ)</span>
+            </button>
+          </div>
+          <label class="flyer-copy-checkbox-row">
+            <input type="checkbox" id="flyerCopyIncludeLocationCb" checked onchange="onFlyerCopyIncludeLocChange(this.checked)">
+            <span>Sao chép kèm <strong>Tuyến đường &amp; Ghi chú</strong> của từng ca</span>
+          </label>
+        </div>
+
+        <!-- Khung xem trước trước khi xác nhận -->
+        <div id="flyerCopySourcePreview" class="flyer-copy-preview-box">
+          <!-- Dynamic preview rendered by flyer.js -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
+        <button class="btn btn-secondary" onclick="closeFlyerCopyDateModal()" type="button">Hủy</button>
+        <button class="btn btn-primary" id="btnConfirmCopyFlyerSchedule" onclick="confirmFlyerCopyFromModal()" type="button" style="font-weight: 800; padding: 8px 18px;">
+          <i class="fa-solid fa-copy"></i> <span id="btnConfirmCopyFlyerText">Xác Nhận Sao Chép</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Application Script -->
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261216_special"></script>
+  <script src="flyer.js?v=20261217_flyer_fix"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
