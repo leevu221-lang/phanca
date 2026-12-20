@@ -1139,32 +1139,42 @@ const PHANCA_TAB_META = {
     slug: 'phanca',
     label: 'PHÂN CA HÀNH CHÍNH',
     headerTitle: 'PHÂN CA HÀNH CHÍNH',
-    pageTitle: 'Phân Ca Hành Chính'
+    pageTitle: 'PHÂN CA HÀNH CHÍNH',
+    description: 'Phân ca hành chính tự động, xoay tua KHO & TN, xuất ảnh lịch theo tuần và tháng.'
   },
   flyer: {
     slug: 'toroi',
     label: 'TỜ RƠI',
     headerTitle: 'PHÂN LỊCH TỜ RƠI',
-    pageTitle: 'Phân Lịch Tờ Rơi'
+    pageTitle: 'PHÂN LỊCH TỜ RƠI',
+    description: 'Phân công lịch phát tờ rơi theo ngày/tháng, sao chép lịch nhanh, quản lý tuyến đường và xuất ảnh báo cáo.'
   },
   '8nttt': {
     slug: '8nttt',
     label: '8NTTT',
     headerTitle: '8NTTT — SƠ ĐỒ PHÂN CÔNG',
-    pageTitle: '8NTTT — Sơ Đồ Phân Công'
+    pageTitle: '8NTTT - SƠ ĐỒ PHÂN CÔNG',
+    description: 'Sơ đồ phân công nhân viên, PG hỗ trợ và quản lý khu vực trực quầy 8NTTT trực quan.'
   },
   lottery: {
     slug: 'phieuboctham',
     label: 'PHIẾU BỐC THĂM',
     headerTitle: 'PHIẾU BỐC THĂM TRÚNG THƯỞNG',
-    pageTitle: 'Phiếu Bốc Thăm Trúng Thưởng'
+    pageTitle: 'IN PHIẾU BỐC THĂM',
+    description: 'Tạo và in phiếu bốc thăm trúng thưởng chuẩn 4 phiếu/trang A4 sắc nét.'
   },
   sticker: {
     slug: 'sticker',
     label: 'STICKER',
     headerTitle: 'STICKER',
-    pageTitle: 'STICKER'
+    pageTitle: 'IN STICKER',
+    description: 'In sticker Tết, Giá Sốc, Gạch Giá, Giảm Sốc % chuẩn khổ giấy A4 đứng, nền trong suốt, viền cắt sắc nét.'
   }
+};
+
+const PHANCA_ROOT_META = {
+  pageTitle: 'Hệ Thống Phân Ca Hành Chính',
+  description: 'Phân ca hành chính tự động, lịch tờ rơi, sơ đồ 8NTTT, phiếu bốc thăm và in sticker A4.'
 };
 
 let currentPhancaActiveTab = 'schedule';
@@ -1200,10 +1210,27 @@ function getTabDirectLink(tabName) {
   const key = PHANCA_TAB_META[tabName] ? tabName : 'schedule';
   const slug = PHANCA_TAB_META[key].slug;
   if (typeof window !== 'undefined' && window.location) {
-    const cleanBase = `${window.location.origin || ''}${window.location.pathname || ''}`;
-    return `${cleanBase}#${slug}`;
+    if (window.location.protocol === 'file:') {
+      const baseHref = String(window.location.href || '').split('#')[0].split('?')[0];
+      return `${baseHref}#${slug}`;
+    }
+    const origin = window.location.origin || '';
+    const rawPath = (window.location.pathname || '/').replace(/\/index\.html$/i, '/');
+    const baseDir = rawPath.endsWith('/') ? rawPath : `${rawPath}/`;
+    if (origin && origin !== 'null') {
+      return `${origin}${baseDir}${slug}/`;
+    }
+    return `${baseDir}${slug}/`;
   }
-  return `#${slug}`;
+  return `./${slug}/`;
+}
+
+function setDocumentMetaContent(selector, content) {
+  if (typeof document === 'undefined' || !document.querySelector) return;
+  const el = document.querySelector(selector);
+  if (el && typeof el.setAttribute === 'function') {
+    el.setAttribute('content', content);
+  }
 }
 
 function applySingleTabDocumentState(tabName) {
@@ -1227,11 +1254,17 @@ function applySingleTabDocumentState(tabName) {
     const meta = PHANCA_TAB_META[tabName];
     if (brandTitle) brandTitle.textContent = meta.headerTitle;
     if (typeof document !== 'undefined') document.title = meta.pageTitle;
+    setDocumentMetaContent('meta[name="description"]', meta.description);
+    setDocumentMetaContent('meta[property="og:title"]', meta.pageTitle);
+    setDocumentMetaContent('meta[property="og:description"]', meta.description);
   } else {
     if (brandTitle) brandTitle.textContent = 'PHÂN CA HÀNH CHÍNH';
     if (typeof document !== 'undefined') {
-      document.title = 'Hệ Thống Phân Ca Hành Chính - Tone Pastel Xanh Dương';
+      document.title = PHANCA_ROOT_META.pageTitle;
     }
+    setDocumentMetaContent('meta[name="description"]', PHANCA_ROOT_META.description);
+    setDocumentMetaContent('meta[property="og:title"]', PHANCA_ROOT_META.pageTitle);
+    setDocumentMetaContent('meta[property="og:description"]', PHANCA_ROOT_META.description);
   }
 }
 
