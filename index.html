@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v7">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v1">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -2152,9 +2153,89 @@
   </main>
 
   <!-- ========================================================================== -->
-  <!-- TAB 5: STICKER TẾT HÌNH THOI — BỐ CỤC A4 ĐỨNG (1 HOẶC 2 STICKER / A4)      -->
+  <!-- TAB 5: KHO MẪU STICKER & TRÌNH TUỲ CHỈNH IN A4 ĐỨNG                         -->
   <!-- ========================================================================== -->
   <main class="main-content" id="sectionSticker" style="display: none;">
+    <!-- 1. GIAO DIỆN CHỌN MẪU STICKER (BẤM VÀO HÌNH MẪU ĐỂ MỞ CHI TIẾT TUỲ CHỈNH & IN) -->
+    <section class="st-hub-container" id="stGalleryHub" aria-label="Kho mẫu Sticker in A4">
+      <div class="st-hub-header">
+        <div class="st-hub-header-left">
+          <div class="st-hub-header-icon"><i class="fa-solid fa-layer-group"></i></div>
+          <div>
+            <h2>KHO MẪU STICKER — CHỌN MẪU ĐỂ TUỲ CHỈNH &amp; IN A4</h2>
+            <p>Bấm trực tiếp vào từng hình mẫu sticker bên dưới để chỉnh nội dung, chọn bố cục trang A4 và in ngay</p>
+          </div>
+        </div>
+        <span class="st-hub-count-badge">
+          <i class="fa-solid fa-shapes"></i> 2 mẫu Sticker sẵn sàng
+        </span>
+      </div>
+
+      <div class="st-hub-grid">
+        <!-- Mẫu 1: Sticker Tết Hình Thoi Thư Pháp (giữ nguyên 100% code cũ) -->
+        <button type="button" class="st-hub-card card-tet" id="stCardOpenTet">
+          <div class="st-hub-thumb-stage">
+            <span class="st-hub-tag-top tag-tet">Mẫu 01 • Hình thoi</span>
+            <img class="st-hub-thumb-img" src="assets/sticker-tet-bw.png?v=20261220_v7" alt="Mẫu Sticker Tết hình thoi thư pháp viền đen đôi">
+          </div>
+          <div class="st-hub-card-body">
+            <h3 class="st-hub-card-title">Sticker Tết Hình Thoi Thư Pháp</h3>
+            <p class="st-hub-card-desc">
+              Khung hình thoi viền đen đôi (bản to ngoài, viền nhỏ trong) kèm 4 hoa văn góc, nhập chữ &amp; số thư pháp chuẩn Thiên Ân.
+            </p>
+            <div class="st-hub-pills">
+              <span class="st-hub-pill">Trắng Đen trong suốt / Đỏ</span>
+              <span class="st-hub-pill">1 hoặc 2 cái / A4</span>
+              <span class="st-hub-pill">Thư pháp Thiên Ân</span>
+            </div>
+            <div class="st-hub-card-cta">
+              <span>Mở tuỳ chỉnh &amp; in mẫu này</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </div>
+        </button>
+
+        <!-- Mẫu 2: Sticker Giá Sốc Bát Giác (TGDD / ĐMX) -->
+        <button type="button" class="st-hub-card card-giasoc" id="stCardOpenGiaSoc">
+          <div class="st-hub-thumb-stage">
+            <span class="st-hub-tag-top tag-giasoc">Mẫu 02 • Bát giác</span>
+            <span class="st-hub-tag-new">MỚI</span>
+            <img class="st-hub-thumb-img" src="assets/sticker-giasoc-preview.png?v=20261220_v1" alt="Mẫu Sticker Giá Sốc bát giác Thế Giới Di Động &amp; Điện máy XANH">
+          </div>
+          <div class="st-hub-card-body">
+            <h3 class="st-hub-card-title">Sticker Bát Giác "GIÁ SỐC" (TGDD / ĐMX)</h3>
+            <p class="st-hub-card-desc">
+              Khung bát giác viền đen đôi chuẩn mẫu kèm logo thegioididong.com &amp; Điện máy XANH. Tuỳ chỉnh tiêu đề, tên sản phẩm, giá sốc và khung giờ áp dụng.
+            </p>
+            <div class="st-hub-pills">
+              <span class="st-hub-pill">Trắng Đen trong suốt / Nền Vàng</span>
+              <span class="st-hub-pill">1, 2, 4 hoặc 6 cái / A4</span>
+              <span class="st-hub-pill">Xuất PDF &amp; PNG 2000px</span>
+            </div>
+            <div class="st-hub-card-cta">
+              <span>Mở tuỳ chỉnh &amp; in mẫu này</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. CHI TIẾT MẪU 1: STICKER TẾT HÌNH THOI (GIỮ NGUYÊN 100% .st-workspace CŨ) -->
+    <div class="st-detail-wrap hidden" id="stDetailTetWrap">
+      <div class="st-detail-topbar">
+        <button type="button" class="st-btn-back-hub" id="stBtnBackFromTet">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>Chọn mẫu Sticker khác</span>
+        </button>
+        <div class="st-detail-crumb">
+          <i class="fa-solid fa-diamond" style="color: #dc2626;"></i>
+          <span>Kho mẫu Sticker</span>
+          <i class="fa-solid fa-chevron-right" style="font-size: 0.68rem; color: #94a3b8;"></i>
+          <strong>Mẫu 01: Sticker Tết Hình Thoi Thư Pháp</strong>
+        </div>
+      </div>
+
     <div class="st-workspace">
       <!-- Bảng điều khiển bên trái -->
       <aside class="st-panel" aria-label="Cấu hình in Sticker Tết A4 đứng">
@@ -2376,6 +2457,268 @@
 
         <div class="st-preview-stage" id="stPreviewStage"></div>
       </section>
+    </div>
+    </div>
+
+    <!-- 3. CHI TIẾT MẪU 2: STICKER GIÁ SỐC BÁT GIÁC (TGDD / ĐMX) -->
+    <div class="st-detail-wrap hidden" id="stDetailGiaSocWrap">
+      <div class="st-detail-topbar">
+        <button type="button" class="st-btn-back-hub" id="stBtnBackFromGiaSoc">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>Chọn mẫu Sticker khác</span>
+        </button>
+        <div class="st-detail-crumb">
+          <i class="fa-solid fa-bolt" style="color: #ca8a04;"></i>
+          <span>Kho mẫu Sticker</span>
+          <i class="fa-solid fa-chevron-right" style="font-size: 0.68rem; color: #94a3b8;"></i>
+          <strong>Mẫu 02: Sticker Giá Sốc Bát Giác (TGDD / ĐMX)</strong>
+        </div>
+      </div>
+
+      <div class="gs-workspace">
+        <!-- Bảng cấu hình bên trái -->
+        <aside class="gs-panel" aria-label="Cấu hình in Sticker Giá Sốc A4">
+          <div class="gs-panel-header">
+            <div class="gs-panel-icon"><i class="fa-solid fa-bolt"></i></div>
+            <div>
+              <h2>STICKER GIÁ SỐC — IN A4 ĐỨNG</h2>
+              <p>Khung bát giác viền đen đôi + Logo TGDD &amp; ĐMX chuẩn 100% ảnh mẫu</p>
+            </div>
+          </div>
+
+          <div class="gs-panel-body">
+            <!-- Thống kê nhanh -->
+            <div class="gs-summary-strip">
+              <div class="gs-stat-chip">
+                <span class="gs-stat-num" id="gsStatPerPage">2 cái</span>
+                <span class="gs-stat-lbl">Mỗi trang A4</span>
+              </div>
+              <div class="gs-stat-chip">
+                <span class="gs-stat-num" id="gsStatPages">1 trang</span>
+                <span class="gs-stat-lbl">Số trang in</span>
+              </div>
+              <div class="gs-stat-chip">
+                <span class="gs-stat-num" id="gsStatTotal">2 cái</span>
+                <span class="gs-stat-lbl">Tổng sticker</span>
+              </div>
+            </div>
+
+            <!-- Nhóm 1: Tuỳ chỉnh nội dung Sticker Giá Sốc -->
+            <div class="gs-group">
+              <div class="gs-group-title">
+                <i class="fa-solid fa-pen-to-square"></i> Nội dung trên Sticker
+              </div>
+
+              <div class="gs-field">
+                <label for="gsInputHeading">Tiêu đề nổi bật:</label>
+                <input type="text" id="gsInputHeading" class="gs-input" value="GIÁ SỐC" placeholder="VD: GIÁ SỐC, XẢ KHO, FLASH SALE...">
+                <div class="gs-presets">
+                  <button type="button" class="gs-preset-btn gs-heading-preset active" data-heading="GIÁ SỐC">GIÁ SỐC</button>
+                  <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="XẢ KHO">XẢ KHO</button>
+                  <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="GIẢM SỐC">GIẢM SỐC</button>
+                  <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="FLASH SALE">FLASH SALE</button>
+                  <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="HOT DEAL">HOT DEAL</button>
+                </div>
+              </div>
+
+              <div class="gs-field">
+                <label for="gsInputProduct">Tên sản phẩm (nhấn Enter nếu muốn 2 dòng):</label>
+                <textarea id="gsInputProduct" class="gs-textarea" rows="2" placeholder="VD: TÊN SẢN PHẨM, NỒI CHIÊN KHÔNG DẦU...">TÊN SẢN PHẨM</textarea>
+              </div>
+
+              <div class="gs-field">
+                <label for="gsInputPrice">Mức giá sốc (hiển thị lớn nhất):</label>
+                <input type="text" id="gsInputPrice" class="gs-input is-price-input" value="00K" placeholder="VD: 99K, 199K, 490K, 1.990K...">
+                <div class="gs-presets">
+                  <button type="button" class="gs-preset-btn gs-price-preset active" data-price="00K">00K</button>
+                  <button type="button" class="gs-preset-btn gs-price-preset" data-price="99K">99K</button>
+                  <button type="button" class="gs-preset-btn gs-price-preset" data-price="199K">199K</button>
+                  <button type="button" class="gs-preset-btn gs-price-preset" data-price="299K">299K</button>
+                  <button type="button" class="gs-preset-btn gs-price-preset" data-price="490K">490K</button>
+                  <button type="button" class="gs-preset-btn gs-price-preset" data-price="990K">990K</button>
+                  <button type="button" class="gs-preset-btn gs-price-preset" data-price="-50%">-50%</button>
+                </div>
+              </div>
+
+              <div class="gs-field">
+                <div class="gs-field-row">
+                  <label for="gsRangePriceScale">Cỡ chữ mức giá:</label>
+                  <span class="gs-size-badge" id="gsPriceScaleBadge">100%</span>
+                </div>
+                <input type="range" id="gsRangePriceScale" class="gs-range-input" min="70" max="125" step="5" value="100">
+                <div class="gs-range-hints">
+                  <span>70%</span>
+                  <button type="button" class="gs-preset-btn" id="gsBtnResetPriceScale" style="padding: 2px 8px; font-size: 0.7rem;">
+                    <i class="fa-solid fa-rotate-left"></i> Cỡ chuẩn
+                  </button>
+                  <span>125%</span>
+                </div>
+              </div>
+
+              <label class="gs-checkbox-row">
+                <input type="checkbox" id="gsChkShowBrandBar" checked>
+                <span>Hiện thanh logo thegioididong.com | Điện máy XANH</span>
+              </label>
+
+              <label class="gs-checkbox-row">
+                <input type="checkbox" id="gsChkShowTime" checked>
+                <span>Hiện dòng Thời gian áp dụng</span>
+              </label>
+
+              <div class="gs-time-fields" id="gsTimeFieldsWrap">
+                <div class="gs-field">
+                  <label for="gsInputTimeLabel">Dòng nhãn thời gian:</label>
+                  <input type="text" id="gsInputTimeLabel" class="gs-input" value="THỜI GIAN ÁP DỤNG:" placeholder="THỜI GIAN ÁP DỤNG:">
+                </div>
+                <div class="gs-field">
+                  <label for="gsInputTimeValue">Khung giờ / ngày áp dụng:</label>
+                  <input type="text" id="gsInputTimeValue" class="gs-input" value="00.00 - 00.00" placeholder="VD: 08.00 - 22.00 hoặc 20/12 - 25/12">
+                </div>
+              </div>
+            </div>
+
+            <!-- Nhóm 2: Chế độ nền in -->
+            <div class="gs-group">
+              <div class="gs-group-title">
+                <i class="fa-solid fa-droplet"></i> Chế độ nền bản in
+              </div>
+              <div class="gs-mode-grid">
+                <button type="button" class="gs-mode-card active" id="gsBtnModeBw">
+                  <span class="gs-swatch-oct swatch-bw" aria-hidden="true"></span>
+                  <span class="gs-mode-text">
+                    <span class="gs-mode-title">Trắng Đen</span>
+                    <span class="gs-mode-sub">Nền trong suốt 100%</span>
+                  </span>
+                </button>
+                <button type="button" class="gs-mode-card mode-yellow" id="gsBtnModeYellow">
+                  <span class="gs-swatch-oct swatch-yellow" aria-hidden="true"></span>
+                  <span class="gs-mode-text">
+                    <span class="gs-mode-title">Nền Vàng</span>
+                    <span class="gs-mode-sub">Nổi bật in giấy trắng</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Nhóm 3: Bố cục trang A4 đứng -->
+            <div class="gs-group">
+              <div class="gs-group-title">
+                <i class="fa-solid fa-table-cells-large"></i> Bố cục trang A4 đứng (210 × 297 mm)
+              </div>
+              <div class="gs-layout-grid">
+                <button type="button" class="gs-layout-card" id="gsBtnLayout1">
+                  <div class="gs-mini-a4 grid-1" aria-hidden="true"><div class="gs-mini-oct"></div></div>
+                  <div class="gs-layout-meta">
+                    <span class="gs-layout-title">1 cái / A4</span>
+                    <span class="gs-layout-sub">Khổ lớn 190 mm</span>
+                  </div>
+                </button>
+                <button type="button" class="gs-layout-card active" id="gsBtnLayout2">
+                  <div class="gs-mini-a4 grid-2" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
+                  <div class="gs-layout-meta">
+                    <span class="gs-layout-title">2 cái / A4</span>
+                    <span class="gs-layout-sub">Xếp dọc 136 mm</span>
+                  </div>
+                </button>
+                <button type="button" class="gs-layout-card" id="gsBtnLayout4">
+                  <div class="gs-mini-a4 grid-4" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
+                  <div class="gs-layout-meta">
+                    <span class="gs-layout-title">4 cái / A4</span>
+                    <span class="gs-layout-sub">Lưới 2×2 • 94 mm</span>
+                  </div>
+                </button>
+                <button type="button" class="gs-layout-card" id="gsBtnLayout6">
+                  <div class="gs-mini-a4 grid-6" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
+                  <div class="gs-layout-meta">
+                    <span class="gs-layout-title">6 cái / A4</span>
+                    <span class="gs-layout-sub">Lưới 2×3 • 88 mm</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Nhóm 4: Kích thước & đường cắt -->
+            <div class="gs-group">
+              <div class="gs-group-title">
+                <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Kích thước &amp; Đường cắt
+              </div>
+              <div class="gs-field">
+                <div class="gs-field-row">
+                  <label for="gsRangeSizeMm">Kích thước bát giác:</label>
+                  <span class="gs-size-badge" id="gsSizeValueBadge">136 × 136 mm</span>
+                </div>
+                <input type="range" id="gsRangeSizeMm" class="gs-range-input" min="90" max="140" step="2" value="136">
+                <div class="gs-range-hints">
+                  <span id="gsRangeMinLabel">90 mm</span>
+                  <button type="button" class="gs-preset-btn" id="gsBtnResetSize" style="padding: 2px 8px; font-size: 0.7rem;">
+                    <i class="fa-solid fa-rotate-left"></i> Chuẩn tối ưu
+                  </button>
+                  <span id="gsRangeMaxLabel">140 mm (tối đa)</span>
+                </div>
+              </div>
+
+              <label class="gs-checkbox-row">
+                <input type="checkbox" id="gsChkCutGuides">
+                <span>Hiện thêm viền cắt nét đứt ngoài bát giác (tuỳ chọn)</span>
+              </label>
+            </div>
+
+            <!-- Nhóm 5: Số trang A4 cần in -->
+            <div class="gs-group">
+              <div class="gs-group-title">
+                <i class="fa-solid fa-copy"></i> Số trang A4 cần in / xuất PDF
+              </div>
+              <div class="gs-qty-row">
+                <input type="number" id="gsInputPageCount" class="gs-qty-input" min="1" max="50" value="1" aria-label="Số trang A4 Giá Sốc">
+                <div class="gs-presets">
+                  <button type="button" class="gs-preset-btn gs-page-preset active" data-pages="1">1 trang</button>
+                  <button type="button" class="gs-preset-btn gs-page-preset" data-pages="2">2 trang</button>
+                  <button type="button" class="gs-preset-btn gs-page-preset" data-pages="5">5 trang</button>
+                  <button type="button" class="gs-preset-btn gs-page-preset" data-pages="10">10 trang</button>
+                </div>
+              </div>
+              <div class="gs-spec-note">
+                <i class="fa-solid fa-circle-info" style="color: #ca8a04;"></i>
+                Khuyến nghị chọn khổ giấy <strong>A4 đứng (Portrait)</strong>, tỷ lệ <strong>100% (Actual size)</strong>, lề <strong>None / Không lề</strong> để cắt đúng chuẩn kích thước mm.
+              </div>
+            </div>
+          </div>
+
+          <!-- Chân bảng điều khiển -->
+          <div class="gs-panel-footer">
+            <button type="button" class="gs-btn-primary-print" id="gsBtnPrintA4">
+              <i class="fa-solid fa-print"></i>
+              <span id="gsBtnPrintText">In Trực Tiếp A4 • Trắng Đen (2 cái/trang × 1 trang)</span>
+            </button>
+            <div class="gs-footer-sub">
+              <button type="button" class="gs-btn-secondary" id="gsBtnExportPdf">
+                <i class="fa-solid fa-file-pdf" style="color: #dc2626;"></i> Xuất File PDF A4
+              </button>
+              <button type="button" class="gs-btn-secondary" id="gsBtnDownloadPng">
+                <i class="fa-solid fa-image" style="color: #0284c7;"></i> <span id="gsBtnDownloadPngText">Tải PNG Trong Suốt</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Khung xem trước A4 bên phải -->
+        <section class="gs-preview-card" aria-label="Xem trước trang A4 Sticker Giá Sốc">
+          <div class="gs-preview-toolbar">
+            <div class="gs-view-toggle">
+              <button type="button" class="gs-view-btn active" id="gsBtnViewA4">
+                <i class="fa-solid fa-file"></i> Trang A4 Đứng
+              </button>
+              <button type="button" class="gs-view-btn" id="gsBtnViewSingle">
+                <i class="fa-solid fa-magnifying-glass-plus"></i> Phóng To 1 Sticker
+              </button>
+            </div>
+            <div>
+              <span class="gs-meta-pill" id="gsPreviewDimBadge">GIÁ SỐC • 00K • 2 cái/A4 (136 mm)</span>
+            </div>
+          </div>
+          <div class="gs-preview-stage" id="gsPreviewStage"></div>
+        </section>
+      </div>
     </div>
   </main>
 
@@ -3569,5 +3912,8 @@
 
   <!-- Tet Diamond Sticker Module Script -->
   <script src="sticker.js?v=20261220_v8"></script>
+
+  <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
+  <script src="sticker-giasoc.js?v=20261220_v1"></script>
 </body>
 </html>
