@@ -107,6 +107,89 @@
   gap: 10px;
 }
 
+.nav-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-copy-tab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.btn-copy-tab-link:hover {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.25);
+}
+
+/* ==========================================================================
+   SINGLE-TAB DIRECT LINK MODE (CHỈ HIỂN THỊ DUY NHẤT TAB ĐƯỢC TRUY CẬP QUA LINK)
+   Áp dụng ngay từ mili-giây 0 qua class trên <html> để chống nhấp nháy tab khác
+   ========================================================================== */
+html.single-tab-mode .btn-copy-tab-link {
+  display: none !important;
+}
+
+html.single-tab-mode .main-tab-btn {
+  display: none !important;
+}
+
+html.single-tab-mode.single-tab-schedule #tabNavSchedule,
+html.single-tab-mode.single-tab-flyer #tabNavFlyer,
+html.single-tab-mode.single-tab-8nttt #tabNav8NTTT,
+html.single-tab-mode.single-tab-lottery #tabNavLottery,
+html.single-tab-mode.single-tab-sticker #tabNavSticker {
+  display: inline-flex !important;
+  cursor: default;
+}
+
+/* Ẩn các section khác ngay từ frame đầu tiên */
+html.single-tab-mode #sectionSchedule,
+html.single-tab-mode #sectionFlyer,
+html.single-tab-mode #section8NTTT,
+html.single-tab-mode #sectionLottery,
+html.single-tab-mode #sectionSticker {
+  display: none !important;
+}
+
+html.single-tab-mode.single-tab-schedule #sectionSchedule,
+html.single-tab-mode.single-tab-flyer #sectionFlyer,
+html.single-tab-mode.single-tab-8nttt #section8NTTT,
+html.single-tab-mode.single-tab-lottery #sectionLottery,
+html.single-tab-mode.single-tab-sticker #sectionSticker {
+  display: block !important;
+}
+
+/* Chỉ giữ các nút công cụ thuộc đúng tab đang mở (ẩn công cụ của tab khác) */
+html.single-tab-mode:not(.single-tab-schedule) .header-actions {
+  display: none !important;
+}
+
+html.single-tab-mode:not(.single-tab-flyer) #navFlyerQuickActions {
+  display: none !important;
+}
+
+html.single-tab-mode.single-tab-lottery #syncStatus,
+html.single-tab-mode.single-tab-sticker #syncStatus {
+  display: none !important;
+}
+
 /* 2. Tờ Rơi View Container */
 #sectionFlyer {
   display: block;

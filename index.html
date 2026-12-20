@@ -28,10 +28,38 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261217_flyer_fix">
+  <link rel="stylesheet" href="flyer.css?v=20261220_single_tab">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v2">
+  <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search || '');
+        var rawParam = (params.get('tab') || '').trim().toLowerCase();
+        var rawHash = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+        var token = rawParam || rawHash;
+        var map = {
+          'phanca': 'schedule',
+          'schedule': 'schedule',
+          'toroi': 'flyer',
+          'flyer': 'flyer',
+          '8nttt': '8nttt',
+          'phieuboctham': 'lottery',
+          'lottery': 'lottery',
+          'sticker': 'sticker'
+        };
+        var directTab = map[token] || null;
+        window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
+        if (directTab) {
+          document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
+        }
+      } catch (e) {
+        window.__PHANCA_INITIAL_DIRECT_TAB = null;
+      }
+    })();
+  </script>
 </head>
 <body>
   <!-- Header / Navigation Bar -->
@@ -109,15 +137,21 @@
           <span>STICKER</span>
         </button>
       </div>
-      <div class="nav-actions-quick" id="navFlyerQuickActions">
-        <button type="button" class="btn btn-secondary btn-sm" id="btnFlyerHeaderStaff" onclick="openFlyerStaffModal()" title="Quản lý & Thêm/Xóa/Sửa nhân viên, PG">
-          <i class="fa-solid fa-users-gear"></i>
-          <span>Quản lý NV & PG</span>
+      <div class="nav-right-controls">
+        <button type="button" class="btn-copy-tab-link" id="btnCopyActiveTabLink" onclick="copyCurrentTabDirectLink()" title="Sao chép link riêng chỉ hiển thị duy nhất tab đang mở">
+          <i class="fa-solid fa-link"></i>
+          <span>Copy link tab này</span>
         </button>
-        <button type="button" class="btn btn-outline-primary btn-sm" id="btnFlyerHeaderAuto" onclick="openFlyerAutoScheduleModal()" title="Tự động phân bổ đều ca phát tờ rơi">
-          <i class="fa-solid fa-wand-magic-sparkles"></i>
-          <span>⚡ Chia Lịch Tự Động</span>
-        </button>
+        <div class="nav-actions-quick" id="navFlyerQuickActions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnFlyerHeaderStaff" onclick="openFlyerStaffModal()" title="Quản lý & Thêm/Xóa/Sửa nhân viên, PG">
+            <i class="fa-solid fa-users-gear"></i>
+            <span>Quản lý NV & PG</span>
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="btnFlyerHeaderAuto" onclick="openFlyerAutoScheduleModal()" title="Tự động phân bổ đều ca phát tờ rơi">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>⚡ Chia Lịch Tự Động</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -3468,7 +3502,7 @@
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261220_sticker_tab"></script>
+  <script src="flyer.js?v=20261220_single_tab"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
