@@ -216,7 +216,8 @@
             document.fonts.load('700 120px "UTM Avo"', s),
             document.fonts.load('400 120px "UTM Avo"', s),
             document.fonts.load('400 120px "UTM Impact"', s),
-            document.fonts.load('900 120px "Oswald"', s)
+            document.fonts.load('900 120px "Oswald"', s),
+            document.fonts.load('400 120px "Alfa Slab One"', s)
           ]),
           new Promise(res => setTimeout(res, 1800))
         ]);
@@ -341,13 +342,20 @@
     ctx.fillStyle = INK;
     ctx.strokeStyle = INK;
 
-    // 4. Dòng tiêu đề chính ("GIÁ SỐC") — UTM Avo Bold
+    // 4. Dòng tiêu đề chính ("GIÁ SỐC", "XẢ KHO", "GIỜ VÀNG") — Alfa Slab One đậm vuông có chân (nén nhẹ ngang 0.88x)
     const headingClean = String(gsState.heading || '').trim();
     if (headingClean) {
-      const headingFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
-      const headingFs = fitSingleLineFontSize(ctx, headingClean, headingFont, 1080, 162, 74, 0);
+      const hCondX = 0.88;
+      const headingFont = (fs) => `400 ${fs}px "Alfa Slab One", "UTM Avo", serif`;
+      const headingFs = fitSingleLineFontSize(ctx, headingClean, headingFont, 1080 / hCondX, 160, 72, 0);
+      ctx.save();
+      ctx.translate(1000, 506);
+      ctx.scale(hCondX, 1);
       ctx.font = headingFont(headingFs);
-      drawTrackedText(ctx, headingClean, 1000, 495, 0, 3);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(headingClean, 0, 0);
+      ctx.restore();
     }
 
     // 5. Tên sản phẩm ("TÊN SẢN PHẨM") — UTM Impact nén nhẹ ngang 0.86x (hỗ trợ 1 hoặc 2 dòng)
@@ -655,7 +663,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker Giá Sốc A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v5">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v6">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
