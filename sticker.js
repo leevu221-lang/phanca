@@ -8,14 +8,14 @@
 (function () {
   'use strict';
 
-  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v4';
+  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v5';
   const ST_ARTWORK_URLS = {
-    bw: 'assets/sticker-tet-bw.png?v=20261220_v2',
-    color: 'assets/sticker-tet-diamond.png?v=20261220_v1'
+    bw: 'assets/sticker-tet-bw.png?v=20261220_v7',
+    color: 'assets/sticker-tet-diamond.png?v=20261220_v7'
   };
   const ST_FRAME_URLS = {
-    bw: 'assets/sticker-tet-frame-bw.png?v=20261220_v3',
-    color: 'assets/sticker-tet-frame-color.png?v=20261220_v3'
+    bw: 'assets/sticker-tet-frame-bw.png?v=20261220_v7',
+    color: 'assets/sticker-tet-frame-color.png?v=20261220_v7'
   };
   const ST_THIENAN_DIGITS_URL = 'assets/sticker-thienan-digits.png?v=20261220_v6';
   const ST_THIENAN_DIGIT_ATLAS = {
@@ -110,7 +110,7 @@
     sizeMm1: 190,            // Đường chéo (mm) cho chế độ 1 sticker/A4
     sizeMm2: 136,            // Đường chéo (mm) cho chế độ 2 sticker/A4
     pageCount: 1,            // Số trang A4 cần in / xuất PDF
-    showCutGuides: true,
+    showCutGuides: false,    // Đã có viền đen đôi (to ngoài, nhỏ trong) bao quanh nên tắt nét đứt mặc định
     viewMode: 'a4'           // 'a4' | 'single'
   };
 
@@ -480,7 +480,7 @@
       ? (maxChars <= 4 ? 540 : 380)
       : Math.max(150, Math.floor(620 / lines.length));
     fs = Math.round(fs * scaleFactor);
-    const SAFE_RADIUS = 760;
+    const SAFE_RADIUS = 695;
     const lineGap = fontSpec.lineGap || 1.12;
 
     while (fs > 64) {
@@ -571,8 +571,8 @@
       const probeMetrics = scanCanvasInkMetrics(pctx, probeSize, probeSize, 4);
 
       if (probeMetrics && probeMetrics.maxDiamondDist > 10) {
-        // Tính cỡ chữ cuối cùng sao cho toàn bộ nét chữ (kể cả đuôi dài) nằm gọn trong hình thoi
-        const targetRadius = Math.min(890, 760 * userScale);
+        // Tính cỡ chữ cuối cùng sao cho toàn bộ nét chữ (kể cả đuôi dài) nằm gọn trong viền đen đôi & 4 hoa văn góc
+        const targetRadius = Math.min(800, 695 * userScale);
         const rawScale = targetRadius / probeMetrics.maxDiamondDist;
         const finalFs = clampInt(Math.round(probeFs * rawScale), 56, 980, 320);
 
@@ -871,7 +871,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker A4 Đứng - ${modeTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker.css?v=20261220_v6">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v7">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

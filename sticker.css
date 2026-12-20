@@ -380,7 +380,8 @@
 
 .st-mini-diamond.is-bw {
   background: transparent;
-  border: 1.8px dashed #0f172a;
+  border: 2px solid #0f172a;
+  box-shadow: inset 0 0 0 1.2px #ffffff, inset 0 0 0 2.1px #0f172a;
 }
 
 .st-mini-diamond.size-1 {
