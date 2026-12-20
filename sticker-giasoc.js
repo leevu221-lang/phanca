@@ -215,8 +215,7 @@
           Promise.all([
             document.fonts.load('700 120px "UTM Avo"', s),
             document.fonts.load('400 120px "UTM Avo"', s),
-            document.fonts.load('400 120px "UTM Impact"', s),
-            document.fonts.load('900 120px "Oswald"', s),
+            document.fonts.load('700 120px "Oswald"', s),
             document.fonts.load('400 120px "Alfa Slab One"', s)
           ]),
           new Promise(res => setTimeout(res, 1800))
@@ -358,7 +357,7 @@
       ctx.restore();
     }
 
-    // 5. Tên sản phẩm ("TÊN SẢN PHẨM") — UTM Impact nén nhẹ ngang 0.86x (hỗ trợ 1 hoặc 2 dòng)
+    // 5. Tên sản phẩm ("TÊN SẢN PHẨM", "BÌNH ĐUN") — Oswald Bold 700 sắc nét (hỗ trợ 1 hoặc 2 dòng)
     const prodLines = String(gsState.productName || '')
       .split(/\r?\n/)
       .map(s => s.trim())
@@ -367,53 +366,39 @@
 
     if (prodLines.length === 1) {
       const line = prodLines[0];
-      const condX = 0.86;
-      const prodFont = (fs) => `400 ${fs}px "UTM Impact", "Anton", sans-serif`;
-      const prodFs = fitSingleLineFontSize(ctx, line, prodFont, 1280 / condX, 106, 48, 0);
-      ctx.save();
-      ctx.translate(1000, 682);
-      ctx.scale(condX, 1);
+      const prodFont = (fs) => `700 ${fs}px "Oswald", sans-serif`;
+      const prodFs = fitSingleLineFontSize(ctx, line, prodFont, 1240, 112, 48, 0);
       ctx.font = prodFont(prodFs);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(line, 0, 0);
-      ctx.restore();
+      ctx.fillText(line, 1000, 682);
     } else if (prodLines.length === 2) {
-      const condX = 0.86;
-      const prodFont = (fs) => `400 ${fs}px "UTM Impact", "Anton", sans-serif`;
-      const fs1 = fitSingleLineFontSize(ctx, prodLines[0], prodFont, 1240 / condX, 78, 42, 0);
-      const fs2 = fitSingleLineFontSize(ctx, prodLines[1], prodFont, 1340 / condX, 78, 42, 0);
+      const prodFont = (fs) => `700 ${fs}px "Oswald", sans-serif`;
+      const fs1 = fitSingleLineFontSize(ctx, prodLines[0], prodFont, 1200, 82, 42, 0);
+      const fs2 = fitSingleLineFontSize(ctx, prodLines[1], prodFont, 1300, 82, 42, 0);
       const prodFs = Math.min(fs1, fs2);
-      const stepY = prodFs * 1.06;
-      ctx.save();
+      const stepY = prodFs * 1.12;
       ctx.font = prodFont(prodFs);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       prodLines.forEach((line, i) => {
         const y = 682 + (i - 0.5) * stepY;
-        ctx.save();
-        ctx.translate(1000, y);
-        ctx.scale(condX, 1);
-        ctx.fillText(line, 0, 0);
-        ctx.restore();
+        ctx.fillText(line, 1000, y);
       });
-      ctx.restore();
     }
 
-    // 6. Giá sốc khổng lồ ("00K", "1.690k") — Oswald Đậm 900 siêu dày + căn tự động trọn vùng giữa bát giác
+    // 6. Giá sốc khổng lồ ("7.990.000đ", "3.490.000", "00K") — Oswald Bold 700 nguyên bản sắc nét (không viền phồng)
     const priceClean = String(gsState.priceText || '').trim();
     if (priceClean) {
       const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
-      const maxPriceW = Math.min(1560, Math.round(1420 * userScale));
-      const baseMaxFs = Math.min(620, Math.round(545 * userScale));
-      const trackPx = priceClean.length <= 4 ? 14 : (priceClean.length <= 6 ? 8 : 4);
-      const priceFont = (fs) => `900 ${fs}px "Oswald", "UTM Impact", sans-serif`;
-      const priceFs = fitSingleLineFontSize(ctx, priceClean, priceFont, maxPriceW, baseMaxFs, 140, trackPx);
-      const strokeW = Math.max(6, Math.round(priceFs * 0.056));
-      const priceCenterY = gsState.showBrandBar ? 1055 : (gsState.showTime ? 1125 : 1175);
+      const maxPriceW = Math.min(1580, Math.round(1480 * userScale));
+      const baseMaxFs = Math.min(640, Math.round(560 * userScale));
+      const priceFont = (fs) => `700 ${fs}px "Oswald", sans-serif`;
+      const priceFs = fitSingleLineFontSize(ctx, priceClean, priceFont, maxPriceW, baseMaxFs, 120, 0);
+      const priceCenterY = gsState.showBrandBar ? 1052 : (gsState.showTime ? 1122 : 1172);
 
       ctx.font = priceFont(priceFs);
-      drawTrackedText(ctx, priceClean, 1000, priceCenterY, trackPx, strokeW);
+      drawTrackedText(ctx, priceClean, 1000, priceCenterY, 0, 0);
     }
 
     // 7. Thời gian áp dụng (2 dòng cuối) — UTM Avo Regular
