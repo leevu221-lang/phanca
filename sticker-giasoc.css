@@ -957,7 +957,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   grid-template-columns: auto auto;
   grid-template-rows: auto auto auto;
   column-gap: 3mm;
-  row-gap: 2mm;
+  row-gap: 3mm;
 }
 
 .gs-sticker-slot {
@@ -966,6 +966,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .gs-oct-img {
@@ -981,6 +982,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  overflow: visible;
 }
 
 /* Single zoom view */
@@ -995,7 +997,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-single-frame {
   width: min(500px, 86vw);
   height: min(500px, 86vw);
-  padding: 18px;
+  padding: 26px;
   box-sizing: border-box;
   background: #ffffff;
   border-radius: 18px;
@@ -1003,6 +1005,13 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.gs-single-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 .gs-single-frame.is-transparent-grid {

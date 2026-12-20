@@ -21,7 +21,7 @@
     1: { cols: 1, rows: 1, defaultSizeMm: 198, minMm: 120, maxMm: 204, colGapMm: 0, rowGapMm: 0 },
     2: { cols: 1, rows: 2, defaultSizeMm: 144, minMm: 90, maxMm: 146, colGapMm: 0, rowGapMm: 2 },
     4: { cols: 2, rows: 2, defaultSizeMm: 100, minMm: 65, maxMm: 102, colGapMm: 3, rowGapMm: 6 },
-    6: { cols: 2, rows: 3, defaultSizeMm: 94, minMm: 60, maxMm: 96, colGapMm: 3, rowGapMm: 2 }
+    6: { cols: 2, rows: 3, defaultSizeMm: 94, minMm: 60, maxMm: 95, colGapMm: 3, rowGapMm: 3 }
   };
 
   const DEFAULT_GS_STATE = {
@@ -442,12 +442,25 @@
   // 4. HTML BUILDERS & LIVE A4 PREVIEW
   // --------------------------------------------------------------------------
 
+  function buildGsCutOctSvg(sizeMm) {
+    // Viền ngoài bát giác nằm ở bán kính 490/1000 * sizeMm; dịch vuông góc ra ngoài đúng 2mm => +2 / cos(22.5°) mm
+    const offsetMm = 2 / Math.cos(Math.PI / 8);
+    const radUnits = 490 + (offsetMm / sizeMm) * 1000;
+    const pts = [];
+    for (let k = 0; k < 8; k++) {
+      const a = -Math.PI / 2 + k * (Math.PI / 4);
+      pts.push(`${(500 + radUnits * Math.cos(a)).toFixed(2)},${(500 + radUnits * Math.sin(a)).toFixed(2)}`);
+    }
+    const sw = ((0.38 / sizeMm) * 1000).toFixed(2);
+    const dash = ((2.4 / sizeMm) * 1000).toFixed(2);
+    const gap = ((1.8 / sizeMm) * 1000).toFixed(2);
+    return `<svg class="gs-cut-oct-svg" viewBox="0 0 1000 1000" overflow="visible" preserveAspectRatio="none" aria-hidden="true">
+           <polygon points="${pts.join(' ')}" fill="none" stroke="#64748b" stroke-width="${sw}" stroke-dasharray="${dash},${gap}" />
+         </svg>`;
+  }
+
   function buildGsSlotHtml(sizeMm, imgSrc) {
-    const cutSvg = gsState.showCutGuides
-      ? `<svg class="gs-cut-oct-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-           <polygon points="500,6 849,151 994,500 849,849 500,994 151,849 6,500 151,151" fill="none" stroke="#64748b" stroke-width="3" stroke-dasharray="14,10" />
-         </svg>`
-      : '';
+    const cutSvg = gsState.showCutGuides ? buildGsCutOctSvg(sizeMm) : '';
     const alt = `Sticker ${escapeHtml(gsState.heading || 'Giá Sốc')} - ${escapeHtml(gsState.productName || '')} ${escapeHtml(gsState.priceText || '')}`;
     return `
       <div class="gs-sticker-slot" style="width: ${sizeMm}mm; height: ${sizeMm}mm;">
@@ -586,10 +599,14 @@
         ? `Sticker Giá Sốc Bát Giác • Trắng Đen nền trong suốt • ${sizeMm} × ${sizeMm} mm`
         : `Sticker Giá Sốc Bát Giác • Nền Vàng nổi bật • ${sizeMm} × ${sizeMm} mm`;
 
+      const cutSvg = gsState.showCutGuides ? buildGsCutOctSvg(sizeMm) : '';
       stage.innerHTML = `
         <div class="gs-single-stage">
           <div class="${frameCls}">
-            <img class="gs-oct-img" src="${escapeHtml(imgSrc)}" alt="Sticker Giá Sốc Bát Giác">
+            <div class="gs-single-inner">
+              <img class="gs-oct-img" src="${escapeHtml(imgSrc)}" alt="Sticker Giá Sốc Bát Giác">
+              ${cutSvg}
+            </div>
           </div>
           <div class="gs-single-caption">${escapeHtml(cap)}</div>
         </div>
@@ -654,7 +671,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker Giá Sốc A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v8">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v9">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -742,7 +759,7 @@
               }
               const cx = xMm + sizeMm / 2;
               const cy = yMm + sizeMm / 2;
-              const rad = sizeMm * 0.495;
+              const rad = sizeMm * 0.49 + 2 / Math.cos(Math.PI / 8);
               const pts = [];
               for (let k = 0; k < 8; k++) {
                 const a = -Math.PI / 2 + k * (Math.PI / 4);
