@@ -654,7 +654,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker Giá Sốc A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v7">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v8">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -965,12 +965,26 @@
     });
   }
 
+  let savedBrandTitleBeforeSticker = null;
+
   function syncStickerHeaderActionsVisibility() {
     try {
       const sec = document.getElementById('sectionSticker');
       const isStickerVisible = !!(sec && sec.style && sec.style.display !== 'none');
       if (document.documentElement && document.documentElement.classList) {
         document.documentElement.classList.toggle('is-active-tab-sticker', isStickerVisible);
+      }
+      const brandTitle = typeof document.querySelector === 'function' ? document.querySelector('.brand-title') : null;
+      if (brandTitle) {
+        if (isStickerVisible) {
+          if (savedBrandTitleBeforeSticker === null && brandTitle.textContent !== 'STICKER') {
+            savedBrandTitleBeforeSticker = brandTitle.textContent;
+          }
+          brandTitle.textContent = 'STICKER';
+        } else if (savedBrandTitleBeforeSticker !== null && brandTitle.textContent === 'STICKER') {
+          brandTitle.textContent = savedBrandTitleBeforeSticker;
+          savedBrandTitleBeforeSticker = null;
+        }
       }
     } catch (e) {}
   }

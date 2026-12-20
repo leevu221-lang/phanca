@@ -51,9 +51,11 @@
   font-display: swap;
 }
 
-/* Ẩn các nút thao tác Phân Ca bên phải thanh tiêu đề khi đang ở tab STICKER */
+/* Ẩn các nút thao tác Phân Ca bên phải & dòng "Firebase kết nối" khi đang ở tab STICKER */
 html.single-tab-sticker .app-header .header-actions,
-html.is-active-tab-sticker .app-header .header-actions {
+html.is-active-tab-sticker .app-header .header-actions,
+html.single-tab-sticker .app-header .brand-subtitle,
+html.is-active-tab-sticker .app-header .brand-subtitle {
   display: none !important;
 }
 

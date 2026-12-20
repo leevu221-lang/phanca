@@ -1162,8 +1162,8 @@ const PHANCA_TAB_META = {
   sticker: {
     slug: 'sticker',
     label: 'STICKER',
-    headerTitle: 'STICKER TẾT — IN A4 ĐỨNG',
-    pageTitle: 'Sticker Tết — In A4 Đứng'
+    headerTitle: 'STICKER',
+    pageTitle: 'STICKER'
   }
 };
 
