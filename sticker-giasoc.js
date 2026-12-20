@@ -30,7 +30,7 @@
   const GS_VARIANTS = {
     giasoc: {
       id: 'giasoc',
-      storageKey: 'phanca_giasoc_sticker_config_v2',
+      storageKey: 'phanca_giasoc_sticker_config_v3',
       filePrefix: 'GiaSoc',
       crumbTitle: 'Sticker Giá Sốc',
       panelTitle: 'STICKER GIÁ SỐC — IN A4 ĐỨNG',
@@ -46,7 +46,7 @@
     },
     gachgia: {
       id: 'gachgia',
-      storageKey: 'phanca_gachgia_sticker_config_v1',
+      storageKey: 'phanca_gachgia_sticker_config_v2',
       filePrefix: 'GachGia',
       crumbTitle: 'Gạch Giá',
       panelTitle: 'STICKER GẠCH GIÁ — IN A4 ĐỨNG',
@@ -64,7 +64,7 @@
     },
     gachgia1m: {
       id: 'gachgia1m',
-      storageKey: 'phanca_gachgia1m_sticker_config_v1',
+      storageKey: 'phanca_gachgia1m_sticker_config_v2',
       filePrefix: 'GachGia_Tren1Trieu',
       crumbTitle: 'Gạch Giá (> 1 Triệu)',
       panelTitle: 'GẠCH GIÁ (> 1 TRIỆU) — IN A4 ĐỨNG',
@@ -82,7 +82,7 @@
     },
     giamsoc: {
       id: 'giamsoc',
-      storageKey: 'phanca_giamsoc_sticker_config_v1',
+      storageKey: 'phanca_giamsoc_sticker_config_v2',
       filePrefix: 'GiamSoc_PhanTram',
       crumbTitle: 'Giảm Sốc %',
       panelTitle: 'STICKER GIẢM SỐC % — IN A4 ĐỨNG',
@@ -130,7 +130,7 @@
       perPage: 2,
       sizeByLayout: { 1: 198, 2: 144, 4: 100, 6: 94 },
       pageCount: 1,
-      showCutGuides: false,
+      showCutGuides: true,
       viewMode: 'a4'
     };
   }
@@ -291,7 +291,7 @@
           merged.bgMode = parsed.bgMode === 'yellow' ? 'yellow' : 'bw';
           merged.perPage = GS_LAYOUT_SPECS[Number(parsed.perPage)] ? Number(parsed.perPage) : 2;
           merged.pageCount = clampInt(parsed.pageCount, 1, 50, 1);
-          merged.showCutGuides = !!parsed.showCutGuides;
+          merged.showCutGuides = parsed.showCutGuides !== false;
           merged.viewMode = parsed.viewMode === 'single' ? 'single' : 'a4';
 
           if (parsed.sizeByLayout && typeof parsed.sizeByLayout === 'object') {
@@ -964,7 +964,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v11">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v12">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
