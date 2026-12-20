@@ -345,14 +345,9 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   flex-direction: column;
 }
 
-.gs-panel-header {
-  padding: 16px 20px;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
+.gs-panel-header,
+.gs-summary-strip {
+  display: none !important;
 }
 
 .gs-panel-icon {
