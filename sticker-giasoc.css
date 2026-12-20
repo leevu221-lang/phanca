@@ -1013,21 +1013,21 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-a4-page.layout-2 {
   grid-template-columns: auto;
   grid-template-rows: auto auto;
-  row-gap: 2mm;
+  row-gap: 3mm;
 }
 
 .gs-a4-page.layout-4 {
   grid-template-columns: auto auto;
   grid-template-rows: auto auto;
-  column-gap: 3mm;
-  row-gap: 6mm;
+  column-gap: 4mm;
+  row-gap: 8mm;
 }
 
 .gs-a4-page.layout-6 {
   grid-template-columns: auto auto;
   grid-template-rows: auto auto auto;
-  column-gap: 3mm;
-  row-gap: 3mm;
+  column-gap: 4mm;
+  row-gap: 4mm;
 }
 
 .gs-sticker-slot {

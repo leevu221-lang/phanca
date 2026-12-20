@@ -21,16 +21,16 @@
   const GS_OCT_RADIUS = 980;
 
   const GS_LAYOUT_SPECS = {
-    1: { cols: 1, rows: 1, defaultSizeMm: 198, minMm: 120, maxMm: 204, colGapMm: 0, rowGapMm: 0 },
-    2: { cols: 1, rows: 2, defaultSizeMm: 144, minMm: 90, maxMm: 146, colGapMm: 0, rowGapMm: 2 },
-    4: { cols: 2, rows: 2, defaultSizeMm: 100, minMm: 65, maxMm: 102, colGapMm: 3, rowGapMm: 6 },
-    6: { cols: 2, rows: 3, defaultSizeMm: 94, minMm: 60, maxMm: 95, colGapMm: 3, rowGapMm: 3 }
+    1: { cols: 1, rows: 1, defaultSizeMm: 194, minMm: 120, maxMm: 196, colGapMm: 0, rowGapMm: 0 },
+    2: { cols: 1, rows: 2, defaultSizeMm: 138, minMm: 90, maxMm: 140, colGapMm: 0, rowGapMm: 3 },
+    4: { cols: 2, rows: 2, defaultSizeMm: 94, minMm: 65, maxMm: 96, colGapMm: 4, rowGapMm: 8 },
+    6: { cols: 2, rows: 3, defaultSizeMm: 90, minMm: 60, maxMm: 91, colGapMm: 4, rowGapMm: 4 }
   };
 
   const GS_VARIANTS = {
     giasoc: {
       id: 'giasoc',
-      storageKey: 'phanca_giasoc_sticker_config_v3',
+      storageKey: 'phanca_giasoc_sticker_config_v4',
       filePrefix: 'GiaSoc',
       crumbTitle: 'Sticker Giá Sốc',
       panelTitle: 'STICKER GIÁ SỐC — IN A4 ĐỨNG',
@@ -46,7 +46,7 @@
     },
     gachgia: {
       id: 'gachgia',
-      storageKey: 'phanca_gachgia_sticker_config_v2',
+      storageKey: 'phanca_gachgia_sticker_config_v3',
       filePrefix: 'GachGia',
       crumbTitle: 'Gạch Giá',
       panelTitle: 'STICKER GẠCH GIÁ — IN A4 ĐỨNG',
@@ -64,7 +64,7 @@
     },
     gachgia1m: {
       id: 'gachgia1m',
-      storageKey: 'phanca_gachgia1m_sticker_config_v2',
+      storageKey: 'phanca_gachgia1m_sticker_config_v3',
       filePrefix: 'GachGia_Tren1Trieu',
       crumbTitle: 'Gạch Giá (> 1 Triệu)',
       panelTitle: 'GẠCH GIÁ (> 1 TRIỆU) — IN A4 ĐỨNG',
@@ -82,7 +82,7 @@
     },
     giamsoc: {
       id: 'giamsoc',
-      storageKey: 'phanca_giamsoc_sticker_config_v2',
+      storageKey: 'phanca_giamsoc_sticker_config_v3',
       filePrefix: 'GiamSoc_PhanTram',
       crumbTitle: 'Giảm Sốc %',
       panelTitle: 'STICKER GIẢM SỐC % — IN A4 ĐỨNG',
@@ -128,7 +128,7 @@
       timeValue: '00.00 - 00.00',
       bgMode: 'bw',
       perPage: 2,
-      sizeByLayout: { 1: 198, 2: 144, 4: 100, 6: 94 },
+      sizeByLayout: { 1: 194, 2: 138, 4: 94, 6: 90 },
       pageCount: 1,
       showCutGuides: true,
       viewMode: 'a4'
@@ -963,7 +963,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v15">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v17">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
