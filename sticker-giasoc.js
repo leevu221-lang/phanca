@@ -288,7 +288,7 @@
           merged.showTime = parsed.showTime !== false;
           if (typeof parsed.timeLabel === 'string') merged.timeLabel = parsed.timeLabel;
           if (typeof parsed.timeValue === 'string') merged.timeValue = parsed.timeValue;
-          merged.bgMode = parsed.bgMode === 'yellow' ? 'yellow' : 'bw';
+          merged.bgMode = 'bw';
           merged.perPage = GS_LAYOUT_SPECS[Number(parsed.perPage)] ? Number(parsed.perPage) : 2;
           merged.pageCount = clampInt(parsed.pageCount, 1, 50, 1);
           merged.showCutGuides = parsed.showCutGuides !== false;
@@ -964,7 +964,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v13">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v14">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

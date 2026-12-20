@@ -346,7 +346,8 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .gs-panel-header,
-.gs-summary-strip {
+.gs-summary-strip,
+.gs-group-bgmode {
   display: none !important;
 }
 
