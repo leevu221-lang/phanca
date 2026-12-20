@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v7">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v2">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v3">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -2156,66 +2156,36 @@
   <!-- TAB 5: KHO MẪU STICKER & TRÌNH TUỲ CHỈNH IN A4 ĐỨNG                         -->
   <!-- ========================================================================== -->
   <main class="main-content" id="sectionSticker" style="display: none;">
-    <!-- 1. GIAO DIỆN CHỌN MẪU STICKER (BẤM VÀO HÌNH MẪU ĐỂ MỞ CHI TIẾT TUỲ CHỈNH & IN) -->
-    <section class="st-hub-container" id="stGalleryHub" aria-label="Kho mẫu Sticker in A4">
+    <!-- 1. GIAO DIỆN CHỌN MẪU STICKER (TỐI GIẢN, TRỰC QUAN THEO HÌNH MẪU) -->
+    <section class="st-hub-container" id="stGalleryHub" aria-label="Chọn mẫu Sticker">
       <div class="st-hub-header">
         <div class="st-hub-header-left">
           <div class="st-hub-header-icon"><i class="fa-solid fa-layer-group"></i></div>
-          <div>
-            <h2>KHO MẪU STICKER — CHỌN MẪU ĐỂ TUỲ CHỈNH &amp; IN A4</h2>
-            <p>Bấm trực tiếp vào từng hình mẫu sticker bên dưới để chỉnh nội dung, chọn bố cục trang A4 và in ngay</p>
-          </div>
+          <h2>CHỌN MẪU STICKER</h2>
         </div>
-        <span class="st-hub-count-badge">
-          <i class="fa-solid fa-shapes"></i> 2 mẫu Sticker sẵn sàng
-        </span>
+        <span class="st-hub-count-badge">2 mẫu</span>
       </div>
 
       <div class="st-hub-grid">
-        <!-- Mẫu 1: Sticker Tết Hình Thoi Thư Pháp (giữ nguyên 100% code cũ) -->
-        <button type="button" class="st-hub-card card-tet" id="stCardOpenTet">
+        <!-- Mẫu 1: Sticker Tết Hình Thoi (giữ nguyên 100% code cũ) -->
+        <button type="button" class="st-hub-card card-tet" id="stCardOpenTet" aria-label="Sticker Tết">
           <div class="st-hub-thumb-stage">
-            <span class="st-hub-tag-top tag-tet">Mẫu 01 • Hình thoi</span>
-            <img class="st-hub-thumb-img" src="assets/sticker-tet-bw.png?v=20261220_v7" alt="Mẫu Sticker Tết hình thoi thư pháp viền đen đôi">
+            <img class="st-hub-thumb-img" src="assets/sticker-tet-bw.png?v=20261220_v7" alt="Sticker Tết">
           </div>
-          <div class="st-hub-card-body">
-            <h3 class="st-hub-card-title">Sticker Tết Hình Thoi Thư Pháp</h3>
-            <p class="st-hub-card-desc">
-              Khung hình thoi viền đen đôi (bản to ngoài, viền nhỏ trong) kèm 4 hoa văn góc, nhập chữ &amp; số thư pháp chuẩn Thiên Ân.
-            </p>
-            <div class="st-hub-pills">
-              <span class="st-hub-pill">Trắng Đen trong suốt / Đỏ</span>
-              <span class="st-hub-pill">1 hoặc 2 cái / A4</span>
-              <span class="st-hub-pill">Thư pháp Thiên Ân</span>
-            </div>
-            <div class="st-hub-card-cta">
-              <span>Mở tuỳ chỉnh &amp; in mẫu này</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </div>
+          <div class="st-hub-card-footer">
+            <h3 class="st-hub-card-title">Sticker Tết</h3>
+            <span class="st-hub-card-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></span>
           </div>
         </button>
 
-        <!-- Mẫu 2: Sticker Giá Sốc Bát Giác (TGDD / ĐMX) -->
-        <button type="button" class="st-hub-card card-giasoc" id="stCardOpenGiaSoc">
+        <!-- Mẫu 2: Sticker Giá Sốc Bát Giác -->
+        <button type="button" class="st-hub-card card-giasoc" id="stCardOpenGiaSoc" aria-label="Sticker Giá Sốc">
           <div class="st-hub-thumb-stage">
-            <span class="st-hub-tag-top tag-giasoc">Mẫu 02 • Bát giác</span>
-            <span class="st-hub-tag-new">MỚI</span>
-            <img class="st-hub-thumb-img" src="assets/sticker-giasoc-preview.png?v=20261220_v1" alt="Mẫu Sticker Giá Sốc bát giác Thế Giới Di Động &amp; Điện máy XANH">
+            <img class="st-hub-thumb-img" src="assets/sticker-giasoc-preview.png?v=20261220_v1" alt="Sticker Giá Sốc">
           </div>
-          <div class="st-hub-card-body">
-            <h3 class="st-hub-card-title">Sticker Bát Giác "GIÁ SỐC" (TGDD / ĐMX)</h3>
-            <p class="st-hub-card-desc">
-              Khung bát giác viền đen đôi chuẩn mẫu kèm logo thegioididong.com &amp; Điện máy XANH. Tuỳ chỉnh tiêu đề, tên sản phẩm, giá sốc và khung giờ áp dụng.
-            </p>
-            <div class="st-hub-pills">
-              <span class="st-hub-pill">Trắng Đen trong suốt / Nền Vàng</span>
-              <span class="st-hub-pill">1, 2, 4 hoặc 6 cái / A4</span>
-              <span class="st-hub-pill">Xuất PDF &amp; PNG 2000px</span>
-            </div>
-            <div class="st-hub-card-cta">
-              <span>Mở tuỳ chỉnh &amp; in mẫu này</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </div>
+          <div class="st-hub-card-footer">
+            <h3 class="st-hub-card-title">Sticker Giá Sốc</h3>
+            <span class="st-hub-card-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></span>
           </div>
         </button>
       </div>
@@ -2226,13 +2196,10 @@
       <div class="st-detail-topbar">
         <button type="button" class="st-btn-back-hub" id="stBtnBackFromTet">
           <i class="fa-solid fa-arrow-left"></i>
-          <span>Chọn mẫu Sticker khác</span>
+          <span>Mẫu Sticker</span>
         </button>
         <div class="st-detail-crumb">
-          <i class="fa-solid fa-diamond" style="color: #dc2626;"></i>
-          <span>Kho mẫu Sticker</span>
-          <i class="fa-solid fa-chevron-right" style="font-size: 0.68rem; color: #94a3b8;"></i>
-          <strong>Mẫu 01: Sticker Tết Hình Thoi Thư Pháp</strong>
+          <strong>Sticker Tết</strong>
         </div>
       </div>
 
@@ -2465,13 +2432,10 @@
       <div class="st-detail-topbar">
         <button type="button" class="st-btn-back-hub" id="stBtnBackFromGiaSoc">
           <i class="fa-solid fa-arrow-left"></i>
-          <span>Chọn mẫu Sticker khác</span>
+          <span>Mẫu Sticker</span>
         </button>
         <div class="st-detail-crumb">
-          <i class="fa-solid fa-bolt" style="color: #ca8a04;"></i>
-          <span>Kho mẫu Sticker</span>
-          <i class="fa-solid fa-chevron-right" style="font-size: 0.68rem; color: #94a3b8;"></i>
-          <strong>Mẫu 02: Sticker Giá Sốc Bát Giác (TGDD / ĐMX)</strong>
+          <strong>Sticker Giá Sốc</strong>
         </div>
       </div>
 
