@@ -143,6 +143,62 @@
   color: #dc2626;
 }
 
+/* Manual Text Input & Font Selector */
+.st-text-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.35;
+  resize: vertical;
+  min-height: 54px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.st-text-input:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.st-select-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-select-input:focus {
+  outline: none;
+  border-color: #dc2626;
+}
+
+.st-word-presets {
+  gap: 5px;
+}
+
+.st-word-preset-btn {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+}
+
+.st-field.is-disabled-scale {
+  opacity: 0.55;
+}
+
 /* Color Mode Selector (Trắng Đen Nền Trong Suốt vs Bản Màu Đỏ) */
 .st-mode-grid {
   display: grid;
