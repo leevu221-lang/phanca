@@ -348,7 +348,8 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-panel-header,
 .gs-summary-strip,
 .gs-group-bgmode,
-.gs-group-pagecount {
+.gs-group-pagecount,
+.gs-footer-sub {
   display: none !important;
 }
 
