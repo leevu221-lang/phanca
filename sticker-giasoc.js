@@ -215,7 +215,8 @@
           Promise.all([
             document.fonts.load('700 120px "UTM Avo"', s),
             document.fonts.load('400 120px "UTM Avo"', s),
-            document.fonts.load('400 120px "UTM Impact"', s)
+            document.fonts.load('400 120px "UTM Impact"', s),
+            document.fonts.load('900 120px "Oswald"', s)
           ]),
           new Promise(res => setTimeout(res, 1800))
         ]);
@@ -391,17 +392,17 @@
       ctx.restore();
     }
 
-    // 6. Giá sốc khổng lồ ("00K") — UTM Avo Bold siêu dày + căn tự động trọn vùng giữa bát giác
+    // 6. Giá sốc khổng lồ ("00K", "1.690k") — Oswald Đậm 900 siêu dày + căn tự động trọn vùng giữa bát giác
     const priceClean = String(gsState.priceText || '').trim();
     if (priceClean) {
       const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
-      const maxPriceW = Math.min(1560, Math.round(1380 * userScale));
-      const baseMaxFs = Math.min(620, Math.round(525 * userScale));
-      const trackPx = priceClean.length <= 4 ? 18 : (priceClean.length <= 6 ? 10 : 4);
-      const priceFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
+      const maxPriceW = Math.min(1560, Math.round(1420 * userScale));
+      const baseMaxFs = Math.min(620, Math.round(545 * userScale));
+      const trackPx = priceClean.length <= 4 ? 14 : (priceClean.length <= 6 ? 8 : 4);
+      const priceFont = (fs) => `900 ${fs}px "Oswald", "UTM Impact", sans-serif`;
       const priceFs = fitSingleLineFontSize(ctx, priceClean, priceFont, maxPriceW, baseMaxFs, 140, trackPx);
-      const strokeW = Math.max(4, Math.round(priceFs * 0.032));
-      const priceCenterY = gsState.showBrandBar ? 1065 : (gsState.showTime ? 1135 : 1185);
+      const strokeW = Math.max(6, Math.round(priceFs * 0.056));
+      const priceCenterY = gsState.showBrandBar ? 1055 : (gsState.showTime ? 1125 : 1175);
 
       ctx.font = priceFont(priceFs);
       drawTrackedText(ctx, priceClean, 1000, priceCenterY, trackPx, strokeW);
@@ -654,7 +655,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker Giá Sốc A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v2">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v5">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
