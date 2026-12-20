@@ -59,6 +59,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Bungee';
+  src: url('assets/fonts/Bungee-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Ẩn các nút thao tác Phân Ca bên phải & dòng "Firebase kết nối" khi đang ở tab STICKER */
 html.single-tab-sticker .app-header .header-actions,
 html.is-active-tab-sticker .app-header .header-actions,
@@ -239,6 +247,25 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .st-hub-card.card-green:hover .st-hub-ribbon-wrap {
   box-shadow: 0 8px 18px -6px rgba(46, 154, 94, 0.45);
+}
+
+/* Dải băng tím hồng cho nhóm mẫu Ngày Sale Sập Sàn (Event 10%, Event 5%, Đồng Giá, Giá Sốc) */
+.st-hub-ribbon-wrap.is-purple .st-hub-ribbon-topline,
+.st-hub-ribbon-wrap.is-purple .st-hub-ribbon-main {
+  background: #cc3fd6;
+}
+
+.st-hub-ribbon-wrap.is-purple .st-hub-ribbon-bottom {
+  background: #75157c;
+}
+
+.st-hub-card.card-purple:hover {
+  border-color: #cc3fd6;
+  box-shadow: 0 18px 36px -14px rgba(204, 63, 214, 0.34);
+}
+
+.st-hub-card.card-purple:hover .st-hub-ribbon-wrap {
+  box-shadow: 0 8px 18px -6px rgba(117, 21, 124, 0.45);
 }
 
 .st-hub-ribbon-subpill {
@@ -675,7 +702,9 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .gs-old-price-field.is-hidden-group,
-.gs-time-fields.is-hidden-group {
+.gs-time-fields.is-hidden-group,
+.gs-field.is-hidden-group,
+.gs-checkbox-row.is-hidden-group {
   display: none !important;
 }
 
@@ -881,6 +910,59 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .gs-mini-a4.grid-6 .gs-mini-oct {
   max-width: 11px;
+}
+
+/* Mini icon hình chữ nhật cho nhóm mẫu Ngày Sale Sập Sàn (Event 10%/5% đứng & Đồng Giá/Giá Sốc ngang) */
+.gs-workspace.is-rect-portrait .gs-mini-oct,
+.gs-workspace.is-rect-landscape .gs-mini-oct {
+  clip-path: none;
+  border-radius: 1.5px;
+  border: 1.4px solid #0f172a;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.gs-workspace.is-rect-portrait .gs-mini-oct::after,
+.gs-workspace.is-rect-landscape .gs-mini-oct::after {
+  display: none;
+}
+
+.gs-workspace.is-rect-portrait .gs-mini-a4.grid-1 .gs-mini-oct,
+.gs-workspace.is-rect-landscape .gs-mini-a4.grid-1 .gs-mini-oct {
+  width: 24px;
+  height: 36px;
+  aspect-ratio: auto;
+  max-width: none;
+}
+
+.gs-workspace.is-rect-portrait .gs-mini-a4.grid-2 .gs-mini-oct,
+.gs-workspace.is-rect-landscape .gs-mini-a4.grid-2 .gs-mini-oct {
+  width: 24px;
+  height: 17px;
+  aspect-ratio: auto;
+  max-width: none;
+}
+
+.gs-workspace.is-rect-portrait .gs-mini-a4.grid-4 .gs-mini-oct,
+.gs-workspace.is-rect-landscape .gs-mini-a4.grid-4 .gs-mini-oct {
+  width: 11px;
+  height: 17px;
+  aspect-ratio: auto;
+  max-width: none;
+}
+
+.gs-workspace.is-rect-portrait .gs-mini-a4.grid-6 .gs-mini-oct {
+  width: 9px;
+  height: 12px;
+  aspect-ratio: auto;
+  max-width: none;
+}
+
+.gs-workspace.is-rect-landscape .gs-mini-a4.grid-6 .gs-mini-oct {
+  width: 11px;
+  height: 8px;
+  aspect-ratio: auto;
+  max-width: none;
 }
 
 .gs-layout-meta {
@@ -1118,6 +1200,26 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   grid-template-rows: auto auto auto;
   column-gap: 4mm;
   row-gap: 4mm;
+}
+
+/* Khoảng cách chuẩn cho mẫu chữ nhật để viền cắt nét đứt 2mm không bao giờ chồng lên nhau */
+.gs-a4-page.shape-rect.layout-2 {
+  row-gap: 6mm;
+}
+
+.gs-a4-page.shape-rect.layout-4 {
+  column-gap: 6mm;
+  row-gap: 6mm;
+}
+
+.gs-a4-page.shape-rect.layout-6 {
+  column-gap: 6mm;
+  row-gap: 6mm;
+}
+
+.gs-a4-page.shape-rect-portrait.layout-6 {
+  column-gap: 8mm;
+  row-gap: 6mm;
 }
 
 .gs-sticker-slot {

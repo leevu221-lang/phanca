@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v21">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v22">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -2250,6 +2250,62 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+
+        <!-- Mẫu 6: Event 10% (Ngày Sale Sập Sàn) -->
+        <button type="button" class="st-hub-card card-purple" id="stCardOpenEvent10" aria-label="Event 10%">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-event10-preview.png?v=20261220_v1" alt="Event 10%">
+          </div>
+          <div class="st-hub-ribbon-wrap is-purple">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">EVENT 10%</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 7: Event 5% (Ngày Sale Sập Sàn) -->
+        <button type="button" class="st-hub-card card-purple" id="stCardOpenEvent5" aria-label="Event 5%">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-event5-preview.png?v=20261220_v1" alt="Event 5%">
+          </div>
+          <div class="st-hub-ribbon-wrap is-purple">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">EVENT 5%</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 8: Đồng Giá (Ngày Sale Sập Sàn) -->
+        <button type="button" class="st-hub-card card-purple" id="stCardOpenDongGia" aria-label="Đồng Giá">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-donggia-preview.png?v=20261220_v1" alt="Đồng Giá">
+          </div>
+          <div class="st-hub-ribbon-wrap is-purple">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">ĐỒNG GIÁ</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 9: Giá Sốc (Ngày Sale Sập Sàn) -->
+        <button type="button" class="st-hub-card card-purple" id="stCardOpenSaleGiaSoc" aria-label="Giá Sốc Ngày Sale Sập Sàn">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-salegiasoc-preview.png?v=20261220_v1" alt="Giá Sốc Ngày Sale Sập Sàn">
+          </div>
+          <div class="st-hub-ribbon-wrap is-purple">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">GIÁ SỐC</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -2501,9 +2557,9 @@
         </div>
       </div>
 
-      <div class="gs-workspace">
+      <div class="gs-workspace" id="gsWorkspaceRoot">
         <!-- Bảng cấu hình bên trái -->
-        <aside class="gs-panel" aria-label="Cấu hình in Sticker bát giác A4">
+        <aside class="gs-panel" aria-label="Cấu hình in Sticker A4">
           <div class="gs-panel-header">
             <div class="gs-panel-icon"><i class="fa-solid fa-bolt"></i></div>
             <div>
@@ -2529,16 +2585,39 @@
               </div>
             </div>
 
-            <!-- Nhóm 1: Tuỳ chỉnh nội dung Sticker Giá Sốc -->
+            <!-- Nhóm 1: Tuỳ chỉnh nội dung Sticker -->
             <div class="gs-group">
               <div class="gs-group-title">
                 <i class="fa-solid fa-pen-to-square"></i> Nội dung trên Sticker
               </div>
 
-              <div class="gs-field">
-                <label for="gsInputHeading">Tiêu đề nổi bật:</label>
+              <!-- Các trường riêng cho nhóm Ngày Sale Sập Sàn (Event 10%, Event 5%, Đồng Giá, Giá Sốc) -->
+              <div class="gs-field is-hidden-group" id="gsEventTitleFieldWrap">
+                <label for="gsInputEventTitle" id="gsEventTitleLabel">Tiêu đề sự kiện (Enter để xuống dòng):</label>
+                <textarea id="gsInputEventTitle" class="gs-textarea" rows="2" placeholder="VD: NGÀY SALE&#10;SẬP SÀN">NGÀY SALE
+SẬP SÀN</textarea>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsDateBannerFieldWrap">
+                <label for="gsInputDateBanner">Dòng ngày áp dụng (nền đen chữ trắng):</label>
+                <input type="text" id="gsInputDateBanner" class="gs-input" value="DUY NHẤT 0 NGÀY TỪ 00/00 - 00/00" placeholder="VD: DUY NHẤT 3 NGÀY TỪ 20/12 - 22/12">
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsCategoryFieldWrap">
+                <label for="gsInputCategory">Tên ngành hàng (trong khung):</label>
+                <input type="text" id="gsInputCategory" class="gs-input" value="TÊN NGÀNH HÀNG" placeholder="VD: TỦ LẠNH, MÁY GIẶT, GIA DỤNG...">
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsPromoLabelFieldWrap">
+                <label for="gsInputPromoLabel">Chữ bên trái mức giảm (Enter để xuống dòng):</label>
+                <textarea id="gsInputPromoLabel" class="gs-textarea" rows="2" placeholder="VD: GIẢM&#10;THÊM">GIẢM
+THÊM</textarea>
+              </div>
+
+              <div class="gs-field" id="gsHeadingFieldWrap">
+                <label for="gsInputHeading" id="gsHeadingInputLabel">Tiêu đề nổi bật:</label>
                 <input type="text" id="gsInputHeading" class="gs-input" value="GIÁ SỐC" placeholder="VD: GIÁ SỐC, XẢ KHO, FLASH SALE...">
-                <div class="gs-presets">
+                <div class="gs-presets" id="gsHeadingPresetsWrap">
                   <button type="button" class="gs-preset-btn gs-heading-preset active" data-heading="GIÁ SỐC">GIÁ SỐC</button>
                   <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="XẢ KHO">XẢ KHO</button>
                   <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="GIỜ VÀNG">GIỜ VÀNG</button>
@@ -2548,7 +2627,7 @@
                 </div>
               </div>
 
-              <div class="gs-field">
+              <div class="gs-field" id="gsProductFieldWrap">
                 <label for="gsInputProduct">Tên sản phẩm (nhấn Enter nếu muốn 2 dòng):</label>
                 <textarea id="gsInputProduct" class="gs-textarea" rows="2" placeholder="VD: TÊN SẢN PHẨM, NỒI CHIÊN KHÔNG DẦU...">TÊN SẢN PHẨM</textarea>
               </div>
@@ -2587,12 +2666,17 @@
                 </div>
               </div>
 
+              <div class="gs-field is-hidden-group" id="gsFootnoteFieldWrap">
+                <label for="gsInputFootnote">Dòng chú thích dưới cùng:</label>
+                <input type="text" id="gsInputFootnote" class="gs-input" value="TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC" placeholder="VD: TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC">
+              </div>
+
               <label class="gs-checkbox-row">
                 <input type="checkbox" id="gsChkShowBrandBar" checked>
                 <span>Hiện thanh logo thegioididong.com | Điện máy XANH</span>
               </label>
 
-              <label class="gs-checkbox-row">
+              <label class="gs-checkbox-row" id="gsTimeToggleRow">
                 <input type="checkbox" id="gsChkShowTime" checked>
                 <span>Hiện dòng Thời gian áp dụng</span>
               </label>
@@ -2642,28 +2726,28 @@
                   <div class="gs-mini-a4 grid-1" aria-hidden="true"><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
                     <span class="gs-layout-title">1 cái / A4</span>
-                    <span class="gs-layout-sub">Khổ lớn 194 mm</span>
+                    <span class="gs-layout-sub" id="gsLayoutSub1">Khổ lớn 194 mm</span>
                   </div>
                 </button>
                 <button type="button" class="gs-layout-card active" id="gsBtnLayout2">
                   <div class="gs-mini-a4 grid-2" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
                     <span class="gs-layout-title">2 cái / A4</span>
-                    <span class="gs-layout-sub">Xếp dọc 138 mm</span>
+                    <span class="gs-layout-sub" id="gsLayoutSub2">Xếp dọc 138 mm</span>
                   </div>
                 </button>
                 <button type="button" class="gs-layout-card" id="gsBtnLayout4">
                   <div class="gs-mini-a4 grid-4" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
                     <span class="gs-layout-title">4 cái / A4</span>
-                    <span class="gs-layout-sub">Lưới 2×2 • 94 mm</span>
+                    <span class="gs-layout-sub" id="gsLayoutSub4">Lưới 2×2 • 94 mm</span>
                   </div>
                 </button>
                 <button type="button" class="gs-layout-card" id="gsBtnLayout6">
                   <div class="gs-mini-a4 grid-6" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
                     <span class="gs-layout-title">6 cái / A4</span>
-                    <span class="gs-layout-sub">Lưới 2×3 • 90 mm</span>
+                    <span class="gs-layout-sub" id="gsLayoutSub6">Lưới 2×3 • 90 mm</span>
                   </div>
                 </button>
               </div>
@@ -3946,6 +4030,6 @@
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261220_v17"></script>
+  <script src="sticker-giasoc.js?v=20261220_v18"></script>
 </body>
 </html>

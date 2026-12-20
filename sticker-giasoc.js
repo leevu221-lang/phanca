@@ -1,9 +1,15 @@
 // ==========================================================================
-// STICKER GALLERY HUB & CÁC MẪU STICKER BÁT GIÁC (TGDD / ĐMX):
-//   - giasoc    : Giá Sốc (00K)
-//   - gachgia   : Gạch Giá dưới 1 triệu (000.000Đ gạch ngang + 000.000Đ đậm)
-//   - gachgia1m : Gạch Giá lớn hơn 1 triệu (00.000.000Đ condensed gạch ngang + đậm)
-//   - giamsoc   : Giảm Sốc phần trăm (-00% với dấu % căn đáy)
+// STICKER GALLERY HUB & CÁC MẪU STICKER (TGDD / ĐMX):
+//   Nhóm Bát Giác:
+//     - giasoc     : Giá Sốc (00K)
+//     - gachgia    : Gạch Giá dưới 1 triệu (000.000Đ gạch ngang + 000.000Đ đậm)
+//     - gachgia1m  : Gạch Giá lớn hơn 1 triệu (00.000.000Đ condensed gạch ngang + đậm)
+//     - giamsoc    : Giảm Sốc phần trăm (-00% với dấu % căn đáy)
+//   Nhóm Ngày Sale Sập Sàn (Chữ nhật A4/A5/A6):
+//     - event10    : Event 10% (dọc — Giảm Thêm 10%)
+//     - event5     : Event 5% (dọc — Giảm Thêm 5%)
+//     - donggia    : Đồng Giá (ngang — 00.000Đ)
+//     - salegiasoc : Giá Sốc (ngang — 0.000.000Đ với đuôi .000Đ nhỏ căn đáy)
 // Hoàn toàn độc lập với sticker.js (không sửa bất kỳ dòng code cũ nào!).
 // ==========================================================================
 
@@ -19,12 +25,32 @@
   const GS_A4_H_PX = 1122.5;
   const GS_CANVAS_SIZE = 2000;
   const GS_OCT_RADIUS = 980;
+  const GS_RECT_PORTRAIT_W = 1414;
+  const GS_RECT_PORTRAIT_H = 2000;
+  const GS_RECT_LANDSCAPE_W = 2000;
+  const GS_RECT_LANDSCAPE_H = 1414;
 
   const GS_LAYOUT_SPECS = {
-    1: { cols: 1, rows: 1, defaultSizeMm: 194, minMm: 120, maxMm: 196, colGapMm: 0, rowGapMm: 0 },
-    2: { cols: 1, rows: 2, defaultSizeMm: 138, minMm: 90, maxMm: 140, colGapMm: 0, rowGapMm: 3 },
-    4: { cols: 2, rows: 2, defaultSizeMm: 94, minMm: 65, maxMm: 96, colGapMm: 4, rowGapMm: 8 },
-    6: { cols: 2, rows: 3, defaultSizeMm: 90, minMm: 60, maxMm: 91, colGapMm: 4, rowGapMm: 4 }
+    1: { cols: 1, rows: 1, defaultSizeMm: 194, minMm: 120, maxMm: 196, colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ lớn 194 mm' },
+    2: { cols: 1, rows: 2, defaultSizeMm: 138, minMm: 90, maxMm: 140, colGapMm: 0, rowGapMm: 3, subLabel: 'Xếp dọc 138 mm' },
+    4: { cols: 2, rows: 2, defaultSizeMm: 94, minMm: 65, maxMm: 96, colGapMm: 4, rowGapMm: 8, subLabel: 'Lưới 2×2 • 94 mm' },
+    6: { cols: 2, rows: 3, defaultSizeMm: 90, minMm: 60, maxMm: 91, colGapMm: 4, rowGapMm: 4, subLabel: 'Lưới 2×3 • 90 mm' }
+  };
+
+  // Bố cục chuẩn vùng in A4 đứng (chừa lề an toàn ≥ 7mm kể cả viền cắt nét đứt 2mm) cho mẫu chữ nhật đứng (1414×2000)
+  const GS_RECT_PORTRAIT_LAYOUTS = {
+    1: { cols: 1, rows: 1, slotW: 192, slotH: 272, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ A4 • 192×272 mm' },
+    2: { cols: 1, rows: 2, slotW: 190, slotH: 134, rotate90: true,  colGapMm: 0, rowGapMm: 6, subLabel: 'Khổ A5 • 134×190 mm' },
+    4: { cols: 2, rows: 2, slotW: 92,  slotH: 130, rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Khổ A6 • 92×130 mm' },
+    6: { cols: 2, rows: 3, slotW: 62,  slotH: 88,  rotate90: false, colGapMm: 8, rowGapMm: 6, subLabel: 'Lưới 2×3 • 62×88 mm' }
+  };
+
+  // Bố cục chuẩn vùng in A4 đứng cho mẫu chữ nhật ngang (2000×1414)
+  const GS_RECT_LANDSCAPE_LAYOUTS = {
+    1: { cols: 1, rows: 1, slotW: 192, slotH: 272, rotate90: true,  colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ A4 • 272×192 mm' },
+    2: { cols: 1, rows: 2, slotW: 190, slotH: 134, rotate90: false, colGapMm: 0, rowGapMm: 6, subLabel: 'Khổ A5 • 190×134 mm' },
+    4: { cols: 2, rows: 2, slotW: 92,  slotH: 130, rotate90: true,  colGapMm: 6, rowGapMm: 6, subLabel: 'Khổ A6 • 130×92 mm' },
+    6: { cols: 2, rows: 3, slotW: 92,  slotH: 65,  rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Lưới 2×3 • 92×65 mm' }
   };
 
   // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
@@ -44,15 +70,21 @@
     hidePreviewToolbarAndCrumb: true,
     hideSidebarMetaCards: true,
     octagonLayouts: GS_LAYOUT_SPECS,
+    rectPortraitLayouts: GS_RECT_PORTRAIT_LAYOUTS,
+    rectLandscapeLayouts: GS_RECT_LANDSCAPE_LAYOUTS,
     diamondLayouts: {
       1: { defaultSizeMm: 192, gapMm: 0 },
       2: { defaultSizeMm: 136, gapMm: 5 }
     }
   };
 
+  const OCT_HEADING_PRESETS = ['GIÁ SỐC', 'XẢ KHO', 'GIỜ VÀNG', 'GIẢM SỐC', 'FLASH SALE', 'HOT DEAL'];
+  const SALE_HEADING_PRESETS = ['ĐỒNG GIÁ', 'GIÁ SỐC', 'XẢ KHO', 'GIẢM SỐC', 'FLASH SALE'];
+
   const GS_VARIANTS = {
     giasoc: {
       id: 'giasoc',
+      shape: 'octagon',
       storageKey: 'phanca_giasoc_sticker_config_v4',
       filePrefix: 'GiaSoc',
       crumbTitle: 'Sticker Giá Sốc',
@@ -60,15 +92,19 @@
       panelSub: 'Khung bát giác viền đen đôi + Logo TGDD & ĐMX chuẩn 100% ảnh mẫu',
       hasOldPrice: false,
       priceStyle: 'avo',
+      defaultPerPage: 2,
       defaultHeading: 'GIÁ SỐC',
       defaultOldPrice: '',
       defaultPrice: '00K',
+      headingLabel: 'Tiêu đề nổi bật:',
+      headingPresets: OCT_HEADING_PRESETS,
       priceLabel: 'Mức giá sốc (hiển thị lớn nhất):',
       pricePlaceholder: 'VD: 99K, 199K, 490K, 1.990K...',
       pricePresets: ['00K', '99K', '199K', '299K', '490K', '990K', '-50%']
     },
     gachgia: {
       id: 'gachgia',
+      shape: 'octagon',
       storageKey: 'phanca_gachgia_sticker_config_v3',
       filePrefix: 'GachGia',
       crumbTitle: 'Gạch Giá',
@@ -76,9 +112,12 @@
       panelSub: 'Mẫu gạch giá gốc & giá giảm nổi bật dưới 1 triệu',
       hasOldPrice: true,
       priceStyle: 'strike_avo',
+      defaultPerPage: 2,
       defaultHeading: 'GIẢM SỐC',
       defaultOldPrice: '000.000Đ',
       defaultPrice: '000.000Đ',
+      headingLabel: 'Tiêu đề nổi bật:',
+      headingPresets: OCT_HEADING_PRESETS,
       oldPriceLabel: 'Giá gốc (gạch ngang phía trên):',
       oldPricePlaceholder: 'VD: 690.000Đ, 990.000Đ...',
       priceLabel: 'Giá giảm (in đậm bên dưới):',
@@ -87,6 +126,7 @@
     },
     gachgia1m: {
       id: 'gachgia1m',
+      shape: 'octagon',
       storageKey: 'phanca_gachgia1m_sticker_config_v3',
       filePrefix: 'GachGia_Tren1Trieu',
       crumbTitle: 'Gạch Giá (> 1 Triệu)',
@@ -94,9 +134,12 @@
       panelSub: 'Mẫu gạch giá chữ cao gọn chuyên dụng cho giá từ 1 triệu trở lên',
       hasOldPrice: true,
       priceStyle: 'strike_condensed',
+      defaultPerPage: 2,
       defaultHeading: 'GIẢM SỐC',
       defaultOldPrice: '00.000.000Đ',
       defaultPrice: '00.000.000Đ',
+      headingLabel: 'Tiêu đề nổi bật:',
+      headingPresets: OCT_HEADING_PRESETS,
       oldPriceLabel: 'Giá gốc (gạch ngang phía trên):',
       oldPricePlaceholder: 'VD: 5.490.000Đ, 14.990.000Đ...',
       priceLabel: 'Giá giảm (in đậm bên dưới):',
@@ -105,6 +148,7 @@
     },
     giamsoc: {
       id: 'giamsoc',
+      shape: 'octagon',
       storageKey: 'phanca_giamsoc_sticker_config_v3',
       filePrefix: 'GiamSoc_PhanTram',
       crumbTitle: 'Giảm Sốc %',
@@ -112,21 +156,117 @@
       panelSub: 'Mẫu phần trăm giảm sốc cỡ đại chuẩn 100% ảnh mẫu',
       hasOldPrice: false,
       priceStyle: 'percent',
+      defaultPerPage: 2,
       defaultHeading: 'GIẢM SỐC',
       defaultOldPrice: '',
       defaultPrice: '-00%',
+      headingLabel: 'Tiêu đề nổi bật:',
+      headingPresets: OCT_HEADING_PRESETS,
       priceLabel: 'Mức giảm phần trăm (hiển thị lớn nhất):',
       pricePlaceholder: 'VD: -10%, -20%, -30%, -50%...',
       pricePresets: ['-00%', '-10%', '-20%', '-30%', '-40%', '-50%']
+    },
+    event10: {
+      id: 'event10',
+      shape: 'rect_portrait',
+      storageKey: 'phanca_event10_sticker_config_v1',
+      filePrefix: 'Event_10',
+      crumbTitle: 'Event 10%',
+      panelTitle: 'EVENT 10% — NGÀY SALE SẬP SÀN',
+      panelSub: 'Mẫu Event giảm thêm 10% dọc chuẩn khổ A4/A5/A6',
+      hasOldPrice: false,
+      priceStyle: 'event_percent',
+      defaultPerPage: 1,
+      defaultEventTitle: 'NGÀY SALE\nSẬP SÀN',
+      defaultDateBanner: 'DUY NHẤT 0 NGÀY TỪ 00/00 - 00/00',
+      defaultCategory: 'TÊN NGÀNH HÀNG',
+      defaultPromoLabel: 'GIẢM\nTHÊM',
+      defaultHeading: 'EVENT 10%',
+      defaultOldPrice: '',
+      defaultPrice: '10%',
+      defaultFootnote: 'TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC',
+      eventTitleLabel: 'Tiêu đề sự kiện (Enter để xuống dòng):',
+      priceLabel: 'Mức giảm phần trăm (hiển thị cỡ đại):',
+      pricePlaceholder: 'VD: 10%, 15%, 20%, 30%...',
+      pricePresets: ['5%', '10%', '15%', '20%', '30%', '50%']
+    },
+    event5: {
+      id: 'event5',
+      shape: 'rect_portrait',
+      storageKey: 'phanca_event5_sticker_config_v1',
+      filePrefix: 'Event_5',
+      crumbTitle: 'Event 5%',
+      panelTitle: 'EVENT 5% — NGÀY SALE SẬP SÀN',
+      panelSub: 'Mẫu Event giảm thêm 5% dọc chuẩn khổ A4/A5/A6',
+      hasOldPrice: false,
+      priceStyle: 'event_percent',
+      defaultPerPage: 1,
+      defaultEventTitle: 'NGÀY SALE\nSẬP SÀN',
+      defaultDateBanner: 'DUY NHẤT 0 NGÀY TỪ 00/00 - 00/00',
+      defaultCategory: 'TÊN NGÀNH HÀNG',
+      defaultPromoLabel: 'GIẢM\nTHÊM',
+      defaultHeading: 'EVENT 5%',
+      defaultOldPrice: '',
+      defaultPrice: '5%',
+      defaultFootnote: 'TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC',
+      eventTitleLabel: 'Tiêu đề sự kiện (Enter để xuống dòng):',
+      priceLabel: 'Mức giảm phần trăm (hiển thị cỡ đại):',
+      pricePlaceholder: 'VD: 5%, 10%, 15%, 20%...',
+      pricePresets: ['5%', '10%', '15%', '20%', '30%', '50%']
+    },
+    donggia: {
+      id: 'donggia',
+      shape: 'rect_landscape',
+      storageKey: 'phanca_donggia_sticker_config_v1',
+      filePrefix: 'DongGia',
+      crumbTitle: 'Đồng Giá',
+      panelTitle: 'ĐỒNG GIÁ — NGÀY SALE SẬP SÀN',
+      panelSub: 'Mẫu Đồng Giá ngang chuẩn A5/A4/A6 kèm logo TGDD & ĐMX',
+      hasOldPrice: false,
+      priceStyle: 'sale_flat',
+      defaultPerPage: 2,
+      defaultEventTitle: 'NGÀY SALE SẬP SÀN',
+      defaultHeading: 'ĐỒNG GIÁ',
+      defaultOldPrice: '',
+      defaultPrice: '00.000Đ',
+      eventTitleLabel: 'Tiêu đề sự kiện phía trên:',
+      headingLabel: 'Tiêu đề trong khung:',
+      headingPresets: SALE_HEADING_PRESETS,
+      priceLabel: 'Mức đồng giá (hiển thị lớn nhất):',
+      pricePlaceholder: 'VD: 49.000Đ, 99.000Đ, 199.000Đ...',
+      pricePresets: ['00.000Đ', '49.000Đ', '99.000Đ', '199.000Đ', '299.000Đ', '499.000Đ']
+    },
+    salegiasoc: {
+      id: 'salegiasoc',
+      shape: 'rect_landscape',
+      storageKey: 'phanca_salegiasoc_sticker_config_v1',
+      filePrefix: 'SaleGiaSoc',
+      crumbTitle: 'Giá Sốc (Sale Sập Sàn)',
+      panelTitle: 'GIÁ SỐC — NGÀY SALE SẬP SÀN',
+      panelSub: 'Mẫu Giá Sốc ngang nổi bật số lớn + đuôi .000Đ gọn gàng',
+      hasOldPrice: false,
+      priceStyle: 'sale_split',
+      defaultPerPage: 2,
+      defaultEventTitle: 'NGÀY SALE SẬP SÀN',
+      defaultHeading: 'GIÁ SỐC',
+      defaultOldPrice: '',
+      defaultPrice: '0.000.000Đ',
+      eventTitleLabel: 'Tiêu đề sự kiện phía trên:',
+      headingLabel: 'Tiêu đề trong khung:',
+      headingPresets: SALE_HEADING_PRESETS,
+      priceLabel: 'Mức giá sốc (tự thu gọn đuôi .000Đ):',
+      pricePlaceholder: 'VD: 1.990.000Đ, 2.990.000Đ, 5.490.000Đ...',
+      pricePresets: ['0.000.000Đ', '1.990.000Đ', '2.990.000Đ', '4.990.000Đ', '9.990.000Đ']
     }
   };
 
-  let activeView = 'gallery'; // 'gallery' | 'tet' | 'giasoc' | 'gachgia' | 'gachgia1m' | 'giamsoc'
+  let activeView = 'gallery'; // 'gallery' | 'tet' | any key in GS_VARIANTS
   let activeVariantId = 'giasoc';
   let gsState = buildDefaultStateForVariant('giasoc');
   const gsImgCache = {};
   let gsLastKey = '';
   let gsLastDataUrl = '';
+  let gsLastRotDataUrl = '';
   let gsRenderSeq = 0;
   let gsTextDebounce = null;
   let gsResizeTimer = null;
@@ -136,21 +276,38 @@
     return GS_VARIANTS[activeVariantId] || GS_VARIANTS.giasoc;
   }
 
+  function isRectPortraitVariant(v) {
+    return !!(v && v.shape === 'rect_portrait');
+  }
+
+  function isRectLandscapeVariant(v) {
+    return !!(v && v.shape === 'rect_landscape');
+  }
+
+  function isRectVariant(v) {
+    return isRectPortraitVariant(v) || isRectLandscapeVariant(v);
+  }
+
   function buildDefaultStateForVariant(variantId) {
     const v = GS_VARIANTS[variantId] || GS_VARIANTS.giasoc;
     return {
       variant: v.id,
-      heading: v.defaultHeading,
+      heading: v.defaultHeading || 'GIÁ SỐC',
       productName: 'TÊN SẢN PHẨM',
       oldPriceText: v.defaultOldPrice || '',
-      priceText: v.defaultPrice,
+      priceText: v.defaultPrice || '00K',
+      eventTitle: v.defaultEventTitle || 'NGÀY SALE\nSẬP SÀN',
+      dateBanner: v.defaultDateBanner || 'DUY NHẤT 0 NGÀY TỪ 00/00 - 00/00',
+      categoryName: v.defaultCategory || 'TÊN NGÀNH HÀNG',
+      promoLabel: v.defaultPromoLabel || 'GIẢM\nTHÊM',
+      footnote: v.defaultFootnote || 'TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC',
       priceScale: 100,
       showBrandBar: true,
       showTime: true,
       timeLabel: 'THỜI GIAN ÁP DỤNG:',
       timeValue: '00.00 - 00.00',
       bgMode: 'bw',
-      perPage: 2,
+      perPage: v.defaultPerPage || 2,
       sizeByLayout: { 1: 194, 2: 138, 4: 94, 6: 90 },
       pageCount: 1,
       showCutGuides: true,
@@ -215,30 +372,72 @@
     activeVariantId = GS_VARIANTS[variantId] ? variantId : 'giasoc';
     gsLastKey = '';
     gsLastDataUrl = '';
+    gsLastRotDataUrl = '';
     loadGsState(activeVariantId);
     applyVariantUiChrome();
   }
 
   function applyVariantUiChrome() {
     const v = getActiveVariant();
+    const isOct = !isRectVariant(v);
+    const isPortraitEvent = isRectPortraitVariant(v);
+    const isLandscapeSale = isRectLandscapeVariant(v);
+
     const setTxt = (id, t) => {
       const el = document.getElementById(id);
       if (el) el.textContent = t;
     };
+    const setHidden = (id, hidden) => {
+      const el = document.getElementById(id);
+      if (el && el.classList) el.classList.toggle('is-hidden-group', !!hidden);
+    };
+
+    const wsRoot = document.getElementById('gsWorkspaceRoot');
+    if (wsRoot && wsRoot.classList) {
+      wsRoot.classList.toggle('is-rect-portrait', isPortraitEvent);
+      wsRoot.classList.toggle('is-rect-landscape', isLandscapeSale);
+    }
 
     setTxt('gsDetailCrumbTitle', v.crumbTitle);
     setTxt('gsPanelTitle', v.panelTitle);
     setTxt('gsPanelSubtitle', v.panelSub);
     setTxt('gsPriceInputLabel', v.priceLabel);
+    if (v.headingLabel) setTxt('gsHeadingInputLabel', v.headingLabel);
+    if (v.eventTitleLabel) setTxt('gsEventTitleLabel', v.eventTitleLabel);
+
+    // Ẩn / hiện nhóm ô nhập phù hợp theo từng loại sticker
+    setHidden('gsEventTitleFieldWrap', isOct);
+    setHidden('gsDateBannerFieldWrap', !isPortraitEvent);
+    setHidden('gsCategoryFieldWrap', !isPortraitEvent);
+    setHidden('gsPromoLabelFieldWrap', !isPortraitEvent);
+    setHidden('gsFootnoteFieldWrap', !isPortraitEvent);
+
+    setHidden('gsHeadingFieldWrap', isPortraitEvent);
+    setHidden('gsProductFieldWrap', !isOct);
+    setHidden('gsOldPriceFieldWrap', !v.hasOldPrice);
+    setHidden('gsTimeToggleRow', !isOct);
+    setHidden('gsTimeFieldsWrap', !isOct || !gsState.showTime);
+
+    const evInp = document.getElementById('gsInputEventTitle');
+    if (evInp) {
+      evInp.rows = isPortraitEvent ? 2 : 1;
+      evInp.placeholder = isPortraitEvent ? 'VD: NGÀY SALE\nSẬP SÀN' : 'VD: NGÀY SALE SẬP SÀN';
+      evInp.value = gsState.eventTitle || '';
+    }
+    const dbInp = document.getElementById('gsInputDateBanner');
+    if (dbInp) dbInp.value = gsState.dateBanner || '';
+    const catInp = document.getElementById('gsInputCategory');
+    if (catInp) catInp.value = gsState.categoryName || '';
+    const pmInp = document.getElementById('gsInputPromoLabel');
+    if (pmInp) pmInp.value = gsState.promoLabel || '';
+    const fnInp = document.getElementById('gsInputFootnote');
+    if (fnInp) fnInp.value = gsState.footnote || '';
 
     const priceInp = document.getElementById('gsInputPrice');
     if (priceInp) {
       priceInp.placeholder = v.pricePlaceholder;
       priceInp.value = gsState.priceText;
     }
-
-    const oldWrap = document.getElementById('gsOldPriceFieldWrap');
-    if (oldWrap) oldWrap.classList.toggle('is-hidden-group', !v.hasOldPrice);
 
     const oldLbl = document.getElementById('gsOldPriceLabel');
     if (oldLbl && v.oldPriceLabel) oldLbl.textContent = v.oldPriceLabel;
@@ -254,13 +453,28 @@
     const prodInp = document.getElementById('gsInputProduct');
     if (prodInp) prodInp.value = gsState.productName;
 
-    // Cập nhật nhanh danh sách nút chọn giá gợi ý theo từng mẫu
+    // Cập nhật nút gợi ý tiêu đề & giá theo từng mẫu
+    const headPresetsWrap = document.getElementById('gsHeadingPresetsWrap');
+    if (headPresetsWrap && Array.isArray(v.headingPresets)) {
+      headPresetsWrap.innerHTML = v.headingPresets
+        .map(h => `<button type="button" class="gs-preset-btn gs-heading-preset" data-heading="${escapeHtml(h)}">${escapeHtml(h)}</button>`)
+        .join('');
+    }
+
     const presetsWrap = document.getElementById('gsPricePresetsWrap');
     if (presetsWrap) {
       presetsWrap.innerHTML = v.pricePresets
         .map(p => `<button type="button" class="gs-preset-btn gs-price-preset" data-price="${escapeHtml(p)}">${escapeHtml(p)}</button>`)
         .join('');
     }
+
+    // Cập nhật phụ đề kích thước chuẩn vùng in A4 cho 4 nút bố cục 1 / 2 / 4 / 6
+    const layoutMap = getActiveLayoutMap();
+    [1, 2, 4, 6].forEach(n => {
+      if (layoutMap[n] && layoutMap[n].subLabel) {
+        setTxt(`gsLayoutSub${n}`, layoutMap[n].subLabel);
+      }
+    });
   }
 
   function bindGalleryHubEvents() {
@@ -269,7 +483,11 @@
       ['stCardOpenGiaSoc', 'giasoc'],
       ['stCardOpenGachGia', 'gachgia'],
       ['stCardOpenGachGia1M', 'gachgia1m'],
-      ['stCardOpenGiamSoc', 'giamsoc']
+      ['stCardOpenGiamSoc', 'giamsoc'],
+      ['stCardOpenEvent10', 'event10'],
+      ['stCardOpenEvent5', 'event5'],
+      ['stCardOpenDongGia', 'donggia'],
+      ['stCardOpenSaleGiaSoc', 'salegiasoc']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -306,13 +524,18 @@
           if (typeof parsed.productName === 'string') merged.productName = parsed.productName;
           if (typeof parsed.oldPriceText === 'string') merged.oldPriceText = parsed.oldPriceText;
           if (typeof parsed.priceText === 'string') merged.priceText = parsed.priceText;
+          if (typeof parsed.eventTitle === 'string') merged.eventTitle = parsed.eventTitle;
+          if (typeof parsed.dateBanner === 'string') merged.dateBanner = parsed.dateBanner;
+          if (typeof parsed.categoryName === 'string') merged.categoryName = parsed.categoryName;
+          if (typeof parsed.promoLabel === 'string') merged.promoLabel = parsed.promoLabel;
+          if (typeof parsed.footnote === 'string') merged.footnote = parsed.footnote;
           merged.priceScale = clampInt(parsed.priceScale, 70, 125, 100);
           merged.showBrandBar = parsed.showBrandBar !== false;
           merged.showTime = parsed.showTime !== false;
           if (typeof parsed.timeLabel === 'string') merged.timeLabel = parsed.timeLabel;
           if (typeof parsed.timeValue === 'string') merged.timeValue = parsed.timeValue;
           merged.bgMode = 'bw';
-          merged.perPage = GS_LAYOUT_SPECS[Number(parsed.perPage)] ? Number(parsed.perPage) : 2;
+          merged.perPage = GS_LAYOUT_SPECS[Number(parsed.perPage)] ? Number(parsed.perPage) : (v.defaultPerPage || 2);
           merged.pageCount = clampInt(parsed.pageCount, 1, 50, 1);
           merged.showCutGuides = parsed.showCutGuides !== false;
           merged.viewMode = 'a4';
@@ -336,18 +559,46 @@
     } catch (e) { }
   }
 
+  function getActiveLayoutMap() {
+    const v = getActiveVariant();
+    if (isRectPortraitVariant(v)) return GS_RECT_PORTRAIT_LAYOUTS;
+    if (isRectLandscapeVariant(v)) return GS_RECT_LANDSCAPE_LAYOUTS;
+    return GS_LAYOUT_SPECS;
+  }
+
   function getGsLayoutSpec() {
-    return GS_LAYOUT_SPECS[gsState.perPage] || GS_LAYOUT_SPECS[2];
+    const v = getActiveVariant();
+    const map = getActiveLayoutMap();
+    return map[gsState.perPage] || map[v.defaultPerPage || 2] || map[2];
   }
 
   function getGsActiveSizeMm() {
+    const v = getActiveVariant();
+    if (isRectVariant(v)) {
+      const spec = getGsLayoutSpec();
+      return Math.max(spec.slotW, spec.slotH);
+    }
     const k = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : 2;
     const spec = GS_LAYOUT_SPECS[k];
     return clampInt(gsState.sizeByLayout[k], spec.minMm, spec.maxMm, spec.defaultSizeMm);
   }
 
+  function getGsActiveSlotDims() {
+    const v = getActiveVariant();
+    if (isRectVariant(v)) {
+      const spec = getGsLayoutSpec();
+      return { wMm: spec.slotW, hMm: spec.slotH, rotate90: !!spec.rotate90 };
+    }
+    const sz = getGsActiveSizeMm();
+    return { wMm: sz, hMm: sz, rotate90: false };
+  }
+
   function buildGsFileSlug() {
-    const raw = `${gsState.productName || gsState.heading || 'Sticker'}_${gsState.priceText || ''}`;
+    const v = getActiveVariant();
+    const primary = isRectPortraitVariant(v)
+      ? (gsState.categoryName || gsState.eventTitle || 'Event')
+      : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker'));
+    const raw = `${primary}_${gsState.priceText || ''}`;
     const ascii = raw
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -379,14 +630,15 @@
   async function ensureGsFontsLoaded(sampleStr) {
     try {
       if (document.fonts && typeof document.fonts.load === 'function') {
-        const s = sampleStr || 'GIÁ SỐC GIẢM SỐC TÊN SẢN PHẨM 000.000Đ -00% THỜI GIAN ÁP DỤNG';
+        const s = sampleStr || 'NGÀY SALE SẬP SÀN ĐỒNG GIÁ GIÁ SỐC GIẢM SỐC TÊN SẢN PHẨM 000.000Đ -00% THỜI GIAN ÁP DỤNG';
         await Promise.race([
           Promise.all([
             document.fonts.load('700 120px "UTM Avo"', s),
             document.fonts.load('400 120px "UTM Avo"', s),
             document.fonts.load('400 120px "UTM Impact"', s),
             document.fonts.load('500 120px "Oswald"', s),
-            document.fonts.load('700 120px "Oswald"', s)
+            document.fonts.load('700 120px "Oswald"', s),
+            document.fonts.load('400 120px "Bungee"', s)
           ]),
           new Promise(res => setTimeout(res, 1800))
         ]);
@@ -534,7 +786,396 @@
     ctx.fillText('%', startX + wMain + gap, baselineY);
   }
 
-  async function ensureGiaSocDataUrl() {
+  function drawOpticallyCenteredText(ctx, text, cx, cy, scaleX) {
+    if (!text) return;
+    const sx = scaleX || 1;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (Math.abs(sx - 1) > 0.004) ctx.scale(sx, 1);
+    ctx.textAlign = 'center';
+    const m = ctx.measureText(text);
+    if (
+      m &&
+      typeof m.actualBoundingBoxAscent === 'number' &&
+      typeof m.actualBoundingBoxDescent === 'number' &&
+      (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) > 0
+    ) {
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(text, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    } else {
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 0);
+    }
+    ctx.restore();
+  }
+
+  function fitScaledFontSize(ctx, text, fontBuilder, maxW, maxFs, minFs, scaleX) {
+    const sx = scaleX || 1;
+    let fs = maxFs;
+    while (fs > minFs) {
+      ctx.font = fontBuilder(fs);
+      const w = measureTextWidthSafe(ctx, text, fs) * sx;
+      if (w <= maxW) break;
+      fs = Math.max(minFs, Math.floor(fs * Math.min(0.95, maxW / w)));
+    }
+    return fs;
+  }
+
+  function rotateCanvas90Cw(srcCanvas) {
+    const out = document.createElement('canvas');
+    out.width = srcCanvas.height;
+    out.height = srcCanvas.width;
+    const octx = out.getContext('2d');
+    octx.clearRect(0, 0, out.width, out.height);
+    octx.save();
+    octx.translate(out.width / 2, out.height / 2);
+    if (typeof octx.rotate === 'function') {
+      octx.rotate(Math.PI / 2);
+    }
+    octx.drawImage(srcCanvas, -srcCanvas.width / 2, -srcCanvas.height / 2);
+    octx.restore();
+    return out;
+  }
+
+  // --------------------------------------------------------------------------
+  // 3B. RENDERER NHÓM NGÀY SALE SẬP SÀN DỌC (EVENT 10% / EVENT 5% — 1414×2000)
+  // --------------------------------------------------------------------------
+
+  function drawEventPortraitCanvas(canvas, brandBarImg) {
+    const W = GS_RECT_PORTRAIT_W;
+    const H = GS_RECT_PORTRAIT_H;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    const INK = '#000000';
+    const bungeeFont = (fs) => `400 ${fs}px "Bungee", "UTM Impact", "Montserrat", sans-serif`;
+    const avoBoldFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
+
+    // 1. Viền khung chữ nhật đen sắc nét sát mép ngoài (cắt viền nét đứt cách đúng 2mm)
+    const borderW = 11;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = borderW;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(borderW / 2, borderW / 2, W - borderW, H - borderW);
+    }
+
+    // 2. Thanh logo thegioididong.com | Điện máy XANH ở trên cùng
+    if (gsState.showBrandBar && brandBarImg) {
+      const barW = 720;
+      const barH = Math.round(barW * 136 / 1220);
+      ctx.drawImage(brandBarImg, Math.round((W - barW) / 2), 58, barW, barH);
+    }
+
+    // 3. Tiêu đề sự kiện 2 dòng (mặc định "NGÀY SALE" / "SẬP SÀN") — mặc định IN HOA
+    ctx.fillStyle = INK;
+    const titleLines = String(gsState.eventTitle || '')
+      .split(/\r?\n/)
+      .map(s => toUpperVi(s))
+      .filter(Boolean)
+      .slice(0, 2);
+
+    if (titleLines.length >= 2) {
+      const fs1 = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1080, 146, 56, 0.86);
+      ctx.font = bungeeFont(fs1);
+      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 260, 0.86);
+
+      const fs2 = fitScaledFontSize(ctx, titleLines[1], bungeeFont, 1210, 245, 76, 0.88);
+      ctx.font = bungeeFont(fs2);
+      drawOpticallyCenteredText(ctx, titleLines[1], W / 2, 488, 0.88);
+    } else if (titleLines.length === 1) {
+      const fsSingle = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1210, 210, 72, 0.88);
+      ctx.font = bungeeFont(fsSingle);
+      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 390, 0.88);
+    }
+
+    // 4. Thanh ngày áp dụng nền đen chữ trắng ("DUY NHẤT 0 NGÀY TỪ 00/00 - 00/00")
+    const bx0 = 86;
+    const bw = W - bx0 * 2;
+    const dateText = toUpperVi(gsState.dateBanner);
+    if (dateText) {
+      const by0 = 658;
+      const bh = 130;
+      ctx.fillStyle = INK;
+      ctx.fillRect(bx0, by0, bw, bh);
+
+      const fsDate = fitScaledFontSize(ctx, dateText, avoBoldFont, bw - 82, 54, 24, 0.92);
+      ctx.font = avoBoldFont(fsDate);
+      ctx.fillStyle = '#FFFFFF';
+      drawOpticallyCenteredText(ctx, dateText, W / 2, by0 + bh / 2, 0.92);
+    }
+
+    // 5. Khung Tên Ngành Hàng viền đen + dải chân đen đậm tạo khối 3D
+    const catText = toUpperVi(gsState.categoryName);
+    if (catText) {
+      const cy0 = 840;
+      const ch = 144;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 9;
+      if (typeof ctx.strokeRect === 'function') {
+        ctx.strokeRect(bx0, cy0, bw, ch);
+      }
+      ctx.fillStyle = INK;
+      ctx.fillRect(bx0 - 4, cy0 + ch - 2, bw + 8, 32);
+
+      const fsCat = fitScaledFontSize(ctx, catText, avoBoldFont, bw - 90, 62, 26, 0.95);
+      ctx.font = avoBoldFont(fsCat);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, catText, W / 2, cy0 + ch / 2, 0.95);
+    }
+
+    // 6. Vùng trung tâm: GIẢM THÊM (2 dòng căn đáy) + số 10% / 5% cỡ đại (dấu % chồng mép phải có viền tách)
+    const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
+    const priceClean = toUpperVi(gsState.priceText);
+    const promoLines = String(gsState.promoLabel || '')
+      .split(/\r?\n/)
+      .map(s => toUpperVi(s))
+      .filter(Boolean)
+      .slice(0, 2);
+
+    const baselineY = 1785;
+    if (priceClean) {
+      const hasPct = priceClean.length > 1 && priceClean.endsWith('%');
+      const mainNum = hasPct ? priceClean.slice(0, -1) : priceClean;
+
+      // Tính chiều rộng khối chữ "GIẢM / THÊM" bên trái
+      const lblScaleX = 0.84;
+      let lblFs = Math.round(132 * Math.min(1.06, Math.max(0.85, userScale)));
+      let lblW = 0;
+      if (promoLines.length > 0) {
+        promoLines.forEach(line => {
+          lblFs = Math.min(lblFs, fitScaledFontSize(ctx, line, bungeeFont, 320, lblFs, 48, lblScaleX));
+        });
+        ctx.font = bungeeFont(lblFs);
+        promoLines.forEach(line => {
+          lblW = Math.max(lblW, measureTextWidthSafe(ctx, line, lblFs) * lblScaleX);
+        });
+      }
+
+      const gapLbl = lblW > 0 ? 22 : 0;
+      const availHeroW = (W - 148) - lblW - gapLbl;
+      const numScaleX = mainNum.length <= 1 ? 0.78 : (mainNum.length === 2 ? 0.72 : 0.66);
+      const pctScaleX = 0.84;
+      const pctRatio = 0.45;
+      let numFs = Math.min(860, Math.round((mainNum.length <= 1 ? 820 : 790) * userScale));
+
+      while (numFs > 200) {
+        ctx.font = bungeeFont(numFs);
+        const wNum = measureTextWidthSafe(ctx, mainNum, numFs) * numScaleX;
+        let wPctEff = 0;
+        if (hasPct) {
+          const pFs = Math.round(numFs * pctRatio);
+          ctx.font = bungeeFont(pFs);
+          const wPct = measureTextWidthSafe(ctx, '%', pFs) * pctScaleX;
+          wPctEff = wPct * 0.72; // 28% chồng nhẹ vào góc phải của số 0 / số 5 chuẩn ảnh mẫu
+        }
+        if (wNum + wPctEff <= availHeroW) break;
+        numFs = Math.max(200, Math.floor(numFs * Math.min(0.95, availHeroW / (wNum + wPctEff))));
+      }
+
+      ctx.font = bungeeFont(numFs);
+      const wNum = measureTextWidthSafe(ctx, mainNum, numFs) * numScaleX;
+      const pctFs = Math.round(numFs * pctRatio);
+      let wPct = 0;
+      let overlapPx = 0;
+      if (hasPct) {
+        ctx.font = bungeeFont(pctFs);
+        wPct = measureTextWidthSafe(ctx, '%', pctFs) * pctScaleX;
+        overlapPx = Math.round(wPct * 0.28);
+      }
+
+      const totalHeroW = lblW + gapLbl + wNum + (hasPct ? (wPct - overlapPx) : 0);
+      const startX = (W - totalHeroW) / 2;
+
+      // Vẽ GIẢM / THÊM căn phải sát bên trái con số, căn đáy chung baselineY
+      if (promoLines.length > 0) {
+        const lblRightX = startX + lblW;
+        ctx.fillStyle = INK;
+        ctx.font = bungeeFont(lblFs);
+        const lineStep = Math.round(lblFs * 0.94);
+        promoLines.forEach((line, idx) => {
+          const fromBottom = promoLines.length - 1 - idx;
+          const ly = baselineY - fromBottom * lineStep;
+          ctx.save();
+          ctx.translate(lblRightX, ly);
+          ctx.scale(lblScaleX, 1);
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(line, 0, 0);
+          ctx.restore();
+        });
+      }
+
+      // Vẽ con số chính cỡ đại (10 / 5)
+      const numX = startX + lblW + gapLbl;
+      ctx.save();
+      ctx.translate(numX, baselineY);
+      ctx.scale(numScaleX, 1);
+      ctx.font = bungeeFont(numFs);
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(mainNum, 0, 0);
+      ctx.restore();
+
+      // Vẽ dấu % chồng nhẹ mép phải với viền tách trong suốt (knockout halo) chuẩn 100% ảnh mẫu
+      if (hasPct) {
+        const pctX = numX + wNum - overlapPx;
+        ctx.save();
+        ctx.translate(pctX, baselineY);
+        ctx.scale(pctScaleX, 1);
+        ctx.font = bungeeFont(pctFs);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(34, Math.round(pctFs * 0.14));
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = INK;
+        ctx.strokeText('%', 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = INK;
+        ctx.fillText('%', 0, 0);
+        ctx.restore();
+      }
+    }
+
+    // 7. Dòng chú thích nhỏ dưới cùng
+    const footText = toUpperVi(gsState.footnote);
+    if (footText) {
+      const fsFoot = fitScaledFontSize(ctx, footText, avoBoldFont, W - 120, 44, 20, 0.92);
+      ctx.font = avoBoldFont(fsFoot);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, footText, W / 2, 1898, 0.92);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 3C. RENDERER NHÓM NGÀY SALE SẬP SÀN NGANG (ĐỒNG GIÁ / GIÁ SỐC — 2000×1414)
+  // --------------------------------------------------------------------------
+
+  function drawSaleLandscapeCanvas(canvas, brandBarImg, v) {
+    const W = GS_RECT_LANDSCAPE_W;
+    const H = GS_RECT_LANDSCAPE_H;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    const INK = '#000000';
+    const bungeeFont = (fs) => `400 ${fs}px "Bungee", "UTM Impact", "Montserrat", sans-serif`;
+
+    // 1. Viền khung chữ nhật đen sắc nét sát mép ngoài
+    const borderW = 11;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = borderW;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(borderW / 2, borderW / 2, W - borderW, H - borderW);
+    }
+
+    // 2. Dòng tiêu đề sự kiện trên cùng ("NGÀY SALE SẬP SÀN")
+    ctx.fillStyle = INK;
+    const topEvent = toUpperVi(String(gsState.eventTitle || '').replace(/\r?\n+/g, ' '));
+    if (topEvent) {
+      const fsTop = fitScaledFontSize(ctx, topEvent, bungeeFont, 1700, 146, 54, 0.84);
+      ctx.font = bungeeFont(fsTop);
+      drawOpticallyCenteredText(ctx, topEvent, W / 2, 174, 0.84);
+    }
+
+    // 3. Khung giữa (ĐỒNG GIÁ / GIÁ SỐC) + chân đen đậm + thanh logo đè giữa viền trên
+    const bx0 = 290;
+    const bw = W - bx0 * 2;
+    const by0 = 326;
+    const bh = 360;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 10;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(bx0, by0, bw, bh);
+    }
+    ctx.fillStyle = INK;
+    ctx.fillRect(bx0 - 5, by0 + bh - 2, bw + 10, 38);
+
+    // Thanh logo TGDD | ĐMX nằm cắt ngang chính giữa viền trên khung (xóa nền trong suốt phía sau)
+    if (gsState.showBrandBar && brandBarImg) {
+      const barW = 600;
+      const barH = Math.round(barW * 136 / 1220);
+      const barX = Math.round((W - barW) / 2);
+      const barY = Math.round(by0 - barH / 2);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = INK;
+      ctx.fillRect(barX - 18, barY - 10, barW + 36, barH + 20);
+      ctx.restore();
+      ctx.drawImage(brandBarImg, barX, barY, barW, barH);
+    }
+
+    // Tiêu đề lớn bên trong khung ("ĐỒNG GIÁ" / "GIÁ SỐC")
+    const boxHead = toUpperVi(gsState.heading);
+    if (boxHead) {
+      const fsBox = fitScaledFontSize(ctx, boxHead, bungeeFont, bw - 130, 238, 76, 0.86);
+      ctx.font = bungeeFont(fsBox);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, boxHead, W / 2, by0 + bh / 2 + 12, 0.86);
+    }
+
+    // 4. Hàng giá cỡ đại phía dưới
+    const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
+    const priceClean = toUpperVi(gsState.priceText);
+    if (!priceClean) return;
+
+    const baselineY = 1285;
+    const splitMatch = (v.priceStyle === 'sale_split') ? priceClean.match(/^(.+?)(\.000[ĐD])$/) : null;
+
+    if (splitMatch) {
+      // MẪU 9: GIÁ SỐC NGÀY SALE SẬP SÀN — số chính "0.000" cực đại + đuôi ".000Đ" nhỏ căn đáy
+      const mainPart = splitMatch[1];
+      const suffixPart = splitMatch[2];
+      const mainScaleX = 0.76;
+      const sufScaleX = 0.84;
+      const sufFs = Math.round(126 * Math.min(1.12, Math.max(0.85, userScale)));
+
+      ctx.font = bungeeFont(sufFs);
+      const wSuf = measureTextWidthSafe(ctx, suffixPart, sufFs) * sufScaleX;
+      const gap = 16;
+      const maxMainW = Math.min(1860, Math.round(1840 * Math.min(1.02, userScale))) - wSuf - gap;
+      const mainFs = fitScaledFontSize(ctx, mainPart, bungeeFont, maxMainW, Math.min(560, Math.round(520 * userScale)), 130, mainScaleX);
+
+      ctx.font = bungeeFont(mainFs);
+      const wMain = measureTextWidthSafe(ctx, mainPart, mainFs) * mainScaleX;
+      const totalW = wMain + gap + wSuf;
+      const startX = (W - totalW) / 2;
+
+      ctx.fillStyle = INK;
+      ctx.save();
+      ctx.translate(startX, baselineY);
+      ctx.scale(mainScaleX, 1);
+      ctx.font = bungeeFont(mainFs);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(mainPart, 0, 0);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(startX + wMain + gap, baselineY);
+      ctx.scale(sufScaleX, 1);
+      ctx.font = bungeeFont(sufFs);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(suffixPart, 0, 0);
+      ctx.restore();
+    } else {
+      // MẪU 8: ĐỒNG GIÁ ("00.000Đ") — cỡ đại đồng đều trải rộng khung ngang
+      const mainScaleX = 0.76;
+      const maxW = Math.min(1860, Math.round(1840 * Math.min(1.02, userScale)));
+      const fsPrice = fitScaledFontSize(ctx, priceClean, bungeeFont, maxW, Math.min(520, Math.round(480 * userScale)), 120, mainScaleX);
+      ctx.font = bungeeFont(fsPrice);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, priceClean, W / 2, 1052, mainScaleX);
+    }
+  }
+
+  async function ensureGiaSocDataUrl(wantRotated90) {
     const v = getActiveVariant();
     const cacheKey = JSON.stringify({
       v: v.id,
@@ -542,6 +1183,11 @@
       p: gsState.productName,
       op: gsState.oldPriceText,
       pr: gsState.priceText,
+      et: gsState.eventTitle,
+      db: gsState.dateBanner,
+      cn: gsState.categoryName,
+      pl: gsState.promoLabel,
+      fn: gsState.footnote,
       ps: gsState.priceScale,
       bb: gsState.showBrandBar,
       st: gsState.showTime,
@@ -551,10 +1197,31 @@
     });
 
     if (cacheKey === gsLastKey && gsLastDataUrl) {
-      return gsLastDataUrl;
+      return (wantRotated90 && gsLastRotDataUrl) ? gsLastRotDataUrl : gsLastDataUrl;
     }
 
-    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.timeLabel} ${gsState.timeValue}`;
+    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.timeLabel} ${gsState.timeValue}`;
+
+    if (isRectVariant(v)) {
+      const [brandBarImg] = await Promise.all([
+        gsState.showBrandBar ? loadGsImage(GS_BRANDBAR_URL).catch(() => null) : Promise.resolve(null),
+        ensureGsFontsLoaded(sample)
+      ]);
+      const canvas = document.createElement('canvas');
+      if (isRectPortraitVariant(v)) {
+        drawEventPortraitCanvas(canvas, brandBarImg);
+      } else {
+        drawSaleLandscapeCanvas(canvas, brandBarImg, v);
+      }
+      const dataUrl = canvas.toDataURL('image/png');
+      const rotCanvas = rotateCanvas90Cw(canvas);
+      const rotDataUrl = rotCanvas.toDataURL('image/png');
+      gsLastKey = cacheKey;
+      gsLastDataUrl = dataUrl;
+      gsLastRotDataUrl = rotDataUrl;
+      return wantRotated90 ? rotDataUrl : dataUrl;
+    }
+
     const [frameImg, brandBarImg] = await Promise.all([
       loadGsImage(GS_FRAME_URL),
       gsState.showBrandBar ? loadGsImage(GS_BRANDBAR_URL).catch(() => null) : Promise.resolve(null),
@@ -749,6 +1416,7 @@
     const dataUrl = canvas.toDataURL('image/png');
     gsLastKey = cacheKey;
     gsLastDataUrl = dataUrl;
+    gsLastRotDataUrl = '';
     return dataUrl;
   }
 
@@ -772,11 +1440,21 @@
          </svg>`;
   }
 
-  function buildGsSlotHtml(sizeMm, imgSrc) {
-    const cutSvg = gsState.showCutGuides ? buildGsCutOctSvg(sizeMm) : '';
-    const alt = `Sticker ${escapeHtml(gsState.heading || '')} - ${escapeHtml(gsState.productName || '')} ${escapeHtml(gsState.priceText || '')}`;
+  function buildGsCutRectSvg(wMm, hMm) {
+    return `<svg class="gs-cut-oct-svg" viewBox="0 0 ${wMm} ${hMm}" overflow="visible" preserveAspectRatio="none" aria-hidden="true">
+           <rect x="-2" y="-2" width="${wMm + 4}" height="${hMm + 4}" fill="none" stroke="#64748b" stroke-width="0.38" stroke-dasharray="2.4,1.8" />
+         </svg>`;
+  }
+
+  function buildGsSlotHtml(wMm, hMm, imgSrc) {
+    const v = getActiveVariant();
+    const isRect = isRectVariant(v);
+    const cutSvg = gsState.showCutGuides
+      ? (isRect ? buildGsCutRectSvg(wMm, hMm) : buildGsCutOctSvg(wMm))
+      : '';
+    const alt = `Sticker ${escapeHtml(v.crumbTitle || '')} ${escapeHtml(gsState.priceText || '')}`;
     return `
-      <div class="gs-sticker-slot" style="width: ${sizeMm}mm; height: ${sizeMm}mm;">
+      <div class="gs-sticker-slot" style="width: ${wMm}mm; height: ${hMm}mm;">
         <img class="gs-oct-img" src="${escapeHtml(imgSrc)}" alt="${alt}">
         ${cutSvg}
       </div>
@@ -784,20 +1462,25 @@
   }
 
   function buildGsA4PageHtml(imgSrc) {
-    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : 2;
-    const sizeMm = getGsActiveSizeMm();
+    const v = getActiveVariant();
+    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
+    const dims = getGsActiveSlotDims();
     let slots = '';
     for (let i = 0; i < perPage; i++) {
-      slots += buildGsSlotHtml(sizeMm, imgSrc);
+      slots += buildGsSlotHtml(dims.wMm, dims.hMm, imgSrc);
     }
-    return `<div class="gs-a4-page layout-${perPage}">${slots}</div>`;
+    const shapeCls = isRectPortraitVariant(v)
+      ? ' shape-rect shape-rect-portrait'
+      : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : '');
+    return `<div class="gs-a4-page layout-${perPage}${shapeCls}">${slots}</div>`;
   }
 
   function updateGsSummaryStats() {
     const v = getActiveVariant();
-    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : 2;
+    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
     const pageCount = clampInt(gsState.pageCount, 1, 50, 1);
     const total = perPage * pageCount;
+    const dims = getGsActiveSlotDims();
     const sizeMm = getGsActiveSizeMm();
     const spec = getGsLayoutSpec();
 
@@ -809,20 +1492,22 @@
     setTxt('gsStatPerPage', `${perPage} cái`);
     setTxt('gsStatPages', `${pageCount} trang`);
     setTxt('gsStatTotal', `${total} cái`);
-    setTxt('gsSizeValueBadge', `${sizeMm} × ${sizeMm} mm`);
+    setTxt('gsSizeValueBadge', `${dims.wMm} × ${dims.hMm} mm`);
     setTxt('gsPriceScaleBadge', `${gsState.priceScale}%`);
 
     const modeLbl = gsState.bgMode === 'yellow' ? 'Nền vàng nổi bật' : 'Trắng đen (nền trong suốt)';
-    setTxt('gsPreviewDimBadge', `${v.crumbTitle} • ${gsState.priceText || ''} • ${modeLbl} • ${perPage} cái/A4 (${sizeMm} mm)`);
+    setTxt('gsPreviewDimBadge', `${v.crumbTitle} • ${gsState.priceText || ''} • ${modeLbl} • ${perPage} cái/A4 (${dims.wMm}×${dims.hMm} mm)`);
 
     const slider = document.getElementById('gsRangeSizeMm');
-    if (slider) {
+    if (slider && !isRectVariant(v)) {
       slider.min = String(spec.minMm);
       slider.max = String(spec.maxMm);
       slider.value = String(sizeMm);
     }
-    setTxt('gsRangeMinLabel', `${spec.minMm} mm`);
-    setTxt('gsRangeMaxLabel', `${spec.maxMm} mm (tối đa)`);
+    if (!isRectVariant(v)) {
+      setTxt('gsRangeMinLabel', `${spec.minMm} mm`);
+      setTxt('gsRangeMaxLabel', `${spec.maxMm} mm (tối đa)`);
+    }
 
     const syncVal = (id, val) => {
       const el = document.getElementById(id);
@@ -832,6 +1517,11 @@
     syncVal('gsInputProduct', gsState.productName);
     syncVal('gsInputOldPrice', gsState.oldPriceText || '');
     syncVal('gsInputPrice', gsState.priceText);
+    syncVal('gsInputEventTitle', gsState.eventTitle || '');
+    syncVal('gsInputDateBanner', gsState.dateBanner || '');
+    syncVal('gsInputCategory', gsState.categoryName || '');
+    syncVal('gsInputPromoLabel', gsState.promoLabel || '');
+    syncVal('gsInputFootnote', gsState.footnote || '');
     syncVal('gsInputTimeLabel', gsState.timeLabel);
     syncVal('gsInputTimeValue', gsState.timeValue);
     syncVal('gsInputPageCount', String(pageCount));
@@ -846,7 +1536,7 @@
     if (chkTime) chkTime.checked = !!gsState.showTime;
 
     const timeFieldsWrap = document.getElementById('gsTimeFieldsWrap');
-    if (timeFieldsWrap) timeFieldsWrap.classList.toggle('is-hidden-group', !gsState.showTime);
+    if (timeFieldsWrap) timeFieldsWrap.classList.toggle('is-hidden-group', isRectVariant(v) || !gsState.showTime);
 
     const chkCut = document.getElementById('gsChkCutGuides');
     if (chkCut) chkCut.checked = !!gsState.showCutGuides;
@@ -908,12 +1598,14 @@
     if (gsState.viewMode === 'single') {
       const v = getActiveVariant();
       const frameCls = gsState.bgMode === 'bw' ? 'gs-single-frame is-transparent-grid' : 'gs-single-frame';
-      const sizeMm = getGsActiveSizeMm();
+      const dims = getGsActiveSlotDims();
       const cap = gsState.bgMode === 'bw'
-        ? `${v.crumbTitle} • Trắng Đen nền trong suốt • ${sizeMm} × ${sizeMm} mm`
-        : `${v.crumbTitle} • Nền Vàng nổi bật • ${sizeMm} × ${sizeMm} mm`;
+        ? `${v.crumbTitle} • Trắng Đen nền trong suốt • ${dims.wMm} × ${dims.hMm} mm`
+        : `${v.crumbTitle} • Nền Vàng nổi bật • ${dims.wMm} × ${dims.hMm} mm`;
 
-      const cutSvg = gsState.showCutGuides ? buildGsCutOctSvg(sizeMm) : '';
+      const cutSvg = gsState.showCutGuides
+        ? (isRectVariant(v) ? buildGsCutRectSvg(dims.wMm, dims.hMm) : buildGsCutOctSvg(dims.wMm))
+        : '';
       stage.innerHTML = `
         <div class="gs-single-stage">
           <div class="${frameCls}">
@@ -939,7 +1631,9 @@
   function renderGiaSocTab() {
     updateGsSummaryStats();
     const mySeq = ++gsRenderSeq;
-    ensureGiaSocDataUrl()
+    const dims = getGsActiveSlotDims();
+    const wantRot = gsState.viewMode !== 'single' && dims.rotate90;
+    ensureGiaSocDataUrl(wantRot)
       .then(url => {
         if (mySeq !== gsRenderSeq) return;
         renderGsPreviewWithSrc(url);
@@ -955,14 +1649,15 @@
   // --------------------------------------------------------------------------
 
   async function printGiaSocA4() {
+    const dims = getGsActiveSlotDims();
     let imgSrc = GS_FRAME_URL;
     try {
-      imgSrc = await ensureGiaSocDataUrl();
+      imgSrc = await ensureGiaSocDataUrl(dims.rotate90);
     } catch (e) { }
 
     const v = getActiveVariant();
     const pageCount = clampInt(gsState.pageCount, 1, 50, 1);
-    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : 2;
+    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
     let pagesHtml = '';
     for (let p = 0; p < pageCount; p++) {
       pagesHtml += buildGsA4PageHtml(imgSrc);
@@ -986,7 +1681,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v21">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v22">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -1040,7 +1735,8 @@
 
     try {
       const v = getActiveVariant();
-      const dataUrl = await ensureGiaSocDataUrl();
+      const dims = getGsActiveSlotDims();
+      const dataUrl = await ensureGiaSocDataUrl(dims.rotate90);
       const doc = new jspdfLib({
         orientation: 'portrait',
         unit: 'mm',
@@ -1048,13 +1744,14 @@
         compress: true
       });
 
-      const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : 2;
-      const spec = GS_LAYOUT_SPECS[perPage];
-      const sizeMm = getGsActiveSizeMm();
+      const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
+      const spec = getGsLayoutSpec();
+      const slotW = dims.wMm;
+      const slotH = dims.hMm;
       const pageCount = clampInt(gsState.pageCount, 1, 50, 1);
 
-      const gridW = spec.cols * sizeMm + (spec.cols - 1) * spec.colGapMm;
-      const gridH = spec.rows * sizeMm + (spec.rows - 1) * spec.rowGapMm;
+      const gridW = spec.cols * slotW + (spec.cols - 1) * spec.colGapMm;
+      const gridH = spec.rows * slotH + (spec.rows - 1) * spec.rowGapMm;
       const startX = (GS_A4_W_MM - gridW) / 2;
       const startY = (GS_A4_H_MM - gridH) / 2;
       const alias = `${v.id}_${gsState.bgMode}_${buildGsFileSlug()}`;
@@ -1063,9 +1760,9 @@
         if (p > 0) doc.addPage('a4', 'portrait');
         for (let r = 0; r < spec.rows; r++) {
           for (let c = 0; c < spec.cols; c++) {
-            const xMm = startX + c * (sizeMm + spec.colGapMm);
-            const yMm = startY + r * (sizeMm + spec.rowGapMm);
-            doc.addImage(dataUrl, 'PNG', xMm, yMm, sizeMm, sizeMm, alias, 'FAST');
+            const xMm = startX + c * (slotW + spec.colGapMm);
+            const yMm = startY + r * (slotH + spec.rowGapMm);
+            doc.addImage(dataUrl, 'PNG', xMm, yMm, slotW, slotH, alias, 'FAST');
 
             if (gsState.showCutGuides) {
               doc.setDrawColor(100, 116, 139);
@@ -1073,17 +1770,28 @@
               if (typeof doc.setLineDashPattern === 'function') {
                 doc.setLineDashPattern([2.5, 2], 0);
               }
-              const cx = xMm + sizeMm / 2;
-              const cy = yMm + sizeMm / 2;
-              const rad = sizeMm * 0.49 + 2 / Math.cos(Math.PI / 8);
-              const pts = [];
-              for (let k = 0; k < 8; k++) {
-                const a = -Math.PI / 2 + k * (Math.PI / 4);
-                pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
-              }
-              for (let k = 0; k < 8; k++) {
-                const nxt = pts[(k + 1) % 8];
-                doc.line(pts[k][0], pts[k][1], nxt[0], nxt[1]);
+              if (isRectVariant(v)) {
+                const rx1 = xMm - 2;
+                const ry1 = yMm - 2;
+                const rx2 = xMm + slotW + 2;
+                const ry2 = yMm + slotH + 2;
+                doc.line(rx1, ry1, rx2, ry1);
+                doc.line(rx2, ry1, rx2, ry2);
+                doc.line(rx2, ry2, rx1, ry2);
+                doc.line(rx1, ry2, rx1, ry1);
+              } else {
+                const cx = xMm + slotW / 2;
+                const cy = yMm + slotH / 2;
+                const rad = slotW * 0.49 + 2 / Math.cos(Math.PI / 8);
+                const pts = [];
+                for (let k = 0; k < 8; k++) {
+                  const a = -Math.PI / 2 + k * (Math.PI / 4);
+                  pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
+                }
+                for (let k = 0; k < 8; k++) {
+                  const nxt = pts[(k + 1) % 8];
+                  doc.line(pts[k][0], pts[k][1], nxt[0], nxt[1]);
+                }
               }
             }
           }
@@ -1111,15 +1819,18 @@
   async function downloadGiaSocPng() {
     const v = getActiveVariant();
     const modeTag = gsState.bgMode === 'yellow' ? 'NenVang' : 'TrangDen_TrongSuot';
-    const fileName = `Sticker_${v.filePrefix}_${buildGsFileSlug()}_${modeTag}_2000x2000.png`;
+    const dimTag = isRectPortraitVariant(v)
+      ? `${GS_RECT_PORTRAIT_W}x${GS_RECT_PORTRAIT_H}`
+      : (isRectLandscapeVariant(v) ? `${GS_RECT_LANDSCAPE_W}x${GS_RECT_LANDSCAPE_H}` : `${GS_CANVAS_SIZE}x${GS_CANVAS_SIZE}`);
+    const fileName = `Sticker_${v.filePrefix}_${buildGsFileSlug()}_${modeTag}_${dimTag}.png`;
     try {
-      const dataUrl = await ensureGiaSocDataUrl();
+      const dataUrl = await ensureGiaSocDataUrl(false);
       const link = document.createElement('a');
       link.download = fileName;
       link.href = dataUrl;
       link.click();
       if (typeof showToast === 'function') {
-        showToast(`💾 Đã tải ảnh ${v.crumbTitle} độ phân giải 2000×2000!`, 'success');
+        showToast(`💾 Đã tải ảnh ${v.crumbTitle} độ phân giải ${dimTag}!`, 'success');
       }
     } catch (err) {
       const link = document.createElement('a');
@@ -1154,18 +1865,37 @@
     bindText('gsInputProduct', 'productName');
     bindText('gsInputOldPrice', 'oldPriceText');
     bindText('gsInputPrice', 'priceText');
+    bindText('gsInputEventTitle', 'eventTitle');
+    bindText('gsInputDateBanner', 'dateBanner');
+    bindText('gsInputCategory', 'categoryName');
+    bindText('gsInputPromoLabel', 'promoLabel');
+    bindText('gsInputFootnote', 'footnote');
     bindText('gsInputTimeLabel', 'timeLabel');
     bindText('gsInputTimeValue', 'timeValue');
 
-    document.querySelectorAll('.gs-heading-preset').forEach(btn => {
-      btn.addEventListener('click', () => {
-        gsState.heading = btn.dataset.heading || 'GIÁ SỐC';
+    // Event delegation cho nút gợi ý tiêu đề (thay đổi linh hoạt giữa nhóm Bát Giác và nhóm Sale Sập Sàn)
+    const headPresetsWrap = document.getElementById('gsHeadingPresetsWrap');
+    if (headPresetsWrap) {
+      headPresetsWrap.addEventListener('click', (e) => {
+        const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-heading-preset') : null;
+        if (!btn) return;
+        gsState.heading = btn.dataset.heading || getActiveVariant().defaultHeading || 'GIÁ SỐC';
         const inp = document.getElementById('gsInputHeading');
         if (inp) inp.value = gsState.heading;
         saveGsState();
         renderGiaSocTab();
       });
-    });
+    } else {
+      document.querySelectorAll('.gs-heading-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          gsState.heading = btn.dataset.heading || 'GIÁ SỐC';
+          const inp = document.getElementById('gsInputHeading');
+          if (inp) inp.value = gsState.heading;
+          saveGsState();
+          renderGiaSocTab();
+        });
+      });
+    }
 
     // Event delegation cho các nút gợi ý giá thay đổi linh hoạt theo từng mẫu
     const presetsWrap = document.getElementById('gsPricePresetsWrap');
