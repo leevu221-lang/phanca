@@ -22,13 +22,19 @@
     thienan: {
       label: 'UTM Thư Pháp Thiên Ân',
       family: 'UTM ThuPhap Thien An',
+      fallbackFamily: 'UTM Ong Do Gia',
+      fallbackPattern: /([0-9%.,/+\-!?():&#@*=$₫'"]+)/,
+      fallbackScale: 1.06,
       weight: '400',
       italic: false,
-      lineGap: 1.12
+      lineGap: 1.15
     },
     ducthuy: {
       label: 'Đức Thủy Thư Pháp',
       family: 'Fz DucThuy ThuPhap',
+      fallbackFamily: 'UTM Ong Do Gia',
+      fallbackPattern: /([%.,/+\-!?():&#@*=$₫'"]+)/,
+      fallbackScale: 1.0,
       weight: '400',
       italic: false,
       lineGap: 1.14
@@ -36,6 +42,9 @@
     ongdogia: {
       label: 'UTM Ông Đồ Già',
       family: 'UTM Ong Do Gia',
+      fallbackFamily: null,
+      fallbackPattern: null,
+      fallbackScale: 1.0,
       weight: '400',
       italic: false,
       lineGap: 1.18
@@ -43,6 +52,9 @@
     ongdotre: {
       label: 'UTM Ông Đồ Trẻ',
       family: 'UTM Ong Do Tre',
+      fallbackFamily: null,
+      fallbackPattern: null,
+      fallbackScale: 1.0,
       weight: '400',
       italic: false,
       lineGap: 1.18
@@ -50,9 +62,12 @@
     original: {
       label: 'Ảnh tách gốc',
       family: 'UTM ThuPhap Thien An',
+      fallbackFamily: 'UTM Ong Do Gia',
+      fallbackPattern: /([0-9%.,/+\-!?():&#@*=$₫'"]+)/,
+      fallbackScale: 1.06,
       weight: '400',
       italic: false,
-      lineGap: 1.12
+      lineGap: 1.15
     }
   };
 
@@ -229,9 +244,15 @@
   async function ensureFontLoaded(fontSpec, sampleText) {
     try {
       if (document.fonts && typeof document.fonts.load === 'function') {
-        const fontDesc = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} 120px "${fontSpec.family}"`;
+        const loads = [];
+        const mainDesc = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} 120px "${fontSpec.family}"`;
+        loads.push(document.fonts.load(mainDesc, sampleText || 'Tết Xuân Phúc Lộc Thọ'));
+        if (fontSpec.fallbackFamily) {
+          const fbDesc = `400 120px "${fontSpec.fallbackFamily}"`;
+          loads.push(document.fonts.load(fbDesc, '0123456789%/-.,!'));
+        }
         await Promise.race([
-          document.fonts.load(fontDesc, sampleText || 'Tết Xuân Phúc Lộc Thọ'),
+          Promise.all(loads),
           new Promise(res => setTimeout(res, 2200))
         ]);
         if (document.fonts.ready) {
@@ -307,17 +328,66 @@
     }
   }
 
+  function splitLineIntoFontSegments(line, fontSpec) {
+    if (!fontSpec.fallbackFamily || !fontSpec.fallbackPattern) {
+      return [{ text: line, isFallback: false }];
+    }
+    const parts = String(line).split(fontSpec.fallbackPattern).filter(Boolean);
+    return parts.map(seg => ({
+      text: seg,
+      isFallback: fontSpec.fallbackPattern.test(seg)
+    }));
+  }
+
+  function buildCanvasFontString(fontSpec, fontSize, isFallback) {
+    if (isFallback && fontSpec.fallbackFamily) {
+      const fbSize = Math.round(fontSize * (fontSpec.fallbackScale || 1.0));
+      return `400 ${fbSize}px "${fontSpec.fallbackFamily}", serif`;
+    }
+    const stack = fontSpec.fallbackFamily
+      ? `"${fontSpec.family}", "${fontSpec.fallbackFamily}", serif`
+      : `"${fontSpec.family}", serif`;
+    return `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fontSize}px ${stack}`;
+  }
+
   function renderLinesOnContext(ctx, lines, fontSpec, fontSize, centerX, centerY, fillColor) {
-    const stepY = fontSize * (fontSpec.lineGap || 1.12);
+    const stepY = fontSize * (fontSpec.lineGap || 1.15);
     const firstY = centerY - ((lines.length - 1) * stepY) / 2;
     ctx.save();
-    ctx.font = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fontSize}px "${fontSpec.family}", serif`;
     ctx.fillStyle = fillColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+
     lines.forEach((line, idx) => {
-      ctx.fillText(line, centerX, firstY + idx * stepY);
+      const lineY = firstY + idx * stepY;
+      const segments = splitLineIntoFontSegments(line, fontSpec);
+
+      if (segments.length === 1) {
+        ctx.font = buildCanvasFontString(fontSpec, fontSize, segments[0].isFallback);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(segments[0].text, centerX, lineY);
+      } else {
+        // Khi 1 dòng trộn cả chữ lẫn số (VD: "Xuân 2027", "Sale 50%"):
+        // Căn cùng đường chân chữ (alphabetic baseline) để số và chữ thẳng hàng tuyệt đối
+        const measured = segments.map(seg => {
+          const fStr = buildCanvasFontString(fontSpec, fontSize, seg.isFallback);
+          ctx.font = fStr;
+          const m = ctx.measureText(seg.text);
+          const w = (m && typeof m.width === 'number') ? m.width : (seg.text.length * fontSize * 0.55);
+          return { text: seg.text, fontStr: fStr, width: w };
+        });
+        const totalW = measured.reduce((sum, item) => sum + item.width, 0);
+        let curX = centerX - totalW / 2;
+        const baselineY = lineY + fontSize * 0.28;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        measured.forEach(item => {
+          ctx.font = item.fontStr;
+          ctx.fillText(item.text, curX, baselineY);
+          curX += item.width;
+        });
+      }
     });
+
     ctx.restore();
   }
 
@@ -717,7 +787,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker A4 Đứng - ${modeTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker.css?v=20261220_v4">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v5">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
