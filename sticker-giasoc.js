@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const GS_STORAGE_KEY = 'phanca_giasoc_sticker_config_v1';
+  const GS_STORAGE_KEY = 'phanca_giasoc_sticker_config_v2';
   const GS_FRAME_URL = 'assets/sticker-giasoc-frame-bw.png?v=20261220_v1';
   const GS_BRANDBAR_URL = 'assets/sticker-giasoc-brandbar-bw.png?v=20261220_v1';
 
@@ -18,10 +18,10 @@
   const GS_OCT_RADIUS = 980;
 
   const GS_LAYOUT_SPECS = {
-    1: { cols: 1, rows: 1, defaultSizeMm: 190, minMm: 110, maxMm: 200, colGapMm: 0, rowGapMm: 0 },
-    2: { cols: 1, rows: 2, defaultSizeMm: 136, minMm: 90, maxMm: 140, colGapMm: 0, rowGapMm: 9 },
-    4: { cols: 2, rows: 2, defaultSizeMm: 94, minMm: 65, maxMm: 98, colGapMm: 8, rowGapMm: 14 },
-    6: { cols: 2, rows: 3, defaultSizeMm: 88, minMm: 60, maxMm: 92, colGapMm: 8, rowGapMm: 7 }
+    1: { cols: 1, rows: 1, defaultSizeMm: 198, minMm: 120, maxMm: 204, colGapMm: 0, rowGapMm: 0 },
+    2: { cols: 1, rows: 2, defaultSizeMm: 144, minMm: 90, maxMm: 146, colGapMm: 0, rowGapMm: 2 },
+    4: { cols: 2, rows: 2, defaultSizeMm: 100, minMm: 65, maxMm: 102, colGapMm: 3, rowGapMm: 6 },
+    6: { cols: 2, rows: 3, defaultSizeMm: 94, minMm: 60, maxMm: 96, colGapMm: 3, rowGapMm: 2 }
   };
 
   const DEFAULT_GS_STATE = {
@@ -35,7 +35,7 @@
     timeValue: '00.00 - 00.00',
     bgMode: 'bw',          // 'bw' (Trắng đen nền trong suốt) | 'yellow' (Nền vàng nổi bật)
     perPage: 2,            // 1, 2, 4 hoặc 6 sticker / trang A4 đứng
-    sizeByLayout: { 1: 190, 2: 136, 4: 94, 6: 88 },
+    sizeByLayout: { 1: 198, 2: 144, 4: 100, 6: 94 },
     pageCount: 1,
     showCutGuides: false,
     viewMode: 'a4'         // 'a4' | 'single'
@@ -654,7 +654,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker Giá Sốc A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v1">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v2">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
