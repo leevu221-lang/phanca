@@ -479,7 +479,13 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 0.9rem;
   font-weight: 800;
   line-height: 1.35;
+  text-transform: uppercase;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gs-input::placeholder,
+.gs-textarea::placeholder {
+  text-transform: none;
 }
 
 .gs-input.is-price-input {

@@ -150,6 +150,10 @@
       .replace(/'/g, '&#39;');
   }
 
+  function toUpperVi(str) {
+    return String(str == null ? '' : str).trim().toLocaleUpperCase('vi-VN');
+  }
+
   // --------------------------------------------------------------------------
   // 1. GALLERY HUB ROUTER (CHỌN MẪU STICKER -> MỞ CHI TIẾT TUỲ CHỈNH & IN)
   // --------------------------------------------------------------------------
@@ -564,8 +568,8 @@
     ctx.fillStyle = INK;
     ctx.strokeStyle = INK;
 
-    // 4. Dòng tiêu đề chính ("GIÁ SỐC" / "GIẢM SỐC") — UTM Avo Bold chuẩn 100% ảnh mẫu
-    const headingClean = String(gsState.heading || '').trim();
+    // 4. Dòng tiêu đề chính ("GIÁ SỐC" / "GIẢM SỐC") — mặc định IN HOA chuẩn tiếng Việt
+    const headingClean = toUpperVi(gsState.heading);
     if (headingClean) {
       const headingFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
       const headingFs = fitSingleLineFontSize(ctx, headingClean, headingFont, 1080, 162, 74, 0);
@@ -573,10 +577,10 @@
       drawTrackedText(ctx, headingClean, 1000, 495, 0, 3);
     }
 
-    // 5. Tên sản phẩm ("TÊN SẢN PHẨM") — UTM Impact nén nhẹ ngang 0.85x chuẩn 100% ảnh mẫu
+    // 5. Tên sản phẩm ("TÊN SẢN PHẨM", "BÌNH ĐUN SIÊU TỐC") — mặc định IN HOA, UTM Impact nén nhẹ ngang 0.85x
     const prodLines = String(gsState.productName || '')
       .split(/\r?\n/)
-      .map(s => s.trim())
+      .map(s => toUpperVi(s))
       .filter(Boolean)
       .slice(0, 2);
 
@@ -615,10 +619,11 @@
       ctx.restore();
     }
 
-    // 6. Vùng giá trung tâm theo đúng từng mẫu sticker
+    // 6. Vùng giá trung tâm theo đúng từng mẫu sticker (mặc định IN HOA: k -> K, đ -> Đ)
     const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
     const shiftDown = gsState.showBrandBar ? 0 : (gsState.showTime ? 55 : 95);
-    const priceClean = String(gsState.priceText || '').trim();
+    const oldPriceClean = toUpperVi(gsState.oldPriceText);
+    const priceClean = toUpperVi(gsState.priceText);
 
     if (v.priceStyle === 'strike_avo') {
       // MẪU 3: GẠCH GIÁ (dưới 1 triệu — UTM Avo mảnh gạch ngang + UTM Avo Bold đậm)
@@ -626,7 +631,7 @@
       const newY = 1170 + shiftDown;
       drawStrikePrice(
         ctx,
-        gsState.oldPriceText,
+        oldPriceClean,
         oldY,
         (fs) => `400 ${fs}px "UTM Avo", "Plus Jakarta Sans", sans-serif`,
         Math.min(1440, Math.round(1340 * userScale)),
@@ -653,7 +658,7 @@
       const newY = 1170 + shiftDown;
       drawStrikePrice(
         ctx,
-        gsState.oldPriceText,
+        oldPriceClean,
         oldY,
         (fs) => `500 ${fs}px "Oswald", sans-serif`,
         Math.min(1440, Math.round(1350 * userScale)),
@@ -693,10 +698,10 @@
       }
     }
 
-    // 7. Thời gian áp dụng (2 dòng cuối) — UTM Avo Regular
+    // 7. Thời gian áp dụng (2 dòng cuối) — mặc định IN HOA, UTM Avo Regular
     if (gsState.showTime) {
-      const lbl = String(gsState.timeLabel || '').trim();
-      const val = String(gsState.timeValue || '').trim();
+      const lbl = toUpperVi(gsState.timeLabel);
+      const val = toUpperVi(gsState.timeValue);
       const timeFont = (fs) => `400 ${fs}px "UTM Avo", "Plus Jakarta Sans", sans-serif`;
 
       if (lbl && val) {
@@ -959,7 +964,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v10">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v11">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
