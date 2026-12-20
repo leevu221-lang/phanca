@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v7">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v9">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v10">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -2193,6 +2193,49 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+
+        <!-- Mẫu 3: Gạch Giá (dưới 1 triệu) -->
+        <button type="button" class="st-hub-card card-green" id="stCardOpenGachGia" aria-label="Gạch Giá">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-gachgia-preview.png?v=20261220_v1" alt="Gạch Giá">
+          </div>
+          <div class="st-hub-ribbon-wrap is-green">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">GẠCH GIÁ</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 4: Gạch Giá Lớn Hơn 1 Triệu -->
+        <button type="button" class="st-hub-card card-green" id="stCardOpenGachGia1M" aria-label="Gạch Giá Lớn Hơn 1 Triệu">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-gachgia1m-preview.png?v=20261220_v1" alt="Gạch Giá Lớn Hơn 1 Triệu">
+          </div>
+          <div class="st-hub-ribbon-wrap is-green">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">GẠCH GIÁ</span>
+              <span class="st-hub-ribbon-subpill">LỚN HƠN<br>1 TRIỆU</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 5: Giảm Sốc % -->
+        <button type="button" class="st-hub-card card-green" id="stCardOpenGiamSoc" aria-label="Giảm Sốc">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-giamsoc-preview.png?v=20261220_v1" alt="Giảm Sốc">
+          </div>
+          <div class="st-hub-ribbon-wrap is-green">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">GIẢM SỐC</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -2432,7 +2475,7 @@
     </div>
     </div>
 
-    <!-- 3. CHI TIẾT MẪU 2: STICKER GIÁ SỐC BÁT GIÁC (TGDD / ĐMX) -->
+    <!-- 3. CHI TIẾT CÁC MẪU STICKER BÁT GIÁC (GIÁ SỐC / GẠCH GIÁ / GẠCH GIÁ >1TR / GIẢM SỐC %) -->
     <div class="st-detail-wrap hidden" id="stDetailGiaSocWrap">
       <div class="st-detail-topbar">
         <button type="button" class="st-btn-back-hub" id="stBtnBackFromGiaSoc">
@@ -2440,18 +2483,18 @@
           <span>Mẫu Sticker</span>
         </button>
         <div class="st-detail-crumb">
-          <strong>Sticker Giá Sốc</strong>
+          <strong id="gsDetailCrumbTitle">Sticker Giá Sốc</strong>
         </div>
       </div>
 
       <div class="gs-workspace">
         <!-- Bảng cấu hình bên trái -->
-        <aside class="gs-panel" aria-label="Cấu hình in Sticker Giá Sốc A4">
+        <aside class="gs-panel" aria-label="Cấu hình in Sticker bát giác A4">
           <div class="gs-panel-header">
             <div class="gs-panel-icon"><i class="fa-solid fa-bolt"></i></div>
             <div>
-              <h2>STICKER GIÁ SỐC — IN A4 ĐỨNG</h2>
-              <p>Khung bát giác viền đen đôi + Logo TGDD &amp; ĐMX chuẩn 100% ảnh mẫu</p>
+              <h2 id="gsPanelTitle">STICKER GIÁ SỐC — IN A4 ĐỨNG</h2>
+              <p id="gsPanelSubtitle">Khung bát giác viền đen đôi + Logo TGDD &amp; ĐMX chuẩn 100% ảnh mẫu</p>
             </div>
           </div>
 
@@ -2496,10 +2539,15 @@
                 <textarea id="gsInputProduct" class="gs-textarea" rows="2" placeholder="VD: TÊN SẢN PHẨM, NỒI CHIÊN KHÔNG DẦU...">TÊN SẢN PHẨM</textarea>
               </div>
 
+              <div class="gs-field gs-old-price-field is-hidden-group" id="gsOldPriceFieldWrap">
+                <label for="gsInputOldPrice" id="gsOldPriceLabel">Giá gốc (gạch ngang phía trên):</label>
+                <input type="text" id="gsInputOldPrice" class="gs-input" value="000.000Đ" placeholder="VD: 690.000Đ, 990.000Đ...">
+              </div>
+
               <div class="gs-field">
-                <label for="gsInputPrice">Mức giá sốc (hiển thị lớn nhất):</label>
+                <label for="gsInputPrice" id="gsPriceInputLabel">Mức giá sốc (hiển thị lớn nhất):</label>
                 <input type="text" id="gsInputPrice" class="gs-input is-price-input" value="00K" placeholder="VD: 99K, 199K, 490K, 1.990K...">
-                <div class="gs-presets">
+                <div class="gs-presets" id="gsPricePresetsWrap">
                   <button type="button" class="gs-preset-btn gs-price-preset active" data-price="00K">00K</button>
                   <button type="button" class="gs-preset-btn gs-price-preset" data-price="99K">99K</button>
                   <button type="button" class="gs-preset-btn gs-price-preset" data-price="199K">199K</button>
@@ -3884,6 +3932,6 @@
   <script src="sticker.js?v=20261220_v8"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261220_v9"></script>
+  <script src="sticker-giasoc.js?v=20261220_v10"></script>
 </body>
 </html>
