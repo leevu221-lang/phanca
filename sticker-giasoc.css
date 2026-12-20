@@ -51,6 +51,12 @@
   font-display: swap;
 }
 
+/* Ẩn các nút thao tác Phân Ca bên phải thanh tiêu đề khi đang ở tab STICKER */
+html.single-tab-sticker .app-header .header-actions,
+html.is-active-tab-sticker .app-header .header-actions {
+  display: none !important;
+}
+
 /* ==========================================================================
    1. GALLERY HUB (TỐI GIẢN, TRỰC QUAN — BỎ HẾT CHỮ THỪA)
    ========================================================================== */

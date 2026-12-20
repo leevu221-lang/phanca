@@ -654,7 +654,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker Giá Sốc A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v6">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v7">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -965,10 +965,34 @@
     });
   }
 
+  function syncStickerHeaderActionsVisibility() {
+    try {
+      const sec = document.getElementById('sectionSticker');
+      const isStickerVisible = !!(sec && sec.style && sec.style.display !== 'none');
+      if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.toggle('is-active-tab-sticker', isStickerVisible);
+      }
+    } catch (e) {}
+  }
+
+  function bindHeaderActionsAutoHide() {
+    syncStickerHeaderActionsVisibility();
+    const sec = document.getElementById('sectionSticker');
+    if (sec && typeof MutationObserver === 'function') {
+      const obs = new MutationObserver(syncStickerHeaderActionsVisibility);
+      obs.observe(sec, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+    window.addEventListener('hashchange', () => setTimeout(syncStickerHeaderActionsVisibility, 0));
+    document.querySelectorAll('.main-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => setTimeout(syncStickerHeaderActionsVisibility, 0));
+    });
+  }
+
   function initStickerGalleryAndGiaSoc() {
     loadGsState();
     bindGalleryHubEvents();
     bindGsEvents();
+    bindHeaderActionsAutoHide();
     updateGsSummaryStats();
     openStickerView('gallery');
   }
