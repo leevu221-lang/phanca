@@ -185,7 +185,7 @@
       if (sec && typeof sec.scrollIntoView === 'function' && window.scrollY > 180) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function selectOctagonVariant(variantId) {
@@ -302,7 +302,7 @@
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     gsState = merged;
   }
 
@@ -310,7 +310,7 @@
     try {
       const v = getActiveVariant();
       localStorage.setItem(v.storageKey, JSON.stringify(gsState));
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function getGsLayoutSpec() {
@@ -368,7 +368,7 @@
           new Promise(res => setTimeout(res, 1800))
         ]);
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function traceOctagonPath(ctx, cx, cy, radius) {
@@ -859,8 +859,7 @@
     if (btnViewA4) btnViewA4.classList.toggle('active', gsState.viewMode === 'a4');
     if (btnViewSingle) btnViewSingle.classList.toggle('active', gsState.viewMode === 'single');
 
-    const shortMode = gsState.bgMode === 'yellow' ? 'Nền Vàng' : 'Trắng Đen';
-    setTxt('gsBtnPrintText', `In Trực Tiếp A4 • ${shortMode} (${perPage} cái/trang × ${pageCount} trang)`);
+    setTxt('gsBtnPrintText', 'IN NGAY');
     setTxt('gsBtnDownloadPngText', gsState.bgMode === 'yellow' ? 'Tải PNG Nền Vàng' : 'Tải PNG Trong Suốt');
   }
 
@@ -936,7 +935,7 @@
     let imgSrc = GS_FRAME_URL;
     try {
       imgSrc = await ensureGiaSocDataUrl();
-    } catch (e) {}
+    } catch (e) { }
 
     const v = getActiveVariant();
     const pageCount = clampInt(gsState.pageCount, 1, 50, 1);
@@ -1303,7 +1302,7 @@
           savedBrandTitleBeforeSticker = null;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function bindHeaderActionsAutoHide() {
