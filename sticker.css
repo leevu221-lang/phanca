@@ -143,6 +143,90 @@
   color: #dc2626;
 }
 
+/* Color Mode Selector (Trắng Đen Nền Trong Suốt vs Bản Màu Đỏ) */
+.st-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.st-mode-card {
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 9px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  font-family: inherit;
+  transition: all 0.16s ease;
+}
+
+.st-mode-card:hover {
+  border-color: #64748b;
+  background: #f8fafc;
+}
+
+.st-mode-card.active {
+  border-color: #0f172a;
+  background: #f1f5f9;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+}
+
+.st-mode-card.mode-color.active {
+  border-color: #dc2626;
+  background: #fff1f2;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.14);
+}
+
+.st-mode-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  flex-shrink: 0;
+  transform: rotate(45deg) scale(0.8);
+}
+
+.st-mode-swatch.swatch-bw {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+    linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+  border: 2px solid #0f172a;
+}
+
+.st-mode-swatch.swatch-color {
+  background: #e41e2c;
+  border: 2px solid #991b1b;
+}
+
+.st-mode-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.st-mode-title {
+  font-size: 0.79rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.st-mode-sub {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.2;
+}
+
 /* Layout Selector Cards (1/A4 vs 2/A4) */
 .st-layout-grid {
   display: grid;
@@ -201,6 +285,12 @@
   transform: rotate(45deg);
   border-radius: 1px;
   flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.st-mini-diamond.is-bw {
+  background: transparent;
+  border: 1.8px dashed #0f172a;
 }
 
 .st-mini-diamond.size-1 {
@@ -601,6 +691,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.st-single-frame.is-transparent-grid {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
 }
 
 .st-single-caption {

@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="flyer.css?v=20261217_flyer_fix">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
-  <link rel="stylesheet" href="sticker.css?v=20261220_v1">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v2">
 </head>
 <body>
   <!-- Header / Navigation Bar -->
@@ -2151,6 +2151,30 @@
             </div>
           </div>
 
+          <!-- Nhóm 0: Chọn chế độ bản in (Trắng Đen nền trong suốt vs Bản Màu Đỏ) -->
+          <div class="st-group">
+            <div class="st-group-title">
+              <i class="fa-solid fa-droplet"></i> Chế độ bản in
+            </div>
+            <div class="st-mode-grid">
+              <button type="button" class="st-mode-card active" id="stBtnModeBw">
+                <span class="st-mode-swatch swatch-bw" aria-hidden="true"></span>
+                <span class="st-mode-text">
+                  <span class="st-mode-title">Trắng Đen</span>
+                  <span class="st-mode-sub">Nền trong suốt 100%</span>
+                </span>
+              </button>
+
+              <button type="button" class="st-mode-card mode-color" id="stBtnModeColor">
+                <span class="st-mode-swatch swatch-color" aria-hidden="true"></span>
+                <span class="st-mode-text">
+                  <span class="st-mode-title">Bản Màu Đỏ</span>
+                  <span class="st-mode-sub">Nền đỏ in giấy trắng</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
           <!-- Nhóm 1: Chọn bố cục A4 đứng (1 sticker / A4 hoặc 2 sticker / A4) -->
           <div class="st-group">
             <div class="st-group-title">
@@ -2159,7 +2183,7 @@
             <div class="st-layout-grid">
               <button type="button" class="st-layout-card active" id="stBtnLayout1">
                 <div class="st-mini-a4" aria-hidden="true">
-                  <div class="st-mini-diamond size-1"></div>
+                  <div class="st-mini-diamond size-1 is-bw"></div>
                 </div>
                 <span class="st-layout-title">1 Sticker / A4</span>
                 <span class="st-layout-sub">Khổ lớn căn giữa<br>Chuẩn 190 × 190 mm</span>
@@ -2167,8 +2191,8 @@
 
               <button type="button" class="st-layout-card" id="stBtnLayout2">
                 <div class="st-mini-a4" aria-hidden="true">
-                  <div class="st-mini-diamond size-2"></div>
-                  <div class="st-mini-diamond size-2"></div>
+                  <div class="st-mini-diamond size-2 is-bw"></div>
+                  <div class="st-mini-diamond size-2 is-bw"></div>
                 </div>
                 <span class="st-layout-title">2 Sticker / A4</span>
                 <span class="st-layout-sub">Xếp dọc 2 cái<br>Chuẩn 136 × 136 mm</span>
@@ -2198,7 +2222,7 @@
             </div>
 
             <label class="st-checkbox-row">
-              <input type="checkbox" id="stChkCutGuides">
+              <input type="checkbox" id="stChkCutGuides" checked>
               <span>Hiện viền cắt nét đứt (dễ cắt theo mép hình thoi)</span>
             </label>
           </div>
@@ -2236,7 +2260,7 @@
               <i class="fa-solid fa-file-pdf" style="color: #dc2626;"></i> Xuất File PDF A4
             </button>
             <button type="button" class="st-btn-secondary" id="stBtnDownloadPng">
-              <i class="fa-solid fa-image" style="color: #0284c7;"></i> Tải Ảnh PNG Gốc
+              <i class="fa-solid fa-image" style="color: #0284c7;"></i> <span id="stBtnDownloadPngText">Tải PNG Trong Suốt</span>
             </button>
           </div>
         </div>
@@ -3453,6 +3477,6 @@
   <script src="lottery.js?v=20261212_v3"></script>
 
   <!-- Tet Diamond Sticker Module Script -->
-  <script src="sticker.js?v=20261220_v1"></script>
+  <script src="sticker.js?v=20261220_v2"></script>
 </body>
 </html>
