@@ -355,12 +355,15 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-group-sizecut,
 .gs-group-pagecount,
 .gs-footer-sub,
+.gs-preview-toolbar,
 .st-panel-header,
 .st-summary-strip,
 .st-group-bgmode,
 .st-group-sizecut,
 .st-group-pagecount,
 .st-footer-sub,
+.st-preview-toolbar,
+.st-detail-crumb,
 .sticker-std-hidden {
   display: none !important;
 }
