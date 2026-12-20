@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v5';
+  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v6';
   const ST_ARTWORK_URLS = {
     bw: 'assets/sticker-tet-bw.png?v=20261220_v7',
     color: 'assets/sticker-tet-diamond.png?v=20261220_v7'
@@ -104,7 +104,7 @@
     customText: 'Tết',       // Chữ nhập thủ công (mặc định 'Tết')
     fontStyle: 'thienan',    // Mặc định dùng CHÍNH XÁC UTM Thư Pháp Thiên Ân giống 100% chữ TẾT
     autoTitleCase: true,     // Tự viết hoa chữ đầu (XUÂN -> Xuân) chuẩn nét thư pháp Ông Đồ
-    textScale: 100,          // % cỡ chữ thủ công (55..135)
+    textScale: 135,          // % cỡ chữ thủ công (55..135, mặc định 135%)
     colorMode: 'bw',         // 'bw' (Trắng Đen nền trong suốt — mặc định) | 'color' (Bản Màu nền đỏ)
     perPage: 1,              // 1 hoặc 2 sticker / trang A4 đứng
     sizeMm1: 190,            // Đường chéo (mm) cho chế độ 1 sticker/A4
@@ -138,7 +138,7 @@
         stState.customText = typeof stState.customText === 'string' ? stState.customText : 'Tết';
         stState.fontStyle = ST_FONT_STYLES[stState.fontStyle] ? stState.fontStyle : 'thienan';
         stState.autoTitleCase = stState.autoTitleCase !== false;
-        stState.textScale = clampInt(stState.textScale, 55, 135, 100);
+        stState.textScale = clampInt(stState.textScale, 55, 135, 135);
         stState.colorMode = stState.colorMode === 'color' ? 'color' : 'bw';
         stState.perPage = (Number(stState.perPage) === 2) ? 2 : 1;
         stState.pageCount = clampInt(stState.pageCount, 1, 50, 1);
@@ -474,7 +474,7 @@
   }
 
   function computeFallbackFontSize(ctx, lines, fontSpec, userScalePct) {
-    const scaleFactor = clampInt(userScalePct, 55, 135, 100) / 100;
+    const scaleFactor = clampInt(userScalePct, 55, 135, 135) / 100;
     const maxChars = Math.max(...lines.map(l => l.length), 1);
     let fs = lines.length === 1
       ? (maxChars <= 4 ? 540 : 380)
@@ -557,7 +557,7 @@
     // 2. Vẽ chữ thư pháp với căn giữa chính xác theo pixel mực thực tế (không lệch đuôi nét cọ)
     if (lines.length > 0) {
       const inkColor = mode === 'bw' ? '#000000' : '#1C1718';
-      const userScale = clampInt(stState.textScale, 55, 135, 100) / 100;
+      const userScale = clampInt(stState.textScale, 55, 135, 135) / 100;
 
       // Pass 1: Đo khung mực thực tế trên canvas phụ 1200x1200
       const probeSize = 1200;
@@ -1110,7 +1110,7 @@
     const scaleSlider = document.getElementById('stRangeTextScale');
     if (scaleSlider) {
       scaleSlider.addEventListener('input', (e) => {
-        stState.textScale = clampInt(e.target.value, 55, 135, 100);
+        stState.textScale = clampInt(e.target.value, 55, 135, 135);
         saveStickerState();
         renderStickerTab();
       });
@@ -1119,7 +1119,7 @@
     const btnResetTextScale = document.getElementById('stBtnResetTextScale');
     if (btnResetTextScale) {
       btnResetTextScale.addEventListener('click', () => {
-        stState.textScale = 100;
+        stState.textScale = 135;
         saveStickerState();
         renderStickerTab();
       });
