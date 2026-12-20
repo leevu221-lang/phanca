@@ -27,6 +27,26 @@
     6: { cols: 2, rows: 3, defaultSizeMm: 90, minMm: 60, maxMm: 91, colGapMm: 4, rowGapMm: 4 }
   };
 
+  // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
+  const STICKER_A4_STANDARD = {
+    paperWidthMm: 210,
+    paperHeightMm: 297,
+    safePrintMarginMm: 7.8,
+    cutGuideOffsetMm: 2,
+    defaultShowCutGuides: true,
+    defaultBgMode: 'bw',
+    defaultPageCount: 1,
+    printButtonLabel: 'IN NGAY',
+    uppercasePromoText: true,
+    galleryColumnsDesktop: 4,
+    hideHeaderActionsAndFirebase: true,
+    octagonLayouts: GS_LAYOUT_SPECS,
+    diamondLayouts: {
+      1: { defaultSizeMm: 192, gapMm: 0 },
+      2: { defaultSizeMm: 136, gapMm: 5 }
+    }
+  };
+
   const GS_VARIANTS = {
     giasoc: {
       id: 'giasoc',
@@ -963,7 +983,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v17">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v19">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -1329,6 +1349,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', initStickerGalleryAndGiaSoc);
+
+  window.STICKER_A4_STANDARD = STICKER_A4_STANDARD;
 
   window.StickerGalleryHub = {
     openView: openStickerView,

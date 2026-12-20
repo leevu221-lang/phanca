@@ -345,12 +345,23 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   flex-direction: column;
 }
 
+/* Tiêu chuẩn chung áp dụng cho TẤT CẢ các mẫu sticker hiện tại & sau này:
+   - Ẩn đầu bảng tối màu, 3 ô thống kê, chọn nền (mặc định Trắng Đen trong suốt),
+     thẻ kích thước/đường cắt (tự căn chuẩn vùng in A4 + viền nét đứt 2mm),
+     thẻ số trang (mặc định 1 trang) và 2 nút phụ PDF/PNG (chỉ giữ nút IN NGAY). */
 .gs-panel-header,
 .gs-summary-strip,
 .gs-group-bgmode,
 .gs-group-sizecut,
 .gs-group-pagecount,
-.gs-footer-sub {
+.gs-footer-sub,
+.st-panel-header,
+.st-summary-strip,
+.st-group-bgmode,
+.st-group-sizecut,
+.st-group-pagecount,
+.st-footer-sub,
+.sticker-std-hidden {
   display: none !important;
 }
 

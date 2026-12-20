@@ -31,8 +31,8 @@
   <link rel="stylesheet" href="flyer.css?v=20261220_single_tab">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
-  <link rel="stylesheet" href="sticker.css?v=20261220_v7">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v18">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v8">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v19">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -2338,8 +2338,8 @@
             </div>
           </div>
 
-          <!-- Nhóm 0: Chọn chế độ bản in (Trắng Đen nền trong suốt vs Bản Màu Đỏ) -->
-          <div class="st-group">
+          <!-- Nhóm 0: Chọn chế độ bản in (mặc định Trắng Đen trong suốt & ẩn theo chuẩn chung) -->
+          <div class="st-group st-group-bgmode" id="stBgModeGroup">
             <div class="st-group-title">
               <i class="fa-solid fa-droplet"></i> Chế độ bản in
             </div>
@@ -2373,7 +2373,7 @@
                   <div class="st-mini-diamond size-1 is-bw"></div>
                 </div>
                 <span class="st-layout-title">1 Sticker / A4</span>
-                <span class="st-layout-sub">Khổ lớn căn giữa<br>Chuẩn 190 × 190 mm</span>
+                <span class="st-layout-sub">Khổ lớn căn giữa<br>Chuẩn vùng in 192 mm</span>
               </button>
 
               <button type="button" class="st-layout-card" id="stBtnLayout2">
@@ -2382,13 +2382,13 @@
                   <div class="st-mini-diamond size-2 is-bw"></div>
                 </div>
                 <span class="st-layout-title">2 Sticker / A4</span>
-                <span class="st-layout-sub">Xếp dọc 2 cái<br>Chuẩn 136 × 136 mm</span>
+                <span class="st-layout-sub">Xếp dọc 2 cái<br>Chuẩn vùng in 136 mm</span>
               </button>
             </div>
           </div>
 
-          <!-- Nhóm 2: Tinh chỉnh kích thước & đường cắt -->
-          <div class="st-group">
+          <!-- Nhóm 2: Tinh chỉnh kích thước & đường cắt (ẩn theo chuẩn chung — tự căn vùng in A4 & bật viền cắt 2mm) -->
+          <div class="st-group st-group-sizecut" id="stSizeCutGroup">
             <div class="st-group-title">
               <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Kích thước &amp; Đường cắt
             </div>
@@ -2396,26 +2396,26 @@
             <div class="st-field">
               <div class="st-field-row">
                 <label for="stRangeSizeMm">Đường chéo hình thoi:</label>
-                <span class="st-size-badge" id="stSizeValueBadge">190 × 190 mm</span>
+                <span class="st-size-badge" id="stSizeValueBadge">192 × 192 mm</span>
               </div>
-              <input type="range" id="stRangeSizeMm" class="st-range-input" min="120" max="200" step="2" value="190">
+              <input type="range" id="stRangeSizeMm" class="st-range-input" min="120" max="194" step="2" value="192">
               <div class="st-range-hints">
                 <span id="stRangeMinLabel">120 mm</span>
                 <button type="button" class="st-preset-btn" id="stBtnResetSize" style="padding: 2px 8px; font-size: 0.7rem;">
-                  <i class="fa-solid fa-rotate-left"></i> Chuẩn tối ưu
+                  <i class="fa-solid fa-rotate-left"></i> Chuẩn vùng in A4
                 </button>
-                <span id="stRangeMaxLabel">200 mm (tối đa)</span>
+                <span id="stRangeMaxLabel">194 mm (tối đa)</span>
               </div>
             </div>
 
             <label class="st-checkbox-row">
-              <input type="checkbox" id="stChkCutGuides">
-              <span>Hiện thêm viền cắt nét đứt ngoài khung đen (tuỳ chọn)</span>
+              <input type="checkbox" id="stChkCutGuides" checked>
+              <span>Hiện thêm viền cắt nét đứt ngoài khung đen (cách viền 2 mm)</span>
             </label>
           </div>
 
-          <!-- Nhóm 3: Số trang A4 cần in -->
-          <div class="st-group">
+          <!-- Nhóm 3: Số trang A4 cần in (ẩn theo chuẩn chung — mặc định 1 trang) -->
+          <div class="st-group st-group-pagecount" id="stPageCountGroup">
             <div class="st-group-title">
               <i class="fa-solid fa-copy"></i> Số lượng trang A4 cần in / xuất PDF
             </div>
@@ -2435,11 +2435,11 @@
           </div>
         </div>
 
-        <!-- Chân bảng điều khiển: In trực tiếp, Xuất PDF, Tải PNG -->
+        <!-- Chân bảng điều khiển: 1 nút IN NGAY chuẩn chung -->
         <div class="st-panel-footer">
           <button type="button" class="st-btn-primary-print" id="stBtnPrintA4">
             <i class="fa-solid fa-print"></i>
-            <span id="stBtnPrintText">In Trực Tiếp A4 (1 Sticker/Trang • 1 Trang)</span>
+            <span id="stBtnPrintText">IN NGAY</span>
           </button>
 
           <div class="st-footer-sub">
@@ -3929,9 +3929,9 @@
   <script src="lottery.js?v=20261212_v3"></script>
 
   <!-- Tet Diamond Sticker Module Script -->
-  <script src="sticker.js?v=20261220_v8"></script>
+  <script src="sticker.js?v=20261220_v9"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261220_v15"></script>
+  <script src="sticker-giasoc.js?v=20261220_v16"></script>
 </body>
 </html>

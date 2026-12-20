@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v6';
+  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v7';
   const ST_ARTWORK_URLS = {
     bw: 'assets/sticker-tet-bw.png?v=20261220_v7',
     color: 'assets/sticker-tet-diamond.png?v=20261220_v7'
@@ -96,8 +96,8 @@
   const ST_CANVAS_SIZE = 2000;
 
   const ST_DEFAULTS_BY_LAYOUT = {
-    1: { defaultSizeMm: 190, minMm: 120, maxMm: 200, gapMm: 0 },
-    2: { defaultSizeMm: 136, minMm: 90, maxMm: 140, gapMm: 9 }
+    1: { defaultSizeMm: 192, minMm: 120, maxMm: 194, gapMm: 0 },
+    2: { defaultSizeMm: 136, minMm: 90, maxMm: 138, gapMm: 5 }
   };
 
   const DEFAULT_STATE = {
@@ -105,12 +105,12 @@
     fontStyle: 'thienan',    // Mặc định dùng CHÍNH XÁC UTM Thư Pháp Thiên Ân giống 100% chữ TẾT
     autoTitleCase: true,     // Tự viết hoa chữ đầu (XUÂN -> Xuân) chuẩn nét thư pháp Ông Đồ
     textScale: 135,          // % cỡ chữ thủ công (55..135, mặc định 135%)
-    colorMode: 'bw',         // 'bw' (Trắng Đen nền trong suốt — mặc định) | 'color' (Bản Màu nền đỏ)
+    colorMode: 'bw',         // Mặc định Trắng Đen nền trong suốt 100% (chuẩn thống nhất mọi mẫu)
     perPage: 1,              // 1 hoặc 2 sticker / trang A4 đứng
-    sizeMm1: 190,            // Đường chéo (mm) cho chế độ 1 sticker/A4
-    sizeMm2: 136,            // Đường chéo (mm) cho chế độ 2 sticker/A4
-    pageCount: 1,            // Số trang A4 cần in / xuất PDF
-    showCutGuides: false,    // Đã có viền đen đôi (to ngoài, nhỏ trong) bao quanh nên tắt nét đứt mặc định
+    sizeMm1: 192,            // Đường chéo (mm) chuẩn vùng in A4 (lề an toàn ~7,8 mm kể cả viền cắt 2 mm)
+    sizeMm2: 136,            // Đường chéo (mm) chuẩn vùng in A4 2 cái/trang (lề an toàn ~8,3 mm)
+    pageCount: 1,            // Mặc định 1 trang A4
+    showCutGuides: true,     // Mặc định bật viền cắt nét đứt cách viền đen đúng 2 mm
     viewMode: 'a4'           // 'a4' | 'single'
   };
 
@@ -139,11 +139,12 @@
         stState.fontStyle = ST_FONT_STYLES[stState.fontStyle] ? stState.fontStyle : 'thienan';
         stState.autoTitleCase = stState.autoTitleCase !== false;
         stState.textScale = clampInt(stState.textScale, 55, 135, 135);
-        stState.colorMode = stState.colorMode === 'color' ? 'color' : 'bw';
+        stState.colorMode = 'bw';
         stState.perPage = (Number(stState.perPage) === 2) ? 2 : 1;
-        stState.pageCount = clampInt(stState.pageCount, 1, 50, 1);
-        stState.sizeMm1 = clampInt(stState.sizeMm1, 120, 200, 190);
-        stState.sizeMm2 = clampInt(stState.sizeMm2, 90, 140, 136);
+        stState.pageCount = 1;
+        stState.sizeMm1 = clampInt(stState.sizeMm1, 120, 194, 192);
+        stState.sizeMm2 = clampInt(stState.sizeMm2, 90, 138, 136);
+        stState.showCutGuides = stState.showCutGuides !== false;
         stState.viewMode = stState.viewMode === 'single' ? 'single' : 'a4';
       }
     } catch (e) {}
@@ -609,14 +610,25 @@
   // 3. HTML BUILDERS (A4 PORTRAIT 1-UP & 2-UP)
   // --------------------------------------------------------------------------
 
+  function buildTetCutDiamondSvg(sizeMm) {
+    // Mép ngoài viền đen hình thoi nằm ở bán kính (1000 - 12*sqrt(2))/2000 = 491.515/1000 * sizeMm
+    // Dịch vuông góc ra ngoài đúng 2mm => bán kính đường chéo tăng 2 * sqrt(2) mm
+    const radUnits = 491.515 + ((2 * Math.SQRT2) / sizeMm) * 1000;
+    const pTop = `500,${(500 - radUnits).toFixed(2)}`;
+    const pRight = `${(500 + radUnits).toFixed(2)},500`;
+    const pBot = `500,${(500 + radUnits).toFixed(2)}`;
+    const pLeft = `${(500 - radUnits).toFixed(2)},500`;
+    const sw = ((0.38 / sizeMm) * 1000).toFixed(2);
+    const dash = ((2.4 / sizeMm) * 1000).toFixed(2);
+    const gap = ((1.8 / sizeMm) * 1000).toFixed(2);
+    return `<svg class="st-cut-diamond-svg" viewBox="0 0 1000 1000" overflow="visible" preserveAspectRatio="none" aria-hidden="true">
+           <polygon points="${pTop} ${pRight} ${pBot} ${pLeft}" fill="none" stroke="#64748b" stroke-width="${sw}" stroke-dasharray="${dash},${gap}" />
+         </svg>`;
+  }
+
   function buildStickerSlotHtml(sizeMm, imgSrc) {
     const mode = getActiveColorMode();
-    const cutStroke = mode === 'bw' ? '#334155' : '#64748b';
-    const cutSvg = stState.showCutGuides
-      ? `<svg class="st-cut-diamond-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-           <polygon points="500,3 997,500 500,997 3,500" fill="none" stroke="${cutStroke}" stroke-width="3" stroke-dasharray="14,10" />
-         </svg>`
-      : '';
+    const cutSvg = stState.showCutGuides ? buildTetCutDiamondSvg(sizeMm) : '';
 
     const labelText = getCleanCustomLines().join(' ') || 'Tết';
     const altText = mode === 'bw'
@@ -641,14 +653,9 @@
       slotsHtml += buildStickerSlotHtml(sizeMm, imgSrc);
     }
 
-    const dividerHtml = (perPage === 2 && stState.showCutGuides)
-      ? '<div class="st-cut-divider" aria-hidden="true"></div>'
-      : '';
-
     return `
       <div class="st-a4-page ${layoutClass}">
         ${slotsHtml}
-        ${dividerHtml}
       </div>
     `;
   }
@@ -748,8 +755,7 @@
 
     const btnPrintText = document.getElementById('stBtnPrintText');
     if (btnPrintText) {
-      const shortMode = mode === 'bw' ? 'Trắng Đen' : 'Bản Màu';
-      btnPrintText.textContent = `In Trực Tiếp A4 • ${shortMode} (${perPage} cái/trang × ${pageCount} trang)`;
+      btnPrintText.textContent = 'IN NGAY';
     }
 
     const btnPngLabel = document.getElementById('stBtnDownloadPngText');
@@ -793,10 +799,14 @@
         ? `Bản Trắng Đen • Nền trong suốt 100% • ${sourceTag} • ${sizeMm} mm (cạnh ~${sideMm} mm)`
         : `Bản Màu Đỏ • ${sourceTag} • ${sizeMm} mm (cạnh ~${sideMm} mm)`;
 
+      const cutSvg = stState.showCutGuides ? buildTetCutDiamondSvg(sizeMm) : '';
       stage.innerHTML = `
         <div class="st-single-stage">
           <div class="${frameClass}">
-            <img class="st-diamond-img" src="${escapeHtml(imgSrc)}" alt="Sticker thư pháp hình thoi">
+            <div class="st-single-inner">
+              <img class="st-diamond-img" src="${escapeHtml(imgSrc)}" alt="Sticker thư pháp hình thoi">
+              ${cutSvg}
+            </div>
           </div>
           <div class="st-single-caption">${escapeHtml(caption)}</div>
         </div>
@@ -871,7 +881,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker A4 Đứng - ${modeTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker.css?v=20261220_v7">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v8">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -962,31 +972,19 @@
           doc.addImage(dataUrl, 'PNG', xMm, yMm, sizeMm, sizeMm, imgAlias, 'FAST');
 
           if (stState.showCutGuides) {
-            if (mode === 'bw') {
-              doc.setDrawColor(51, 65, 85);
-            } else {
-              doc.setDrawColor(100, 116, 139);
-            }
+            doc.setDrawColor(100, 116, 139);
             doc.setLineWidth(0.35);
             if (typeof doc.setLineDashPattern === 'function') {
               doc.setLineDashPattern([2.5, 2], 0);
             }
             const cx = xMm + sizeMm / 2;
             const cy = yMm + sizeMm / 2;
-            doc.line(cx, yMm, xMm + sizeMm, cy);
-            doc.line(xMm + sizeMm, cy, cx, yMm + sizeMm);
-            doc.line(cx, yMm + sizeMm, xMm, cy);
-            doc.line(xMm, cy, cx, yMm);
+            const cutHalf = sizeMm * 0.491515 + 2 * Math.SQRT2;
+            doc.line(cx, cy - cutHalf, cx + cutHalf, cy);
+            doc.line(cx + cutHalf, cy, cx, cy + cutHalf);
+            doc.line(cx, cy + cutHalf, cx - cutHalf, cy);
+            doc.line(cx - cutHalf, cy, cx, cy - cutHalf);
           }
-        }
-
-        if (perPage === 2 && stState.showCutGuides) {
-          doc.setDrawColor(148, 163, 184);
-          doc.setLineWidth(0.35);
-          if (typeof doc.setLineDashPattern === 'function') {
-            doc.setLineDashPattern([3, 2.5], 0);
-          }
-          doc.line(10, ST_A4_H_MM / 2, ST_A4_W_MM - 10, ST_A4_H_MM / 2);
         }
       }
 
