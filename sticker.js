@@ -17,14 +17,28 @@
     bw: 'assets/sticker-tet-frame-bw.png?v=20261220_v3',
     color: 'assets/sticker-tet-frame-color.png?v=20261220_v3'
   };
+  const ST_THIENAN_DIGITS_URL = 'assets/sticker-thienan-digits.png?v=20261220_v6';
+  const ST_THIENAN_DIGIT_ATLAS = {
+    '0': { x: 12, y: 12, w: 259, h: 380 },
+    '1': { x: 283, y: 12, w: 216, h: 380 },
+    '2': { x: 511, y: 12, w: 276, h: 380 },
+    '3': { x: 799, y: 12, w: 265, h: 380 },
+    '4': { x: 1076, y: 12, w: 286, h: 380 },
+    '5': { x: 1374, y: 12, w: 270, h: 380 },
+    '6': { x: 1656, y: 12, w: 253, h: 380 },
+    '7': { x: 1921, y: 12, w: 265, h: 380 },
+    '8': { x: 2198, y: 12, w: 215, h: 380 },
+    '9': { x: 2425, y: 12, w: 256, h: 380 }
+  };
 
   const ST_FONT_STYLES = {
     thienan: {
       label: 'UTM Thư Pháp Thiên Ân',
       family: 'UTM ThuPhap Thien An',
+      useDigitAtlas: true,
       fallbackFamily: 'UTM Ong Do Gia',
-      fallbackPattern: /([0-9%.,/+\-!?():&#@*=$₫'"]+)/,
-      fallbackScale: 1.06,
+      fallbackPattern: /([%.,/+\-!?():&#@*=$₫'"]+)/,
+      fallbackScale: 1.0,
       weight: '400',
       italic: false,
       lineGap: 1.15
@@ -32,6 +46,7 @@
     ducthuy: {
       label: 'Đức Thủy Thư Pháp',
       family: 'Fz DucThuy ThuPhap',
+      useDigitAtlas: false,
       fallbackFamily: 'UTM Ong Do Gia',
       fallbackPattern: /([%.,/+\-!?():&#@*=$₫'"]+)/,
       fallbackScale: 1.0,
@@ -42,6 +57,7 @@
     ongdogia: {
       label: 'UTM Ông Đồ Già',
       family: 'UTM Ong Do Gia',
+      useDigitAtlas: false,
       fallbackFamily: null,
       fallbackPattern: null,
       fallbackScale: 1.0,
@@ -52,6 +68,7 @@
     ongdotre: {
       label: 'UTM Ông Đồ Trẻ',
       family: 'UTM Ong Do Tre',
+      useDigitAtlas: false,
       fallbackFamily: null,
       fallbackPattern: null,
       fallbackScale: 1.0,
@@ -62,9 +79,10 @@
     original: {
       label: 'Ảnh tách gốc',
       family: 'UTM ThuPhap Thien An',
+      useDigitAtlas: true,
       fallbackFamily: 'UTM Ong Do Gia',
-      fallbackPattern: /([0-9%.,/+\-!?():&#@*=$₫'"]+)/,
-      fallbackScale: 1.06,
+      fallbackPattern: /([%.,/+\-!?():&#@*=$₫'"]+)/,
+      fallbackScale: 1.0,
       weight: '400',
       italic: false,
       lineGap: 1.15
@@ -328,15 +346,61 @@
     }
   }
 
-  function splitLineIntoFontSegments(line, fontSpec) {
-    if (!fontSpec.fallbackFamily || !fontSpec.fallbackPattern) {
-      return [{ text: line, isFallback: false }];
+  function splitLineIntoFontSegments(line, fontSpec, hasDigitAtlas) {
+    const raw = String(line);
+    const out = [];
+
+    // Bước 1: tách riêng các chuỗi chữ số 0-9 khi dùng bộ số thư pháp Thiên Ân
+    const digitParts = (fontSpec.useDigitAtlas && hasDigitAtlas)
+      ? raw.split(/([0-9]+)/).filter(Boolean)
+      : [raw];
+
+    digitParts.forEach(part => {
+      if (fontSpec.useDigitAtlas && hasDigitAtlas && /^[0-9]+$/.test(part)) {
+        out.push({ type: 'digits', text: part });
+        return;
+      }
+      if (!fontSpec.fallbackFamily || !fontSpec.fallbackPattern) {
+        out.push({ type: 'text', text: part });
+        return;
+      }
+      const subParts = part.split(fontSpec.fallbackPattern).filter(Boolean);
+      subParts.forEach(sub => {
+        if (fontSpec.fallbackPattern.test(sub)) {
+          out.push({ type: 'symbol', text: sub });
+        } else {
+          out.push({ type: 'text', text: sub });
+        }
+      });
+    });
+
+    return out;
+  }
+
+  function measureDigitRunWidth(digitStr, digitH) {
+    const gap = digitH * 0.08;
+    let totalW = 0;
+    let count = 0;
+    for (let i = 0; i < digitStr.length; i++) {
+      const g = ST_THIENAN_DIGIT_ATLAS[digitStr[i]];
+      if (!g) continue;
+      totalW += (g.w / g.h) * digitH;
+      count++;
     }
-    const parts = String(line).split(fontSpec.fallbackPattern).filter(Boolean);
-    return parts.map(seg => ({
-      text: seg,
-      isFallback: fontSpec.fallbackPattern.test(seg)
-    }));
+    if (count > 1) totalW += gap * (count - 1);
+    return totalW;
+  }
+
+  function drawDigitRunOnContext(ctx, digitAtlasImg, digitStr, startX, topY, digitH) {
+    const gap = digitH * 0.08;
+    let curX = startX;
+    for (let i = 0; i < digitStr.length; i++) {
+      const g = ST_THIENAN_DIGIT_ATLAS[digitStr[i]];
+      if (!g) continue;
+      const dw = (g.w / g.h) * digitH;
+      ctx.drawImage(digitAtlasImg, g.x, g.y, g.w, g.h, curX, topY, dw, digitH);
+      curX += dw + gap;
+    }
   }
 
   function buildCanvasFontString(fontSpec, fontSize, isFallback) {
@@ -350,39 +414,57 @@
     return `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fontSize}px ${stack}`;
   }
 
-  function renderLinesOnContext(ctx, lines, fontSpec, fontSize, centerX, centerY, fillColor) {
+  function renderLinesOnContext(ctx, lines, fontSpec, fontSize, centerX, centerY, fillColor, digitAtlasImg) {
+    const hasDigitAtlas = Boolean(digitAtlasImg);
     const stepY = fontSize * (fontSpec.lineGap || 1.15);
     const firstY = centerY - ((lines.length - 1) * stepY) / 2;
+    const digitH = fontSize * 0.78;
+
     ctx.save();
     ctx.fillStyle = fillColor;
 
     lines.forEach((line, idx) => {
       const lineY = firstY + idx * stepY;
-      const segments = splitLineIntoFontSegments(line, fontSpec);
+      const segments = splitLineIntoFontSegments(line, fontSpec, hasDigitAtlas);
 
-      if (segments.length === 1) {
-        ctx.font = buildCanvasFontString(fontSpec, fontSize, segments[0].isFallback);
+      if (segments.length === 1 && segments[0].type === 'digits') {
+        const totalW = measureDigitRunWidth(segments[0].text, digitH);
+        drawDigitRunOnContext(ctx, digitAtlasImg, segments[0].text, centerX - totalW / 2, lineY - digitH / 2, digitH);
+      } else if (segments.length === 1) {
+        ctx.font = buildCanvasFontString(fontSpec, fontSize, segments[0].type === 'symbol');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(segments[0].text, centerX, lineY);
       } else {
-        // Khi 1 dòng trộn cả chữ lẫn số (VD: "Xuân 2027", "Sale 50%"):
-        // Căn cùng đường chân chữ (alphabetic baseline) để số và chữ thẳng hàng tuyệt đối
+        // Dòng kết hợp chữ + số/ký hiệu (VD: "Xuân 2027", "Sale 50%")
         const measured = segments.map(seg => {
-          const fStr = buildCanvasFontString(fontSpec, fontSize, seg.isFallback);
+          if (seg.type === 'digits') {
+            return {
+              type: 'digits',
+              text: seg.text,
+              width: measureDigitRunWidth(seg.text, digitH)
+            };
+          }
+          const fStr = buildCanvasFontString(fontSpec, fontSize, seg.type === 'symbol');
           ctx.font = fStr;
           const m = ctx.measureText(seg.text);
           const w = (m && typeof m.width === 'number') ? m.width : (seg.text.length * fontSize * 0.55);
-          return { text: seg.text, fontStr: fStr, width: w };
+          return { type: seg.type, text: seg.text, fontStr: fStr, width: w };
         });
+
         const totalW = measured.reduce((sum, item) => sum + item.width, 0);
         let curX = centerX - totalW / 2;
         const baselineY = lineY + fontSize * 0.28;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
+
         measured.forEach(item => {
-          ctx.font = item.fontStr;
-          ctx.fillText(item.text, curX, baselineY);
+          if (item.type === 'digits') {
+            drawDigitRunOnContext(ctx, digitAtlasImg, item.text, curX, baselineY - digitH * 0.94, digitH);
+          } else {
+            ctx.font = item.fontStr;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(item.text, curX, baselineY);
+          }
           curX += item.width;
         });
       }
@@ -456,8 +538,10 @@
       return lastCompositeDataUrl;
     }
 
-    const [frameImg] = await Promise.all([
+    const needsDigitAtlas = Boolean(fontSpec.useDigitAtlas && /[0-9]/.test(lines.join('')));
+    const [frameImg, digitAtlasImg] = await Promise.all([
       loadImageCached(ST_FRAME_URLS[mode]),
+      needsDigitAtlas ? loadImageCached(ST_THIENAN_DIGITS_URL).catch(() => null) : Promise.resolve(null),
       ensureFontLoaded(fontSpec, lines.join(' '))
     ]);
 
@@ -482,7 +566,7 @@
       probeCanvas.height = probeSize;
       const pctx = probeCanvas.getContext('2d');
       const probeFs = lines.length === 1 ? 210 : Math.max(84, Math.floor(260 / lines.length));
-      renderLinesOnContext(pctx, lines, fontSpec, probeFs, probeSize / 2, probeSize / 2, inkColor);
+      renderLinesOnContext(pctx, lines, fontSpec, probeFs, probeSize / 2, probeSize / 2, inkColor, digitAtlasImg);
 
       const probeMetrics = scanCanvasInkMetrics(pctx, probeSize, probeSize, 4);
 
@@ -498,7 +582,7 @@
         inkCanvas.width = inkCanvasSize;
         inkCanvas.height = inkCanvasSize;
         const ictx = inkCanvas.getContext('2d');
-        renderLinesOnContext(ictx, lines, fontSpec, finalFs, inkCanvasSize / 2, inkCanvasSize / 2, inkColor);
+        renderLinesOnContext(ictx, lines, fontSpec, finalFs, inkCanvasSize / 2, inkCanvasSize / 2, inkColor, digitAtlasImg);
 
         const finalMetrics = scanCanvasInkMetrics(ictx, inkCanvasSize, inkCanvasSize, 4);
         if (finalMetrics) {
@@ -511,7 +595,7 @@
       } else {
         // Fallback an toàn cho môi trường headless/mock không có rasterizer getImageData
         const fallbackFs = computeFallbackFontSize(ctx, lines, fontSpec, stState.textScale);
-        renderLinesOnContext(ctx, lines, fontSpec, fallbackFs, ST_CANVAS_SIZE / 2, ST_CANVAS_SIZE / 2, inkColor);
+        renderLinesOnContext(ctx, lines, fontSpec, fallbackFs, ST_CANVAS_SIZE / 2, ST_CANVAS_SIZE / 2, inkColor, digitAtlasImg);
       }
     }
 
@@ -787,7 +871,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker A4 Đứng - ${modeTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker.css?v=20261220_v5">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v6">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
