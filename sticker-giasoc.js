@@ -36,10 +36,13 @@
     defaultShowCutGuides: true,
     defaultBgMode: 'bw',
     defaultPageCount: 1,
+    defaultViewMode: 'a4',
     printButtonLabel: 'IN NGAY',
     uppercasePromoText: true,
     galleryColumnsDesktop: 4,
     hideHeaderActionsAndFirebase: true,
+    hidePreviewToolbarAndCrumb: true,
+    hideSidebarMetaCards: true,
     octagonLayouts: GS_LAYOUT_SPECS,
     diamondLayouts: {
       1: { defaultSizeMm: 192, gapMm: 0 },
@@ -312,7 +315,7 @@
           merged.perPage = GS_LAYOUT_SPECS[Number(parsed.perPage)] ? Number(parsed.perPage) : 2;
           merged.pageCount = clampInt(parsed.pageCount, 1, 50, 1);
           merged.showCutGuides = parsed.showCutGuides !== false;
-          merged.viewMode = parsed.viewMode === 'single' ? 'single' : 'a4';
+          merged.viewMode = 'a4';
 
           if (parsed.sizeByLayout && typeof parsed.sizeByLayout === 'object') {
             [1, 2, 4, 6].forEach(k => {
@@ -983,7 +986,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v19">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v21">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

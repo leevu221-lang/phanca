@@ -145,7 +145,7 @@
         stState.sizeMm1 = clampInt(stState.sizeMm1, 120, 194, 192);
         stState.sizeMm2 = clampInt(stState.sizeMm2, 90, 138, 136);
         stState.showCutGuides = stState.showCutGuides !== false;
-        stState.viewMode = stState.viewMode === 'single' ? 'single' : 'a4';
+        stState.viewMode = 'a4';
       }
     } catch (e) {}
   }
