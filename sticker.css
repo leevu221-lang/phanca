@@ -1,7 +1,39 @@
 /* ==========================================================================
-   TAB 5: STICKER TẾT HÌNH THOI — BỐ CỤC A4 ĐỨNG (1 STICKER/A4 HOẶC 2 STICKER/A4)
+   TAB 5: STICKER TẾT HÌNH THOI — BỐ CỤC A4 ĐỨNG (1 STICKER/A4 & 2 STICKER/A4)
    Scoped strictly to #sectionSticker & .st-* so other tabs are untouched.
    ========================================================================== */
+
+@font-face {
+  font-family: 'UTM ThuPhap Thien An';
+  src: url('assets/fonts/UTM-ThuPhap-Thien-An.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fz DucThuy ThuPhap';
+  src: url('assets/fonts/Fz-DucThuy-ThuPhap.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'UTM Ong Do Gia';
+  src: url('assets/fonts/UTM-Ong-Do-Gia.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'UTM Ong Do Tre';
+  src: url('assets/fonts/UTM-Ong-Do-Tre.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 #sectionSticker {
   padding: 20px 0 80px 0;

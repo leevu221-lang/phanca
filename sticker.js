@@ -1,16 +1,14 @@
 // ==========================================================================
 // TAB 5: STICKER TẾT HÌNH THOI — BỐ CỤC A4 ĐỨNG (1 STICKER/A4 & 2 STICKER/A4)
-// Hỗ trợ:
-//  - Nhập thủ công chữ bất kỳ (hoặc giữ nguyên 100% chữ Tết thư pháp ảnh gốc)
-//  - Bản in Trắng Đen (Nền trong suốt 100%) & Bản Màu (Nền Đỏ)
-//  - 1 sticker/A4 đứng hoặc 2 sticker/A4 đứng, in trực tiếp, xuất PDF A4, tải PNG
+// Dùng chính xác bộ font gốc UTM Thư Pháp Thiên Ân (100% giống chữ TẾT ảnh mẫu)
+// cùng 3 font thư pháp Việt chuẩn (Đức Thủy, Ông Đồ Già, Ông Đồ Trẻ)
 // Hoàn toàn độc lập, không ảnh hưởng các tab khác.
 // ==========================================================================
 
 (function () {
   'use strict';
 
-  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v3';
+  const ST_STORAGE_KEY = 'phanca_tet_sticker_config_v4';
   const ST_ARTWORK_URLS = {
     bw: 'assets/sticker-tet-bw.png?v=20261220_v2',
     color: 'assets/sticker-tet-diamond.png?v=20261220_v1'
@@ -21,13 +19,41 @@
   };
 
   const ST_FONT_STYLES = {
-    original: { label: 'Mẫu ảnh gốc', family: 'Comforter Brush', weight: '400', italic: false, baseScale: 1.0 },
-    comforter: { label: 'Cọ Mực Đậm', family: 'Comforter Brush', weight: '400', italic: false, baseScale: 1.12 },
-    waterbrush: { label: 'Bút Lông', family: 'Water Brush', weight: '400', italic: false, baseScale: 1.08 },
-    charm: { label: 'Nét Thanh Đậm', family: 'Charm', weight: '700', italic: false, baseScale: 0.96 },
-    pattaya: { label: 'Nét Đậm Nổi Bật', family: 'Pattaya', weight: '400', italic: false, baseScale: 0.95 },
-    dancing: { label: 'Mềm Mại', family: 'Dancing Script', weight: '700', italic: false, baseScale: 0.98 },
-    playfair: { label: 'Cổ Điển', family: 'Playfair Display', weight: '900', italic: true, baseScale: 0.88 }
+    thienan: {
+      label: 'UTM Thư Pháp Thiên Ân',
+      family: 'UTM ThuPhap Thien An',
+      weight: '400',
+      italic: false,
+      lineGap: 1.12
+    },
+    ducthuy: {
+      label: 'Đức Thủy Thư Pháp',
+      family: 'Fz DucThuy ThuPhap',
+      weight: '400',
+      italic: false,
+      lineGap: 1.14
+    },
+    ongdogia: {
+      label: 'UTM Ông Đồ Già',
+      family: 'UTM Ong Do Gia',
+      weight: '400',
+      italic: false,
+      lineGap: 1.18
+    },
+    ongdotre: {
+      label: 'UTM Ông Đồ Trẻ',
+      family: 'UTM Ong Do Tre',
+      weight: '400',
+      italic: false,
+      lineGap: 1.18
+    },
+    original: {
+      label: 'Ảnh tách gốc',
+      family: 'UTM ThuPhap Thien An',
+      weight: '400',
+      italic: false,
+      lineGap: 1.12
+    }
   };
 
   const ST_A4_W_MM = 210;
@@ -42,16 +68,17 @@
   };
 
   const DEFAULT_STATE = {
-    customText: 'Tết',  // Chữ nhập thủ công (mặc định 'Tết' = ảnh mẫu gốc 100%)
-    fontStyle: 'original',
-    textScale: 100,     // % cỡ chữ thủ công (55..135)
-    colorMode: 'bw',    // 'bw' (Trắng Đen nền trong suốt — mặc định) | 'color' (Bản Màu nền đỏ)
-    perPage: 1,         // 1 hoặc 2 sticker / trang A4 đứng
-    sizeMm1: 190,       // Đường chéo (mm) cho chế độ 1 sticker/A4
-    sizeMm2: 136,       // Đường chéo (mm) cho chế độ 2 sticker/A4
-    pageCount: 1,       // Số trang A4 cần in / xuất PDF
+    customText: 'Tết',       // Chữ nhập thủ công (mặc định 'Tết')
+    fontStyle: 'thienan',    // Mặc định dùng CHÍNH XÁC UTM Thư Pháp Thiên Ân giống 100% chữ TẾT
+    autoTitleCase: true,     // Tự viết hoa chữ đầu (XUÂN -> Xuân) chuẩn nét thư pháp Ông Đồ
+    textScale: 100,          // % cỡ chữ thủ công (55..135)
+    colorMode: 'bw',         // 'bw' (Trắng Đen nền trong suốt — mặc định) | 'color' (Bản Màu nền đỏ)
+    perPage: 1,              // 1 hoặc 2 sticker / trang A4 đứng
+    sizeMm1: 190,            // Đường chéo (mm) cho chế độ 1 sticker/A4
+    sizeMm2: 136,            // Đường chéo (mm) cho chế độ 2 sticker/A4
+    pageCount: 1,            // Số trang A4 cần in / xuất PDF
     showCutGuides: true,
-    viewMode: 'a4'      // 'a4' | 'single'
+    viewMode: 'a4'           // 'a4' | 'single'
   };
 
   let stState = Object.assign({}, DEFAULT_STATE);
@@ -65,7 +92,7 @@
   let resizeTimer = null;
 
   // --------------------------------------------------------------------------
-  // 1. PERSISTENCE & HELPERS
+  // 1. PERSISTENCE & TEXT FORMATTING HELPERS
   // --------------------------------------------------------------------------
 
   function loadStickerState() {
@@ -76,7 +103,8 @@
       if (parsed && typeof parsed === 'object') {
         stState = Object.assign({}, DEFAULT_STATE, parsed);
         stState.customText = typeof stState.customText === 'string' ? stState.customText : 'Tết';
-        stState.fontStyle = ST_FONT_STYLES[stState.fontStyle] ? stState.fontStyle : 'original';
+        stState.fontStyle = ST_FONT_STYLES[stState.fontStyle] ? stState.fontStyle : 'thienan';
+        stState.autoTitleCase = stState.autoTitleCase !== false;
         stState.textScale = clampInt(stState.textScale, 55, 135, 100);
         stState.colorMode = stState.colorMode === 'color' ? 'color' : 'bw';
         stState.perPage = (Number(stState.perPage) === 2) ? 2 : 1;
@@ -104,12 +132,30 @@
     return stState.colorMode === 'color' ? 'color' : 'bw';
   }
 
+  function formatCalligraphyTitleCase(line) {
+    return String(line || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(word => {
+        const chars = Array.from(word);
+        if (chars.length === 0) return '';
+        const first = chars[0].toLocaleUpperCase('vi-VN');
+        const rest = chars.slice(1).join('').toLocaleLowerCase('vi-VN');
+        return first + rest;
+      })
+      .join(' ');
+  }
+
   function getCleanCustomLines() {
     const raw = String(stState.customText == null ? '' : stState.customText);
     const lines = raw
       .split(/\r?\n/)
       .map(l => l.trim())
       .filter(Boolean);
+    if (stState.autoTitleCase) {
+      return lines.map(formatCalligraphyTitleCase);
+    }
     return lines;
   }
 
@@ -124,7 +170,7 @@
 
   function getEffectiveFontSpec() {
     const styleKey = (stState.fontStyle === 'original' || !ST_FONT_STYLES[stState.fontStyle])
-      ? 'comforter'
+      ? 'thienan'
       : stState.fontStyle;
     return ST_FONT_STYLES[styleKey];
   }
@@ -186,82 +232,131 @@
         const fontDesc = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} 120px "${fontSpec.family}"`;
         await Promise.race([
           document.fonts.load(fontDesc, sampleText || 'Tết Xuân Phúc Lộc Thọ'),
-          new Promise(res => setTimeout(res, 1500))
+          new Promise(res => setTimeout(res, 2200))
         ]);
+        if (document.fonts.ready) {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise(res => setTimeout(res, 1000))
+          ]);
+        }
       }
     } catch (e) {}
   }
 
   // --------------------------------------------------------------------------
-  // 2. COMPOSITE 2000x2000 ARTWORK RENDERER (ORIGINAL OR CUSTOM TEXT)
+  // 2. PIXEL-BBOX DIAMOND-SAFE COMPOSITE 2000x2000 CALLIGRAPHY RENDERER
+  // Đảm bảo mọi nét cọ dài của UTM Thư Pháp Thiên Ân (X, L, P, T...) luôn căn giữa
+  // chuẩn xác và nằm gọn hoàn toàn bên trong khung 4 hoa văn góc.
   // --------------------------------------------------------------------------
 
-  function computeDiamondSafeFontSize(ctx, lines, fontSpec, userScalePct) {
-    const S = ST_CANVAS_SIZE;
-    const half = S / 2;
-    const lineCount = lines.length;
-    const scaleFactor = clampInt(userScalePct, 55, 135, 100) / 100;
+  function scanCanvasInkMetrics(ctx, width, height, step = 4) {
+    try {
+      if (typeof ctx.getImageData !== 'function') return null;
+      const imgData = ctx.getImageData(0, 0, width, height);
+      const data = imgData && imgData.data ? imgData.data : null;
+      if (!data) return null;
 
-    // Cỡ chữ khởi điểm tối ưu theo số dòng và độ dài ký tự
-    const maxChars = Math.max(...lines.map(l => l.length), 1);
-    let baseFontPx = 640;
-    if (lineCount === 1) {
-      if (maxChars <= 2) baseFontPx = 720;
-      else if (maxChars <= 4) baseFontPx = 620;
-      else if (maxChars <= 7) baseFontPx = 460;
-      else baseFontPx = 360;
-    } else if (lineCount === 2) {
-      baseFontPx = maxChars <= 5 ? 410 : 320;
-    } else {
-      baseFontPx = Math.max(150, Math.floor(720 / lineCount));
-    }
+      let minX = width;
+      let maxX = -1;
+      let minY = height;
+      let maxY = -1;
 
-    let fontSize = Math.round(baseFontPx * (fontSpec.baseScale || 1.0) * scaleFactor);
-    const minFontSize = 68;
-    const lineHeightRatio = lineCount === 1 ? 1.08 : 1.16;
-
-    // Thu nhỏ tự động nếu bất kỳ dòng nào chạm mép hình thoi hoặc vùng 4 hoa văn góc
-    // Biên an toàn hình thoi: |x - half| + |y - half| <= half - 145 (tránh 4 hoa văn góc và mép cắt)
-    const SAFE_RADIUS = half - 145;
-    const MAX_TOTAL_HEIGHT = 1140;
-
-    while (fontSize > minFontSize) {
-      ctx.font = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fontSize}px "${fontSpec.family}", serif`;
-      const stepY = fontSize * lineHeightRatio;
-      const totalH = (lineCount - 1) * stepY + fontSize * 0.92;
-
-      let fits = totalH <= MAX_TOTAL_HEIGHT;
-      if (fits) {
-        const firstCenterY = half - ((lineCount - 1) * stepY) / 2;
-        for (let i = 0; i < lineCount; i++) {
-          const lineY = firstCenterY + i * stepY;
-          const m = ctx.measureText(lines[i]);
-          const w = m.width || (lines[i].length * fontSize * 0.56);
-          const halfH = fontSize * 0.44;
-          // Kiểm tra cả mép trên lẫn mép dưới của dòng chữ đều nằm gọn bên trong hình thoi
-          const worstDy = Math.max(Math.abs(lineY - halfH - half), Math.abs(lineY + halfH - half));
-          const maxSafeW = Math.max(0, 2 * (SAFE_RADIUS - worstDy));
-          if (w > maxSafeW) {
-            fits = false;
-            break;
+      for (let y = 0; y < height; y += step) {
+        const rowOff = y * width * 4;
+        for (let x = 0; x < width; x += step) {
+          if (data[rowOff + x * 4 + 3] > 32) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
           }
         }
       }
 
-      if (fits) break;
-      fontSize = Math.floor(fontSize * 0.93);
-    }
+      if (maxX < minX || maxY < minY) return null;
 
-    return {
-      fontSize: Math.max(minFontSize, fontSize),
-      stepY: Math.max(minFontSize, fontSize) * lineHeightRatio
-    };
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      let maxDiamondDist = 0;
+
+      for (let y = minY; y <= maxY; y += step) {
+        const rowOff = y * width * 4;
+        const dy = Math.abs(y - cy);
+        for (let x = minX; x <= maxX; x += step) {
+          if (data[rowOff + x * 4 + 3] > 32) {
+            const d = Math.abs(x - cx) + dy;
+            if (d > maxDiamondDist) maxDiamondDist = d;
+          }
+        }
+      }
+
+      return {
+        minX,
+        maxX,
+        minY,
+        maxY,
+        width: maxX - minX + 1,
+        height: maxY - minY + 1,
+        cx,
+        cy,
+        maxDiamondDist
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderLinesOnContext(ctx, lines, fontSpec, fontSize, centerX, centerY, fillColor) {
+    const stepY = fontSize * (fontSpec.lineGap || 1.12);
+    const firstY = centerY - ((lines.length - 1) * stepY) / 2;
+    ctx.save();
+    ctx.font = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fontSize}px "${fontSpec.family}", serif`;
+    ctx.fillStyle = fillColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, centerX, firstY + idx * stepY);
+    });
+    ctx.restore();
+  }
+
+  function computeFallbackFontSize(ctx, lines, fontSpec, userScalePct) {
+    const scaleFactor = clampInt(userScalePct, 55, 135, 100) / 100;
+    const maxChars = Math.max(...lines.map(l => l.length), 1);
+    let fs = lines.length === 1
+      ? (maxChars <= 4 ? 540 : 380)
+      : Math.max(150, Math.floor(620 / lines.length));
+    fs = Math.round(fs * scaleFactor);
+    const SAFE_RADIUS = 760;
+    const lineGap = fontSpec.lineGap || 1.12;
+
+    while (fs > 64) {
+      ctx.font = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fs}px "${fontSpec.family}", serif`;
+      const stepY = fs * lineGap;
+      const totalH = (lines.length - 1) * stepY + fs;
+      let ok = totalH <= 1100;
+      if (ok) {
+        const y0 = 1000 - ((lines.length - 1) * stepY) / 2;
+        for (let i = 0; i < lines.length; i++) {
+          const w = (ctx.measureText(lines[i]).width) || (lines[i].length * fs * 0.55);
+          const dy = Math.abs(y0 + i * stepY - 1000) + fs * 0.45;
+          if (w > Math.max(0, 2 * (SAFE_RADIUS - dy))) {
+            ok = false;
+            break;
+          }
+        }
+      }
+      if (ok) break;
+      fs = Math.floor(fs * 0.92);
+    }
+    return fs;
   }
 
   async function ensureActiveArtworkDataUrl() {
     const mode = getActiveColorMode();
 
-    // Trường hợp 1: Dùng 100% ảnh gốc chữ Tết
+    // Nếu người dùng chọn tường minh "Ảnh tách gốc" với chữ Tết
     if (isUsingOriginalTetArtwork()) {
       if (cachedStaticDataUrls[mode]) return cachedStaticDataUrls[mode];
       const img = await loadImageCached(ST_ARTWORK_URLS[mode]);
@@ -275,7 +370,7 @@
       return cachedStaticDataUrls[mode];
     }
 
-    // Trường hợp 2: Chữ nhập thủ công (hoặc đổi font thư pháp) -> ghép khung 4 góc + chữ thư pháp sắc nét 2000x2000
+    // Ghép khung 4 hoa văn góc + chữ thư pháp Việt sắc nét 2000x2000
     const lines = getCleanCustomLines();
     const fontSpec = getEffectiveFontSpec();
     const cacheKey = JSON.stringify({
@@ -302,26 +397,52 @@
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, ST_CANVAS_SIZE, ST_CANVAS_SIZE);
 
-    // 1. Vẽ khung hình thoi 4 hoa văn góc (nền trong suốt ở chế độ B&W, nền đỏ son ở chế độ Màu)
+    // 1. Vẽ khung 4 hoa văn góc (trong suốt ở B&W, nền đỏ ở Bản Màu)
     ctx.drawImage(frameImg, 0, 0, ST_CANVAS_SIZE, ST_CANVAS_SIZE);
 
-    // 2. Vẽ chữ thư pháp thủ công căn giữa hoàn hảo trong hình thoi
+    // 2. Vẽ chữ thư pháp với căn giữa chính xác theo pixel mực thực tế (không lệch đuôi nét cọ)
     if (lines.length > 0) {
-      const { fontSize, stepY } = computeDiamondSafeFontSize(ctx, lines, fontSpec, stState.textScale);
-      ctx.save();
-      ctx.font = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fontSize}px "${fontSpec.family}", serif`;
-      ctx.fillStyle = mode === 'bw' ? '#000000' : '#1C1718';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      const inkColor = mode === 'bw' ? '#000000' : '#1C1718';
+      const userScale = clampInt(stState.textScale, 55, 135, 100) / 100;
 
-      const half = ST_CANVAS_SIZE / 2;
-      const firstY = half - ((lines.length - 1) * stepY) / 2;
+      // Pass 1: Đo khung mực thực tế trên canvas phụ 1200x1200
+      const probeSize = 1200;
+      const probeCanvas = document.createElement('canvas');
+      probeCanvas.width = probeSize;
+      probeCanvas.height = probeSize;
+      const pctx = probeCanvas.getContext('2d');
+      const probeFs = lines.length === 1 ? 210 : Math.max(84, Math.floor(260 / lines.length));
+      renderLinesOnContext(pctx, lines, fontSpec, probeFs, probeSize / 2, probeSize / 2, inkColor);
 
-      lines.forEach((line, idx) => {
-        const y = firstY + idx * stepY;
-        ctx.fillText(line, half, y);
-      });
-      ctx.restore();
+      const probeMetrics = scanCanvasInkMetrics(pctx, probeSize, probeSize, 4);
+
+      if (probeMetrics && probeMetrics.maxDiamondDist > 10) {
+        // Tính cỡ chữ cuối cùng sao cho toàn bộ nét chữ (kể cả đuôi dài) nằm gọn trong hình thoi
+        const targetRadius = Math.min(890, 760 * userScale);
+        const rawScale = targetRadius / probeMetrics.maxDiamondDist;
+        const finalFs = clampInt(Math.round(probeFs * rawScale), 56, 980, 320);
+
+        // Pass 2: Render vector sắc nét ở cỡ chữ cuối trên canvas phụ 2400x2400 rồi dán đúng tâm (1000, 1000)
+        const inkCanvasSize = 2400;
+        const inkCanvas = document.createElement('canvas');
+        inkCanvas.width = inkCanvasSize;
+        inkCanvas.height = inkCanvasSize;
+        const ictx = inkCanvas.getContext('2d');
+        renderLinesOnContext(ictx, lines, fontSpec, finalFs, inkCanvasSize / 2, inkCanvasSize / 2, inkColor);
+
+        const finalMetrics = scanCanvasInkMetrics(ictx, inkCanvasSize, inkCanvasSize, 4);
+        if (finalMetrics) {
+          const drawX = Math.round(ST_CANVAS_SIZE / 2 - finalMetrics.cx);
+          const drawY = Math.round(ST_CANVAS_SIZE / 2 - finalMetrics.cy);
+          ctx.drawImage(inkCanvas, drawX, drawY);
+        } else {
+          ctx.drawImage(inkCanvas, (ST_CANVAS_SIZE - inkCanvasSize) / 2, (ST_CANVAS_SIZE - inkCanvasSize) / 2);
+        }
+      } else {
+        // Fallback an toàn cho môi trường headless/mock không có rasterizer getImageData
+        const fallbackFs = computeFallbackFontSize(ctx, lines, fontSpec, stState.textScale);
+        renderLinesOnContext(ctx, lines, fontSpec, fallbackFs, ST_CANVAS_SIZE / 2, ST_CANVAS_SIZE / 2, inkColor);
+      }
     }
 
     const dataUrl = canvas.toDataURL('image/png');
@@ -388,7 +509,6 @@
     const pageCount = clampInt(stState.pageCount, 1, 50, 1);
     const totalStickers = perPage * pageCount;
     const sizeMm = getActiveSizeMm();
-    const sideMm = getSquareSideMm(sizeMm);
     const usingOrig = isUsingOriginalTetArtwork();
 
     const setEl = (id, text) => {
@@ -403,7 +523,7 @@
     setEl('stStatPages', `${pageCount} trang`);
     setEl('stStatTotal', `${totalStickers} cái`);
     setEl('stSizeValueBadge', `${sizeMm} × ${sizeMm} mm`);
-    setEl('stTextScaleBadge', usingOrig ? 'Mẫu ảnh gốc' : `${stState.textScale}%`);
+    setEl('stTextScaleBadge', usingOrig ? 'Ảnh gốc' : `${stState.textScale}%`);
     setEl('stPreviewDimBadge', `"${textLabel}" • ${modeTag} • ${perPage} sticker/A4 (${sizeMm}×${sizeMm} mm)`);
 
     const layoutSpec = ST_DEFAULTS_BY_LAYOUT[perPage];
@@ -416,13 +536,15 @@
     setEl('stRangeMinLabel', `${layoutSpec.minMm} mm`);
     setEl('stRangeMaxLabel', `${layoutSpec.maxMm} mm (tối đa)`);
 
-    // Đồng bộ ô nhập chữ, kiểu font và thanh cỡ chữ
     const textInput = document.getElementById('stInputCustomText');
     if (textInput && document.activeElement !== textInput) {
       textInput.value = stState.customText;
     }
     const fontSelect = document.getElementById('stSelectFontStyle');
     if (fontSelect) fontSelect.value = stState.fontStyle;
+
+    const chkTitle = document.getElementById('stChkAutoTitleCase');
+    if (chkTitle) chkTitle.checked = !!stState.autoTitleCase;
 
     const scaleSlider = document.getElementById('stRangeTextScale');
     if (scaleSlider) {
@@ -432,16 +554,12 @@
     const scaleWrap = document.getElementById('stTextScaleWrap');
     if (scaleWrap) scaleWrap.classList.toggle('is-disabled-scale', usingOrig);
 
+    const activeCleanJoined = getCleanCustomLines().join('\n');
     document.querySelectorAll('.st-word-preset-btn').forEach(btn => {
       const presetWord = (btn.dataset.word || '').trim();
-      const presetFont = btn.dataset.font || '';
-      const isMatch = presetFont === 'original'
-        ? usingOrig
-        : (!usingOrig && stState.customText.trim() === presetWord);
-      btn.classList.toggle('active', isMatch);
+      btn.classList.toggle('active', activeCleanJoined === presetWord);
     });
 
-    // Color mode buttons
     const btnBw = document.getElementById('stBtnModeBw');
     const btnColor = document.getElementById('stBtnModeColor');
     if (btnBw) btnBw.classList.toggle('active', mode === 'bw');
@@ -511,7 +629,9 @@
     const sizeMm = getActiveSizeMm();
     const sideMm = getSquareSideMm(sizeMm);
     const labelText = getCleanCustomLines().join(' ') || 'Tết';
-    const sourceTag = isUsingOriginalTetArtwork() ? 'Mẫu ảnh gốc 100%' : `Chữ "${labelText}" (${getEffectiveFontSpec().label})`;
+    const sourceTag = isUsingOriginalTetArtwork()
+      ? 'Ảnh tách gốc 100%'
+      : `"${labelText}" • ${getEffectiveFontSpec().label}`;
 
     if (stState.viewMode === 'single') {
       const frameClass = mode === 'bw' ? 'st-single-frame is-transparent-grid' : 'st-single-frame';
@@ -522,7 +642,7 @@
       stage.innerHTML = `
         <div class="st-single-stage">
           <div class="${frameClass}">
-            <img class="st-diamond-img" src="${escapeHtml(imgSrc)}" alt="Sticker hình thoi">
+            <img class="st-diamond-img" src="${escapeHtml(imgSrc)}" alt="Sticker thư pháp hình thoi">
           </div>
           <div class="st-single-caption">${escapeHtml(caption)}</div>
         </div>
@@ -550,7 +670,6 @@
       return;
     }
 
-    // Chế độ nhập chữ thủ công -> ghép canvas 2000x2000 sắc nét
     ensureActiveArtworkDataUrl()
       .then(dataUrl => {
         if (mySeq !== renderSeq) return;
@@ -598,7 +717,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker A4 Đứng - ${modeTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker.css?v=20261220_v3">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v4">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -798,19 +917,16 @@
         if (textDebounceTimer) clearTimeout(textDebounceTimer);
         textDebounceTimer = setTimeout(() => {
           renderStickerTab();
-        }, 80);
+        }, 70);
       });
     }
 
     document.querySelectorAll('.st-word-preset-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const word = btn.dataset.word || 'Tết';
-        const fontOpt = btn.dataset.font || '';
         stState.customText = word;
-        if (fontOpt === 'original') {
-          stState.fontStyle = 'original';
-        } else if (stState.fontStyle === 'original') {
-          stState.fontStyle = 'comforter';
+        if (stState.fontStyle === 'original' && word.toLowerCase() !== 'tết') {
+          stState.fontStyle = 'thienan';
         }
         if (textInput) textInput.value = word;
         saveStickerState();
@@ -822,7 +938,16 @@
     if (fontSelect) {
       fontSelect.addEventListener('change', (e) => {
         const val = e.target.value;
-        stState.fontStyle = ST_FONT_STYLES[val] ? val : 'original';
+        stState.fontStyle = ST_FONT_STYLES[val] ? val : 'thienan';
+        saveStickerState();
+        renderStickerTab();
+      });
+    }
+
+    const chkTitle = document.getElementById('stChkAutoTitleCase');
+    if (chkTitle) {
+      chkTitle.addEventListener('change', (e) => {
+        stState.autoTitleCase = !!e.target.checked;
         saveStickerState();
         renderStickerTab();
       });
@@ -966,6 +1091,7 @@
     getActiveSizeMm,
     getActiveColorMode,
     getActiveArtworkUrl,
+    getCleanCustomLines,
     isUsingOriginalTetArtwork,
     ensureActiveArtworkDataUrl,
     buildA4PageHtml,

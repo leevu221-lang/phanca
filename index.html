@@ -17,7 +17,7 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Montserrat:wght@800;900&family=Anton&family=Quicksand:wght@300;400;600;700&family=Charm:wght@700&family=Comforter+Brush&family=Water+Brush&family=Pattaya&family=Dancing+Script:wght@700&family=Playfair+Display:ital,wght@1,900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Montserrat:wght@800;900&family=Anton&family=Quicksand:wght@300;400;600;700&display=swap" rel="stylesheet">
   
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="flyer.css?v=20261220_single_tab">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
-  <link rel="stylesheet" href="sticker.css?v=20261220_v3">
+  <link rel="stylesheet" href="sticker.css?v=20261220_v4">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -2197,7 +2197,7 @@
             </div>
 
             <div class="st-presets st-word-presets">
-              <button type="button" class="st-preset-btn st-word-preset-btn active" data-word="Tết" data-font="original">Tết (Ảnh gốc)</button>
+              <button type="button" class="st-preset-btn st-word-preset-btn active" data-word="Tết">Tết</button>
               <button type="button" class="st-preset-btn st-word-preset-btn" data-word="Xuân">Xuân</button>
               <button type="button" class="st-preset-btn st-word-preset-btn" data-word="Phúc">Phúc</button>
               <button type="button" class="st-preset-btn st-word-preset-btn" data-word="Lộc">Lộc</button>
@@ -2209,17 +2209,20 @@
             </div>
 
             <div class="st-field">
-              <label for="stSelectFontStyle">Kiểu chữ thư pháp:</label>
+              <label for="stSelectFontStyle">Kiểu chữ thư pháp (chuẩn tiếng Việt):</label>
               <select id="stSelectFontStyle" class="st-select-input">
-                <option value="original">Mẫu chữ Tết gốc 100% (chữ khác tự dùng Cọ Mực)</option>
-                <option value="comforter">Thư pháp Cọ Mực Đậm (Comforter Brush)</option>
-                <option value="waterbrush">Thư pháp Bút Lông (Water Brush)</option>
-                <option value="charm">Thư pháp Nét Thanh Đậm (Charm)</option>
-                <option value="pattaya">Thư pháp Nét Đậm Nổi Bật (Pattaya)</option>
-                <option value="dancing">Thư pháp Mềm Mại (Dancing Script)</option>
-                <option value="playfair">Chữ In Đậm Cổ Điển (Playfair Display)</option>
+                <option value="thienan">UTM Thư Pháp Thiên Ân (Chuẩn 100% font chữ TẾT)</option>
+                <option value="ducthuy">Đức Thủy Thư Pháp (Nét đậm cổ điển)</option>
+                <option value="ongdogia">UTM Ông Đồ Già (Nét thư pháp thanh lịch)</option>
+                <option value="ongdotre">UTM Ông Đồ Trẻ (Nét nghiêng phóng khoáng)</option>
+                <option value="original">Ảnh tách gốc chữ Tết (chỉ dùng cho chữ Tết)</option>
               </select>
             </div>
+
+            <label class="st-checkbox-row">
+              <input type="checkbox" id="stChkAutoTitleCase" checked>
+              <span>Tự chuẩn hoá viết hoa chữ đầu (VD: XUÂN → Xuân) đúng nét thư pháp</span>
+            </label>
 
             <div class="st-field" id="stTextScaleWrap">
               <div class="st-field-row">
@@ -3563,6 +3566,6 @@
   <script src="lottery.js?v=20261212_v3"></script>
 
   <!-- Tet Diamond Sticker Module Script -->
-  <script src="sticker.js?v=20261220_v3"></script>
+  <script src="sticker.js?v=20261220_v4"></script>
 </body>
 </html>
