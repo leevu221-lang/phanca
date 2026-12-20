@@ -964,7 +964,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v14">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v15">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
