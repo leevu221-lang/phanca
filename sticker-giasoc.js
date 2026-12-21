@@ -65,6 +65,7 @@
     defaultViewMode: 'a4',
     printButtonLabel: 'IN NGAY',
     uppercasePromoText: true,
+    autoFormatPriceDots: true,
     galleryColumnsDesktop: 4,
     hideHeaderActionsAndFirebase: true,
     hidePreviewToolbarAndCrumb: true,
@@ -334,6 +335,50 @@
     return String(str == null ? '' : str).trim().toLocaleUpperCase('vi-VN');
   }
 
+  function formatPriceWithDots(raw) {
+    const str = String(raw == null ? '' : raw);
+    if (!str) return '';
+    const m = str.match(/^(\s*[+-]?\s*)([\d.,\s]+)(.*)$/);
+    if (!m) return str;
+    const prefix = m[1];
+    const numPart = m[2];
+    const suffix = m[3];
+    const cleanSuffix = suffix.trim();
+    if (cleanSuffix && !/^(đ|d|k|%|vnđ|vnd)$/i.test(cleanSuffix)) {
+      return str;
+    }
+    const digitsOnly = numPart.replace(/[^\d]/g, '');
+    if (!digitsOnly) return str;
+    const formattedDigits = digitsOnly.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${prefix}${formattedDigits}${suffix}`;
+  }
+
+  function computeCaretAfterDotFormat(raw, formatted, rawCaretPos) {
+    if (typeof rawCaretPos !== 'number' || rawCaretPos < 0) return formatted.length;
+    const m = raw.match(/^(\s*[+-]?\s*)([\d.,\s]+)(.*)$/);
+    if (!m) return Math.min(rawCaretPos, formatted.length);
+    const prefix = m[1];
+    const numEndInRaw = prefix.length + m[2].length;
+    if (rawCaretPos > numEndInRaw) {
+      return Math.max(0, formatted.length - (raw.length - rawCaretPos));
+    }
+    if (rawCaretPos <= prefix.length) {
+      return Math.min(rawCaretPos, formatted.length);
+    }
+    const digitsBefore = raw.slice(prefix.length, rawCaretPos).replace(/[^\d]/g, '').length;
+    if (digitsBefore === 0) return prefix.length;
+    let seen = 0;
+    for (let i = prefix.length; i < formatted.length; i++) {
+      if (/\d/.test(formatted[i])) {
+        seen++;
+        if (seen === digitsBefore) {
+          return i + 1;
+        }
+      }
+    }
+    return formatted.length;
+  }
+
   // --------------------------------------------------------------------------
   // 1. GALLERY HUB ROUTER (CHỌN MẪU STICKER -> MỞ CHI TIẾT TUỲ CHỈNH & IN)
   // --------------------------------------------------------------------------
@@ -522,8 +567,8 @@
         if (parsed && typeof parsed === 'object') {
           if (typeof parsed.heading === 'string') merged.heading = parsed.heading;
           if (typeof parsed.productName === 'string') merged.productName = parsed.productName;
-          if (typeof parsed.oldPriceText === 'string') merged.oldPriceText = parsed.oldPriceText;
-          if (typeof parsed.priceText === 'string') merged.priceText = parsed.priceText;
+          if (typeof parsed.oldPriceText === 'string') merged.oldPriceText = formatPriceWithDots(parsed.oldPriceText);
+          if (typeof parsed.priceText === 'string') merged.priceText = formatPriceWithDots(parsed.priceText);
           if (typeof parsed.eventTitle === 'string') merged.eventTitle = parsed.eventTitle;
           if (typeof parsed.dateBanner === 'string') merged.dateBanner = parsed.dateBanner;
           if (typeof parsed.categoryName === 'string') merged.categoryName = parsed.categoryName;
@@ -1861,10 +1906,31 @@
       });
     };
 
+    const bindPriceText = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', (e) => {
+        const raw = e && e.target ? e.target.value : el.value;
+        const formatted = formatPriceWithDots(raw);
+        if (formatted !== raw) {
+          const prevPos = typeof el.selectionStart === 'number' ? el.selectionStart : raw.length;
+          el.value = formatted;
+          if (typeof el.setSelectionRange === 'function') {
+            const nextPos = computeCaretAfterDotFormat(raw, formatted, prevPos);
+            try {
+              el.setSelectionRange(nextPos, nextPos);
+            } catch (err) { }
+          }
+        }
+        gsState[key] = formatted;
+        scheduleGsRender();
+      });
+    };
+
     bindText('gsInputHeading', 'heading');
     bindText('gsInputProduct', 'productName');
-    bindText('gsInputOldPrice', 'oldPriceText');
-    bindText('gsInputPrice', 'priceText');
+    bindPriceText('gsInputOldPrice', 'oldPriceText');
+    bindPriceText('gsInputPrice', 'priceText');
     bindText('gsInputEventTitle', 'eventTitle');
     bindText('gsInputDateBanner', 'dateBanner');
     bindText('gsInputCategory', 'categoryName');
@@ -2097,11 +2163,19 @@
     getActiveSizeMm: getGsActiveSizeMm,
     setFields: (patch) => {
       if (patch && typeof patch === 'object') {
-        Object.assign(gsState, patch);
+        const nextPatch = Object.assign({}, patch);
+        if (typeof nextPatch.oldPriceText === 'string') {
+          nextPatch.oldPriceText = formatPriceWithDots(nextPatch.oldPriceText);
+        }
+        if (typeof nextPatch.priceText === 'string') {
+          nextPatch.priceText = formatPriceWithDots(nextPatch.priceText);
+        }
+        Object.assign(gsState, nextPatch);
         saveGsState();
         renderGiaSocTab();
       }
     },
+    formatPriceWithDots,
     ensureGiaSocDataUrl,
     buildGsA4PageHtml,
     renderGiaSocTab,
