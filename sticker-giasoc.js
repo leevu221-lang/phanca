@@ -18,6 +18,7 @@
 
   const GS_FRAME_URL = 'assets/sticker-giasoc-frame-bw.png?v=20261220_v1';
   const GS_BRANDBAR_URL = 'assets/sticker-giasoc-brandbar-bw.png?v=20261220_v1';
+  const GS_CIRCLE_EMBLEM_URL = 'assets/sticker-circle-emblem-bw.png?v=20261221_v1';
 
   const GS_A4_W_MM = 210;
   const GS_A4_H_MM = 297;
@@ -72,6 +73,7 @@
     hidePreviewToolbarAndCrumb: true,
     hideSidebarMetaCards: true,
     octagonLayouts: GS_LAYOUT_SPECS,
+    circleLayouts: GS_LAYOUT_SPECS,
     rectPortraitLayouts: GS_RECT_PORTRAIT_LAYOUTS,
     rectLandscapeLayouts: GS_RECT_LANDSCAPE_LAYOUTS,
     diamondLayouts: {
@@ -82,6 +84,7 @@
 
   const OCT_HEADING_PRESETS = ['GIÁ SỐC', 'XẢ KHO', 'GIỜ VÀNG', 'GIẢM SỐC', 'FLASH SALE', 'HOT DEAL'];
   const SALE_HEADING_PRESETS = ['ĐỒNG GIÁ', 'GIÁ SỐC', 'XẢ KHO', 'GIẢM SỐC', 'FLASH SALE'];
+  const TRACHAM_HEADING_PRESETS = ['TRẢ CHẬM', 'TRẢ GÓP', 'ƯU ĐÃI'];
 
   const GS_VARIANTS = {
     giasoc: {
@@ -259,6 +262,70 @@
       priceLabel: 'Mức giá sốc (tự thu gọn đuôi .000Đ):',
       pricePlaceholder: 'VD: 1.990.000Đ, 2.990.000Đ, 5.490.000Đ...',
       pricePresets: ['0.000.000Đ', '1.990.000Đ', '2.990.000Đ', '4.990.000Đ', '9.990.000Đ']
+    },
+    hoantien: {
+      id: 'hoantien',
+      shape: 'circle',
+      circleStyle: 'hoantien',
+      storageKey: 'phanca_hoantien_sticker_config_v1',
+      filePrefix: 'HoanTien',
+      crumbTitle: 'Hoàn Tiền',
+      panelTitle: 'STICKER HOÀN TIỀN — HÌNH TRÒN A4',
+      panelSub: 'Mẫu hình tròn viền 5 sao + logo TGDD/ĐMX chuẩn 100% ảnh mẫu',
+      hasOldPrice: false,
+      defaultPerPage: 2,
+      defaultCircleLine1: 'HOÀN',
+      defaultCircleLine2: 'TIỀN',
+      defaultCircleSub: 'NẾU NƠI ĐÂU\nRẺ HƠN',
+      circleLine1Label: 'Dòng chữ phía trên:',
+      circleLine2Label: 'Dòng chữ lớn ở giữa:',
+      brandToggleLabel: 'Hiện biểu tượng logo phía trên',
+      pricePresets: []
+    },
+    tracham: {
+      id: 'tracham',
+      shape: 'circle',
+      circleStyle: 'tracham',
+      storageKey: 'phanca_tracham_sticker_config_v1',
+      filePrefix: 'TraCham',
+      crumbTitle: 'Trả Chậm',
+      panelTitle: 'STICKER TRẢ CHẬM 0% — HÌNH TRÒN A4',
+      panelSub: 'Mẫu hình tròn Trả Chậm Lãi Suất 0% chuẩn 100% ảnh mẫu',
+      hasOldPrice: false,
+      defaultPerPage: 2,
+      defaultHeading: 'TRẢ CHẬM',
+      defaultPromoLabel: 'LÃI\nSUẤT',
+      defaultPrice: '0%',
+      defaultCircleFoot1: 'THỦ TỤC ĐƠN GIẢN',
+      defaultCircleFoot2: 'DUYỆT NHANH 3 PHÚT',
+      headingLabel: 'Tiêu đề phía trên:',
+      headingPresets: TRACHAM_HEADING_PRESETS,
+      priceLabel: 'Mức lãi suất / phần trăm:',
+      pricePlaceholder: 'VD: 0%, 0.5%, 1%...',
+      pricePresets: ['0%', '0.5%', '1%', '10%', '20%'],
+      brandToggleLabel: 'Hiện biểu tượng logo phía trên'
+    },
+    dacquyen: {
+      id: 'dacquyen',
+      shape: 'circle',
+      circleStyle: 'dacquyen',
+      storageKey: 'phanca_dacquyen_sticker_config_v1',
+      filePrefix: 'DacQuyen',
+      crumbTitle: 'Đặc Quyền',
+      panelTitle: 'STICKER SẢN PHẨM ĐẶC QUYỀN — HÌNH TRÒN A4',
+      panelSub: 'Mẫu hình tròn Sản Phẩm Đặc Quyền Chỉ Có Tại Điện Máy Xanh',
+      hasOldPrice: false,
+      defaultPerPage: 2,
+      defaultCircleLine1: 'SẢN PHẨM',
+      defaultCircleLine2: 'ĐẶC',
+      defaultCircleLine3: 'QUYỀN',
+      defaultCircleFoot1: 'CHỈ CÓ TẠI',
+      defaultCircleFoot2: 'ĐIỆN MÁY XANH',
+      circleLine1Label: 'Dòng chữ phía trên:',
+      circleLine2Label: 'Dòng chữ lớn 1:',
+      circleLine3Label: 'Dòng chữ lớn 2:',
+      brandToggleLabel: 'Hiện biểu tượng logo phía trên',
+      pricePresets: []
     }
   };
 
@@ -290,6 +357,10 @@
     return isRectPortraitVariant(v) || isRectLandscapeVariant(v);
   }
 
+  function isCircleVariant(v) {
+    return !!(v && v.shape === 'circle');
+  }
+
   function buildDefaultStateForVariant(variantId) {
     const v = GS_VARIANTS[variantId] || GS_VARIANTS.giasoc;
     return {
@@ -303,6 +374,12 @@
       categoryName: v.defaultCategory || 'TÊN NGÀNH HÀNG',
       promoLabel: v.defaultPromoLabel || 'GIẢM\nTHÊM',
       footnote: v.defaultFootnote || 'TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC',
+      circleLine1: v.defaultCircleLine1 || 'HOÀN',
+      circleLine2: v.defaultCircleLine2 || 'TIỀN',
+      circleLine3: v.defaultCircleLine3 || 'QUYỀN',
+      circleSub: v.defaultCircleSub || 'NẾU NƠI ĐÂU\nRẺ HƠN',
+      circleFoot1: v.defaultCircleFoot1 || 'THỦ TỤC ĐƠN GIẢN',
+      circleFoot2: v.defaultCircleFoot2 || 'DUYỆT NHANH 3 PHÚT',
       priceScale: 100,
       showBrandBar: true,
       showTime: false,
@@ -425,9 +502,11 @@
 
   function applyVariantUiChrome() {
     const v = getActiveVariant();
-    const isOct = !isRectVariant(v);
+    const isCircle = isCircleVariant(v);
+    const isOct = !isRectVariant(v) && !isCircle;
     const isPortraitEvent = isRectPortraitVariant(v);
     const isLandscapeSale = isRectLandscapeVariant(v);
+    const cStyle = isCircle ? v.circleStyle : '';
 
     const setTxt = (id, t) => {
       const el = document.getElementById(id);
@@ -442,25 +521,43 @@
     if (wsRoot && wsRoot.classList) {
       wsRoot.classList.toggle('is-rect-portrait', isPortraitEvent);
       wsRoot.classList.toggle('is-rect-landscape', isLandscapeSale);
+      wsRoot.classList.toggle('is-circle', isCircle);
     }
 
     setTxt('gsDetailCrumbTitle', v.crumbTitle);
     setTxt('gsPanelTitle', v.panelTitle);
     setTxt('gsPanelSubtitle', v.panelSub);
-    setTxt('gsPriceInputLabel', v.priceLabel);
+    if (v.priceLabel) setTxt('gsPriceInputLabel', v.priceLabel);
     if (v.headingLabel) setTxt('gsHeadingInputLabel', v.headingLabel);
     if (v.eventTitleLabel) setTxt('gsEventTitleLabel', v.eventTitleLabel);
+    if (v.circleLine1Label) setTxt('gsCircleLine1Label', v.circleLine1Label);
+    if (v.circleLine2Label) setTxt('gsCircleLine2Label', v.circleLine2Label);
+    if (v.circleLine3Label) setTxt('gsCircleLine3Label', v.circleLine3Label);
+    setTxt('gsShowBrandBarLabel', v.brandToggleLabel || 'Hiện thanh logo thegioididong.com | Điện máy XANH');
 
     // Ẩn / hiện nhóm ô nhập phù hợp theo từng loại sticker
-    setHidden('gsEventTitleFieldWrap', isOct);
+    const showHeading = isOct || isLandscapeSale || cStyle === 'tracham';
+    const showPrice = isOct || isPortraitEvent || isLandscapeSale || cStyle === 'tracham';
+    const showPromo = isPortraitEvent || cStyle === 'tracham';
+
+    setHidden('gsEventTitleFieldWrap', !isPortraitEvent && !isLandscapeSale);
     setHidden('gsDateBannerFieldWrap', !isPortraitEvent);
     setHidden('gsCategoryFieldWrap', !isPortraitEvent);
-    setHidden('gsPromoLabelFieldWrap', !isPortraitEvent);
+    setHidden('gsPromoLabelFieldWrap', !showPromo);
     setHidden('gsFootnoteFieldWrap', !isPortraitEvent);
 
-    setHidden('gsHeadingFieldWrap', isPortraitEvent);
+    setHidden('gsCircleLine1FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
+    setHidden('gsCircleLine2FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
+    setHidden('gsCircleLine3FieldWrap', cStyle !== 'dacquyen');
+    setHidden('gsCircleSubFieldWrap', cStyle !== 'hoantien');
+    setHidden('gsCircleFoot1FieldWrap', cStyle !== 'tracham' && cStyle !== 'dacquyen');
+    setHidden('gsCircleFoot2FieldWrap', cStyle !== 'tracham' && cStyle !== 'dacquyen');
+
+    setHidden('gsHeadingFieldWrap', !showHeading);
     setHidden('gsProductFieldWrap', !isOct);
     setHidden('gsOldPriceFieldWrap', !v.hasOldPrice);
+    setHidden('gsPriceFieldWrap', !showPrice);
+    setHidden('gsPriceScaleFieldWrap', !showPrice);
     setHidden('gsTimeToggleRow', !isOct);
     setHidden('gsTimeFieldsWrap', !isOct || !gsState.showTime);
     const chkTime = document.getElementById('gsChkShowTime');
@@ -480,13 +577,29 @@
     const catInp = document.getElementById('gsInputCategory');
     if (catInp) catInp.value = gsState.categoryName || '';
     const pmInp = document.getElementById('gsInputPromoLabel');
-    if (pmInp) pmInp.value = gsState.promoLabel || '';
+    if (pmInp) {
+      pmInp.placeholder = cStyle === 'tracham' ? 'VD: LÃI\nSUẤT' : 'VD: GIẢM\nTHÊM';
+      pmInp.value = gsState.promoLabel || '';
+    }
     const fnInp = document.getElementById('gsInputFootnote');
     if (fnInp) fnInp.value = gsState.footnote || '';
 
+    const c1Inp = document.getElementById('gsInputCircleLine1');
+    if (c1Inp) c1Inp.value = gsState.circleLine1 || '';
+    const c2Inp = document.getElementById('gsInputCircleLine2');
+    if (c2Inp) c2Inp.value = gsState.circleLine2 || '';
+    const c3Inp = document.getElementById('gsInputCircleLine3');
+    if (c3Inp) c3Inp.value = gsState.circleLine3 || '';
+    const cSubInp = document.getElementById('gsInputCircleSub');
+    if (cSubInp) cSubInp.value = gsState.circleSub || '';
+    const cf1Inp = document.getElementById('gsInputCircleFoot1');
+    if (cf1Inp) cf1Inp.value = gsState.circleFoot1 || '';
+    const cf2Inp = document.getElementById('gsInputCircleFoot2');
+    if (cf2Inp) cf2Inp.value = gsState.circleFoot2 || '';
+
     const priceInp = document.getElementById('gsInputPrice');
     if (priceInp) {
-      priceInp.placeholder = v.pricePlaceholder;
+      if (v.pricePlaceholder) priceInp.placeholder = v.pricePlaceholder;
       priceInp.value = gsState.priceText;
     }
 
@@ -513,7 +626,7 @@
     }
 
     const presetsWrap = document.getElementById('gsPricePresetsWrap');
-    if (presetsWrap) {
+    if (presetsWrap && Array.isArray(v.pricePresets)) {
       presetsWrap.innerHTML = v.pricePresets
         .map(p => `<button type="button" class="gs-preset-btn gs-price-preset" data-price="${escapeHtml(p)}">${escapeHtml(p)}</button>`)
         .join('');
@@ -538,7 +651,10 @@
       ['stCardOpenEvent10', 'event10'],
       ['stCardOpenEvent5', 'event5'],
       ['stCardOpenDongGia', 'donggia'],
-      ['stCardOpenSaleGiaSoc', 'salegiasoc']
+      ['stCardOpenSaleGiaSoc', 'salegiasoc'],
+      ['stCardOpenHoanTien', 'hoantien'],
+      ['stCardOpenTraCham', 'tracham'],
+      ['stCardOpenDacQuyen', 'dacquyen']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -580,6 +696,12 @@
           if (typeof parsed.categoryName === 'string') merged.categoryName = parsed.categoryName;
           if (typeof parsed.promoLabel === 'string') merged.promoLabel = parsed.promoLabel;
           if (typeof parsed.footnote === 'string') merged.footnote = parsed.footnote;
+          if (typeof parsed.circleLine1 === 'string') merged.circleLine1 = parsed.circleLine1;
+          if (typeof parsed.circleLine2 === 'string') merged.circleLine2 = parsed.circleLine2;
+          if (typeof parsed.circleLine3 === 'string') merged.circleLine3 = parsed.circleLine3;
+          if (typeof parsed.circleSub === 'string') merged.circleSub = parsed.circleSub;
+          if (typeof parsed.circleFoot1 === 'string') merged.circleFoot1 = parsed.circleFoot1;
+          if (typeof parsed.circleFoot2 === 'string') merged.circleFoot2 = parsed.circleFoot2;
           merged.priceScale = clampInt(parsed.priceScale, 70, 125, 100);
           merged.showBrandBar = parsed.showBrandBar !== false;
           merged.showTime = parsed.showTime === true;
@@ -646,10 +768,12 @@
 
   function buildGsFileSlug() {
     const v = getActiveVariant();
-    const primary = isRectPortraitVariant(v)
-      ? (gsState.categoryName || gsState.eventTitle || 'Event')
-      : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker'));
-    const raw = `${primary}_${gsState.priceText || ''}`;
+    const primary = isCircleVariant(v)
+      ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
+      : (isRectPortraitVariant(v)
+          ? (gsState.categoryName || gsState.eventTitle || 'Event')
+          : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker')));
+    const raw = isCircleVariant(v) ? primary : `${primary}_${gsState.priceText || ''}`;
     const ascii = raw
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -1226,6 +1350,301 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 3D. RENDERER NHÓM STICKER TRÒN (HOÀN TIỀN / TRẢ CHẬM / ĐẶC QUYỀN — 2000×2000)
+  // --------------------------------------------------------------------------
+
+  function drawCircleStar(ctx, cx, cy, rOut, rIn, rotDeg) {
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const ang = ((-90 + (rotDeg || 0) + k * 36) * Math.PI) / 180;
+      const r = k % 2 === 0 ? rOut : rIn;
+      const x = cx + r * Math.cos(ang);
+      const y = cy + r * Math.sin(ang);
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawCircleRingStroke(ctx, cx, cy, radius, lineWidth, color) {
+    if (typeof ctx.arc !== 'function') return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAnnulusClippedRect(ctx, cx, cy, rOuter, rInner, rx, ry, rw, rh, color) {
+    if (typeof ctx.arc !== 'function' || typeof ctx.clip !== 'function') return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter, 0, Math.PI * 2, false);
+    ctx.arc(cx, cy, rInner, 0, Math.PI * 2, true);
+    ctx.clip('evenodd');
+    ctx.fillStyle = color;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.restore();
+  }
+
+  function drawCircleStickerCanvas(canvas, emblemImg, v) {
+    const S = GS_CANVAS_SIZE;
+    const cx = S / 2;
+    const cy = S / 2;
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, S, S);
+
+    const INK = '#000000';
+    const bungeeFont = (fs) => `400 ${fs}px "Bungee", "UTM Impact", "Montserrat", sans-serif`;
+    const avoRegFont = (fs) => `400 ${fs}px "UTM Avo", "Plus Jakarta Sans", sans-serif`;
+    const avoBoldFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
+    const style = v.circleStyle;
+
+    // 1. Vẽ khung viền tròn chuẩn 100% ảnh mẫu (nền trong suốt 100% — chỉ mực đen)
+    if (style === 'hoantien') {
+      // Vòng ngoài đậm (936..980) + vòng trong (744..768) + 2 dải đen bên hông cắt ngang + 5 sao trên & 5 sao dưới
+      drawCircleRingStroke(ctx, cx, cy, 958, 44, INK);
+      drawCircleRingStroke(ctx, cx, cy, 756, 24, INK);
+      drawAnnulusClippedRect(ctx, cx, cy, 940, 766, 0, cy - 465, S, 930, INK);
+
+      ctx.fillStyle = INK;
+      const rArc = 852;
+      [-2, -1, 0, 1, 2].forEach(k => {
+        const radTop = ((-90 + k * 10.2) * Math.PI) / 180;
+        drawCircleStar(ctx, cx + rArc * Math.cos(radTop), cy + rArc * Math.sin(radTop), 48, 20, k * 10.2);
+        const radBot = ((90 - k * 10.2) * Math.PI) / 180;
+        drawCircleStar(ctx, cx + rArc * Math.cos(radBot), cy + rArc * Math.sin(radBot), 48, 20, -k * 10.2);
+      });
+    } else if (style === 'tracham') {
+      // Vòng đôi (ngoài mảnh 962..980 + trong đậm 864..896) + dải đen đặc đỉnh trên
+      drawCircleRingStroke(ctx, cx, cy, 971, 18, INK);
+      drawCircleRingStroke(ctx, cx, cy, 880, 32, INK);
+      drawAnnulusClippedRect(ctx, cx, cy, 976, 878, cx - 675, 0, 1350, cy, INK);
+    } else {
+      // ĐẶC QUYỀN: nửa trên vòng đôi + nửa dưới dải đen đặc dày (864..980)
+      drawCircleRingStroke(ctx, cx, cy, 971, 18, INK);
+      drawCircleRingStroke(ctx, cx, cy, 880, 32, INK);
+      drawAnnulusClippedRect(ctx, cx, cy, 980, 864, 0, cy, S, cy, INK);
+    }
+
+    // 2. Biểu tượng logo hình tròn đen (nhân vật chạy trong suốt ở giữa)
+    if (gsState.showBrandBar && emblemImg) {
+      const emSz = 256;
+      const emCy = style === 'hoantien' ? 426 : 336;
+      ctx.drawImage(emblemImg, Math.round(cx - emSz / 2), Math.round(emCy - emSz / 2), emSz, emSz);
+    }
+
+    // 3. Nội dung chữ theo từng mẫu tròn (mặc định IN HOA chuẩn tiếng Việt)
+    ctx.fillStyle = INK;
+    ctx.strokeStyle = INK;
+
+    if (style === 'hoantien') {
+      const line1 = toUpperVi(gsState.circleLine1);
+      const line2 = toUpperVi(gsState.circleLine2);
+      const subLines = String(gsState.circleSub || '')
+        .split(/\r?\n/)
+        .map(s => toUpperVi(s))
+        .filter(Boolean)
+        .slice(0, 2);
+
+      if (line1) {
+        const fs1 = fitScaledFontSize(ctx, line1, bungeeFont, 960, 265, 76, 0.84);
+        ctx.font = bungeeFont(fs1);
+        drawOpticallyCenteredText(ctx, line1, cx, 745, 0.84);
+      }
+      if (line2) {
+        const fs2 = fitScaledFontSize(ctx, line2, bungeeFont, 1220, 390, 96, 0.82);
+        ctx.font = bungeeFont(fs2);
+        drawOpticallyCenteredText(ctx, line2, cx, 1068, 0.82);
+      }
+      if (subLines.length === 1) {
+        const fsS = fitScaledFontSize(ctx, subLines[0], bungeeFont, 1140, 144, 46, 0.80);
+        ctx.font = bungeeFont(fsS);
+        drawOpticallyCenteredText(ctx, subLines[0], cx, 1435, 0.80);
+      } else if (subLines.length >= 2) {
+        const fsA = fitScaledFontSize(ctx, subLines[0], bungeeFont, 1140, 134, 42, 0.80);
+        const fsB = fitScaledFontSize(ctx, subLines[1], bungeeFont, 940, 134, 42, 0.80);
+        const fsS = Math.min(fsA, fsB);
+        ctx.font = bungeeFont(fsS);
+        drawOpticallyCenteredText(ctx, subLines[0], cx, 1372, 0.80);
+        drawOpticallyCenteredText(ctx, subLines[1], cx, 1515, 0.80);
+      }
+    } else if (style === 'tracham') {
+      const headClean = toUpperVi(gsState.heading);
+      if (headClean) {
+        const fsH = fitScaledFontSize(ctx, headClean, bungeeFont, 1320, 200, 60, 0.82);
+        ctx.font = bungeeFont(fsH);
+        drawOpticallyCenteredText(ctx, headClean, cx, 594, 0.82);
+      }
+
+      const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
+      const priceClean = toUpperVi(gsState.priceText);
+      const promoLines = String(gsState.promoLabel || '')
+        .split(/\r?\n/)
+        .map(s => toUpperVi(s))
+        .filter(Boolean)
+        .slice(0, 2);
+
+      if (priceClean) {
+        const hasPct = priceClean.length > 1 && priceClean.endsWith('%');
+        const mainNum = hasPct ? priceClean.slice(0, -1) : priceClean;
+        const baselineY = 1448;
+
+        const lblScaleX = 0.80;
+        let lblFs = Math.round(166 * Math.min(1.06, Math.max(0.85, userScale)));
+        let lblW = 0;
+        if (promoLines.length > 0) {
+          promoLines.forEach(line => {
+            lblFs = Math.min(lblFs, fitScaledFontSize(ctx, line, bungeeFont, 410, lblFs, 48, lblScaleX));
+          });
+          ctx.font = bungeeFont(lblFs);
+          promoLines.forEach(line => {
+            lblW = Math.max(lblW, measureTextWidthSafe(ctx, line, lblFs) * lblScaleX);
+          });
+        }
+
+        const gapLbl = lblW > 0 ? 24 : 0;
+        const availW = 1520 - lblW - gapLbl;
+        const numScaleX = mainNum.length <= 1 ? 0.80 : (mainNum.length === 2 ? 0.72 : 0.64);
+        const pctScaleX = 0.84;
+        const pctRatio = 0.45;
+        let numFs = Math.min(980, Math.round((mainNum.length <= 1 ? 920 : 760) * userScale));
+
+        while (numFs > 200) {
+          ctx.font = bungeeFont(numFs);
+          const wNum = measureTextWidthSafe(ctx, mainNum, numFs) * numScaleX;
+          let wPctEff = 0;
+          if (hasPct) {
+            const pFs = Math.round(numFs * pctRatio);
+            ctx.font = bungeeFont(pFs);
+            wPctEff = measureTextWidthSafe(ctx, '%', pFs) * pctScaleX * 0.72;
+          }
+          if (wNum + wPctEff <= availW) break;
+          numFs = Math.max(200, Math.floor(numFs * Math.min(0.95, availW / (wNum + wPctEff))));
+        }
+
+        ctx.font = bungeeFont(numFs);
+        const wNum = measureTextWidthSafe(ctx, mainNum, numFs) * numScaleX;
+        const pctFs = Math.round(numFs * pctRatio);
+        let wPct = 0;
+        let overlapPx = 0;
+        if (hasPct) {
+          ctx.font = bungeeFont(pctFs);
+          wPct = measureTextWidthSafe(ctx, '%', pctFs) * pctScaleX;
+          overlapPx = Math.round(wPct * 0.28);
+        }
+
+        const totalW = lblW + gapLbl + wNum + (hasPct ? (wPct - overlapPx) : 0);
+        const startX = (S - totalW) / 2;
+
+        if (promoLines.length > 0) {
+          const lblRightX = startX + lblW;
+          const lblBottomY = baselineY - 115;
+          const stepY = Math.round(lblFs * 0.96);
+          ctx.fillStyle = INK;
+          ctx.font = bungeeFont(lblFs);
+          promoLines.forEach((line, idx) => {
+            const fromBottom = promoLines.length - 1 - idx;
+            ctx.save();
+            ctx.translate(lblRightX, lblBottomY - fromBottom * stepY);
+            ctx.scale(lblScaleX, 1);
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(line, 0, 0);
+            ctx.restore();
+          });
+        }
+
+        const numX = startX + lblW + gapLbl;
+        ctx.save();
+        ctx.translate(numX, baselineY);
+        ctx.scale(numScaleX, 1);
+        ctx.font = bungeeFont(numFs);
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(mainNum, 0, 0);
+        ctx.restore();
+
+        if (hasPct) {
+          const pctX = numX + wNum - overlapPx;
+          ctx.save();
+          ctx.translate(pctX, baselineY);
+          ctx.scale(pctScaleX, 1);
+          ctx.font = bungeeFont(pctFs);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.lineWidth = Math.max(38, Math.round(pctFs * 0.15));
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.strokeStyle = INK;
+          ctx.strokeText('%', 0, 0);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = INK;
+          ctx.fillText('%', 0, 0);
+          ctx.restore();
+        }
+      }
+
+      const f1 = toUpperVi(gsState.circleFoot1);
+      const f2 = toUpperVi(gsState.circleFoot2);
+      if (f1) {
+        const fsF1 = fitScaledFontSize(ctx, f1, avoRegFont, 1080, 62, 28, 0.95);
+        ctx.font = avoRegFont(fsF1);
+        ctx.fillStyle = INK;
+        drawOpticallyCenteredText(ctx, f1, cx, 1605, 0.95);
+      }
+      if (f2) {
+        const fsF2 = fitScaledFontSize(ctx, f2, avoBoldFont, 1080, 68, 28, 0.95);
+        ctx.font = avoBoldFont(fsF2);
+        ctx.fillStyle = INK;
+        drawOpticallyCenteredText(ctx, f2, cx, 1692, 0.95);
+      }
+    } else {
+      // ĐẶC QUYỀN: SẢN PHẨM / ĐẶC / QUYỀN + CHỈ CÓ TẠI / ĐIỆN MÁY XANH
+      const l1 = toUpperVi(gsState.circleLine1);
+      const l2 = toUpperVi(gsState.circleLine2);
+      const l3 = toUpperVi(gsState.circleLine3);
+      if (l1) {
+        const fs1 = fitScaledFontSize(ctx, l1, bungeeFont, 1340, 206, 60, 0.82);
+        ctx.font = bungeeFont(fs1);
+        drawOpticallyCenteredText(ctx, l1, cx, 610, 0.82);
+      }
+      if (l2) {
+        const fs2 = fitScaledFontSize(ctx, l2, bungeeFont, 1280, 355, 86, 0.84);
+        ctx.font = bungeeFont(fs2);
+        drawOpticallyCenteredText(ctx, l2, cx, 932, 0.84);
+      }
+      if (l3) {
+        const fs3 = fitScaledFontSize(ctx, l3, bungeeFont, 1480, 355, 86, 0.82);
+        ctx.font = bungeeFont(fs3);
+        drawOpticallyCenteredText(ctx, l3, cx, 1296, 0.82);
+      }
+
+      const f1 = toUpperVi(gsState.circleFoot1);
+      const f2 = toUpperVi(gsState.circleFoot2);
+      if (f1) {
+        const fsF1 = fitScaledFontSize(ctx, f1, avoRegFont, 980, 62, 28, 0.95);
+        ctx.font = avoRegFont(fsF1);
+        ctx.fillStyle = INK;
+        drawOpticallyCenteredText(ctx, f1, cx, 1605, 0.95);
+      }
+      if (f2) {
+        const fsF2 = fitScaledFontSize(ctx, f2, avoBoldFont, 1080, 68, 28, 0.95);
+        ctx.font = avoBoldFont(fsF2);
+        ctx.fillStyle = INK;
+        drawOpticallyCenteredText(ctx, f2, cx, 1692, 0.95);
+      }
+    }
+  }
+
   async function ensureGiaSocDataUrl(wantRotated90) {
     const v = getActiveVariant();
     const cacheKey = JSON.stringify({
@@ -1239,6 +1658,12 @@
       cn: gsState.categoryName,
       pl: gsState.promoLabel,
       fn: gsState.footnote,
+      c1: gsState.circleLine1,
+      c2: gsState.circleLine2,
+      c3: gsState.circleLine3,
+      cs: gsState.circleSub,
+      cf1: gsState.circleFoot1,
+      cf2: gsState.circleFoot2,
       ps: gsState.priceScale,
       bb: gsState.showBrandBar,
       st: gsState.showTime,
@@ -1251,7 +1676,21 @@
       return (wantRotated90 && gsLastRotDataUrl) ? gsLastRotDataUrl : gsLastDataUrl;
     }
 
-    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.timeLabel} ${gsState.timeValue}`;
+    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.circleLine1} ${gsState.circleLine2} ${gsState.circleLine3} ${gsState.circleSub} ${gsState.circleFoot1} ${gsState.circleFoot2} ${gsState.timeLabel} ${gsState.timeValue}`;
+
+    if (isCircleVariant(v)) {
+      const [emblemImg] = await Promise.all([
+        gsState.showBrandBar ? loadGsImage(GS_CIRCLE_EMBLEM_URL).catch(() => null) : Promise.resolve(null),
+        ensureGsFontsLoaded(sample)
+      ]);
+      const canvas = document.createElement('canvas');
+      drawCircleStickerCanvas(canvas, emblemImg, v);
+      const dataUrl = canvas.toDataURL('image/png');
+      gsLastKey = cacheKey;
+      gsLastDataUrl = dataUrl;
+      gsLastRotDataUrl = '';
+      return dataUrl;
+    }
 
     if (isRectVariant(v)) {
       const [brandBarImg] = await Promise.all([
@@ -1497,11 +1936,22 @@
          </svg>`;
   }
 
+  function buildGsCutCircleSvg(sizeMm) {
+    const radUnits = 490 + (2 / sizeMm) * 1000;
+    const sw = ((0.38 / sizeMm) * 1000).toFixed(2);
+    const dash = ((2.4 / sizeMm) * 1000).toFixed(2);
+    const gap = ((1.8 / sizeMm) * 1000).toFixed(2);
+    return `<svg class="gs-cut-oct-svg" viewBox="0 0 1000 1000" overflow="visible" preserveAspectRatio="none" aria-hidden="true">
+           <circle cx="500" cy="500" r="${radUnits.toFixed(2)}" fill="none" stroke="#64748b" stroke-width="${sw}" stroke-dasharray="${dash},${gap}" />
+         </svg>`;
+  }
+
   function buildGsSlotHtml(wMm, hMm, imgSrc) {
     const v = getActiveVariant();
     const isRect = isRectVariant(v);
+    const isCircle = isCircleVariant(v);
     const cutSvg = gsState.showCutGuides
-      ? (isRect ? buildGsCutRectSvg(wMm, hMm) : buildGsCutOctSvg(wMm))
+      ? (isRect ? buildGsCutRectSvg(wMm, hMm) : (isCircle ? buildGsCutCircleSvg(wMm) : buildGsCutOctSvg(wMm)))
       : '';
     const alt = `Sticker ${escapeHtml(v.crumbTitle || '')} ${escapeHtml(gsState.priceText || '')}`;
     return `
@@ -1573,6 +2023,12 @@
     syncVal('gsInputCategory', gsState.categoryName || '');
     syncVal('gsInputPromoLabel', gsState.promoLabel || '');
     syncVal('gsInputFootnote', gsState.footnote || '');
+    syncVal('gsInputCircleLine1', gsState.circleLine1 || '');
+    syncVal('gsInputCircleLine2', gsState.circleLine2 || '');
+    syncVal('gsInputCircleLine3', gsState.circleLine3 || '');
+    syncVal('gsInputCircleSub', gsState.circleSub || '');
+    syncVal('gsInputCircleFoot1', gsState.circleFoot1 || '');
+    syncVal('gsInputCircleFoot2', gsState.circleFoot2 || '');
     syncVal('gsInputTimeLabel', gsState.timeLabel);
     syncVal('gsInputTimeValue', gsState.timeValue);
     syncVal('gsInputPageCount', String(pageCount));
@@ -1587,7 +2043,7 @@
     if (chkTime) chkTime.checked = !!gsState.showTime;
 
     const timeFieldsWrap = document.getElementById('gsTimeFieldsWrap');
-    if (timeFieldsWrap) timeFieldsWrap.classList.toggle('is-hidden-group', isRectVariant(v) || !gsState.showTime);
+    if (timeFieldsWrap) timeFieldsWrap.classList.toggle('is-hidden-group', isRectVariant(v) || isCircleVariant(v) || !gsState.showTime);
 
     const chkCut = document.getElementById('gsChkCutGuides');
     if (chkCut) chkCut.checked = !!gsState.showCutGuides;
@@ -1655,7 +2111,7 @@
         : `${v.crumbTitle} • Nền Vàng nổi bật • ${dims.wMm} × ${dims.hMm} mm`;
 
       const cutSvg = gsState.showCutGuides
-        ? (isRectVariant(v) ? buildGsCutRectSvg(dims.wMm, dims.hMm) : buildGsCutOctSvg(dims.wMm))
+        ? (isRectVariant(v) ? buildGsCutRectSvg(dims.wMm, dims.hMm) : (isCircleVariant(v) ? buildGsCutCircleSvg(dims.wMm) : buildGsCutOctSvg(dims.wMm)))
         : '';
       stage.innerHTML = `
         <div class="gs-single-stage">
@@ -1732,7 +2188,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v22">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v23">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -1830,6 +2286,20 @@
                 doc.line(rx2, ry1, rx2, ry2);
                 doc.line(rx2, ry2, rx1, ry2);
                 doc.line(rx1, ry2, rx1, ry1);
+              } else if (isCircleVariant(v)) {
+                const cx = xMm + slotW / 2;
+                const cy = yMm + slotH / 2;
+                const rad = slotW * 0.49 + 2;
+                if (typeof doc.circle === 'function') {
+                  doc.circle(cx, cy, rad, 'S');
+                } else {
+                  const segs = 36;
+                  for (let k = 0; k < segs; k++) {
+                    const a1 = (k / segs) * Math.PI * 2;
+                    const a2 = ((k + 1) / segs) * Math.PI * 2;
+                    doc.line(cx + rad * Math.cos(a1), cy + rad * Math.sin(a1), cx + rad * Math.cos(a2), cy + rad * Math.sin(a2));
+                  }
+                }
               } else {
                 const cx = xMm + slotW / 2;
                 const cy = yMm + slotH / 2;
@@ -1942,6 +2412,12 @@
     bindText('gsInputCategory', 'categoryName');
     bindText('gsInputPromoLabel', 'promoLabel');
     bindText('gsInputFootnote', 'footnote');
+    bindText('gsInputCircleLine1', 'circleLine1');
+    bindText('gsInputCircleLine2', 'circleLine2');
+    bindText('gsInputCircleLine3', 'circleLine3');
+    bindText('gsInputCircleSub', 'circleSub');
+    bindText('gsInputCircleFoot1', 'circleFoot1');
+    bindText('gsInputCircleFoot2', 'circleFoot2');
     bindText('gsInputTimeLabel', 'timeLabel');
     bindText('gsInputTimeValue', 'timeValue');
 

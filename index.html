@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261220_v22">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v23">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v21';
+        window.__PHANCA_APP_VERSION = '20261221_v22';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2328,6 +2328,48 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+
+        <!-- Mẫu 10: Hoàn Tiền (Sticker Tròn) -->
+        <button type="button" class="st-hub-card card-blue" id="stCardOpenHoanTien" aria-label="Hoàn Tiền">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-hoantien-preview.png?v=20261221_v1" alt="Hoàn Tiền">
+          </div>
+          <div class="st-hub-ribbon-wrap is-blue">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">HOÀN TIỀN</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 11: Trả Chậm 0% (Sticker Tròn) -->
+        <button type="button" class="st-hub-card card-blue" id="stCardOpenTraCham" aria-label="Trả Chậm">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-tracham-preview.png?v=20261221_v1" alt="Trả Chậm">
+          </div>
+          <div class="st-hub-ribbon-wrap is-blue">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">TRẢ CHẬM</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 12: Sản Phẩm Đặc Quyền (Sticker Tròn) -->
+        <button type="button" class="st-hub-card card-blue" id="stCardOpenDacQuyen" aria-label="Đặc Quyền">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-dacquyen-preview.png?v=20261221_v1" alt="Đặc Quyền">
+          </div>
+          <div class="st-hub-ribbon-wrap is-blue">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">ĐẶC QUYỀN</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -2636,6 +2678,28 @@ SẬP SÀN</textarea>
 THÊM</textarea>
               </div>
 
+              <!-- Các trường riêng cho nhóm Sticker Tròn (Hoàn Tiền, Trả Chậm, Đặc Quyền) -->
+              <div class="gs-field is-hidden-group" id="gsCircleLine1FieldWrap">
+                <label for="gsInputCircleLine1" id="gsCircleLine1Label">Dòng chữ phía trên:</label>
+                <input type="text" id="gsInputCircleLine1" class="gs-input" autocomplete="off" value="HOÀN" placeholder="VD: HOÀN, SẢN PHẨM...">
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsCircleLine2FieldWrap">
+                <label for="gsInputCircleLine2" id="gsCircleLine2Label">Dòng chữ lớn ở giữa:</label>
+                <input type="text" id="gsInputCircleLine2" class="gs-input is-price-input" autocomplete="off" value="TIỀN" placeholder="VD: TIỀN, ĐẶC...">
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsCircleLine3FieldWrap">
+                <label for="gsInputCircleLine3" id="gsCircleLine3Label">Dòng chữ lớn tiếp theo:</label>
+                <input type="text" id="gsInputCircleLine3" class="gs-input is-price-input" autocomplete="off" value="QUYỀN" placeholder="VD: QUYỀN...">
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsCircleSubFieldWrap">
+                <label for="gsInputCircleSub">Nội dung phía dưới (Enter để xuống dòng):</label>
+                <textarea id="gsInputCircleSub" class="gs-textarea" rows="2" placeholder="VD: NẾU NƠI ĐÂU&#10;RẺ HƠN">NẾU NƠI ĐÂU
+RẺ HƠN</textarea>
+              </div>
+
               <div class="gs-field" id="gsHeadingFieldWrap">
                 <label for="gsInputHeading" id="gsHeadingInputLabel">Tiêu đề nổi bật:</label>
                 <input type="text" id="gsInputHeading" class="gs-input" value="GIÁ SỐC" placeholder="VD: GIÁ SỐC, XẢ KHO, FLASH SALE...">
@@ -2659,7 +2723,7 @@ THÊM</textarea>
                 <input type="text" id="gsInputOldPrice" class="gs-input" autocomplete="off" value="000.000Đ" placeholder="VD: 690.000Đ, 990.000Đ...">
               </div>
 
-              <div class="gs-field">
+              <div class="gs-field" id="gsPriceFieldWrap">
                 <label for="gsInputPrice" id="gsPriceInputLabel">Mức giá sốc (hiển thị lớn nhất):</label>
                 <input type="text" id="gsInputPrice" class="gs-input is-price-input" autocomplete="off" value="00K" placeholder="VD: 99K, 199K, 490K, 1.990K...">
                 <div class="gs-presets" id="gsPricePresetsWrap">
@@ -2673,9 +2737,9 @@ THÊM</textarea>
                 </div>
               </div>
 
-              <div class="gs-field">
+              <div class="gs-field" id="gsPriceScaleFieldWrap">
                 <div class="gs-field-row">
-                  <label for="gsRangePriceScale">Cỡ chữ mức giá:</label>
+                  <label for="gsRangePriceScale" id="gsPriceScaleLabel">Cỡ chữ mức giá:</label>
                   <span class="gs-size-badge" id="gsPriceScaleBadge">100%</span>
                 </div>
                 <input type="range" id="gsRangePriceScale" class="gs-range-input" min="70" max="125" step="5" value="100">
@@ -2688,6 +2752,16 @@ THÊM</textarea>
                 </div>
               </div>
 
+              <div class="gs-field is-hidden-group" id="gsCircleFoot1FieldWrap">
+                <label for="gsInputCircleFoot1">Dòng chú thích 1 (chữ mảnh):</label>
+                <input type="text" id="gsInputCircleFoot1" class="gs-input" autocomplete="off" value="THỦ TỤC ĐƠN GIẢN" placeholder="VD: THỦ TỤC ĐƠN GIẢN, CHỈ CÓ TẠI">
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsCircleFoot2FieldWrap">
+                <label for="gsInputCircleFoot2">Dòng chú thích 2 (chữ đậm):</label>
+                <input type="text" id="gsInputCircleFoot2" class="gs-input" autocomplete="off" value="DUYỆT NHANH 3 PHÚT" placeholder="VD: DUYỆT NHANH 3 PHÚT, ĐIỆN MÁY XANH">
+              </div>
+
               <div class="gs-field is-hidden-group" id="gsFootnoteFieldWrap">
                 <label for="gsInputFootnote">Dòng chú thích dưới cùng:</label>
                 <input type="text" id="gsInputFootnote" class="gs-input" value="TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC" placeholder="VD: TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC">
@@ -2695,7 +2769,7 @@ THÊM</textarea>
 
               <label class="gs-checkbox-row">
                 <input type="checkbox" id="gsChkShowBrandBar" autocomplete="off" checked>
-                <span>Hiện thanh logo thegioididong.com | Điện máy XANH</span>
+                <span id="gsShowBrandBarLabel">Hiện thanh logo thegioididong.com | Điện máy XANH</span>
               </label>
 
               <label class="gs-checkbox-row" id="gsTimeToggleRow">
@@ -4052,6 +4126,6 @@ THÊM</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v21"></script>
+  <script src="sticker-giasoc.js?v=20261221_v22"></script>
 </body>
 </html>
