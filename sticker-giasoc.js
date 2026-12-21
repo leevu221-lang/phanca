@@ -326,6 +326,26 @@
       circleLine3Label: 'Dòng chữ lớn 2:',
       brandToggleLabel: 'Hiện biểu tượng logo phía trên',
       pricePresets: []
+    },
+    laptophssv: {
+      id: 'laptophssv',
+      shape: 'rect_landscape',
+      rectStyle: 'laptop_hssv',
+      rotateDir: -1,
+      storageKey: 'phanca_laptophssv_sticker_config_v1',
+      filePrefix: 'Laptop_HSSV',
+      crumbTitle: 'Laptop Popup A4 HSSV',
+      panelTitle: 'LAPTOP POPUP A4 — HSSV',
+      panelSub: 'Mẫu 2 ngăn xoay dọc chuẩn khổ giấy A4 đứng 100% ảnh mẫu',
+      hasOldPrice: false,
+      defaultPerPage: 1,
+      defaultLaptopTopTitle: 'TOÀN BỘ LAPTOP\nGIẢM THÊM ĐẾN',
+      defaultLaptopTopPrice: '300 K',
+      defaultLaptopBotTitle: 'HS-SV GIẢM THÊM ĐẾN',
+      defaultPrice: '1.000.000Đ',
+      priceLabel: 'Mức giảm ngăn 2 (hiển thị lớn nhất):',
+      pricePlaceholder: 'VD: 500.000Đ, 1.000.000Đ, 2.000.000Đ...',
+      pricePresets: ['500.000Đ', '1.000.000Đ', '1.500.000Đ', '2.000.000Đ', '3.000.000Đ']
     }
   };
 
@@ -361,6 +381,10 @@
     return !!(v && v.shape === 'circle');
   }
 
+  function isLaptopHssvVariant(v) {
+    return !!(v && v.rectStyle === 'laptop_hssv');
+  }
+
   function buildDefaultStateForVariant(variantId) {
     const v = GS_VARIANTS[variantId] || GS_VARIANTS.giasoc;
     return {
@@ -380,6 +404,9 @@
       circleSub: v.defaultCircleSub || 'NẾU NƠI ĐÂU\nRẺ HƠN',
       circleFoot1: v.defaultCircleFoot1 || 'THỦ TỤC ĐƠN GIẢN',
       circleFoot2: v.defaultCircleFoot2 || 'DUYỆT NHANH 3 PHÚT',
+      laptopTopTitle: v.defaultLaptopTopTitle || 'TOÀN BỘ LAPTOP\nGIẢM THÊM ĐẾN',
+      laptopTopPrice: v.defaultLaptopTopPrice || '300 K',
+      laptopBotTitle: v.defaultLaptopBotTitle || 'HS-SV GIẢM THÊM ĐẾN',
       priceScale: 100,
       showBrandBar: true,
       showTime: false,
@@ -416,7 +443,7 @@
   function formatPriceWithDots(raw) {
     const str = String(raw == null ? '' : raw);
     if (!str) return '';
-    const m = str.match(/^(\s*[+-]?\s*)([\d.,\s]+)(.*)$/);
+    const m = str.match(/^(\s*[+-]?\s*)([\d.,]+(?:\s+[\d.,]+)*)(\s*.*)$/);
     if (!m) return str;
     const prefix = m[1];
     const numPart = m[2];
@@ -433,7 +460,7 @@
 
   function computeCaretAfterDotFormat(raw, formatted, rawCaretPos) {
     if (typeof rawCaretPos !== 'number' || rawCaretPos < 0) return formatted.length;
-    const m = raw.match(/^(\s*[+-]?\s*)([\d.,\s]+)(.*)$/);
+    const m = raw.match(/^(\s*[+-]?\s*)([\d.,]+(?:\s+[\d.,]+)*)(\s*.*)$/);
     if (!m) return Math.min(rawCaretPos, formatted.length);
     const prefix = m[1];
     const numEndInRaw = prefix.length + m[2].length;
@@ -503,9 +530,10 @@
   function applyVariantUiChrome() {
     const v = getActiveVariant();
     const isCircle = isCircleVariant(v);
+    const isLaptop = isLaptopHssvVariant(v);
     const isOct = !isRectVariant(v) && !isCircle;
     const isPortraitEvent = isRectPortraitVariant(v);
-    const isLandscapeSale = isRectLandscapeVariant(v);
+    const isLandscapeSale = isRectLandscapeVariant(v) && !isLaptop;
     const cStyle = isCircle ? v.circleStyle : '';
 
     const setTxt = (id, t) => {
@@ -520,7 +548,7 @@
     const wsRoot = document.getElementById('gsWorkspaceRoot');
     if (wsRoot && wsRoot.classList) {
       wsRoot.classList.toggle('is-rect-portrait', isPortraitEvent);
-      wsRoot.classList.toggle('is-rect-landscape', isLandscapeSale);
+      wsRoot.classList.toggle('is-rect-landscape', isRectLandscapeVariant(v));
       wsRoot.classList.toggle('is-circle', isCircle);
     }
 
@@ -537,7 +565,7 @@
 
     // Ẩn / hiện nhóm ô nhập phù hợp theo từng loại sticker
     const showHeading = isOct || isLandscapeSale || cStyle === 'tracham';
-    const showPrice = isOct || isPortraitEvent || isLandscapeSale || cStyle === 'tracham';
+    const showPrice = isOct || isPortraitEvent || isLandscapeSale || isLaptop || cStyle === 'tracham';
     const showPromo = isPortraitEvent || cStyle === 'tracham';
 
     setHidden('gsEventTitleFieldWrap', !isPortraitEvent && !isLandscapeSale);
@@ -545,6 +573,11 @@
     setHidden('gsCategoryFieldWrap', !isPortraitEvent);
     setHidden('gsPromoLabelFieldWrap', !showPromo);
     setHidden('gsFootnoteFieldWrap', !isPortraitEvent);
+
+    setHidden('gsLaptopTopTitleFieldWrap', !isLaptop);
+    setHidden('gsLaptopTopPriceFieldWrap', !isLaptop);
+    setHidden('gsLaptopBotTitleFieldWrap', !isLaptop);
+    setHidden('gsBrandBarToggleRow', isLaptop);
 
     setHidden('gsCircleLine1FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
     setHidden('gsCircleLine2FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
@@ -583,6 +616,13 @@
     }
     const fnInp = document.getElementById('gsInputFootnote');
     if (fnInp) fnInp.value = gsState.footnote || '';
+
+    const lt1Inp = document.getElementById('gsInputLaptopTopTitle');
+    if (lt1Inp) lt1Inp.value = gsState.laptopTopTitle || '';
+    const lp1Inp = document.getElementById('gsInputLaptopTopPrice');
+    if (lp1Inp) lp1Inp.value = gsState.laptopTopPrice || '';
+    const lt2Inp = document.getElementById('gsInputLaptopBotTitle');
+    if (lt2Inp) lt2Inp.value = gsState.laptopBotTitle || '';
 
     const c1Inp = document.getElementById('gsInputCircleLine1');
     if (c1Inp) c1Inp.value = gsState.circleLine1 || '';
@@ -654,7 +694,8 @@
       ['stCardOpenSaleGiaSoc', 'salegiasoc'],
       ['stCardOpenHoanTien', 'hoantien'],
       ['stCardOpenTraCham', 'tracham'],
-      ['stCardOpenDacQuyen', 'dacquyen']
+      ['stCardOpenDacQuyen', 'dacquyen'],
+      ['stCardOpenLaptopHssv', 'laptophssv']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -702,6 +743,9 @@
           if (typeof parsed.circleSub === 'string') merged.circleSub = parsed.circleSub;
           if (typeof parsed.circleFoot1 === 'string') merged.circleFoot1 = parsed.circleFoot1;
           if (typeof parsed.circleFoot2 === 'string') merged.circleFoot2 = parsed.circleFoot2;
+          if (typeof parsed.laptopTopTitle === 'string') merged.laptopTopTitle = parsed.laptopTopTitle;
+          if (typeof parsed.laptopTopPrice === 'string') merged.laptopTopPrice = formatPriceWithDots(parsed.laptopTopPrice);
+          if (typeof parsed.laptopBotTitle === 'string') merged.laptopBotTitle = parsed.laptopBotTitle;
           merged.priceScale = clampInt(parsed.priceScale, 70, 125, 100);
           merged.showBrandBar = parsed.showBrandBar !== false;
           merged.showTime = parsed.showTime === true;
@@ -768,12 +812,14 @@
 
   function buildGsFileSlug() {
     const v = getActiveVariant();
-    const primary = isCircleVariant(v)
-      ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
-      : (isRectPortraitVariant(v)
-          ? (gsState.categoryName || gsState.eventTitle || 'Event')
-          : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker')));
-    const raw = isCircleVariant(v) ? primary : `${primary}_${gsState.priceText || ''}`;
+    const primary = isLaptopHssvVariant(v)
+      ? `Laptop_${gsState.laptopTopPrice || ''}_${gsState.priceText || ''}`
+      : (isCircleVariant(v)
+          ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
+          : (isRectPortraitVariant(v)
+              ? (gsState.categoryName || gsState.eventTitle || 'Event')
+              : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker'))));
+    const raw = (isCircleVariant(v) || isLaptopHssvVariant(v)) ? primary : `${primary}_${gsState.priceText || ''}`;
     const ascii = raw
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -996,7 +1042,8 @@
     return fs;
   }
 
-  function rotateCanvas90Cw(srcCanvas) {
+  function rotateCanvas90Cw(srcCanvas, dir) {
+    const sign = dir === -1 ? -1 : 1;
     const out = document.createElement('canvas');
     out.width = srcCanvas.height;
     out.height = srcCanvas.width;
@@ -1005,7 +1052,7 @@
     octx.save();
     octx.translate(out.width / 2, out.height / 2);
     if (typeof octx.rotate === 'function') {
-      octx.rotate(Math.PI / 2);
+      octx.rotate(sign * (Math.PI / 2));
     }
     octx.drawImage(srcCanvas, -srcCanvas.width / 2, -srcCanvas.height / 2);
     octx.restore();
@@ -1645,6 +1692,97 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 3E. RENDERER MẪU LAPTOP POPUP A4 HSSV (2 NGĂN CHIA NGANG — 2000×1414)
+  // --------------------------------------------------------------------------
+
+  function drawLaptopHssvCanvas(canvas) {
+    const W = GS_RECT_LANDSCAPE_W;
+    const H = GS_RECT_LANDSCAPE_H;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    const INK = '#000000';
+    const oswaldFont = (fs) => `700 ${fs}px "Oswald", "UTM Impact", sans-serif`;
+    const avoBoldFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
+
+    // 1. Viền khung chữ nhật đen mảnh sắc nét sát mép + đường chia ngang tỷ lệ chuẩn 53.9%
+    const borderW = 5;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = borderW;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(borderW / 2, borderW / 2, W - borderW, H - borderW);
+    }
+    const divY = Math.round(H * 0.539);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, divY - 2, W, 4);
+
+    const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
+
+    // 2. Ngăn trên (0 .. divY): Tiêu đề (mặc định "TOÀN BỘ LAPTOP" / "GIẢM THÊM ĐẾN") + mức giảm lớn ("300 K")
+    const topLines = String(gsState.laptopTopTitle || '')
+      .split(/\r?\n/)
+      .map(s => toUpperVi(s))
+      .filter(Boolean)
+      .slice(0, 2);
+
+    if (topLines.length >= 2) {
+      const fsA = fitScaledFontSize(ctx, topLines[0], oswaldFont, 1680, 92, 40, 0.90);
+      const fsB = fitScaledFontSize(ctx, topLines[1], oswaldFont, 1680, 92, 40, 0.90);
+      const fsTop = Math.min(fsA, fsB);
+      ctx.font = oswaldFont(fsTop);
+      drawOpticallyCenteredText(ctx, topLines[0], W / 2, 134, 0.90);
+      drawOpticallyCenteredText(ctx, topLines[1], W / 2, 276, 0.90);
+    } else if (topLines.length === 1) {
+      const fsTop = fitScaledFontSize(ctx, topLines[0], oswaldFont, 1680, 104, 42, 0.90);
+      ctx.font = oswaldFont(fsTop);
+      drawOpticallyCenteredText(ctx, topLines[0], W / 2, 200, 0.90);
+    }
+
+    const topPriceClean = toUpperVi(gsState.laptopTopPrice);
+    if (topPriceClean) {
+      const trackPx = topPriceClean.length <= 6 ? 22 : 12;
+      const maxW1 = Math.min(1820, Math.round(1760 * Math.min(1.03, userScale)));
+      const maxFs1 = Math.min(340, Math.round(295 * userScale));
+      const fs1 = fitSingleLineFontSize(ctx, topPriceClean, avoBoldFont, maxW1, maxFs1, 92, trackPx);
+      ctx.font = avoBoldFont(fs1);
+      drawTrackedText(ctx, topPriceClean, W / 2, 542, trackPx, Math.max(3, Math.round(fs1 * 0.022)));
+    }
+
+    // 3. Ngăn dưới (divY .. H): Tiêu đề (mặc định "HS-SV GIẢM THÊM ĐẾN") + mức giảm cực đại ("1.000.000Đ")
+    const botLines = String(gsState.laptopBotTitle || '')
+      .split(/\r?\n/)
+      .map(s => toUpperVi(s))
+      .filter(Boolean)
+      .slice(0, 2);
+
+    if (botLines.length >= 2) {
+      const fsA = fitScaledFontSize(ctx, botLines[0], oswaldFont, 1680, 82, 36, 0.90);
+      const fsB = fitScaledFontSize(ctx, botLines[1], oswaldFont, 1680, 82, 36, 0.90);
+      const fsBot = Math.min(fsA, fsB);
+      ctx.font = oswaldFont(fsBot);
+      drawOpticallyCenteredText(ctx, botLines[0], W / 2, divY + 94, 0.90);
+      drawOpticallyCenteredText(ctx, botLines[1], W / 2, divY + 196, 0.90);
+    } else if (botLines.length === 1) {
+      const fsBot = fitScaledFontSize(ctx, botLines[0], oswaldFont, 1680, 92, 40, 0.90);
+      ctx.font = oswaldFont(fsBot);
+      drawOpticallyCenteredText(ctx, botLines[0], W / 2, divY + 128, 0.90);
+    }
+
+    const botPriceClean = toUpperVi(gsState.priceText);
+    if (botPriceClean) {
+      const trackPx = botPriceClean.length <= 6 ? 22 : (botPriceClean.length <= 10 ? 14 : 8);
+      const maxW2 = Math.min(1860, Math.round(1840 * Math.min(1.02, userScale)));
+      const maxFs2 = Math.min(340, Math.round(295 * userScale));
+      const fs2 = fitSingleLineFontSize(ctx, botPriceClean, avoBoldFont, maxW2, maxFs2, 92, trackPx);
+      ctx.font = avoBoldFont(fs2);
+      const priceY2 = botLines.length >= 2 ? (divY + 432) : (divY + 392);
+      drawTrackedText(ctx, botPriceClean, W / 2, priceY2, trackPx, Math.max(3, Math.round(fs2 * 0.022)));
+    }
+  }
+
   async function ensureGiaSocDataUrl(wantRotated90) {
     const v = getActiveVariant();
     const cacheKey = JSON.stringify({
@@ -1664,6 +1802,9 @@
       cs: gsState.circleSub,
       cf1: gsState.circleFoot1,
       cf2: gsState.circleFoot2,
+      lt1: gsState.laptopTopTitle,
+      lp1: gsState.laptopTopPrice,
+      lt2: gsState.laptopBotTitle,
       ps: gsState.priceScale,
       bb: gsState.showBrandBar,
       st: gsState.showTime,
@@ -1676,7 +1817,7 @@
       return (wantRotated90 && gsLastRotDataUrl) ? gsLastRotDataUrl : gsLastDataUrl;
     }
 
-    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.circleLine1} ${gsState.circleLine2} ${gsState.circleLine3} ${gsState.circleSub} ${gsState.circleFoot1} ${gsState.circleFoot2} ${gsState.timeLabel} ${gsState.timeValue}`;
+    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.circleLine1} ${gsState.circleLine2} ${gsState.circleLine3} ${gsState.circleSub} ${gsState.circleFoot1} ${gsState.circleFoot2} ${gsState.laptopTopTitle} ${gsState.laptopTopPrice} ${gsState.laptopBotTitle} ${gsState.timeLabel} ${gsState.timeValue}`;
 
     if (isCircleVariant(v)) {
       const [emblemImg] = await Promise.all([
@@ -1693,18 +1834,21 @@
     }
 
     if (isRectVariant(v)) {
+      const needBrandBar = !isLaptopHssvVariant(v) && gsState.showBrandBar;
       const [brandBarImg] = await Promise.all([
-        gsState.showBrandBar ? loadGsImage(GS_BRANDBAR_URL).catch(() => null) : Promise.resolve(null),
+        needBrandBar ? loadGsImage(GS_BRANDBAR_URL).catch(() => null) : Promise.resolve(null),
         ensureGsFontsLoaded(sample)
       ]);
       const canvas = document.createElement('canvas');
-      if (isRectPortraitVariant(v)) {
+      if (isLaptopHssvVariant(v)) {
+        drawLaptopHssvCanvas(canvas);
+      } else if (isRectPortraitVariant(v)) {
         drawEventPortraitCanvas(canvas, brandBarImg);
       } else {
         drawSaleLandscapeCanvas(canvas, brandBarImg, v);
       }
       const dataUrl = canvas.toDataURL('image/png');
-      const rotCanvas = rotateCanvas90Cw(canvas);
+      const rotCanvas = rotateCanvas90Cw(canvas, v.rotateDir === -1 ? -1 : 1);
       const rotDataUrl = rotCanvas.toDataURL('image/png');
       gsLastKey = cacheKey;
       gsLastDataUrl = dataUrl;
@@ -2029,6 +2173,9 @@
     syncVal('gsInputCircleSub', gsState.circleSub || '');
     syncVal('gsInputCircleFoot1', gsState.circleFoot1 || '');
     syncVal('gsInputCircleFoot2', gsState.circleFoot2 || '');
+    syncVal('gsInputLaptopTopTitle', gsState.laptopTopTitle || '');
+    syncVal('gsInputLaptopTopPrice', gsState.laptopTopPrice || '');
+    syncVal('gsInputLaptopBotTitle', gsState.laptopBotTitle || '');
     syncVal('gsInputTimeLabel', gsState.timeLabel);
     syncVal('gsInputTimeValue', gsState.timeValue);
     syncVal('gsInputPageCount', String(pageCount));
@@ -2055,6 +2202,10 @@
     const normPrice = (gsState.priceText || '').trim().toUpperCase();
     document.querySelectorAll('.gs-price-preset').forEach(btn => {
       btn.classList.toggle('active', (btn.dataset.price || '').toUpperCase() === normPrice);
+    });
+    const normLaptopTopPrice = (gsState.laptopTopPrice || '').trim().toUpperCase();
+    document.querySelectorAll('.gs-laptop-top-preset').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.price || '').toUpperCase() === normLaptopTopPrice);
     });
     document.querySelectorAll('.gs-page-preset').forEach(btn => {
       btn.classList.toggle('active', parseInt(btn.dataset.pages, 10) === pageCount);
@@ -2188,7 +2339,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v23">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v24">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -2418,8 +2569,24 @@
     bindText('gsInputCircleSub', 'circleSub');
     bindText('gsInputCircleFoot1', 'circleFoot1');
     bindText('gsInputCircleFoot2', 'circleFoot2');
+    bindText('gsInputLaptopTopTitle', 'laptopTopTitle');
+    bindPriceText('gsInputLaptopTopPrice', 'laptopTopPrice');
+    bindText('gsInputLaptopBotTitle', 'laptopBotTitle');
     bindText('gsInputTimeLabel', 'timeLabel');
     bindText('gsInputTimeValue', 'timeValue');
+
+    const laptopTopPresetsWrap = document.getElementById('gsLaptopTopPresetsWrap');
+    if (laptopTopPresetsWrap) {
+      laptopTopPresetsWrap.addEventListener('click', (e) => {
+        const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-laptop-top-preset') : null;
+        if (!btn) return;
+        gsState.laptopTopPrice = formatPriceWithDots(btn.dataset.price || '300 K');
+        const inp = document.getElementById('gsInputLaptopTopPrice');
+        if (inp) inp.value = gsState.laptopTopPrice;
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
 
     // Event delegation cho nút gợi ý tiêu đề (thay đổi linh hoạt giữa nhóm Bát Giác và nhóm Sale Sập Sàn)
     const headPresetsWrap = document.getElementById('gsHeadingPresetsWrap');
@@ -2683,6 +2850,9 @@
         }
         if (typeof nextPatch.priceText === 'string') {
           nextPatch.priceText = formatPriceWithDots(nextPatch.priceText);
+        }
+        if (typeof nextPatch.laptopTopPrice === 'string') {
+          nextPatch.laptopTopPrice = formatPriceWithDots(nextPatch.laptopTopPrice);
         }
         Object.assign(gsState, nextPatch);
         saveGsState();

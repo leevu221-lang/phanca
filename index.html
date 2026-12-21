@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v23">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v24">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v22';
+        window.__PHANCA_APP_VERSION = '20261221_v23';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2370,6 +2370,21 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+
+        <!-- Mẫu 13: Laptop Popup A4 HSSV (2 ngăn chia ngang xoay dọc A4) -->
+        <button type="button" class="st-hub-card card-red" id="stCardOpenLaptopHssv" aria-label="Laptop Popup A4 HSSV">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-laptop-hssv-preview.png?v=20261221_v1" alt="Laptop Popup A4 HSSV">
+          </div>
+          <div class="st-hub-ribbon-wrap is-red">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">LAPTOP</span>
+              <span class="st-hub-ribbon-subpill">POPUP A4<br>HSSV</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -2678,6 +2693,29 @@ SẬP SÀN</textarea>
 THÊM</textarea>
               </div>
 
+              <!-- Các trường riêng cho mẫu Laptop Popup A4 HSSV (2 ngăn trên/dưới) -->
+              <div class="gs-field is-hidden-group" id="gsLaptopTopTitleFieldWrap">
+                <label for="gsInputLaptopTopTitle">Tiêu đề ngăn 1 (Enter để xuống dòng):</label>
+                <textarea id="gsInputLaptopTopTitle" class="gs-textarea" rows="2" placeholder="VD: TOÀN BỘ LAPTOP&#10;GIẢM THÊM ĐẾN">TOÀN BỘ LAPTOP
+GIẢM THÊM ĐẾN</textarea>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsLaptopTopPriceFieldWrap">
+                <label for="gsInputLaptopTopPrice">Mức giảm ngăn 1 (hiển thị lớn):</label>
+                <input type="text" id="gsInputLaptopTopPrice" class="gs-input is-price-input" autocomplete="off" value="300 K" placeholder="VD: 200 K, 300 K, 500 K...">
+                <div class="gs-presets" id="gsLaptopTopPresetsWrap">
+                  <button type="button" class="gs-preset-btn gs-laptop-top-preset" data-price="200 K">200 K</button>
+                  <button type="button" class="gs-preset-btn gs-laptop-top-preset active" data-price="300 K">300 K</button>
+                  <button type="button" class="gs-preset-btn gs-laptop-top-preset" data-price="500 K">500 K</button>
+                  <button type="button" class="gs-preset-btn gs-laptop-top-preset" data-price="1.000 K">1.000 K</button>
+                </div>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsLaptopBotTitleFieldWrap">
+                <label for="gsInputLaptopBotTitle">Tiêu đề ngăn 2 (Enter để xuống dòng):</label>
+                <textarea id="gsInputLaptopBotTitle" class="gs-textarea" rows="1" placeholder="VD: HS-SV GIẢM THÊM ĐẾN">HS-SV GIẢM THÊM ĐẾN</textarea>
+              </div>
+
               <!-- Các trường riêng cho nhóm Sticker Tròn (Hoàn Tiền, Trả Chậm, Đặc Quyền) -->
               <div class="gs-field is-hidden-group" id="gsCircleLine1FieldWrap">
                 <label for="gsInputCircleLine1" id="gsCircleLine1Label">Dòng chữ phía trên:</label>
@@ -2767,7 +2805,7 @@ RẺ HƠN</textarea>
                 <input type="text" id="gsInputFootnote" class="gs-input" value="TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC" placeholder="VD: TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC">
               </div>
 
-              <label class="gs-checkbox-row">
+              <label class="gs-checkbox-row" id="gsBrandBarToggleRow">
                 <input type="checkbox" id="gsChkShowBrandBar" autocomplete="off" checked>
                 <span id="gsShowBrandBarLabel">Hiện thanh logo thegioididong.com | Điện máy XANH</span>
               </label>
@@ -4126,6 +4164,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v22"></script>
+  <script src="sticker-giasoc.js?v=20261221_v23"></script>
 </body>
 </html>
