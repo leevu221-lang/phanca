@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v31">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v32">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v32';
+        window.__PHANCA_APP_VERSION = '20261221_v33';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2416,8 +2416,8 @@
           </div>
         </button>
 
-        <!-- Mẫu 16: Điện Thoại (7×10 cm chia theo bố cục khổ A4) -->
-        <button type="button" class="st-hub-card card-teal" id="stCardOpenDienThoai" aria-label="Điện Thoại 7×10 cm">
+        <!-- Mẫu 16: Điện Thoại (6 cái / A4 ngang • 7×10 cm — nhập trực tiếp) -->
+        <button type="button" class="st-hub-card card-teal" id="stCardOpenDienThoai" aria-label="Điện Thoại 6 cái A4 ngang 7×10 cm">
           <div class="st-hub-thumb-stage">
             <img class="st-hub-thumb-img" src="assets/sticker-dienthoai-preview.png?v=20261221_v1" alt="Điện Thoại 7×10 cm">
           </div>
@@ -2426,6 +2426,21 @@
             <div class="st-hub-ribbon-main">
               <span class="st-hub-ribbon-text">ĐIỆN THOẠI</span>
               <span class="st-hub-ribbon-subpill">7×10<br>CM</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 17: Sticker MLN (1 cái vừa trang A4 đứng — nhập trực tiếp) -->
+        <button type="button" class="st-hub-card card-teal" id="stCardOpenMln" aria-label="Sticker MLN A4 Đứng">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-mln-preview.png?v=20261221_v1" alt="Sticker MLN A4 Đứng">
+          </div>
+          <div class="st-hub-ribbon-wrap is-teal">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">STICKER MLN</span>
+              <span class="st-hub-ribbon-subpill">A4<br>ĐỨNG</span>
             </div>
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
@@ -3080,6 +3095,28 @@ RẺ HƠN</textarea>
             </div>
             <div>
               <span class="gs-meta-pill" id="gsPreviewDimBadge">GIÁ SỐC • 00K • 2 cái/A4 (144 mm)</span>
+            </div>
+          </div>
+          <div class="gs-direct-action-bar hidden" id="gsDirectActionBar">
+            <div class="gs-direct-bar-left">
+              <button type="button" class="gs-direct-btn-back st-btn-back-hub" id="gsBtnDirectBack">
+                <i class="fa-solid fa-arrow-left"></i> Quay lại
+              </button>
+              <span class="gs-direct-hint" id="gsDirectHintText">
+                <i class="fa-solid fa-i-cursor"></i> Bấm trực tiếp vào chữ hoặc giá trên sticker để nhập ngay
+              </span>
+            </div>
+            <div class="gs-direct-bar-right">
+              <span class="gs-slot-custom-badge hidden" id="gsDirectCustomCountBadge">Đã sửa riêng 0/6 ô</span>
+              <button type="button" class="gs-direct-btn-sub hidden" id="gsBtnDirectCloneToAll" title="Sao chép nội dung ô vừa sửa sang cả 6 ô">
+                <i class="fa-solid fa-clone"></i> Nhân bản cả 6 ô
+              </button>
+              <button type="button" class="gs-direct-btn-sub hidden" id="gsBtnDirectResetAll" title="Đặt lại tất cả ô về mẫu chung">
+                <i class="fa-solid fa-rotate-left"></i> Đặt lại
+              </button>
+              <button type="button" class="gs-direct-btn-print" id="gsBtnDirectPrint">
+                <i class="fa-solid fa-print"></i> IN NGAY
+              </button>
             </div>
           </div>
           <div class="gs-slot-hint-bar hidden" id="gsSlotHintBar">
@@ -4321,6 +4358,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v31"></script>
+  <script src="sticker-giasoc.js?v=20261221_v32"></script>
 </body>
 </html>

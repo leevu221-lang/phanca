@@ -413,11 +413,12 @@
       shape: 'rect_7x10',
       storageKey: 'phanca_dienthoai_sticker_config_v1',
       filePrefix: 'DienThoai_7x10',
-      crumbTitle: 'Điện Thoại (7×10 cm)',
-      panelTitle: 'STICKER ĐIỆN THOẠI — A4 ĐỨNG / 6 CÁI A4 NGANG',
-      panelSub: '1 cái vừa trang A4 đứng hoặc 6 cái chuẩn 7×10 cm trên khổ A4 ngang',
+      crumbTitle: 'Điện Thoại (6 cái • 7×10 cm)',
+      panelTitle: 'STICKER ĐIỆN THOẠI — 6 CÁI / A4 NGANG (7×10 CM)',
+      panelSub: '6 cái chuẩn 7×10 cm trên khổ A4 ngang — bấm trực tiếp vào từng sticker để nhập',
       hasOldPrice: true,
-      allowedLayouts: [1, 6],
+      directOnly: true,
+      allowedLayouts: [6],
       defaultPerPage: 6,
       defaultCategory: 'ĐIỆN THOẠI',
       defaultHeading: 'GIÁ SỐC',
@@ -433,6 +434,33 @@
       priceLabel: 'Giá giảm cỡ đại (tự thu gọn đuôi .000Đ):',
       pricePlaceholder: 'VD: 9.990.000Đ, 19.990.000Đ...',
       pricePresets: ['00.000.000Đ', '2.990.000Đ', '4.990.000Đ', '9.990.000Đ', '19.990.000Đ']
+    },
+    mln: {
+      id: 'mln',
+      shape: 'rect_7x10',
+      storageKey: 'phanca_mln_sticker_config_v1',
+      filePrefix: 'Sticker_MLN_A4',
+      crumbTitle: 'Sticker MLN (1 cái / A4 đứng)',
+      panelTitle: 'STICKER MLN — 1 CÁI VỪA TRANG A4 ĐỨNG',
+      panelSub: '1 cái vừa trang A4 đứng — bấm trực tiếp lên sticker để nhập nội dung',
+      hasOldPrice: true,
+      directOnly: true,
+      allowedLayouts: [1],
+      defaultPerPage: 1,
+      defaultCategory: 'MÁY LỌC NƯỚC',
+      defaultHeading: 'GIÁ SỐC',
+      defaultPhonePct: '-00 %',
+      defaultOldPrice: '00.000.000Đ',
+      defaultPrice: '00.000.000Đ',
+      defaultFootnote: 'KHUYẾN MÃI HOẶC ÁP DỤNG HOẶC LƯU Ý',
+      categoryLabel: 'Thanh tiêu đề ngành hàng (nền đen trên cùng):',
+      headingLabel: 'Tiêu đề nổi bật:',
+      headingPresets: OCT_HEADING_PRESETS,
+      oldPriceLabel: 'Giá gốc (gạch ngang phía trên):',
+      oldPricePlaceholder: 'VD: 8.990.000Đ, 12.990.000Đ...',
+      priceLabel: 'Giá giảm cỡ đại (tự thu gọn đuôi .000Đ):',
+      pricePlaceholder: 'VD: 5.990.000Đ, 9.990.000Đ...',
+      pricePresets: ['00.000.000Đ', '3.990.000Đ', '5.990.000Đ', '7.990.000Đ', '9.990.000Đ']
     }
   };
 
@@ -453,6 +481,7 @@
   const gsImgCache = {};
   const gsDataUrlCache = new Map();
   let activeEditSlot = null; // null | 0..5 (đang nhập trực tiếp trên sticker)
+  let lastEditedSlotIdx = 0;
   let activeInlineEdit = null; // { slotIdx, key, prevValue, userEdited, inputEl, hotspotEl }
   let gsRenderSeq = 0;
   let gsTextDebounce = null;
@@ -700,6 +729,7 @@
   function selectOctagonVariant(variantId) {
     activeVariantId = GS_VARIANTS[variantId] ? variantId : 'giasoc';
     activeEditSlot = null;
+    lastEditedSlotIdx = 0;
     activeInlineEdit = null;
     gsDataUrlCache.clear();
     loadGsState(activeVariantId);
@@ -735,6 +765,7 @@
       wsRoot.classList.toggle('is-circle', isCircle);
       wsRoot.classList.toggle('is-badge', isBadge);
       wsRoot.classList.toggle('is-card-7x10', isCard7x10);
+      wsRoot.classList.toggle('is-direct-only', !!v.directOnly);
     }
 
     setTxt('gsDetailCrumbTitle', v.crumbTitle);
@@ -908,7 +939,8 @@
       ['stCardOpenLaptopHssv', 'laptophssv'],
       ['stCardOpenLaptopKm4', 'laptopkm4'],
       ['stCardOpenBangTen', 'bangten'],
-      ['stCardOpenDienThoai', 'dienthoai']
+      ['stCardOpenDienThoai', 'dienthoai'],
+      ['stCardOpenMln', 'mln']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -3357,11 +3389,39 @@
   function updateSlotHintBar() {
     const v = getActiveVariant();
     const perPage = normalizePerPageForVariant(gsState.perPage, v);
+    const isDirectOnly = !!v.directOnly;
+    const customCnt = countCustomizedSlots(perPage);
+
+    const directBar = document.getElementById('gsDirectActionBar');
+    if (directBar && directBar.classList) {
+      directBar.classList.toggle('hidden', !isDirectOnly);
+    }
+    if (isDirectOnly) {
+      const dHint = document.getElementById('gsDirectHintText');
+      if (dHint) {
+        dHint.textContent = perPage > 1
+          ? 'Bấm trực tiếp vào chữ hoặc giá trên từng sticker để sửa riêng (Tab chuyển dòng)'
+          : 'Bấm trực tiếp vào chữ hoặc giá trên sticker để sửa ngay (Tab chuyển dòng)';
+      }
+      const dCount = document.getElementById('gsDirectCustomCountBadge');
+      if (dCount) {
+        dCount.textContent = `Đã sửa riêng ${customCnt}/${perPage} ô`;
+        if (dCount.classList) dCount.classList.toggle('hidden', perPage <= 1 || customCnt === 0);
+      }
+      const dClone = document.getElementById('gsBtnDirectCloneToAll');
+      if (dClone && dClone.classList) {
+        dClone.classList.toggle('hidden', perPage <= 1 || customCnt === 0);
+      }
+      const dReset = document.getElementById('gsBtnDirectResetAll');
+      if (dReset && dReset.classList) {
+        dReset.classList.toggle('hidden', perPage <= 1 || customCnt === 0);
+      }
+    }
+
     const hintBar = document.getElementById('gsSlotHintBar');
     if (hintBar && hintBar.classList) {
-      hintBar.classList.toggle('hidden', perPage <= 1);
+      hintBar.classList.toggle('hidden', isDirectOnly || perPage <= 1);
     }
-    const customCnt = countCustomizedSlots(perPage);
     const countBadge = document.getElementById('gsSlotCustomCountBadge');
     if (countBadge) {
       countBadge.textContent = `Đã sửa riêng ${customCnt}/${perPage} ô`;
@@ -3595,6 +3655,7 @@
     const v = getActiveVariant();
     const perPage = normalizePerPageForVariant(gsState.perPage, v);
     const idx = clampInt(slotIdx, 0, Math.max(0, perPage - 1), 0);
+    lastEditedSlotIdx = idx;
     const val = GS_PRICE_FORMAT_KEYS.has(key) ? formatPriceWithDots(rawVal) : String(rawVal == null ? '' : rawVal);
 
     if (perPage <= 1) {
@@ -3628,6 +3689,7 @@
     const v = getActiveVariant();
     const perPage = normalizePerPageForVariant(gsState.perPage, v);
     const idx = clampInt(slotIdx, 0, Math.max(0, perPage - 1), 0);
+    lastEditedSlotIdx = idx;
     Object.keys(patch).forEach(k => {
       if (!GS_CONTENT_KEYS.includes(k)) return;
       const val = GS_PRICE_FORMAT_KEYS.has(k) ? formatPriceWithDots(patch[k]) : String(patch[k] == null ? '' : patch[k]);
@@ -3669,9 +3731,9 @@
     renderGiaSocTab();
   }
 
-  function applyCurrentSlotToAll() {
-    if (activeEditSlot === null) return;
-    const eff = getEffectiveSlotState(activeEditSlot);
+  function applyCurrentSlotToAll(slotIdx) {
+    const targetIdx = typeof slotIdx === 'number' ? slotIdx : (activeEditSlot !== null ? activeEditSlot : lastEditedSlotIdx);
+    const eff = getEffectiveSlotState(targetIdx);
     GS_CONTENT_KEYS.forEach(k => {
       if (typeof eff[k] === 'string') gsState[k] = eff[k];
     });
@@ -3825,9 +3887,12 @@
     const pageEl = scaleWrap ? scaleWrap.querySelector('.gs-a4-page') : null;
     if (!stage || !scaleWrap || !pageEl) return;
 
+    const v = getActiveVariant();
     const pageDims = getGsPageDims();
     const availW = Math.max(260, stage.clientWidth - 40);
-    const maxH = Math.min(760, Math.max(520, window.innerHeight - 240));
+    const maxH = v.directOnly
+      ? Math.min(860, Math.max(580, window.innerHeight - 170))
+      : Math.min(760, Math.max(520, window.innerHeight - 240));
     const scale = Math.min(1, availW / pageDims.wPx, maxH / pageDims.hPx);
 
     pageEl.style.transformOrigin = 'top center';
@@ -3977,7 +4042,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v31">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v32">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -4493,6 +4558,30 @@
 
     const btnResetAllSlots = document.getElementById('gsBtnResetAllSlots');
     if (btnResetAllSlots) btnResetAllSlots.addEventListener('click', resetAllSlotOverrides);
+
+    const btnDirectPrint = document.getElementById('gsBtnDirectPrint');
+    if (btnDirectPrint) {
+      btnDirectPrint.addEventListener('click', () => {
+        commitInlineFieldEditor(true);
+        printGiaSocA4();
+      });
+    }
+
+    const btnDirectCloneAll = document.getElementById('gsBtnDirectCloneToAll');
+    if (btnDirectCloneAll) {
+      btnDirectCloneAll.addEventListener('click', () => {
+        commitInlineFieldEditor(true);
+        applyCurrentSlotToAll(lastEditedSlotIdx);
+      });
+    }
+
+    const btnDirectResetAll = document.getElementById('gsBtnDirectResetAll');
+    if (btnDirectResetAll) {
+      btnDirectResetAll.addEventListener('click', () => {
+        commitInlineFieldEditor(true);
+        resetAllSlotOverrides();
+      });
+    }
 
     const btnCloseSlot = document.getElementById('gsBtnCloseSlotEditor');
     if (btnCloseSlot) btnCloseSlot.addEventListener('click', closeSlotEditor);
