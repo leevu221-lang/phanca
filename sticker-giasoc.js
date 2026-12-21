@@ -33,6 +33,8 @@
   const GS_RECT_LANDSCAPE_H = 1414;
   const GS_BADGE_W = 1480;
   const GS_BADGE_H = 440;
+  const GS_CARD7X10_W = 1400;
+  const GS_CARD7X10_H = 2000;
 
   const GS_LAYOUT_SPECS = {
     1: { cols: 1, rows: 1, defaultSizeMm: 194, minMm: 120, maxMm: 196, colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ lớn 194 mm' },
@@ -65,6 +67,14 @@
     6: { cols: 2, rows: 3, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '6 thẻ • 7.4×2.2 cm' }
   };
 
+  // Bố cục chuẩn kích thước thực 7×10 cm (70×100 mm) trên giấy A4 đứng cho mẫu ĐIỆN THOẠI
+  const GS_CARD7X10_LAYOUTS = {
+    1: { cols: 1, rows: 1, slotW: 70,  slotH: 100, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: '1 cái • 7×10 cm' },
+    2: { cols: 2, rows: 1, slotW: 70,  slotH: 100, rotate90: false, colGapMm: 8, rowGapMm: 0, subLabel: '2 cái • 7×10 cm' },
+    4: { cols: 2, rows: 2, slotW: 70,  slotH: 100, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '4 cái • 7×10 cm' },
+    6: { cols: 2, rows: 3, slotW: 100, slotH: 70,  rotate90: true,  colGapMm: 4, rowGapMm: 8, subLabel: '6 cái xoay • 7×10 cm' }
+  };
+
   // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
   const STICKER_A4_STANDARD = {
     paperWidthMm: 210,
@@ -88,6 +98,7 @@
     rectPortraitLayouts: GS_RECT_PORTRAIT_LAYOUTS,
     rectLandscapeLayouts: GS_RECT_LANDSCAPE_LAYOUTS,
     badgeLayouts: GS_BADGE_LAYOUTS,
+    card7x10Layouts: GS_CARD7X10_LAYOUTS,
     diamondLayouts: {
       1: { defaultSizeMm: 192, gapMm: 0 },
       2: { defaultSizeMm: 136, gapMm: 5 }
@@ -396,6 +407,31 @@
       defaultBadgeDept: 'BỘ PHẬN',
       brandToggleLabel: 'Hiện logo biểu tượng bên trái',
       pricePresets: []
+    },
+    dienthoai: {
+      id: 'dienthoai',
+      shape: 'rect_7x10',
+      storageKey: 'phanca_dienthoai_sticker_config_v1',
+      filePrefix: 'DienThoai_7x10',
+      crumbTitle: 'Điện Thoại (7×10 cm)',
+      panelTitle: 'STICKER ĐIỆN THOẠI — 7×10 CM TRÊN A4',
+      panelSub: 'Kích thước chuẩn ngang 7 cm × cao 10 cm, chia bố cục gọn trên giấy A4 đứng',
+      hasOldPrice: true,
+      defaultPerPage: 4,
+      defaultCategory: 'ĐIỆN THOẠI',
+      defaultHeading: 'GIÁ SỐC',
+      defaultPhonePct: '-00 %',
+      defaultOldPrice: '00.000.000Đ',
+      defaultPrice: '00.000.000Đ',
+      defaultFootnote: 'KHUYẾN MÃI HOẶC ÁP DỤNG HOẶC LƯU Ý',
+      categoryLabel: 'Thanh tiêu đề ngành hàng (nền đen trên cùng):',
+      headingLabel: 'Tiêu đề nổi bật:',
+      headingPresets: OCT_HEADING_PRESETS,
+      oldPriceLabel: 'Giá gốc (gạch ngang phía trên):',
+      oldPricePlaceholder: 'VD: 12.990.000Đ, 24.990.000Đ...',
+      priceLabel: 'Giá giảm cỡ đại (tự thu gọn đuôi .000Đ):',
+      pricePlaceholder: 'VD: 9.990.000Đ, 19.990.000Đ...',
+      pricePresets: ['00.000.000Đ', '2.990.000Đ', '4.990.000Đ', '9.990.000Đ', '19.990.000Đ']
     }
   };
 
@@ -427,8 +463,12 @@
     return !!(v && v.shape === 'rect_badge');
   }
 
+  function isCard7x10Variant(v) {
+    return !!(v && v.shape === 'rect_7x10');
+  }
+
   function isRectVariant(v) {
-    return isRectPortraitVariant(v) || isRectLandscapeVariant(v) || isBadgeVariant(v);
+    return isRectPortraitVariant(v) || isRectLandscapeVariant(v) || isBadgeVariant(v) || isCard7x10Variant(v);
   }
 
   function isCircleVariant(v) {
@@ -471,6 +511,7 @@
       kmBox4: v.defaultKmBox4 || 'THU CŨ ĐỔI MỚI\nTRỢ GIÁ ĐẾN\n3 TRIỆU',
       badgeName: v.defaultBadgeName || 'TÊN',
       badgeDept: v.defaultBadgeDept || 'BỘ PHẬN',
+      phonePct: v.defaultPhonePct || '-00 %',
       priceScale: 100,
       showBrandBar: true,
       showTime: false,
@@ -595,6 +636,7 @@
     const v = getActiveVariant();
     const isCircle = isCircleVariant(v);
     const isBadge = isBadgeVariant(v);
+    const isCard7x10 = isCard7x10Variant(v);
     const isLaptop = isLaptopHssvVariant(v);
     const isLaptopKm4 = isLaptopKm4Variant(v);
     const isOct = !isRectVariant(v) && !isCircle;
@@ -617,6 +659,7 @@
       wsRoot.classList.toggle('is-rect-landscape', isRectLandscapeVariant(v));
       wsRoot.classList.toggle('is-circle', isCircle);
       wsRoot.classList.toggle('is-badge', isBadge);
+      wsRoot.classList.toggle('is-card-7x10', isCard7x10);
     }
 
     setTxt('gsDetailCrumbTitle', v.crumbTitle);
@@ -625,21 +668,23 @@
     if (v.priceLabel) setTxt('gsPriceInputLabel', v.priceLabel);
     if (v.headingLabel) setTxt('gsHeadingInputLabel', v.headingLabel);
     if (v.eventTitleLabel) setTxt('gsEventTitleLabel', v.eventTitleLabel);
+    setTxt('gsCategoryLabel', v.categoryLabel || 'Tên ngành hàng (trong khung):');
     if (v.circleLine1Label) setTxt('gsCircleLine1Label', v.circleLine1Label);
     if (v.circleLine2Label) setTxt('gsCircleLine2Label', v.circleLine2Label);
     if (v.circleLine3Label) setTxt('gsCircleLine3Label', v.circleLine3Label);
     setTxt('gsShowBrandBarLabel', v.brandToggleLabel || 'Hiện thanh logo thegioididong.com | Điện máy XANH');
 
     // Ẩn / hiện nhóm ô nhập phù hợp theo từng loại sticker
-    const showHeading = isOct || isLandscapeSale || isLaptopKm4 || cStyle === 'tracham';
-    const showPrice = isOct || isPortraitEvent || isLandscapeSale || isLaptop || cStyle === 'tracham';
+    const showHeading = isOct || isLandscapeSale || isLaptopKm4 || isCard7x10 || cStyle === 'tracham';
+    const showPrice = isOct || isPortraitEvent || isLandscapeSale || isLaptop || isCard7x10 || cStyle === 'tracham';
     const showPromo = isPortraitEvent || cStyle === 'tracham';
 
     setHidden('gsEventTitleFieldWrap', !isPortraitEvent && !isLandscapeSale);
     setHidden('gsDateBannerFieldWrap', !isPortraitEvent);
-    setHidden('gsCategoryFieldWrap', !isPortraitEvent);
+    setHidden('gsCategoryFieldWrap', !isPortraitEvent && !isCard7x10);
+    setHidden('gsCategoryPresetsWrap', !isCard7x10);
     setHidden('gsPromoLabelFieldWrap', !showPromo);
-    setHidden('gsFootnoteFieldWrap', !isPortraitEvent);
+    setHidden('gsFootnoteFieldWrap', !isPortraitEvent && !isCard7x10);
 
     setHidden('gsLaptopTopTitleFieldWrap', !isLaptop);
     setHidden('gsLaptopTopPriceFieldWrap', !isLaptop);
@@ -650,7 +695,8 @@
     setHidden('gsKmBox4FieldWrap', !isLaptopKm4);
     setHidden('gsBadgeNameFieldWrap', !isBadge);
     setHidden('gsBadgeDeptFieldWrap', !isBadge);
-    setHidden('gsBrandBarToggleRow', isLaptop);
+    setHidden('gsPhonePctFieldWrap', !isCard7x10);
+    setHidden('gsBrandBarToggleRow', isLaptop || isCard7x10);
 
     setHidden('gsCircleLine1FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
     setHidden('gsCircleLine2FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
@@ -660,7 +706,7 @@
     setHidden('gsCircleFoot2FieldWrap', cStyle !== 'tracham' && cStyle !== 'dacquyen');
 
     setHidden('gsHeadingFieldWrap', !showHeading);
-    setHidden('gsProductFieldWrap', !isOct);
+    setHidden('gsProductFieldWrap', !isOct && !isCard7x10);
     setHidden('gsOldPriceFieldWrap', !v.hasOldPrice);
     setHidden('gsPriceFieldWrap', !showPrice);
     setHidden('gsPriceScaleFieldWrap', !showPrice);
@@ -708,6 +754,8 @@
     if (bnInp) bnInp.value = gsState.badgeName || '';
     const bdInp = document.getElementById('gsInputBadgeDept');
     if (bdInp) bdInp.value = gsState.badgeDept || '';
+    const ppInp = document.getElementById('gsInputPhonePct');
+    if (ppInp) ppInp.value = gsState.phonePct || '';
 
     const c1Inp = document.getElementById('gsInputCircleLine1');
     if (c1Inp) c1Inp.value = gsState.circleLine1 || '';
@@ -782,7 +830,8 @@
       ['stCardOpenDacQuyen', 'dacquyen'],
       ['stCardOpenLaptopHssv', 'laptophssv'],
       ['stCardOpenLaptopKm4', 'laptopkm4'],
-      ['stCardOpenBangTen', 'bangten']
+      ['stCardOpenBangTen', 'bangten'],
+      ['stCardOpenDienThoai', 'dienthoai']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -839,6 +888,7 @@
           if (typeof parsed.kmBox4 === 'string') merged.kmBox4 = parsed.kmBox4;
           if (typeof parsed.badgeName === 'string') merged.badgeName = parsed.badgeName;
           if (typeof parsed.badgeDept === 'string') merged.badgeDept = parsed.badgeDept;
+          if (typeof parsed.phonePct === 'string') merged.phonePct = parsed.phonePct;
           merged.priceScale = clampInt(parsed.priceScale, 70, 125, 100);
           merged.showBrandBar = parsed.showBrandBar !== false;
           merged.showTime = parsed.showTime === true;
@@ -872,6 +922,7 @@
   function getActiveLayoutMap() {
     const v = getActiveVariant();
     if (isBadgeVariant(v)) return GS_BADGE_LAYOUTS;
+    if (isCard7x10Variant(v)) return GS_CARD7X10_LAYOUTS;
     if (isRectPortraitVariant(v)) return GS_RECT_PORTRAIT_LAYOUTS;
     if (isRectLandscapeVariant(v)) return GS_RECT_LANDSCAPE_LAYOUTS;
     return GS_LAYOUT_SPECS;
@@ -908,7 +959,9 @@
     const v = getActiveVariant();
     const primary = isBadgeVariant(v)
       ? `${gsState.badgeName || 'Ten'}_${gsState.badgeDept || 'BoPhan'}`
-      : (isLaptopKm4Variant(v)
+      : (isCard7x10Variant(v)
+          ? `${gsState.categoryName || 'DienThoai'}_${gsState.productName || ''}`
+          : (isLaptopKm4Variant(v)
           ? `Laptop_KM_${gsState.heading || 'KhuyenMai'}`
           : (isLaptopHssvVariant(v)
               ? `Laptop_${gsState.laptopTopPrice || ''}_${gsState.priceText || ''}`
@@ -916,7 +969,7 @@
                   ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
                   : (isRectPortraitVariant(v)
                       ? (gsState.categoryName || gsState.eventTitle || 'Event')
-                      : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker'))))));
+                      : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker')))))));
     const raw = (isBadgeVariant(v) || isCircleVariant(v) || isLaptopHssvVariant(v) || isLaptopKm4Variant(v)) ? primary : `${primary}_${gsState.priceText || ''}`;
     const ascii = raw
       .normalize('NFD')
@@ -2322,6 +2375,161 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 3H. RENDERER MẪU ĐIỆN THOẠI (7×10 CM = 1400×2000 — NỀN TRONG SUỐT)
+  // --------------------------------------------------------------------------
+
+  function drawCard7x10Canvas(canvas) {
+    const W = GS_CARD7X10_W;
+    const H = GS_CARD7X10_H;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    const INK = '#000000';
+    const avoBoldFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
+    const bungeeFont = (fs) => `400 ${fs}px "Bungee", "UTM Impact", "Montserrat", sans-serif`;
+    const oswaldMedFont = (fs) => `500 ${fs}px "Oswald", sans-serif`;
+    const oswaldBoldFont = (fs) => `700 ${fs}px "Oswald", sans-serif`;
+
+    // 1. Viền khung chữ nhật đen sắc nét sát mép ngoài (cắt viền nét đứt cách đúng 2mm)
+    const borderW = 9;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = borderW;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(borderW / 2, borderW / 2, W - borderW, H - borderW);
+    }
+
+    // 2. Thanh ngành hàng nền đen trên cùng (đục chữ trong suốt destination-out chuẩn in nền trong suốt)
+    const catClean = toUpperVi(gsState.categoryName);
+    const barX = 50;
+    const barY = 46;
+    const barW = W - barX * 2;
+    const barH = 140;
+    ctx.fillStyle = INK;
+    ctx.fillRect(barX, barY, barW, barH);
+    if (catClean) {
+      const fsCat = fitScaledFontSize(ctx, catClean, avoBoldFont, barW - 90, 84, 34, 1.02);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.font = avoBoldFont(fsCat);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, catClean, W / 2, barY + barH / 2, 1.02);
+      ctx.restore();
+    }
+
+    // 3. Tiêu đề nổi bật ("GIÁ SỐC") — font Bungee chuẩn ảnh mẫu
+    ctx.fillStyle = INK;
+    const headClean = toUpperVi(gsState.heading);
+    if (headClean) {
+      const fsHead = fitScaledFontSize(ctx, headClean, bungeeFont, 1220, 240, 72, 0.88);
+      ctx.font = bungeeFont(fsHead);
+      drawOpticallyCenteredText(ctx, headClean, W / 2, 412, 0.88);
+    }
+
+    // 4. Mức giảm phần trăm cỡ đại ("-00 %") — font Bungee cực lớn
+    const pctClean = toUpperVi(gsState.phonePct);
+    if (pctClean) {
+      const fsPct = fitScaledFontSize(ctx, pctClean, bungeeFont, 1270, 468, 120, 0.82);
+      ctx.font = bungeeFont(fsPct);
+      drawOpticallyCenteredText(ctx, pctClean, W / 2, 860, 0.82);
+    }
+
+    // 5. Khung chữ nhật mảnh "TÊN SẢN PHẨM"
+    const pBoxY = 1164;
+    const pBoxH = 89;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(barX, pBoxY, barW, pBoxH);
+    }
+    const prodClean = toUpperVi(String(gsState.productName || '').replace(/\r?\n+/g, ' '));
+    if (prodClean) {
+      const fsProd = fitScaledFontSize(ctx, prodClean, oswaldBoldFont, barW - 70, 62, 24, 0.92);
+      ctx.font = oswaldBoldFont(fsProd);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, prodClean, W / 2, pBoxY + pBoxH / 2, 0.92);
+    }
+
+    // 6. Giá gốc gạch ngang ("00.000.000Đ") — Oswald Medium + thanh gạch dài vươn 2 bên
+    const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
+    const oldClean = toUpperVi(gsState.oldPriceText);
+    if (oldClean) {
+      const oldY = 1396;
+      const oldFs = fitScaledFontSize(ctx, oldClean, oswaldMedFont, 1040, 152, 54, 0.95);
+      ctx.font = oswaldMedFont(oldFs);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, oldClean, W / 2, oldY, 0.95);
+
+      const tw = measureTextWidthSafe(ctx, oldClean, oldFs) * 0.95;
+      const overhang = Math.min(115, Math.round(oldFs * 0.62));
+      const sx1 = Math.max(70, Math.round(W / 2 - tw / 2 - overhang));
+      const sx2 = Math.min(W - 70, Math.round(W / 2 + tw / 2 + overhang));
+      const barThick = Math.max(9, Math.round(oldFs * 0.072));
+      ctx.fillRect(sx1, Math.round(oldY - barThick / 2), sx2 - sx1, barThick);
+    }
+
+    // 7. Giá giảm cỡ đại ("00.000" lớn + ".000Đ" nhỏ căn đáy) — Bungee chuẩn ảnh mẫu
+    const priceClean = toUpperVi(gsState.priceText);
+    if (priceClean) {
+      const baselineY = 1824;
+      const splitMatch = priceClean.match(/^(.+?)(\.000[ĐD])$/);
+      ctx.fillStyle = INK;
+      if (splitMatch) {
+        const mainPart = splitMatch[1];
+        const suffixPart = splitMatch[2];
+        const mainScaleX = 0.76;
+        const sufScaleX = 0.82;
+        const sufFs = Math.round(102 * Math.min(1.12, Math.max(0.85, userScale)));
+
+        ctx.font = bungeeFont(sufFs);
+        const wSuf = measureTextWidthSafe(ctx, suffixPart, sufFs) * sufScaleX;
+        const gap = 12;
+        const maxMainW = Math.min(1280, Math.round(1260 * Math.min(1.02, userScale))) - wSuf - gap;
+        const mainFs = fitScaledFontSize(ctx, mainPart, bungeeFont, maxMainW, Math.min(330, Math.round(294 * userScale)), 84, mainScaleX);
+
+        ctx.font = bungeeFont(mainFs);
+        const wMain = measureTextWidthSafe(ctx, mainPart, mainFs) * mainScaleX;
+        const totalW = wMain + gap + wSuf;
+        const startX = (W - totalW) / 2;
+
+        ctx.save();
+        ctx.translate(startX, baselineY);
+        ctx.scale(mainScaleX, 1);
+        ctx.font = bungeeFont(mainFs);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(mainPart, 0, 0);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(startX + wMain + gap, baselineY);
+        ctx.scale(sufScaleX, 1);
+        ctx.font = bungeeFont(sufFs);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(suffixPart, 0, 0);
+        ctx.restore();
+      } else {
+        const mainScaleX = 0.76;
+        const maxW = Math.min(1280, Math.round(1260 * Math.min(1.02, userScale)));
+        const fsPrice = fitScaledFontSize(ctx, priceClean, bungeeFont, maxW, Math.min(310, Math.round(280 * userScale)), 76, mainScaleX);
+        ctx.font = bungeeFont(fsPrice);
+        drawOpticallyCenteredText(ctx, priceClean, W / 2, 1715, mainScaleX);
+      }
+    }
+
+    // 8. Dòng chú thích dưới cùng ("KHUYẾN MÃI HOẶC ÁP DỤNG HOẶC LƯU Ý")
+    const footClean = toUpperVi(gsState.footnote);
+    if (footClean) {
+      const fsFoot = fitScaledFontSize(ctx, footClean, oswaldBoldFont, W - 110, 46, 20, 0.90);
+      ctx.font = oswaldBoldFont(fsFoot);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, footClean, W / 2, 1918, 0.90);
+    }
+  }
+
   async function ensureGiaSocDataUrl(wantRotated90) {
     const v = getActiveVariant();
     const cacheKey = JSON.stringify({
@@ -2350,6 +2558,7 @@
       kb4: gsState.kmBox4,
       bn: gsState.badgeName,
       bd: gsState.badgeDept,
+      pp: gsState.phonePct,
       ps: gsState.priceScale,
       bb: gsState.showBrandBar,
       st: gsState.showTime,
@@ -2362,7 +2571,7 @@
       return (wantRotated90 && gsLastRotDataUrl) ? gsLastRotDataUrl : gsLastDataUrl;
     }
 
-    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.circleLine1} ${gsState.circleLine2} ${gsState.circleLine3} ${gsState.circleSub} ${gsState.circleFoot1} ${gsState.circleFoot2} ${gsState.laptopTopTitle} ${gsState.laptopTopPrice} ${gsState.laptopBotTitle} ${gsState.kmBox1} ${gsState.kmBox2} ${gsState.kmBox3} ${gsState.kmBox4} ${gsState.badgeName} ${gsState.badgeDept} ${gsState.timeLabel} ${gsState.timeValue}`;
+    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.circleLine1} ${gsState.circleLine2} ${gsState.circleLine3} ${gsState.circleSub} ${gsState.circleFoot1} ${gsState.circleFoot2} ${gsState.laptopTopTitle} ${gsState.laptopTopPrice} ${gsState.laptopBotTitle} ${gsState.kmBox1} ${gsState.kmBox2} ${gsState.kmBox3} ${gsState.kmBox4} ${gsState.badgeName} ${gsState.badgeDept} ${gsState.phonePct} ${gsState.timeLabel} ${gsState.timeValue}`;
 
     if (isBadgeVariant(v)) {
       const [runningManImg] = await Promise.all([
@@ -2393,13 +2602,15 @@
     }
 
     if (isRectVariant(v)) {
-      const needBrandBar = !isLaptopHssvVariant(v) && !isLaptopKm4Variant(v) && gsState.showBrandBar;
+      const needBrandBar = !isLaptopHssvVariant(v) && !isLaptopKm4Variant(v) && !isCard7x10Variant(v) && gsState.showBrandBar;
       const [brandBarImg] = await Promise.all([
         needBrandBar ? loadGsImage(GS_BRANDBAR_URL).catch(() => null) : Promise.resolve(null),
         ensureGsFontsLoaded(sample)
       ]);
       const canvas = document.createElement('canvas');
-      if (isLaptopKm4Variant(v)) {
+      if (isCard7x10Variant(v)) {
+        drawCard7x10Canvas(canvas);
+      } else if (isLaptopKm4Variant(v)) {
         drawLaptopKm4Canvas(canvas);
       } else if (isLaptopHssvVariant(v)) {
         drawLaptopHssvCanvas(canvas);
@@ -2678,9 +2889,11 @@
     }
     const shapeCls = isBadgeVariant(v)
       ? ' shape-rect shape-badge'
-      : (isRectPortraitVariant(v)
-          ? ' shape-rect shape-rect-portrait'
-          : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : ''));
+      : (isCard7x10Variant(v)
+          ? ' shape-rect shape-card-7x10'
+          : (isRectPortraitVariant(v)
+              ? ' shape-rect shape-rect-portrait'
+              : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : '')));
     return `<div class="gs-a4-page layout-${perPage}${shapeCls}">${slots}</div>`;
   }
 
@@ -2747,6 +2960,7 @@
     syncVal('gsInputKmBox4', gsState.kmBox4 || '');
     syncVal('gsInputBadgeName', gsState.badgeName || '');
     syncVal('gsInputBadgeDept', gsState.badgeDept || '');
+    syncVal('gsInputPhonePct', gsState.phonePct || '');
     syncVal('gsInputTimeLabel', gsState.timeLabel);
     syncVal('gsInputTimeValue', gsState.timeValue);
     syncVal('gsInputPageCount', String(pageCount));
@@ -2781,6 +2995,14 @@
     const normBadgeDept = (gsState.badgeDept || '').trim().toUpperCase();
     document.querySelectorAll('.gs-badge-dept-preset').forEach(btn => {
       btn.classList.toggle('active', (btn.dataset.dept || '').toUpperCase() === normBadgeDept);
+    });
+    const normCategory = (gsState.categoryName || '').trim().toUpperCase();
+    document.querySelectorAll('.gs-category-preset').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.category || '').toUpperCase() === normCategory);
+    });
+    const normPhonePct = (gsState.phonePct || '').trim().toUpperCase();
+    document.querySelectorAll('.gs-phone-pct-preset').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.pct || '').toUpperCase() === normPhonePct);
     });
     document.querySelectorAll('.gs-page-preset').forEach(btn => {
       btn.classList.toggle('active', parseInt(btn.dataset.pages, 10) === pageCount);
@@ -2914,7 +3136,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v26">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v27">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -3068,9 +3290,11 @@
     const modeTag = gsState.bgMode === 'yellow' ? 'NenVang' : 'TrangDen_TrongSuot';
     const dimTag = isBadgeVariant(v)
       ? `${GS_BADGE_W}x${GS_BADGE_H}`
-      : (isRectPortraitVariant(v)
-          ? `${GS_RECT_PORTRAIT_W}x${GS_RECT_PORTRAIT_H}`
-          : (isRectLandscapeVariant(v) ? `${GS_RECT_LANDSCAPE_W}x${GS_RECT_LANDSCAPE_H}` : `${GS_CANVAS_SIZE}x${GS_CANVAS_SIZE}`));
+      : (isCard7x10Variant(v)
+          ? `${GS_CARD7X10_W}x${GS_CARD7X10_H}`
+          : (isRectPortraitVariant(v)
+              ? `${GS_RECT_PORTRAIT_W}x${GS_RECT_PORTRAIT_H}`
+              : (isRectLandscapeVariant(v) ? `${GS_RECT_LANDSCAPE_W}x${GS_RECT_LANDSCAPE_H}` : `${GS_CANVAS_SIZE}x${GS_CANVAS_SIZE}`)));
     const fileName = `Sticker_${v.filePrefix}_${buildGsFileSlug()}_${modeTag}_${dimTag}.png`;
     try {
       const dataUrl = await ensureGiaSocDataUrl(false);
@@ -3155,8 +3379,35 @@
     bindText('gsInputKmBox4', 'kmBox4');
     bindText('gsInputBadgeName', 'badgeName');
     bindText('gsInputBadgeDept', 'badgeDept');
+    bindText('gsInputPhonePct', 'phonePct');
     bindText('gsInputTimeLabel', 'timeLabel');
     bindText('gsInputTimeValue', 'timeValue');
+
+    const categoryPresetsWrap = document.getElementById('gsCategoryPresetsWrap');
+    if (categoryPresetsWrap) {
+      categoryPresetsWrap.addEventListener('click', (e) => {
+        const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-category-preset') : null;
+        if (!btn) return;
+        gsState.categoryName = btn.dataset.category || 'ĐIỆN THOẠI';
+        const inp = document.getElementById('gsInputCategory');
+        if (inp) inp.value = gsState.categoryName;
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
+
+    const phonePctPresetsWrap = document.getElementById('gsPhonePctPresetsWrap');
+    if (phonePctPresetsWrap) {
+      phonePctPresetsWrap.addEventListener('click', (e) => {
+        const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-phone-pct-preset') : null;
+        if (!btn) return;
+        gsState.phonePct = btn.dataset.pct || '-00 %';
+        const inp = document.getElementById('gsInputPhonePct');
+        if (inp) inp.value = gsState.phonePct;
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
 
     const badgeDeptPresetsWrap = document.getElementById('gsBadgeDeptPresetsWrap');
     if (badgeDeptPresetsWrap) {

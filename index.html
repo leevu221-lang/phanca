@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v26">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v27">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v27';
+        window.__PHANCA_APP_VERSION = '20261221_v28';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2415,6 +2415,21 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+
+        <!-- Mẫu 16: Điện Thoại (7×10 cm chia theo bố cục khổ A4) -->
+        <button type="button" class="st-hub-card card-teal" id="stCardOpenDienThoai" aria-label="Điện Thoại 7×10 cm">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-dienthoai-preview.png?v=20261221_v1" alt="Điện Thoại 7×10 cm">
+          </div>
+          <div class="st-hub-ribbon-wrap is-teal">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">ĐIỆN THOẠI</span>
+              <span class="st-hub-ribbon-subpill">7×10<br>CM</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -2713,8 +2728,18 @@ SẬP SÀN</textarea>
               </div>
 
               <div class="gs-field is-hidden-group" id="gsCategoryFieldWrap">
-                <label for="gsInputCategory">Tên ngành hàng (trong khung):</label>
-                <input type="text" id="gsInputCategory" class="gs-input" value="TÊN NGÀNH HÀNG" placeholder="VD: TỦ LẠNH, MÁY GIẶT, GIA DỤNG...">
+                <label for="gsInputCategory" id="gsCategoryLabel">Tên ngành hàng (trong khung):</label>
+                <input type="text" id="gsInputCategory" class="gs-input" value="TÊN NGÀNH HÀNG" placeholder="VD: ĐIỆN THOẠI, MÁY LỌC NƯỚC, TỦ LẠNH...">
+                <div class="gs-presets is-hidden-group" id="gsCategoryPresetsWrap">
+                  <button type="button" class="gs-preset-btn gs-category-preset active" data-category="ĐIỆN THOẠI">ĐIỆN THOẠI</button>
+                  <button type="button" class="gs-preset-btn gs-category-preset" data-category="MÁY LỌC NƯỚC">MÁY LỌC NƯỚC</button>
+                  <button type="button" class="gs-preset-btn gs-category-preset" data-category="LAPTOP">LAPTOP</button>
+                  <button type="button" class="gs-preset-btn gs-category-preset" data-category="TIVI">TIVI</button>
+                  <button type="button" class="gs-preset-btn gs-category-preset" data-category="TỦ LẠNH">TỦ LẠNH</button>
+                  <button type="button" class="gs-preset-btn gs-category-preset" data-category="MÁY GIẶT">MÁY GIẶT</button>
+                  <button type="button" class="gs-preset-btn gs-category-preset" data-category="GIA DỤNG">GIA DỤNG</button>
+                  <button type="button" class="gs-preset-btn gs-category-preset" data-category="PHỤ KIỆN">PHỤ KIỆN</button>
+                </div>
               </div>
 
               <div class="gs-field is-hidden-group" id="gsPromoLabelFieldWrap">
@@ -2826,6 +2851,19 @@ RẺ HƠN</textarea>
                   <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="GIẢM SỐC">GIẢM SỐC</button>
                   <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="FLASH SALE">FLASH SALE</button>
                   <button type="button" class="gs-preset-btn gs-heading-preset" data-heading="HOT DEAL">HOT DEAL</button>
+                </div>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsPhonePctFieldWrap">
+                <label for="gsInputPhonePct">Mức giảm phần trăm cỡ đại (để trống nếu ẩn):</label>
+                <input type="text" id="gsInputPhonePct" class="gs-input is-price-input" autocomplete="off" value="-00 %" placeholder="VD: -10 %, -20 %, -30 %, -50 %...">
+                <div class="gs-presets" id="gsPhonePctPresetsWrap">
+                  <button type="button" class="gs-preset-btn gs-phone-pct-preset active" data-pct="-00 %">-00 %</button>
+                  <button type="button" class="gs-preset-btn gs-phone-pct-preset" data-pct="-10 %">-10 %</button>
+                  <button type="button" class="gs-preset-btn gs-phone-pct-preset" data-pct="-15 %">-15 %</button>
+                  <button type="button" class="gs-preset-btn gs-phone-pct-preset" data-pct="-20 %">-20 %</button>
+                  <button type="button" class="gs-preset-btn gs-phone-pct-preset" data-pct="-30 %">-30 %</button>
+                  <button type="button" class="gs-preset-btn gs-phone-pct-preset" data-pct="-50 %">-50 %</button>
                 </div>
               </div>
 
@@ -4242,6 +4280,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v26"></script>
+  <script src="sticker-giasoc.js?v=20261221_v27"></script>
 </body>
 </html>

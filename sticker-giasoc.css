@@ -333,6 +333,29 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   box-shadow: 0 8px 18px -6px rgba(77, 99, 166, 0.45);
 }
 
+/* Dải băng xanh dương công nghệ cho mẫu Điện Thoại (7×10 cm) */
+.st-hub-ribbon-wrap.is-teal .st-hub-ribbon-topline,
+.st-hub-ribbon-wrap.is-teal .st-hub-ribbon-main {
+  background: #0ea5e9;
+}
+
+.st-hub-ribbon-wrap.is-teal .st-hub-ribbon-bottom {
+  background: #0284c7;
+}
+
+.st-hub-ribbon-wrap.is-teal .st-hub-ribbon-subpill {
+  color: #0284c7;
+}
+
+.st-hub-card.card-teal:hover {
+  border-color: #0ea5e9;
+  box-shadow: 0 18px 36px -14px rgba(14, 165, 233, 0.34);
+}
+
+.st-hub-card.card-teal:hover .st-hub-ribbon-wrap {
+  box-shadow: 0 8px 18px -6px rgba(2, 132, 199, 0.45);
+}
+
 .st-hub-ribbon-subpill {
   background: #ffffff;
   color: #2e9a5e;
@@ -769,6 +792,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-old-price-field.is-hidden-group,
 .gs-time-fields.is-hidden-group,
 .gs-field.is-hidden-group,
+.gs-presets.is-hidden-group,
 .gs-checkbox-row.is-hidden-group {
   display: none !important;
 }
@@ -1073,6 +1097,43 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   height: 5px;
 }
 
+/* Mini icon hình thẻ đứng 7×10 cm cho mẫu Điện Thoại (1/2/4 đứng, 6 xoay ngang) */
+.gs-workspace.is-card-7x10 .gs-mini-oct {
+  clip-path: none;
+  border-radius: 1.5px;
+  border: 1.3px solid #0f172a;
+  background: linear-gradient(180deg, #0f172a 0 22%, #ffffff 22% 100%);
+  box-sizing: border-box;
+  aspect-ratio: auto;
+  max-width: none;
+}
+
+.gs-workspace.is-card-7x10 .gs-mini-oct::after {
+  display: none;
+}
+
+.gs-workspace.is-card-7x10 .gs-mini-a4.grid-1 .gs-mini-oct {
+  width: 11px;
+  height: 16px;
+}
+
+.gs-workspace.is-card-7x10 .gs-mini-a4.grid-2 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+}
+
+.gs-workspace.is-card-7x10 .gs-mini-a4.grid-2 .gs-mini-oct,
+.gs-workspace.is-card-7x10 .gs-mini-a4.grid-4 .gs-mini-oct {
+  width: 10px;
+  height: 15px;
+}
+
+.gs-workspace.is-card-7x10 .gs-mini-a4.grid-6 .gs-mini-oct {
+  width: 12px;
+  height: 9px;
+  background: linear-gradient(90deg, #ffffff 0 78%, #0f172a 78% 100%);
+}
+
 .gs-layout-meta {
   display: flex;
   flex-direction: column;
@@ -1349,6 +1410,28 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   grid-template-columns: auto auto;
   grid-template-rows: auto auto auto;
   column-gap: 8mm;
+  row-gap: 8mm;
+}
+
+/* Bố cục chuẩn thẻ Điện Thoại (ngang 7 cm × cao 10 cm = 70×100 mm) trên giấy A4 đứng */
+.gs-a4-page.shape-card-7x10.layout-2 {
+  grid-template-columns: auto auto;
+  grid-template-rows: auto;
+  column-gap: 8mm;
+  row-gap: 8mm;
+}
+
+.gs-a4-page.shape-card-7x10.layout-4 {
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  column-gap: 8mm;
+  row-gap: 8mm;
+}
+
+.gs-a4-page.shape-card-7x10.layout-6 {
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto auto;
+  column-gap: 4mm;
   row-gap: 8mm;
 }
 
