@@ -31,8 +31,8 @@
   const GS_RECT_PORTRAIT_H = 2000;
   const GS_RECT_LANDSCAPE_W = 2000;
   const GS_RECT_LANDSCAPE_H = 1414;
-  const GS_BADGE_W = 1380;
-  const GS_BADGE_H = 400;
+  const GS_BADGE_W = 1480;
+  const GS_BADGE_H = 440;
 
   const GS_LAYOUT_SPECS = {
     1: { cols: 1, rows: 1, defaultSizeMm: 194, minMm: 120, maxMm: 196, colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ lớn 194 mm' },
@@ -57,12 +57,12 @@
     6: { cols: 2, rows: 3, slotW: 92,  slotH: 65,  rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Lưới 2×3 • 92×65 mm' }
   };
 
-  // Bố cục chuẩn kích thước thực bảng tên cài áo (Mẫu Mới Nhỏ — 69×20 mm) trên giấy A4 đứng
+  // Bố cục chuẩn kích thước thực bảng tên cài áo (Mẫu Mới Nhỏ — 7.4×2.2 cm = 74×22 mm) trên giấy A4 đứng
   const GS_BADGE_LAYOUTS = {
-    1: { cols: 1, rows: 1, slotW: 69, slotH: 20, rotate90: false, colGapMm: 0,  rowGapMm: 0, subLabel: '1 thẻ • 69×20 mm' },
-    2: { cols: 2, rows: 1, slotW: 69, slotH: 20, rotate90: false, colGapMm: 10, rowGapMm: 0, subLabel: '2 thẻ • 69×20 mm' },
-    4: { cols: 2, rows: 2, slotW: 69, slotH: 20, rotate90: false, colGapMm: 10, rowGapMm: 8, subLabel: '4 thẻ • 69×20 mm' },
-    6: { cols: 2, rows: 3, slotW: 69, slotH: 20, rotate90: false, colGapMm: 10, rowGapMm: 8, subLabel: '6 thẻ • 69×20 mm' }
+    1: { cols: 1, rows: 1, slotW: 74, slotH: 22, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: '1 thẻ • 7.4×2.2 cm' },
+    2: { cols: 2, rows: 1, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 0, subLabel: '2 thẻ • 7.4×2.2 cm' },
+    4: { cols: 2, rows: 2, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '4 thẻ • 7.4×2.2 cm' },
+    6: { cols: 2, rows: 3, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '6 thẻ • 7.4×2.2 cm' }
   };
 
   // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
@@ -388,8 +388,8 @@
       storageKey: 'phanca_bangten_sticker_config_v1',
       filePrefix: 'BangTen',
       crumbTitle: 'Bảng Tên (Mẫu Mới Nhỏ)',
-      panelTitle: 'BẢNG TÊN — MẪU MỚI (NHỎ 69×20 MM)',
-      panelSub: 'Chuẩn kích thước thực 69×20 mm trên giấy A4 đứng, nền trong suốt',
+      panelTitle: 'BẢNG TÊN — MẪU MỚI (7.4×2.2 CM)',
+      panelSub: 'Chuẩn kích thước thực 7.4×2.2 cm (74×22 mm) trên giấy A4 đứng, nền trong suốt',
       hasOldPrice: false,
       defaultPerPage: 6,
       defaultBadgeName: 'TÊN',
@@ -2245,7 +2245,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 3G. RENDERER MẪU BẢNG TÊN NHÂN VIÊN — MẪU MỚI NHỎ (1380×400 = 69×20 MM)
+  // 3G. RENDERER MẪU BẢNG TÊN NHÂN VIÊN — MẪU MỚI NHỎ (1480×440 = 7.4×2.2 CM)
   // --------------------------------------------------------------------------
 
   function drawBangTenCanvas(canvas, runningManImg) {
@@ -2260,7 +2260,7 @@
     const avoBoldFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
     const avoRegFont = (fs) => `400 ${fs}px "UTM Avo", "Plus Jakarta Sans", sans-serif`;
     const showLogo = !!gsState.showBrandBar;
-    const blkW = showLogo ? 434 : 0;
+    const blkW = showLogo ? 464 : 0;
 
     // 1. Viền khung mảnh sắc nét bao ngoài toàn bảng tên (trên nền trong suốt 100%)
     ctx.strokeStyle = '#555555';
@@ -2279,13 +2279,13 @@
       ctx.fillStyle = INK;
       if (typeof ctx.arc === 'function') {
         ctx.beginPath();
-        ctx.arc(blkW / 2, H / 2, 158, 0, Math.PI * 2);
+        ctx.arc(blkW / 2, H / 2, 174, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
       if (runningManImg) {
-        const rmSz = 318;
+        const rmSz = 350;
         ctx.drawImage(
           runningManImg,
           Math.round(blkW / 2 - rmSz / 2),
@@ -2298,27 +2298,27 @@
 
     // 3. Khung thông tin bên phải: TÊN (đậm) + đường kẻ ngăn + BỘ PHẬN (mảnh) — mặc định IN HOA
     const rx = Math.round((blkW + W) / 2);
-    const maxTw = showLogo ? 840 : 1220;
+    const maxTw = showLogo ? 900 : 1320;
     const nameClean = toUpperVi(gsState.badgeName);
     const deptClean = toUpperVi(gsState.badgeDept);
 
     if (nameClean) {
-      const fsName = fitScaledFontSize(ctx, nameClean, avoBoldFont, maxTw, 88, 38, 1);
+      const fsName = fitScaledFontSize(ctx, nameClean, avoBoldFont, maxTw, 96, 40, 1);
       ctx.font = avoBoldFont(fsName);
       ctx.fillStyle = INK;
       ctx.strokeStyle = INK;
-      drawTrackedText(ctx, nameClean, rx, 118, 0, 1.5);
+      drawTrackedText(ctx, nameClean, rx, 128, 0, 1.5);
     }
 
-    const divW = showLogo ? 440 : 620;
+    const divW = showLogo ? 466 : 660;
     ctx.fillStyle = '#666666';
-    ctx.fillRect(Math.round(rx - divW / 2), 196, divW, 4);
+    ctx.fillRect(Math.round(rx - divW / 2), 214, divW, 4);
 
     if (deptClean) {
-      const fsDept = fitScaledFontSize(ctx, deptClean, avoRegFont, maxTw, 64, 30, 1);
+      const fsDept = fitScaledFontSize(ctx, deptClean, avoRegFont, maxTw, 70, 32, 1);
       ctx.font = avoRegFont(fsDept);
       ctx.fillStyle = INK;
-      drawOpticallyCenteredText(ctx, deptClean, rx, 290, 1);
+      drawOpticallyCenteredText(ctx, deptClean, rx, 316, 1);
     }
   }
 
@@ -2914,7 +2914,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v25">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v26">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
