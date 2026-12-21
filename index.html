@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v24">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v25">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v25';
+        window.__PHANCA_APP_VERSION = '20261221_v26';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2400,6 +2400,21 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+
+        <!-- Mẫu 15: Bảng Tên Nhân Viên — Mẫu Mới (Nhỏ) -->
+        <button type="button" class="st-hub-card card-indigo" id="stCardOpenBangTen" aria-label="Bảng Tên Mẫu Mới (Nhỏ)">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-bangten-preview.png?v=20261221_v1" alt="Bảng Tên Mẫu Mới (Nhỏ)">
+          </div>
+          <div class="st-hub-ribbon-wrap is-indigo">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">BẢNG TÊN</span>
+              <span class="st-hub-ribbon-subpill">MẪU MỚI<br>(NHỎ)</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -2757,6 +2772,26 @@ GIẢM THÊM
                 <textarea id="gsInputKmBox4" class="gs-textarea" rows="3" placeholder="VD: THU CŨ ĐỔI MỚI&#10;TRỢ GIÁ ĐẾN&#10;3 TRIỆU">THU CŨ ĐỔI MỚI
 TRỢ GIÁ ĐẾN
 3 TRIỆU</textarea>
+              </div>
+
+              <!-- Các trường riêng cho mẫu Bảng Tên Mẫu Mới (Nhỏ — 69×20 mm) -->
+              <div class="gs-field is-hidden-group" id="gsBadgeNameFieldWrap">
+                <label for="gsInputBadgeName">Tên hiển thị trên bảng tên:</label>
+                <input type="text" id="gsInputBadgeName" class="gs-input is-price-input" autocomplete="off" value="TÊN" placeholder="VD: LINH VŨ, NGUYỄN VĂN A...">
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsBadgeDeptFieldWrap">
+                <label for="gsInputBadgeDept">Bộ phận / Chức danh:</label>
+                <input type="text" id="gsInputBadgeDept" class="gs-input" autocomplete="off" value="BỘ PHẬN" placeholder="VD: TƯ VẤN BÁN HÀNG, KHO, THU NGÂN...">
+                <div class="gs-presets" id="gsBadgeDeptPresetsWrap">
+                  <button type="button" class="gs-preset-btn gs-badge-dept-preset active" data-dept="BỘ PHẬN">BỘ PHẬN</button>
+                  <button type="button" class="gs-preset-btn gs-badge-dept-preset" data-dept="TƯ VẤN BÁN HÀNG">TƯ VẤN BÁN HÀNG</button>
+                  <button type="button" class="gs-preset-btn gs-badge-dept-preset" data-dept="QUẢN LÝ SIÊU THỊ">QUẢN LÝ SIÊU THỊ</button>
+                  <button type="button" class="gs-preset-btn gs-badge-dept-preset" data-dept="KHO">KHO</button>
+                  <button type="button" class="gs-preset-btn gs-badge-dept-preset" data-dept="THU NGÂN">THU NGÂN</button>
+                  <button type="button" class="gs-preset-btn gs-badge-dept-preset" data-dept="HỖ TRỢ KỸ THUẬT">HỖ TRỢ KỸ THUẬT</button>
+                  <button type="button" class="gs-preset-btn gs-badge-dept-preset" data-dept="BẢO VỆ">BẢO VỆ</button>
+                </div>
               </div>
 
               <!-- Các trường riêng cho nhóm Sticker Tròn (Hoàn Tiền, Trả Chậm, Đặc Quyền) -->
@@ -4207,6 +4242,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v24"></script>
+  <script src="sticker-giasoc.js?v=20261221_v25"></script>
 </body>
 </html>
