@@ -60,6 +60,7 @@
     safePrintMarginMm: 7.8,
     cutGuideOffsetMm: 2,
     defaultShowCutGuides: true,
+    defaultShowTime: false,
     defaultBgMode: 'bw',
     defaultPageCount: 1,
     defaultViewMode: 'a4',
@@ -86,7 +87,7 @@
     giasoc: {
       id: 'giasoc',
       shape: 'octagon',
-      storageKey: 'phanca_giasoc_sticker_config_v4',
+      storageKey: 'phanca_giasoc_sticker_config_v5',
       filePrefix: 'GiaSoc',
       crumbTitle: 'Sticker Giá Sốc',
       panelTitle: 'STICKER GIÁ SỐC — IN A4 ĐỨNG',
@@ -106,7 +107,7 @@
     gachgia: {
       id: 'gachgia',
       shape: 'octagon',
-      storageKey: 'phanca_gachgia_sticker_config_v3',
+      storageKey: 'phanca_gachgia_sticker_config_v4',
       filePrefix: 'GachGia',
       crumbTitle: 'Gạch Giá',
       panelTitle: 'STICKER GẠCH GIÁ — IN A4 ĐỨNG',
@@ -128,7 +129,7 @@
     gachgia1m: {
       id: 'gachgia1m',
       shape: 'octagon',
-      storageKey: 'phanca_gachgia1m_sticker_config_v3',
+      storageKey: 'phanca_gachgia1m_sticker_config_v4',
       filePrefix: 'GachGia_Tren1Trieu',
       crumbTitle: 'Gạch Giá (> 1 Triệu)',
       panelTitle: 'GẠCH GIÁ (> 1 TRIỆU) — IN A4 ĐỨNG',
@@ -150,7 +151,7 @@
     giamsoc: {
       id: 'giamsoc',
       shape: 'octagon',
-      storageKey: 'phanca_giamsoc_sticker_config_v3',
+      storageKey: 'phanca_giamsoc_sticker_config_v4',
       filePrefix: 'GiamSoc_PhanTram',
       crumbTitle: 'Giảm Sốc %',
       panelTitle: 'STICKER GIẢM SỐC % — IN A4 ĐỨNG',
@@ -304,7 +305,7 @@
       footnote: v.defaultFootnote || 'TRỪ 1 SỐ SẢN PHẨM ĐÃ CÓ KHUYẾN MÃI GIẢM SỐC',
       priceScale: 100,
       showBrandBar: true,
-      showTime: true,
+      showTime: false,
       timeLabel: 'THỜI GIAN ÁP DỤNG:',
       timeValue: '00.00 - 00.00',
       bgMode: 'bw',
@@ -576,7 +577,7 @@
           if (typeof parsed.footnote === 'string') merged.footnote = parsed.footnote;
           merged.priceScale = clampInt(parsed.priceScale, 70, 125, 100);
           merged.showBrandBar = parsed.showBrandBar !== false;
-          merged.showTime = parsed.showTime !== false;
+          merged.showTime = parsed.showTime === true;
           if (typeof parsed.timeLabel === 'string') merged.timeLabel = parsed.timeLabel;
           if (typeof parsed.timeValue === 'string') merged.timeValue = parsed.timeValue;
           merged.bgMode = 'bw';
