@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v24';
+        window.__PHANCA_APP_VERSION = '20261221_v25';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2385,6 +2385,21 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+
+        <!-- Mẫu 14: Laptop 4 Ô Khuyến Mãi Chính (tiêu đề bự + 4 ô tuỳ chỉnh) -->
+        <button type="button" class="st-hub-card card-red" id="stCardOpenLaptopKm4" aria-label="Laptop 4 Ô Khuyến Mãi Chính">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-laptop-km4-preview.png?v=20261221_v1" alt="Laptop 4 Ô Khuyến Mãi Chính">
+          </div>
+          <div class="st-hub-ribbon-wrap is-red">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">LAPTOP</span>
+              <span class="st-hub-ribbon-subpill">4 Ô<br>KM CHÍNH</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -2714,6 +2729,34 @@ GIẢM THÊM ĐẾN</textarea>
               <div class="gs-field is-hidden-group" id="gsLaptopBotTitleFieldWrap">
                 <label for="gsInputLaptopBotTitle">Tiêu đề ngăn 2 (Enter để xuống dòng):</label>
                 <textarea id="gsInputLaptopBotTitle" class="gs-textarea" rows="1" placeholder="VD: HS-SV GIẢM THÊM ĐẾN">HS-SV GIẢM THÊM ĐẾN</textarea>
+              </div>
+
+              <!-- Các trường riêng cho mẫu Laptop 4 Ô Khuyến Mãi Chính (tuỳ chỉnh độc lập 4 ô) -->
+              <div class="gs-field is-hidden-group" id="gsKmBox1FieldWrap">
+                <label for="gsInputKmBox1">Ô khuyến mãi 1 (Trên trái — Enter xuống dòng):</label>
+                <textarea id="gsInputKmBox1" class="gs-textarea" rows="3" placeholder="VD: 100%&#10;TẶNG KÈM&#10;MS OFFICE">100%
+TẶNG KÈM
+MS OFFICE</textarea>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsKmBox2FieldWrap">
+                <label for="gsInputKmBox2">Ô khuyến mãi 2 (Trên phải — Enter xuống dòng):</label>
+                <textarea id="gsInputKmBox2" class="gs-textarea" rows="2" placeholder="VD: TRẢ CHẬM 0%&#10;0Đ TRẢ TRƯỚC">TRẢ CHẬM 0%
+0Đ TRẢ TRƯỚC</textarea>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsKmBox3FieldWrap">
+                <label for="gsInputKmBox3">Ô khuyến mãi 3 (Dưới trái — Enter xuống dòng):</label>
+                <textarea id="gsInputKmBox3" class="gs-textarea" rows="3" placeholder="VD: HSSV / GV&#10;GIẢM THÊM&#10;500K - 1 TRIỆU">HSSV / GV
+GIẢM THÊM
+500K - 1 TRIỆU</textarea>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsKmBox4FieldWrap">
+                <label for="gsInputKmBox4">Ô khuyến mãi 4 (Dưới phải — Enter xuống dòng):</label>
+                <textarea id="gsInputKmBox4" class="gs-textarea" rows="3" placeholder="VD: THU CŨ ĐỔI MỚI&#10;TRỢ GIÁ ĐẾN&#10;3 TRIỆU">THU CŨ ĐỔI MỚI
+TRỢ GIÁ ĐẾN
+3 TRIỆU</textarea>
               </div>
 
               <!-- Các trường riêng cho nhóm Sticker Tròn (Hoàn Tiền, Trả Chậm, Đặc Quyền) -->
@@ -4164,6 +4207,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v23"></script>
+  <script src="sticker-giasoc.js?v=20261221_v24"></script>
 </body>
 </html>

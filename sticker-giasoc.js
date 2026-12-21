@@ -85,6 +85,7 @@
   const OCT_HEADING_PRESETS = ['GIÁ SỐC', 'XẢ KHO', 'GIỜ VÀNG', 'GIẢM SỐC', 'FLASH SALE', 'HOT DEAL'];
   const SALE_HEADING_PRESETS = ['ĐỒNG GIÁ', 'GIÁ SỐC', 'XẢ KHO', 'GIẢM SỐC', 'FLASH SALE'];
   const TRACHAM_HEADING_PRESETS = ['TRẢ CHẬM', 'TRẢ GÓP', 'ƯU ĐÃI'];
+  const LAPTOP_KM4_HEADING_PRESETS = ['KHUYẾN MÃI CHÍNH', 'ƯU ĐÃI LAPTOP', 'LAPTOP GIÁ SỐC', 'MUA LAPTOP NGAY', 'KHUYẾN MÃI ĐẶC QUYỀN'];
 
   const GS_VARIANTS = {
     giasoc: {
@@ -346,6 +347,28 @@
       priceLabel: 'Mức giảm ngăn 2 (hiển thị lớn nhất):',
       pricePlaceholder: 'VD: 500.000Đ, 1.000.000Đ, 2.000.000Đ...',
       pricePresets: ['500.000Đ', '1.000.000Đ', '1.500.000Đ', '2.000.000Đ', '3.000.000Đ']
+    },
+    laptopkm4: {
+      id: 'laptopkm4',
+      shape: 'rect_landscape',
+      rectStyle: 'laptop_km4',
+      rotateDir: -1,
+      storageKey: 'phanca_laptopkm4_sticker_config_v1',
+      filePrefix: 'Laptop_4O_KM',
+      crumbTitle: 'Laptop 4 Ô KM Chính',
+      panelTitle: 'LAPTOP — 4 Ô KHUYẾN MÃI CHÍNH',
+      panelSub: 'Tiêu đề lớn phía trên + 4 ô khuyến mãi tuỳ chỉnh độc lập từng ô',
+      hasOldPrice: false,
+      defaultPerPage: 2,
+      defaultHeading: 'KHUYẾN MÃI CHÍNH',
+      defaultKmBox1: '100%\nTẶNG KÈM\nMS OFFICE',
+      defaultKmBox2: 'TRẢ CHẬM 0%\n0Đ TRẢ TRƯỚC',
+      defaultKmBox3: 'HSSV / GV\nGIẢM THÊM\n500K - 1 TRIỆU',
+      defaultKmBox4: 'THU CŨ ĐỔI MỚI\nTRỢ GIÁ ĐẾN\n3 TRIỆU',
+      headingLabel: 'Dòng tiêu đề lớn phía trên:',
+      headingPresets: LAPTOP_KM4_HEADING_PRESETS,
+      brandToggleLabel: 'Hiện biểu tượng (icon) trong 4 ô',
+      pricePresets: []
     }
   };
 
@@ -385,6 +408,10 @@
     return !!(v && v.rectStyle === 'laptop_hssv');
   }
 
+  function isLaptopKm4Variant(v) {
+    return !!(v && v.rectStyle === 'laptop_km4');
+  }
+
   function buildDefaultStateForVariant(variantId) {
     const v = GS_VARIANTS[variantId] || GS_VARIANTS.giasoc;
     return {
@@ -407,6 +434,10 @@
       laptopTopTitle: v.defaultLaptopTopTitle || 'TOÀN BỘ LAPTOP\nGIẢM THÊM ĐẾN',
       laptopTopPrice: v.defaultLaptopTopPrice || '300 K',
       laptopBotTitle: v.defaultLaptopBotTitle || 'HS-SV GIẢM THÊM ĐẾN',
+      kmBox1: v.defaultKmBox1 || '100%\nTẶNG KÈM\nMS OFFICE',
+      kmBox2: v.defaultKmBox2 || 'TRẢ CHẬM 0%\n0Đ TRẢ TRƯỚC',
+      kmBox3: v.defaultKmBox3 || 'HSSV / GV\nGIẢM THÊM\n500K - 1 TRIỆU',
+      kmBox4: v.defaultKmBox4 || 'THU CŨ ĐỔI MỚI\nTRỢ GIÁ ĐẾN\n3 TRIỆU',
       priceScale: 100,
       showBrandBar: true,
       showTime: false,
@@ -531,9 +562,10 @@
     const v = getActiveVariant();
     const isCircle = isCircleVariant(v);
     const isLaptop = isLaptopHssvVariant(v);
+    const isLaptopKm4 = isLaptopKm4Variant(v);
     const isOct = !isRectVariant(v) && !isCircle;
     const isPortraitEvent = isRectPortraitVariant(v);
-    const isLandscapeSale = isRectLandscapeVariant(v) && !isLaptop;
+    const isLandscapeSale = isRectLandscapeVariant(v) && !isLaptop && !isLaptopKm4;
     const cStyle = isCircle ? v.circleStyle : '';
 
     const setTxt = (id, t) => {
@@ -564,7 +596,7 @@
     setTxt('gsShowBrandBarLabel', v.brandToggleLabel || 'Hiện thanh logo thegioididong.com | Điện máy XANH');
 
     // Ẩn / hiện nhóm ô nhập phù hợp theo từng loại sticker
-    const showHeading = isOct || isLandscapeSale || cStyle === 'tracham';
+    const showHeading = isOct || isLandscapeSale || isLaptopKm4 || cStyle === 'tracham';
     const showPrice = isOct || isPortraitEvent || isLandscapeSale || isLaptop || cStyle === 'tracham';
     const showPromo = isPortraitEvent || cStyle === 'tracham';
 
@@ -577,6 +609,10 @@
     setHidden('gsLaptopTopTitleFieldWrap', !isLaptop);
     setHidden('gsLaptopTopPriceFieldWrap', !isLaptop);
     setHidden('gsLaptopBotTitleFieldWrap', !isLaptop);
+    setHidden('gsKmBox1FieldWrap', !isLaptopKm4);
+    setHidden('gsKmBox2FieldWrap', !isLaptopKm4);
+    setHidden('gsKmBox3FieldWrap', !isLaptopKm4);
+    setHidden('gsKmBox4FieldWrap', !isLaptopKm4);
     setHidden('gsBrandBarToggleRow', isLaptop);
 
     setHidden('gsCircleLine1FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
@@ -623,6 +659,14 @@
     if (lp1Inp) lp1Inp.value = gsState.laptopTopPrice || '';
     const lt2Inp = document.getElementById('gsInputLaptopBotTitle');
     if (lt2Inp) lt2Inp.value = gsState.laptopBotTitle || '';
+    const kb1 = document.getElementById('gsInputKmBox1');
+    if (kb1) kb1.value = gsState.kmBox1 || '';
+    const kb2 = document.getElementById('gsInputKmBox2');
+    if (kb2) kb2.value = gsState.kmBox2 || '';
+    const kb3 = document.getElementById('gsInputKmBox3');
+    if (kb3) kb3.value = gsState.kmBox3 || '';
+    const kb4 = document.getElementById('gsInputKmBox4');
+    if (kb4) kb4.value = gsState.kmBox4 || '';
 
     const c1Inp = document.getElementById('gsInputCircleLine1');
     if (c1Inp) c1Inp.value = gsState.circleLine1 || '';
@@ -695,7 +739,8 @@
       ['stCardOpenHoanTien', 'hoantien'],
       ['stCardOpenTraCham', 'tracham'],
       ['stCardOpenDacQuyen', 'dacquyen'],
-      ['stCardOpenLaptopHssv', 'laptophssv']
+      ['stCardOpenLaptopHssv', 'laptophssv'],
+      ['stCardOpenLaptopKm4', 'laptopkm4']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -746,6 +791,10 @@
           if (typeof parsed.laptopTopTitle === 'string') merged.laptopTopTitle = parsed.laptopTopTitle;
           if (typeof parsed.laptopTopPrice === 'string') merged.laptopTopPrice = formatPriceWithDots(parsed.laptopTopPrice);
           if (typeof parsed.laptopBotTitle === 'string') merged.laptopBotTitle = parsed.laptopBotTitle;
+          if (typeof parsed.kmBox1 === 'string') merged.kmBox1 = parsed.kmBox1;
+          if (typeof parsed.kmBox2 === 'string') merged.kmBox2 = parsed.kmBox2;
+          if (typeof parsed.kmBox3 === 'string') merged.kmBox3 = parsed.kmBox3;
+          if (typeof parsed.kmBox4 === 'string') merged.kmBox4 = parsed.kmBox4;
           merged.priceScale = clampInt(parsed.priceScale, 70, 125, 100);
           merged.showBrandBar = parsed.showBrandBar !== false;
           merged.showTime = parsed.showTime === true;
@@ -812,14 +861,16 @@
 
   function buildGsFileSlug() {
     const v = getActiveVariant();
-    const primary = isLaptopHssvVariant(v)
-      ? `Laptop_${gsState.laptopTopPrice || ''}_${gsState.priceText || ''}`
-      : (isCircleVariant(v)
-          ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
-          : (isRectPortraitVariant(v)
-              ? (gsState.categoryName || gsState.eventTitle || 'Event')
-              : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker'))));
-    const raw = (isCircleVariant(v) || isLaptopHssvVariant(v)) ? primary : `${primary}_${gsState.priceText || ''}`;
+    const primary = isLaptopKm4Variant(v)
+      ? `Laptop_KM_${gsState.heading || 'KhuyenMai'}`
+      : (isLaptopHssvVariant(v)
+          ? `Laptop_${gsState.laptopTopPrice || ''}_${gsState.priceText || ''}`
+          : (isCircleVariant(v)
+              ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
+              : (isRectPortraitVariant(v)
+                  ? (gsState.categoryName || gsState.eventTitle || 'Event')
+                  : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker')))));
+    const raw = (isCircleVariant(v) || isLaptopHssvVariant(v) || isLaptopKm4Variant(v)) ? primary : `${primary}_${gsState.priceText || ''}`;
     const ascii = raw
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -1783,6 +1834,369 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 3F. RENDERER MẪU LAPTOP 4 Ô KHUYẾN MÃI CHÍNH (2000×1414 — NỀN TRONG SUỐT)
+  // --------------------------------------------------------------------------
+
+  function tracePolygonPts(ctx, pts) {
+    ctx.beginPath();
+    pts.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(p[0], p[1]);
+      else ctx.lineTo(p[0], p[1]);
+    });
+    ctx.closePath();
+  }
+
+  function makeChamferRectPts(x0, y0, x1, y1, c) {
+    return [
+      [x0 + c, y0], [x1 - c, y0],
+      [x1, y0 + c], [x1, y1 - c],
+      [x1 - c, y1], [x0 + c, y1],
+      [x0, y1 - c], [x0, y0 + c]
+    ];
+  }
+
+  function drawOpticallyLeftText(ctx, text, x, cy, scaleX, strokeW) {
+    if (!text) return;
+    const sx = scaleX || 1;
+    ctx.save();
+    ctx.translate(x, cy);
+    if (Math.abs(sx - 1) > 0.004) ctx.scale(sx, 1);
+    ctx.textAlign = 'left';
+    const m = ctx.measureText(text);
+    let drawY = 0;
+    if (
+      m &&
+      typeof m.actualBoundingBoxAscent === 'number' &&
+      typeof m.actualBoundingBoxDescent === 'number' &&
+      (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) > 0
+    ) {
+      ctx.textBaseline = 'alphabetic';
+      drawY = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    } else {
+      ctx.textBaseline = 'middle';
+    }
+    if (strokeW > 0) {
+      ctx.lineWidth = strokeW;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(text, 0, drawY);
+    }
+    ctx.fillText(text, 0, drawY);
+    ctx.restore();
+  }
+
+  function drawKmIconOffice(ctx, cx, cy, sz) {
+    const s = sz / 100;
+    const x0 = cx - 50 * s;
+    const y0 = cy - 50 * s;
+    const pts = [
+      [x0 + 16 * s, y0 + 22 * s],
+      [x0 + 62 * s, y0 + 4 * s],
+      [x0 + 88 * s, y0 + 12 * s],
+      [x0 + 88 * s, y0 + 88 * s],
+      [x0 + 62 * s, y0 + 96 * s],
+      [x0 + 16 * s, y0 + 80 * s],
+      [x0 + 62 * s, y0 + 85 * s],
+      [x0 + 62 * s, y0 + 23 * s],
+      [x0 + 34 * s, y0 + 31 * s],
+      [x0 + 34 * s, y0 + 73 * s]
+    ];
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    tracePolygonPts(ctx, pts);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawKmIconZeroPct(ctx, cx, cy, sz) {
+    const bungee = (fs) => `400 ${fs}px "Bungee", "UTM Impact", sans-serif`;
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    ctx.font = bungee(Math.round(sz * 0.90));
+    drawOpticallyCenteredText(ctx, '0', cx - sz * 0.16, cy - sz * 0.02, 0.76);
+    ctx.font = bungee(Math.round(sz * 0.42));
+    drawOpticallyCenteredText(ctx, '%', cx + sz * 0.27, cy - sz * 0.16, 0.86);
+
+    const cw = sz * 0.40;
+    const ch = sz * 0.27;
+    const rx0 = cx + sz * 0.07;
+    const ry0 = cy + sz * 0.14;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillRect(rx0 - 6, ry0 - 6, cw + 12, ch + 12);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(rx0, ry0, cw, ch);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillRect(rx0 + 4, ry0 + ch * 0.22, cw - 8, ch * 0.18);
+    ctx.fillRect(rx0 + cw * 0.14, ry0 + ch * 0.56, cw * 0.26, ch * 0.22);
+    ctx.restore();
+  }
+
+  function drawKmIconGradCap(ctx, cx, cy, sz) {
+    const s = sz / 100;
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    ctx.strokeStyle = '#000000';
+    // Mũ vuông chóp trên
+    tracePolygonPts(ctx, [
+      [cx, cy - 36 * s],
+      [cx + 48 * s, cy - 12 * s],
+      [cx, cy + 12 * s],
+      [cx - 48 * s, cy - 12 * s]
+    ]);
+    ctx.fill();
+    // Thân mũ bên dưới
+    tracePolygonPts(ctx, [
+      [cx - 28 * s, cy + 4 * s],
+      [cx, cy + 18 * s],
+      [cx + 28 * s, cy + 4 * s],
+      [cx + 28 * s, cy + 28 * s],
+      [cx, cy + 40 * s],
+      [cx - 28 * s, cy + 28 * s]
+    ]);
+    ctx.fill();
+    // Khe tách trong suốt giữa chóp & thân mũ
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.lineWidth = Math.max(4, Math.round(5.5 * s));
+    ctx.beginPath();
+    ctx.moveTo(cx - 32 * s, cy + 1 * s);
+    ctx.lineTo(cx, cy + 16 * s);
+    ctx.lineTo(cx + 32 * s, cy + 1 * s);
+    ctx.stroke();
+    // Dây tua rua bên phải
+    ctx.globalCompositeOperation = 'source-over';
+    const tx = cx + 42 * s;
+    ctx.lineWidth = Math.max(4, Math.round(4.5 * s));
+    ctx.beginPath();
+    ctx.moveTo(tx, cy - 10 * s);
+    ctx.lineTo(tx, cy + 22 * s);
+    ctx.stroke();
+    if (typeof ctx.arc === 'function') {
+      ctx.beginPath();
+      ctx.arc(tx, cy + 25 * s, 6 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawKmIconSwap(ctx, cx, cy, sz) {
+    const rOut = sz * 0.44;
+    const rIn = sz * 0.25;
+    const rMid = (rOut + rIn) / 2;
+    const thick = rOut - rIn;
+    const specs = [
+      [195, 322, 354],
+      [15, 142, 174]
+    ];
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    specs.forEach(([sDeg, eDeg, tDeg]) => {
+      const pts = [];
+      const steps = 28;
+      for (let k = 0; k <= steps; k++) {
+        const a = ((sDeg + ((eDeg - sDeg) * k) / steps) * Math.PI) / 180;
+        pts.push([cx + rOut * Math.cos(a), cy + rOut * Math.sin(a)]);
+      }
+      for (let k = steps; k >= 0; k--) {
+        const a = ((sDeg + ((eDeg - sDeg) * k) / steps) * Math.PI) / 180;
+        pts.push([cx + rIn * Math.cos(a), cy + rIn * Math.sin(a)]);
+      }
+      tracePolygonPts(ctx, pts);
+      ctx.fill();
+
+      const aBase = ((eDeg - 4) * Math.PI) / 180;
+      const aTip = (tDeg * Math.PI) / 180;
+      const rHi = rOut + thick * 0.84;
+      const rLo = Math.max(2, rIn - thick * 0.78);
+      tracePolygonPts(ctx, [
+        [cx + rHi * Math.cos(aBase), cy + rHi * Math.sin(aBase)],
+        [cx + rMid * Math.cos(aTip), cy + rMid * Math.sin(aTip)],
+        [cx + rLo * Math.cos(aBase), cy + rLo * Math.sin(aBase)]
+      ]);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function drawLaptopKm4Canvas(canvas) {
+    const W = GS_RECT_LANDSCAPE_W;
+    const H = GS_RECT_LANDSCAPE_H;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    const INK = '#000000';
+    const bungeeFont = (fs) => `400 ${fs}px "Bungee", "UTM Impact", sans-serif`;
+    const avoBoldFont = (fs) => `700 ${fs}px "UTM Avo", "Montserrat", sans-serif`;
+
+    // 1. Khung viền đôi vát 4 góc công nghệ trên nền trong suốt 100%
+    ctx.strokeStyle = INK;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 14;
+    tracePolygonPts(ctx, makeChamferRectPts(18, 128, W - 18, H - 18, 76));
+    if (typeof ctx.stroke === 'function') ctx.stroke();
+
+    ctx.lineWidth = 6;
+    tracePolygonPts(ctx, makeChamferRectPts(40, 150, W - 40, H - 40, 64));
+    if (typeof ctx.stroke === 'function') ctx.stroke();
+
+    // 2. Dải tiêu đề LỚN phía trên (khung lục giác đen + viền rỗng + ‹ TIÊU ĐỀ BỰ ›)
+    const banX0 = 150;
+    const banX1 = W - 150;
+    const banY0 = 16;
+    const banY1 = 264;
+    const cut = 76;
+    const banMidY = Math.round((banY0 + banY1) / 2);
+    const banOuter = [
+      [banX0 + cut, banY0], [banX1 - cut, banY0],
+      [banX1, banMidY],
+      [banX1 - cut, banY1], [banX0 + cut, banY1],
+      [banX0, banMidY]
+    ];
+    ctx.save();
+    ctx.fillStyle = INK;
+    tracePolygonPts(ctx, banOuter);
+    ctx.fill();
+
+    // Viền mảnh trong suốt + dấu ‹ › + chữ tiêu đề BỰ cắt xuyên trong suốt (destination-out)
+    ctx.globalCompositeOperation = 'destination-out';
+    const padB = 14;
+    const banInner = [
+      [banX0 + cut + 8, banY0 + padB], [banX1 - cut - 8, banY0 + padB],
+      [banX1 - padB - 6, banMidY],
+      [banX1 - cut - 8, banY1 - padB], [banX0 + cut + 8, banY1 - padB],
+      [banX0 + padB + 6, banMidY]
+    ];
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6;
+    tracePolygonPts(ctx, banInner);
+    if (typeof ctx.stroke === 'function') ctx.stroke();
+
+    // Dấu ‹ bên trái và › bên phải
+    const chevW = 42;
+    const chevH = 56;
+    const lx = banX0 + cut + 44;
+    const rx = banX1 - cut - 44;
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(lx + chevW, banMidY - chevH);
+    ctx.lineTo(lx, banMidY);
+    ctx.lineTo(lx + chevW, banMidY + chevH);
+    if (typeof ctx.stroke === 'function') ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(rx - chevW, banMidY - chevH);
+    ctx.lineTo(rx, banMidY);
+    ctx.lineTo(rx - chevW, banMidY + chevH);
+    if (typeof ctx.stroke === 'function') ctx.stroke();
+
+    const headClean = toUpperVi(gsState.heading || 'KHUYẾN MÃI CHÍNH');
+    if (headClean) {
+      const maxHeadW = (banX1 - banX0) - 2 * cut - 210;
+      const fsHead = fitScaledFontSize(ctx, headClean, bungeeFont, maxHeadW, 146, 56, 0.88);
+      ctx.font = bungeeFont(fsHead);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, headClean, W / 2, banMidY - 2, 0.88);
+    }
+    ctx.restore();
+
+    // 3. Lưới 2×2 gồm 4 ô khuyến mãi vát góc (tuỳ chỉnh độc lập từng ô)
+    const gx0 = 76;
+    const gy0 = 304;
+    const gapX = 32;
+    const gapY = 32;
+    const boxW = Math.floor((W - gx0 * 2 - gapX) / 2);
+    const boxH = Math.floor((H - 76 - gy0 - gapY) / 2);
+    const showIcons = !!gsState.showBrandBar;
+
+    const cells = [
+      { icon: 'office', text: gsState.kmBox1 },
+      { icon: 'zero', text: gsState.kmBox2 },
+      { icon: 'grad', text: gsState.kmBox3 },
+      { icon: 'swap', text: gsState.kmBox4 }
+    ];
+
+    cells.forEach((cell, idx) => {
+      const r = Math.floor(idx / 2);
+      const c = idx % 2;
+      const x0 = gx0 + c * (boxW + gapX);
+      const y0 = gy0 + r * (boxH + gapY);
+      const x1 = x0 + boxW;
+      const y1 = y0 + boxH;
+      const cyBox = Math.round((y0 + y1) / 2);
+
+      ctx.strokeStyle = INK;
+      ctx.fillStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.lineJoin = 'round';
+      tracePolygonPts(ctx, makeChamferRectPts(x0, y0, x1, y1, 42));
+      if (typeof ctx.stroke === 'function') ctx.stroke();
+
+      let tx = x0 + 54;
+      let maxTw = boxW - 108;
+
+      if (showIcons) {
+        const iconCx = x0 + 158;
+        const iconSz = 228;
+        if (cell.icon === 'office') drawKmIconOffice(ctx, iconCx, cyBox, iconSz);
+        else if (cell.icon === 'zero') drawKmIconZeroPct(ctx, iconCx, cyBox, iconSz);
+        else if (cell.icon === 'grad') drawKmIconGradCap(ctx, iconCx, cyBox, iconSz);
+        else drawKmIconSwap(ctx, iconCx, cyBox, iconSz);
+
+        const divX = x0 + 304;
+        ctx.fillStyle = INK;
+        ctx.fillRect(divX - 3, y0 + 68, 7, boxH - 136);
+        tx = divX + 36;
+        maxTw = x1 - tx - 34;
+      }
+
+      const lines = String(cell.text || '')
+        .split(/\r?\n/)
+        .map(s => toUpperVi(s))
+        .filter(Boolean)
+        .slice(0, 3);
+
+      ctx.fillStyle = INK;
+      ctx.strokeStyle = INK;
+      if (lines.length === 1) {
+        const fs = fitScaledFontSize(ctx, lines[0], avoBoldFont, maxTw, 118, 42, 0.94);
+        ctx.font = avoBoldFont(fs);
+        if (showIcons) drawOpticallyLeftText(ctx, lines[0], tx, cyBox, 0.94, Math.max(2, Math.round(fs * 0.022)));
+        else drawOpticallyCenteredText(ctx, lines[0], Math.round((x0 + x1) / 2), cyBox, 0.94);
+      } else if (lines.length === 2) {
+        const fs1 = fitScaledFontSize(ctx, lines[0], avoBoldFont, maxTw, 96, 40, 0.94);
+        const fs2 = fitScaledFontSize(ctx, lines[1], avoBoldFont, maxTw, 78, 34, 0.94);
+        ctx.font = avoBoldFont(fs1);
+        if (showIcons) drawOpticallyLeftText(ctx, lines[0], tx, cyBox - 58, 0.94, Math.max(2, Math.round(fs1 * 0.022)));
+        else drawOpticallyCenteredText(ctx, lines[0], Math.round((x0 + x1) / 2), cyBox - 58, 0.94);
+        ctx.font = avoBoldFont(fs2);
+        if (showIcons) drawOpticallyLeftText(ctx, lines[1], tx, cyBox + 56, 0.94, Math.max(1, Math.round(fs2 * 0.014)));
+        else drawOpticallyCenteredText(ctx, lines[1], Math.round((x0 + x1) / 2), cyBox + 56, 0.94);
+      } else if (lines.length >= 3) {
+        const big1 = lines[0].length <= 5 ? 132 : 90;
+        const big3 = lines[2].length <= 8 ? 122 : 96;
+        const fs1 = fitScaledFontSize(ctx, lines[0], avoBoldFont, maxTw, big1, 40, 0.95);
+        const fs2 = fitScaledFontSize(ctx, lines[1], avoBoldFont, maxTw, 64, 32, 0.95);
+        const fs3 = fitScaledFontSize(ctx, lines[2], avoBoldFont, maxTw, big3, 40, 0.94);
+        const midX = Math.round((x0 + x1) / 2);
+
+        ctx.font = avoBoldFont(fs1);
+        if (showIcons) drawOpticallyLeftText(ctx, lines[0], tx, cyBox - 122, 0.95, Math.max(2, Math.round(fs1 * 0.024)));
+        else drawOpticallyCenteredText(ctx, lines[0], midX, cyBox - 122, 0.95);
+
+        ctx.font = avoBoldFont(fs2);
+        if (showIcons) drawOpticallyLeftText(ctx, lines[1], tx, cyBox + 2, 0.95, Math.max(1, Math.round(fs2 * 0.01)));
+        else drawOpticallyCenteredText(ctx, lines[1], midX, cyBox + 2, 0.95);
+
+        ctx.font = avoBoldFont(fs3);
+        if (showIcons) drawOpticallyLeftText(ctx, lines[2], tx, cyBox + 122, 0.94, Math.max(2, Math.round(fs3 * 0.024)));
+        else drawOpticallyCenteredText(ctx, lines[2], midX, cyBox + 122, 0.94);
+      }
+    });
+  }
+
   async function ensureGiaSocDataUrl(wantRotated90) {
     const v = getActiveVariant();
     const cacheKey = JSON.stringify({
@@ -1805,6 +2219,10 @@
       lt1: gsState.laptopTopTitle,
       lp1: gsState.laptopTopPrice,
       lt2: gsState.laptopBotTitle,
+      kb1: gsState.kmBox1,
+      kb2: gsState.kmBox2,
+      kb3: gsState.kmBox3,
+      kb4: gsState.kmBox4,
       ps: gsState.priceScale,
       bb: gsState.showBrandBar,
       st: gsState.showTime,
@@ -1817,7 +2235,7 @@
       return (wantRotated90 && gsLastRotDataUrl) ? gsLastRotDataUrl : gsLastDataUrl;
     }
 
-    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.circleLine1} ${gsState.circleLine2} ${gsState.circleLine3} ${gsState.circleSub} ${gsState.circleFoot1} ${gsState.circleFoot2} ${gsState.laptopTopTitle} ${gsState.laptopTopPrice} ${gsState.laptopBotTitle} ${gsState.timeLabel} ${gsState.timeValue}`;
+    const sample = `${gsState.heading} ${gsState.productName} ${gsState.oldPriceText} ${gsState.priceText} ${gsState.eventTitle} ${gsState.dateBanner} ${gsState.categoryName} ${gsState.promoLabel} ${gsState.footnote} ${gsState.circleLine1} ${gsState.circleLine2} ${gsState.circleLine3} ${gsState.circleSub} ${gsState.circleFoot1} ${gsState.circleFoot2} ${gsState.laptopTopTitle} ${gsState.laptopTopPrice} ${gsState.laptopBotTitle} ${gsState.kmBox1} ${gsState.kmBox2} ${gsState.kmBox3} ${gsState.kmBox4} ${gsState.timeLabel} ${gsState.timeValue}`;
 
     if (isCircleVariant(v)) {
       const [emblemImg] = await Promise.all([
@@ -1834,13 +2252,15 @@
     }
 
     if (isRectVariant(v)) {
-      const needBrandBar = !isLaptopHssvVariant(v) && gsState.showBrandBar;
+      const needBrandBar = !isLaptopHssvVariant(v) && !isLaptopKm4Variant(v) && gsState.showBrandBar;
       const [brandBarImg] = await Promise.all([
         needBrandBar ? loadGsImage(GS_BRANDBAR_URL).catch(() => null) : Promise.resolve(null),
         ensureGsFontsLoaded(sample)
       ]);
       const canvas = document.createElement('canvas');
-      if (isLaptopHssvVariant(v)) {
+      if (isLaptopKm4Variant(v)) {
+        drawLaptopKm4Canvas(canvas);
+      } else if (isLaptopHssvVariant(v)) {
         drawLaptopHssvCanvas(canvas);
       } else if (isRectPortraitVariant(v)) {
         drawEventPortraitCanvas(canvas, brandBarImg);
@@ -2176,6 +2596,10 @@
     syncVal('gsInputLaptopTopTitle', gsState.laptopTopTitle || '');
     syncVal('gsInputLaptopTopPrice', gsState.laptopTopPrice || '');
     syncVal('gsInputLaptopBotTitle', gsState.laptopBotTitle || '');
+    syncVal('gsInputKmBox1', gsState.kmBox1 || '');
+    syncVal('gsInputKmBox2', gsState.kmBox2 || '');
+    syncVal('gsInputKmBox3', gsState.kmBox3 || '');
+    syncVal('gsInputKmBox4', gsState.kmBox4 || '');
     syncVal('gsInputTimeLabel', gsState.timeLabel);
     syncVal('gsInputTimeValue', gsState.timeValue);
     syncVal('gsInputPageCount', String(pageCount));
@@ -2572,6 +2996,10 @@
     bindText('gsInputLaptopTopTitle', 'laptopTopTitle');
     bindPriceText('gsInputLaptopTopPrice', 'laptopTopPrice');
     bindText('gsInputLaptopBotTitle', 'laptopBotTitle');
+    bindText('gsInputKmBox1', 'kmBox1');
+    bindText('gsInputKmBox2', 'kmBox2');
+    bindText('gsInputKmBox3', 'kmBox3');
+    bindText('gsInputKmBox4', 'kmBox4');
     bindText('gsInputTimeLabel', 'timeLabel');
     bindText('gsInputTimeValue', 'timeValue');
 
