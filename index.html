@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Hệ Thống Phân Ca Hành Chính</title>
   <meta name="description" content="Phân ca hành chính tự động, lịch tờ rơi, sơ đồ 8NTTT, phiếu bốc thăm và in sticker A4.">
   <meta property="og:type" content="website">
@@ -67,8 +70,27 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
+        window.__PHANCA_APP_VERSION = '20261221_v21';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
+        }
+        // Tự kiểm tra phiên bản mới nhất để tránh trình duyệt (Safari/Zalo/Chrome/Edge) giữ cache HTML cũ
+        if (window.location && /^https?:$/i.test(window.location.protocol) && typeof window.fetch === 'function') {
+          window.fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r && r.ok ? r.json() : null; })
+            .then(function (data) {
+              var remoteV = data && data.v ? String(data.v) : '';
+              if (!remoteV || remoteV === window.__PHANCA_APP_VERSION) return;
+              var key = 'phanca_auto_reloaded_v';
+              var already = '';
+              try { already = sessionStorage.getItem(key) || ''; } catch (err) {}
+              if (already === remoteV) return;
+              try { sessionStorage.setItem(key, remoteV); } catch (err) {}
+              var nextParams = new URLSearchParams(window.location.search || '');
+              nextParams.set('v', remoteV);
+              window.location.replace(window.location.pathname + '?' + nextParams.toString() + (window.location.hash || ''));
+            })
+            .catch(function () {});
         }
       } catch (e) {
         window.__PHANCA_INITIAL_DIRECT_TAB = null;
@@ -2634,12 +2656,12 @@ THÊM</textarea>
 
               <div class="gs-field gs-old-price-field is-hidden-group" id="gsOldPriceFieldWrap">
                 <label for="gsInputOldPrice" id="gsOldPriceLabel">Giá gốc (gạch ngang phía trên):</label>
-                <input type="text" id="gsInputOldPrice" class="gs-input" value="000.000Đ" placeholder="VD: 690.000Đ, 990.000Đ...">
+                <input type="text" id="gsInputOldPrice" class="gs-input" autocomplete="off" value="000.000Đ" placeholder="VD: 690.000Đ, 990.000Đ...">
               </div>
 
               <div class="gs-field">
                 <label for="gsInputPrice" id="gsPriceInputLabel">Mức giá sốc (hiển thị lớn nhất):</label>
-                <input type="text" id="gsInputPrice" class="gs-input is-price-input" value="00K" placeholder="VD: 99K, 199K, 490K, 1.990K...">
+                <input type="text" id="gsInputPrice" class="gs-input is-price-input" autocomplete="off" value="00K" placeholder="VD: 99K, 199K, 490K, 1.990K...">
                 <div class="gs-presets" id="gsPricePresetsWrap">
                   <button type="button" class="gs-preset-btn gs-price-preset active" data-price="00K">00K</button>
                   <button type="button" class="gs-preset-btn gs-price-preset" data-price="99K">99K</button>
@@ -2672,12 +2694,12 @@ THÊM</textarea>
               </div>
 
               <label class="gs-checkbox-row">
-                <input type="checkbox" id="gsChkShowBrandBar" checked>
+                <input type="checkbox" id="gsChkShowBrandBar" autocomplete="off" checked>
                 <span>Hiện thanh logo thegioididong.com | Điện máy XANH</span>
               </label>
 
               <label class="gs-checkbox-row" id="gsTimeToggleRow">
-                <input type="checkbox" id="gsChkShowTime">
+                <input type="checkbox" id="gsChkShowTime" autocomplete="off">
                 <span>Hiện dòng Thời gian áp dụng</span>
               </label>
 
@@ -4030,6 +4052,6 @@ THÊM</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v20"></script>
+  <script src="sticker-giasoc.js?v=20261221_v21"></script>
 </body>
 </html>

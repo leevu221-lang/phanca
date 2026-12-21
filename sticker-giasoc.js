@@ -463,6 +463,11 @@
     setHidden('gsOldPriceFieldWrap', !v.hasOldPrice);
     setHidden('gsTimeToggleRow', !isOct);
     setHidden('gsTimeFieldsWrap', !isOct || !gsState.showTime);
+    const chkTime = document.getElementById('gsChkShowTime');
+    if (chkTime) {
+      chkTime.defaultChecked = false;
+      chkTime.checked = !!gsState.showTime;
+    }
 
     const evInp = document.getElementById('gsInputEventTitle');
     if (evInp) {
@@ -2138,7 +2143,25 @@
     });
   }
 
+  function cleanupLegacyStickerStorage() {
+    try {
+      [
+        'phanca_giasoc_sticker_config_v4',
+        'phanca_gachgia_sticker_config_v3',
+        'phanca_gachgia1m_sticker_config_v3',
+        'phanca_giamsoc_sticker_config_v3'
+      ].forEach(k => {
+        if (typeof localStorage.removeItem === 'function') localStorage.removeItem(k);
+      });
+    } catch (e) { }
+  }
+
+  let gsInitialized = false;
+
   function initStickerGalleryAndGiaSoc() {
+    if (gsInitialized) return;
+    gsInitialized = true;
+    cleanupLegacyStickerStorage();
     loadGsState('giasoc');
     applyVariantUiChrome();
     bindGalleryHubEvents();
@@ -2146,9 +2169,23 @@
     bindHeaderActionsAutoHide();
     updateGsSummaryStats();
     openStickerView('gallery');
+
+    // Đồng bộ lại trạng thái checkbox/preview khi Safari/Chrome/Firefox khôi phục trang từ BFCache
+    window.addEventListener('pageshow', (e) => {
+      if (e && e.persisted) {
+        loadGsState(activeVariantId);
+        applyVariantUiChrome();
+        updateGsSummaryStats();
+        if (GS_VARIANTS[activeView]) renderGiaSocTab();
+      }
+    });
   }
 
-  document.addEventListener('DOMContentLoaded', initStickerGalleryAndGiaSoc);
+  if (document.readyState === 'loading' || typeof document.readyState === 'undefined') {
+    document.addEventListener('DOMContentLoaded', initStickerGalleryAndGiaSoc);
+  } else {
+    initStickerGalleryAndGiaSoc();
+  }
 
   window.STICKER_A4_STANDARD = STICKER_A4_STANDARD;
 
