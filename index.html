@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v29">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v30">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v30';
+        window.__PHANCA_APP_VERSION = '20261221_v31';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2855,8 +2855,8 @@ RẺ HƠN</textarea>
               </div>
 
               <div class="gs-field is-hidden-group" id="gsPhonePctFieldWrap">
-                <label for="gsInputPhonePct">Mức giảm phần trăm cỡ đại (để trống nếu ẩn):</label>
-                <input type="text" id="gsInputPhonePct" class="gs-input is-price-input" autocomplete="off" value="-00 %" placeholder="VD: -10 %, -20 %, -30 %, -50 %...">
+                <label for="gsInputPhonePct">Mức giảm % (tự tính theo giá gốc &amp; giá giảm — để trống nếu ẩn):</label>
+                <input type="text" id="gsInputPhonePct" class="gs-input is-price-input" autocomplete="off" value="-00 %" placeholder="Tự tính VD: -13 %, -20 %...">
                 <div class="gs-presets" id="gsPhonePctPresetsWrap">
                   <button type="button" class="gs-preset-btn gs-phone-pct-preset active" data-pct="-00 %">-00 %</button>
                   <button type="button" class="gs-preset-btn gs-phone-pct-preset" data-pct="-10 %">-10 %</button>
@@ -4321,6 +4321,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v29"></script>
+  <script src="sticker-giasoc.js?v=20261221_v30"></script>
 </body>
 </html>

@@ -557,6 +557,62 @@
     return String(str == null ? '' : str).trim().toLocaleUpperCase('vi-VN');
   }
 
+  function parsePriceNumber(raw) {
+    const str = String(raw == null ? '' : raw).trim();
+    if (!str) return null;
+    const m = str.match(/^[\s+-]*([\d.,]+(?:\s+[\d.,]+)*)\s*(k|đ|d|vnđ|vnd)?\s*$/i);
+    if (!m) return null;
+    const digits = m[1].replace(/[^\d]/g, '');
+    if (!digits) return null;
+    let n = parseInt(digits, 10);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    if (m[2] && m[2].toLowerCase() === 'k') n *= 1000;
+    return n;
+  }
+
+  function computeDiscountPercentLabel(oldRaw, saleRaw) {
+    const oldVal = parsePriceNumber(oldRaw);
+    const saleVal = parsePriceNumber(saleRaw);
+    if (!oldVal || !saleVal || oldVal <= saleVal) return null;
+    const rawPct = ((oldVal - saleVal) / oldVal) * 100;
+    const pct = Math.min(99, Math.max(1, Math.round(rawPct)));
+    return `-${pct} %`;
+  }
+
+  function syncAutoPhonePctForMaster() {
+    if (!isCard7x10Variant(getActiveVariant())) return;
+    const autoPct = computeDiscountPercentLabel(gsState.oldPriceText, gsState.priceText);
+    if (!autoPct) return;
+    gsState.phonePct = autoPct;
+    const ppInp = document.getElementById('gsInputPhonePct');
+    if (ppInp && document.activeElement !== ppInp) ppInp.value = autoPct;
+  }
+
+  function syncAutoPhonePctForSlot(slotIdx) {
+    if (!isCard7x10Variant(getActiveVariant())) return;
+    const v = getActiveVariant();
+    const perPage = normalizePerPageForVariant(gsState.perPage, v);
+    if (perPage <= 1) {
+      syncAutoPhonePctForMaster();
+      return;
+    }
+    const eff = getEffectiveSlotState(slotIdx);
+    const autoPct = computeDiscountPercentLabel(eff.oldPriceText, eff.priceText);
+    if (!autoPct) return;
+    if (!gsState.slotOverrides || typeof gsState.slotOverrides !== 'object') {
+      gsState.slotOverrides = {};
+    }
+    const sk = String(slotIdx);
+    const cur = Object.assign({}, gsState.slotOverrides[sk] || {});
+    if (autoPct === (gsState.phonePct || '')) {
+      delete cur.phonePct;
+    } else {
+      cur.phonePct = autoPct;
+    }
+    if (Object.keys(cur).length === 0) delete gsState.slotOverrides[sk];
+    else gsState.slotOverrides[sk] = cur;
+  }
+
   function formatPriceWithDots(raw) {
     const str = String(raw == null ? '' : raw);
     if (!str) return '';
@@ -942,6 +998,25 @@
             });
             merged.slotOverrides = cleanOverrides;
           }
+
+          if (isCard7x10Variant(v)) {
+            if (merged.phonePct === '-00 %') {
+              const autoMaster = computeDiscountPercentLabel(merged.oldPriceText, merged.priceText);
+              if (autoMaster) merged.phonePct = autoMaster;
+            }
+            Object.keys(merged.slotOverrides || {}).forEach(sk => {
+              const ov = merged.slotOverrides[sk];
+              const effOld = typeof ov.oldPriceText === 'string' ? ov.oldPriceText : merged.oldPriceText;
+              const effSale = typeof ov.priceText === 'string' ? ov.priceText : merged.priceText;
+              const effPct = typeof ov.phonePct === 'string' ? ov.phonePct : merged.phonePct;
+              if (effPct === '-00 %') {
+                const autoSlot = computeDiscountPercentLabel(effOld, effSale);
+                if (autoSlot && autoSlot !== merged.phonePct) {
+                  ov.phonePct = autoSlot;
+                }
+              }
+            });
+          }
         }
       }
     } catch (e) { }
@@ -1027,7 +1102,7 @@
       return [
         { key: 'categoryName', label: 'Ngành hàng (thanh đen trên)', type: 'text', placeholder: 'VD: ĐIỆN THOẠI, OPPO, SAMSUNG...' },
         { key: 'heading', label: 'Tiêu đề nổi bật', type: 'text', placeholder: 'VD: GIÁ SỐC, XẢ KHO...' },
-        { key: 'phonePct', label: 'Mức giảm % (để trống nếu ẩn)', type: 'text', placeholder: 'VD: -10 %, -20 %, -50 %...' },
+        { key: 'phonePct', label: 'Mức giảm % (tự tính theo giá gốc/giảm)', type: 'text', placeholder: 'Tự tính VD: -13 % (để trống nếu ẩn)' },
         { key: 'productName', label: 'Tên sản phẩm (trong khung)', type: 'text', placeholder: 'VD: A6 PRO, IPHONE 16...' },
         { key: 'oldPriceText', label: 'Giá gốc (gạch ngang)', type: 'text', formatPrice: true, placeholder: 'VD: 6.990.000Đ' },
         { key: 'priceText', label: 'Giá giảm cỡ đại', type: 'text', formatPrice: true, placeholder: 'VD: 6.090.000Đ' },
@@ -3276,6 +3351,9 @@
         gsState.slotOverrides[sk] = cur;
       }
     }
+    if (key === 'oldPriceText' || key === 'priceText') {
+      syncAutoPhonePctForSlot(idx);
+    }
     syncSlotEditorActiveControls();
     scheduleGsRender();
   }
@@ -3302,6 +3380,9 @@
         else gsState.slotOverrides[sk] = cur;
       }
     });
+    if (('oldPriceText' in patch || 'priceText' in patch) && !('phonePct' in patch)) {
+      syncAutoPhonePctForSlot(idx);
+    }
     saveGsState();
     syncSlotEditorActiveControls();
     renderGiaSocTab();
@@ -3583,7 +3664,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v29">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v30">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -3803,6 +3884,9 @@
           }
         }
         gsState[key] = formatted;
+        if (key === 'oldPriceText' || key === 'priceText') {
+          syncAutoPhonePctForMaster();
+        }
         scheduleGsRender();
       });
     };
@@ -3920,6 +4004,7 @@
         gsState.priceText = btn.dataset.price || getActiveVariant().defaultPrice;
         const inp = document.getElementById('gsInputPrice');
         if (inp) inp.value = gsState.priceText;
+        syncAutoPhonePctForMaster();
         saveGsState();
         renderGiaSocTab();
       });
@@ -4252,6 +4337,9 @@
           nextPatch.perPage = normalizePerPageForVariant(nextPatch.perPage);
         }
         Object.assign(gsState, nextPatch);
+        if (('oldPriceText' in nextPatch || 'priceText' in nextPatch) && !('phonePct' in nextPatch)) {
+          syncAutoPhonePctForMaster();
+        }
         if (activeEditSlot !== null && activeEditSlot >= normalizePerPageForVariant(gsState.perPage)) {
           activeEditSlot = null;
         }
@@ -4261,6 +4349,7 @@
       }
     },
     formatPriceWithDots,
+    computeDiscountPercentLabel,
     ensureGiaSocDataUrl,
     resolveSlotImagesForPage,
     buildGsA4PageHtml,
