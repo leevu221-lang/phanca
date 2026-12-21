@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v28">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v29">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v29';
+        window.__PHANCA_APP_VERSION = '20261221_v30';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -3082,6 +3082,47 @@ RẺ HƠN</textarea>
               <span class="gs-meta-pill" id="gsPreviewDimBadge">GIÁ SỐC • 00K • 2 cái/A4 (144 mm)</span>
             </div>
           </div>
+          <div class="gs-slot-hint-bar hidden" id="gsSlotHintBar">
+            <div class="gs-slot-hint-left">
+              <i class="fa-solid fa-hand-pointer"></i>
+              <span id="gsSlotHintText">Bấm trực tiếp vào từng sticker bên dưới để sửa riêng từng ô</span>
+            </div>
+            <div class="gs-slot-hint-right">
+              <span class="gs-slot-custom-badge hidden" id="gsSlotCustomCountBadge">Đã sửa riêng 0 ô</span>
+              <button type="button" class="gs-slot-reset-all-btn hidden" id="gsBtnResetAllSlots">
+                <i class="fa-solid fa-rotate-left"></i> Đồng bộ tất cả về mẫu chung
+              </button>
+            </div>
+          </div>
+          <div class="gs-slot-editor-panel hidden" id="gsSlotEditorPanel" role="region" aria-label="Chỉnh sửa riêng từng sticker">
+            <div class="gs-slot-editor-header">
+              <div class="gs-slot-editor-title-wrap">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span id="gsSlotEditorTitle">Sửa riêng Sticker #1</span>
+              </div>
+              <div class="gs-slot-editor-tabs" id="gsSlotEditorTabs"></div>
+              <button type="button" class="gs-slot-editor-close" id="gsBtnCloseSlotEditor" title="Đóng khung sửa riêng" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="gs-slot-editor-fields" id="gsSlotEditorFields"></div>
+            <div class="gs-slot-editor-footer">
+              <div class="gs-slot-editor-footer-left">
+                <button type="button" class="gs-slot-editor-btn is-warn hidden" id="gsBtnResetCurrentSlot">
+                  <i class="fa-solid fa-rotate-left"></i> Về mẫu chung
+                </button>
+                <button type="button" class="gs-slot-editor-btn" id="gsBtnCopySlotToAll">
+                  <i class="fa-solid fa-copy"></i> Áp dụng cho tất cả ô
+                </button>
+              </div>
+              <div class="gs-slot-editor-footer-right">
+                <button type="button" class="gs-slot-editor-btn" id="gsBtnNextSlot">
+                  Ô tiếp <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                <button type="button" class="gs-slot-editor-btn is-primary" id="gsBtnDoneSlotEditor">
+                  <i class="fa-solid fa-check"></i> Xong
+                </button>
+              </div>
+            </div>
+          </div>
           <div class="gs-preview-stage" id="gsPreviewStage"></div>
         </section>
       </div>
@@ -4280,6 +4321,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v28"></script>
+  <script src="sticker-giasoc.js?v=20261221_v29"></script>
 </body>
 </html>
