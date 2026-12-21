@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v30">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v31">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261221_v31';
+        window.__PHANCA_APP_VERSION = '20261221_v32';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -3084,8 +3084,8 @@ RẺ HƠN</textarea>
           </div>
           <div class="gs-slot-hint-bar hidden" id="gsSlotHintBar">
             <div class="gs-slot-hint-left">
-              <i class="fa-solid fa-hand-pointer"></i>
-              <span id="gsSlotHintText">Bấm trực tiếp vào từng sticker bên dưới để sửa riêng từng ô</span>
+              <i class="fa-solid fa-i-cursor"></i>
+              <span id="gsSlotHintText">Bấm trực tiếp vào chữ hoặc giá trên từng sticker để nhập ngay (nhấn Tab chuyển ô)</span>
             </div>
             <div class="gs-slot-hint-right">
               <span class="gs-slot-custom-badge hidden" id="gsSlotCustomCountBadge">Đã sửa riêng 0 ô</span>
@@ -4321,6 +4321,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261221_v30"></script>
+  <script src="sticker-giasoc.js?v=20261221_v31"></script>
 </body>
 </html>

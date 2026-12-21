@@ -1439,86 +1439,204 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .gs-sticker-slot.is-editable-slot {
-  cursor: pointer;
-  transition: box-shadow 0.16s ease, transform 0.14s ease;
+  cursor: default;
+  transition: box-shadow 0.16s ease;
 }
 
 .gs-sticker-slot.is-editable-slot:hover {
-  box-shadow: 0 0 0 1.4mm rgba(14, 165, 233, 0.55);
+  box-shadow: 0 0 0 1mm rgba(14, 165, 233, 0.35);
   z-index: 4;
 }
 
 .gs-sticker-slot.is-editable-slot.has-slot-override {
-  box-shadow: 0 0 0 1.1mm rgba(16, 185, 129, 0.65);
+  box-shadow: 0 0 0 0.9mm rgba(16, 185, 129, 0.55);
 }
 
 .gs-sticker-slot.is-editable-slot.is-editing-slot {
-  box-shadow: 0 0 0 1.8mm #0284c7, 0 0 0 3.4mm rgba(14, 165, 233, 0.25);
-  z-index: 6;
+  box-shadow: 0 0 0 1.4mm #0284c7;
+  z-index: 12;
 }
 
-.gs-slot-edit-chip {
+/* Lớp chỉnh sửa trực tiếp ngay trên từng vùng chữ / giá của mỗi sticker */
+.gs-inline-overlay {
   position: absolute;
-  top: 1.4mm;
-  right: 1.4mm;
+  inset: 0;
   z-index: 8;
   pointer-events: none;
-  background: rgba(15, 23, 42, 0.84);
-  color: #ffffff;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 3.1mm;
+}
+
+.gs-inline-hotspot {
+  position: absolute;
+  pointer-events: auto;
+  cursor: text;
+  border-radius: 1.2mm;
+  border: 0.45mm dashed transparent;
+  background: transparent;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gs-inline-hotspot:hover {
+  border-color: rgba(2, 132, 199, 0.85);
+  background: rgba(14, 165, 233, 0.14);
+}
+
+.gs-inline-hotspot.is-dark-bg:hover {
+  border-color: rgba(253, 224, 71, 0.95);
+  background: rgba(253, 224, 71, 0.22);
+}
+
+.gs-inline-hotspot.is-active-inline {
+  border-color: #0284c7;
+  border-style: solid;
+  background: #ffffff;
+  z-index: 20;
+  box-shadow: 0 1.2mm 4mm rgba(2, 132, 199, 0.35);
+  padding: 0.4mm 1mm;
+}
+
+.gs-inline-hotspot.is-active-inline.is-dark-bg {
+  background: #000000;
+  border-color: #fde047;
+  box-shadow: 0 1.2mm 4mm rgba(15, 23, 42, 0.45);
+}
+
+.gs-inline-hotspot.is-active-inline.is-rotated-box {
+  min-width: 34mm;
+  min-height: 11mm;
+  overflow: visible;
+}
+
+.gs-inline-editor-input,
+.gs-inline-editor-textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #000000;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 0;
+  margin: 0;
+  resize: none;
+  box-sizing: border-box;
   font-weight: 800;
+  line-height: 1.08;
+  overflow: hidden;
+}
+
+.gs-inline-hotspot.is-dark-bg .gs-inline-editor-input,
+.gs-inline-hotspot.is-dark-bg .gs-inline-editor-textarea {
+  color: #ffffff;
+  caret-color: #fde047;
+}
+
+.gs-inline-editor-input::placeholder,
+.gs-inline-editor-textarea::placeholder {
+  color: rgba(100, 116, 139, 0.55);
+  font-weight: 600;
+}
+
+.gs-inline-hotspot.is-dark-bg .gs-inline-editor-input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.gs-inline-editor-input.font-bungee,
+.gs-inline-editor-textarea.font-bungee {
+  font-family: 'Bungee', 'UTM Impact', 'Montserrat', sans-serif;
+  font-weight: 400;
+}
+
+.gs-inline-editor-input.font-oswald-bold,
+.gs-inline-editor-textarea.font-oswald-bold {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 700;
+}
+
+.gs-inline-editor-input.font-oswald-med {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 500;
+}
+
+.gs-inline-editor-input.font-avo-bold,
+.gs-inline-editor-textarea.font-avo-bold {
+  font-family: 'UTM Avo', 'Montserrat', sans-serif;
+  font-weight: 700;
+}
+
+.gs-inline-editor-input.font-avo-reg {
+  font-family: 'UTM Avo', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 400;
+}
+
+.gs-inline-editor-input.font-impact,
+.gs-inline-editor-textarea.font-impact {
+  font-family: 'UTM Impact', 'Anton', sans-serif;
+  font-weight: 400;
+}
+
+.gs-slot-reset-dot {
+  position: absolute;
+  top: -1.6mm;
+  right: -1.6mm;
+  z-index: 16;
+  pointer-events: auto;
+  border: none;
+  background: #059669;
+  color: #ffffff;
+  width: 5.2mm;
+  height: 5.2mm;
+  border-radius: 50%;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 3mm;
+  font-weight: 900;
   line-height: 1;
-  padding: 1.1mm 2.2mm;
-  border-radius: 1.6mm;
-  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   opacity: 0;
-  transition: opacity 0.15s ease, background 0.15s ease;
-  box-shadow: 0 0.8mm 2mm rgba(15, 23, 42, 0.28);
+  box-shadow: 0 0.8mm 2.2mm rgba(15, 23, 42, 0.3);
+  transition: opacity 0.14s ease, background 0.14s ease, transform 0.14s ease;
 }
 
-.gs-a4-page.shape-badge .gs-slot-edit-chip {
-  top: 0.7mm;
-  right: 0.8mm;
-  font-size: 2.3mm;
-  padding: 0.6mm 1.5mm;
-}
-
-.gs-sticker-slot.is-editable-slot:hover .gs-slot-edit-chip,
-.gs-sticker-slot.is-editable-slot.is-editing-slot .gs-slot-edit-chip {
+.gs-sticker-slot.has-slot-override:hover .gs-slot-reset-dot {
   opacity: 1;
 }
 
-.gs-sticker-slot.is-editable-slot.has-slot-override .gs-slot-edit-chip {
-  opacity: 0.92;
-  background: #059669;
+.gs-slot-reset-dot:hover {
+  background: #dc2626;
+  transform: scale(1.1);
 }
 
-.gs-sticker-slot.is-editable-slot.is-editing-slot .gs-slot-edit-chip {
-  background: #0284c7;
+/* Ẩn hoàn toàn khung sửa rời phía trên — người dùng nhập trực tiếp ngay trên từng sticker */
+.gs-slot-editor-panel {
+  display: none !important;
 }
 
-/* Thanh gợi ý & bảng chỉnh sửa trực tiếp từng ô sticker trên bản xem trước */
+/* Thanh gợi ý mỏng phía trên bản xem trước */
 .gs-slot-hint-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 8px 16px;
+  padding: 7px 16px;
   background: #f0f9ff;
   border-bottom: 1px solid #bae6fd;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 700;
   color: #0369a1;
 }
 
 .gs-slot-hint-bar.hidden,
 .gs-slot-custom-badge.hidden,
-.gs-slot-reset-all-btn.hidden,
-.gs-slot-editor-panel.hidden,
-.gs-slot-editor-tabs.hidden,
-.gs-slot-editor-btn.hidden {
+.gs-slot-reset-all-btn.hidden {
   display: none !important;
 }
 
@@ -1560,195 +1678,11 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   color: #ffffff;
 }
 
-.gs-slot-editor-panel {
-  background: #ffffff;
-  border-bottom: 2px solid #0284c7;
-  box-shadow: 0 10px 26px -14px rgba(2, 132, 199, 0.35);
-  display: flex;
-  flex-direction: column;
-}
-
-.gs-slot-editor-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 16px;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  color: #ffffff;
-}
-
-.gs-slot-editor-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.84rem;
-  font-weight: 800;
-  color: #fde047;
-}
-
-.gs-slot-editor-tabs {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.gs-slot-tab-btn {
-  position: relative;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
-  border-radius: 7px;
-  padding: 4px 10px;
-  font-family: inherit;
-  font-size: 0.73rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.gs-slot-tab-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-}
-
-.gs-slot-tab-btn.active {
-  background: #fde047;
-  border-color: #fde047;
-  color: #0f172a;
-}
-
-.gs-slot-tab-btn.is-customized::after {
-  content: '';
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #10b981;
-  border: 1.5px solid #0f172a;
-}
-
-.gs-slot-editor-close {
-  border: none;
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: 1.1rem;
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.14s ease;
-}
-
-.gs-slot-editor-close:hover {
-  background: #ef4444;
-}
-
-.gs-slot-editor-fields {
-  padding: 12px 16px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
-  background: #f8fafc;
-}
-
-.gs-slot-field-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.gs-slot-field-item.is-full-span {
-  grid-column: 1 / -1;
-}
-
-.gs-slot-field-item label {
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #334155;
-}
-
-.gs-slot-field-item .gs-input,
-.gs-slot-field-item .gs-textarea {
-  padding: 7px 10px;
-  font-size: 0.84rem;
-}
-
-.gs-slot-editor-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 9px 16px;
-  background: #ffffff;
-  border-top: 1px solid #e2e8f0;
-}
-
-.gs-slot-editor-footer-left,
-.gs-slot-editor-footer-right {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.gs-slot-editor-btn {
-  border: 1.5px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f172a;
-  border-radius: 8px;
-  padding: 6px 11px;
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  transition: all 0.14s ease;
-}
-
-.gs-slot-editor-btn:hover {
-  border-color: #0f172a;
-  background: #f1f5f9;
-}
-
-.gs-slot-editor-btn.is-primary {
-  background: #0284c7;
-  border-color: #0284c7;
-  color: #ffffff;
-}
-
-.gs-slot-editor-btn.is-primary:hover {
-  background: #0369a1;
-  border-color: #0369a1;
-}
-
-.gs-slot-editor-btn.is-warn {
-  border-color: #fca5a5;
-  color: #b91c1c;
-  background: #fef2f2;
-}
-
-.gs-slot-editor-btn.is-warn:hover {
-  background: #fee2e2;
-  border-color: #ef4444;
-}
-
 @media print {
   .gs-slot-hint-bar,
   .gs-slot-editor-panel,
-  .gs-slot-edit-chip {
+  .gs-inline-overlay,
+  .gs-slot-reset-dot {
     display: none !important;
   }
 

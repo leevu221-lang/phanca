@@ -452,7 +452,8 @@
   let gsState = buildDefaultStateForVariant('giasoc');
   const gsImgCache = {};
   const gsDataUrlCache = new Map();
-  let activeEditSlot = null; // null | 0..5 (đang mở chỉnh sửa trực tiếp từng ô trên bản xem trước)
+  let activeEditSlot = null; // null | 0..5 (đang nhập trực tiếp trên sticker)
+  let activeInlineEdit = null; // { slotIdx, key, prevValue, userEdited, inputEl, hotspotEl }
   let gsRenderSeq = 0;
   let gsTextDebounce = null;
   let gsResizeTimer = null;
@@ -676,6 +677,7 @@
 
     if (target === 'tet') {
       activeEditSlot = null;
+      activeInlineEdit = null;
       if (typeof window.renderStickerTab === 'function') {
         window.renderStickerTab();
       }
@@ -684,6 +686,7 @@
       renderGiaSocTab();
     } else {
       activeEditSlot = null;
+      activeInlineEdit = null;
     }
 
     try {
@@ -697,6 +700,7 @@
   function selectOctagonVariant(variantId) {
     activeVariantId = GS_VARIANTS[variantId] ? variantId : 'giasoc';
     activeEditSlot = null;
+    activeInlineEdit = null;
     gsDataUrlCache.clear();
     loadGsState(activeVariantId);
     applyVariantUiChrome();
@@ -1190,6 +1194,136 @@
       return fields;
     }
     return [{ key: 'priceText', label: 'Mức giá', type: 'text', formatPrice: true }];
+  }
+
+  function getInlineHotspotsForVariant(v) {
+    const variant = v || getActiveVariant();
+    const isCircle = isCircleVariant(variant);
+    const isBadge = isBadgeVariant(variant);
+    const isCard7x10 = isCard7x10Variant(variant);
+    const isLaptop = isLaptopHssvVariant(variant);
+    const isLaptopKm4 = isLaptopKm4Variant(variant);
+    const isPortraitEvent = isRectPortraitVariant(variant);
+    const isLandscapeSale = isRectLandscapeVariant(variant) && !isLaptop && !isLaptopKm4;
+    const isOct = !isRectVariant(variant) && !isCircle;
+
+    if (isCard7x10) {
+      return [
+        { key: 'categoryName', label: 'Ngành hàng', x: 3.6, y: 2.3, w: 92.8, h: 7.0, darkBg: true, font: 'avo-bold', fsRatio: 0.56 },
+        { key: 'heading', label: 'Tiêu đề', x: 6, y: 13.2, w: 88, h: 14.0, font: 'bungee', fsRatio: 0.62 },
+        { key: 'phonePct', label: 'Mức giảm %', x: 4, y: 32.5, w: 92, h: 20.0, font: 'bungee', fsRatio: 0.58 },
+        { key: 'productName', label: 'Tên sản phẩm', x: 3.6, y: 58.0, w: 92.8, h: 4.9, font: 'oswald-bold', fsRatio: 0.68 },
+        { key: 'oldPriceText', label: 'Giá gốc', x: 6, y: 65.2, w: 88, h: 9.2, font: 'oswald-med', formatPrice: true, autoClear: true, fsRatio: 0.66 },
+        { key: 'priceText', label: 'Giá giảm', x: 4, y: 78.2, w: 92, h: 14.5, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.54 },
+        { key: 'footnote', label: 'Khuyến mãi / Lưu ý', x: 4, y: 93.6, w: 92, h: 4.8, font: 'oswald-bold', fsRatio: 0.56 }
+      ];
+    }
+    if (isBadge) {
+      return [
+        { key: 'badgeName', label: 'Tên nhân viên', x: 32, y: 8, w: 66, h: 40, font: 'avo-bold', fsRatio: 0.54 },
+        { key: 'badgeDept', label: 'Bộ phận', x: 32, y: 51, w: 66, h: 41, font: 'avo-reg', fsRatio: 0.48 }
+      ];
+    }
+    if (isLaptop) {
+      return [
+        { key: 'laptopTopTitle', label: 'Tiêu đề ngăn 1', x: 8, y: 3, w: 84, h: 21, multiline: true, font: 'oswald-bold', fsRatio: 0.34 },
+        { key: 'laptopTopPrice', label: 'Mức giảm ngăn 1', x: 6, y: 26, w: 88, h: 24, font: 'avo-bold', formatPrice: true, autoClear: true, fsRatio: 0.58 },
+        { key: 'laptopBotTitle', label: 'Tiêu đề ngăn 2', x: 8, y: 56, w: 84, h: 15, multiline: true, font: 'oswald-bold', fsRatio: 0.42 },
+        { key: 'priceText', label: 'Mức giảm ngăn 2', x: 5, y: 72, w: 90, h: 24, font: 'avo-bold', formatPrice: true, autoClear: true, fsRatio: 0.52 }
+      ];
+    }
+    if (isLaptopKm4) {
+      return [
+        { key: 'heading', label: 'Tiêu đề lớn', x: 14, y: 2, w: 72, h: 16.5, darkBg: true, font: 'bungee', fsRatio: 0.52 },
+        { key: 'kmBox1', label: 'Ô khuyến mãi 1', x: 4, y: 21.5, w: 45, h: 36, multiline: true, font: 'avo-bold', fsRatio: 0.22 },
+        { key: 'kmBox2', label: 'Ô khuyến mãi 2', x: 51, y: 21.5, w: 45, h: 36, multiline: true, font: 'avo-bold', fsRatio: 0.22 },
+        { key: 'kmBox3', label: 'Ô khuyến mãi 3', x: 4, y: 59.5, w: 45, h: 36, multiline: true, font: 'avo-bold', fsRatio: 0.22 },
+        { key: 'kmBox4', label: 'Ô khuyến mãi 4', x: 51, y: 59.5, w: 45, h: 36, multiline: true, font: 'avo-bold', fsRatio: 0.22 }
+      ];
+    }
+    if (isPortraitEvent) {
+      return [
+        { key: 'eventTitle', label: 'Tiêu đề sự kiện', x: 7, y: 9.0, w: 86, h: 22.0, multiline: true, font: 'bungee', fsRatio: 0.34 },
+        { key: 'dateBanner', label: 'Ngày áp dụng', x: 6, y: 32.9, w: 88, h: 6.5, darkBg: true, font: 'avo-bold', fsRatio: 0.46 },
+        { key: 'categoryName', label: 'Tên ngành hàng', x: 6, y: 42.0, w: 88, h: 7.2, font: 'avo-bold', fsRatio: 0.48 },
+        { key: 'promoLabel', label: 'Chữ bên trái', x: 6, y: 66.0, w: 28, h: 22.0, multiline: true, font: 'bungee', fsRatio: 0.28 },
+        { key: 'priceText', label: 'Mức giảm', x: 35, y: 54.0, w: 59, h: 36.0, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.48 },
+        { key: 'footnote', label: 'Chú thích', x: 5, y: 92.5, w: 90, h: 4.8, font: 'avo-bold', fsRatio: 0.46 }
+      ];
+    }
+    if (isLandscapeSale) {
+      return [
+        { key: 'eventTitle', label: 'Tiêu đề sự kiện', x: 6, y: 5.5, w: 88, h: 13.5, font: 'bungee', fsRatio: 0.56 },
+        { key: 'heading', label: 'Tiêu đề khung', x: 15, y: 26.0, w: 70, h: 22.5, font: 'bungee', fsRatio: 0.56 },
+        { key: 'priceText', label: 'Mức giá', x: 4, y: 56.0, w: 92, h: 37.0, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.50 }
+      ];
+    }
+    if (isCircle) {
+      if (variant.circleStyle === 'hoantien') {
+        return [
+          { key: 'circleLine1', label: 'Dòng trên', x: 20, y: 30, w: 60, h: 14, font: 'bungee', fsRatio: 0.62 },
+          { key: 'circleLine2', label: 'Dòng giữa', x: 14, y: 45, w: 72, h: 17, font: 'bungee', fsRatio: 0.62 },
+          { key: 'circleSub', label: 'Dòng dưới', x: 16, y: 63, w: 68, h: 16, multiline: true, font: 'bungee', fsRatio: 0.34 }
+        ];
+      }
+      if (variant.circleStyle === 'tracham') {
+        return [
+          { key: 'heading', label: 'Tiêu đề', x: 16, y: 24, w: 68, h: 11, font: 'bungee', fsRatio: 0.62 },
+          { key: 'promoLabel', label: 'Lãi suất', x: 14, y: 45, w: 24, h: 24, multiline: true, font: 'bungee', fsRatio: 0.30 },
+          { key: 'priceText', label: 'Mức %', x: 39, y: 38, w: 46, h: 35, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.54 },
+          { key: 'circleFoot1', label: 'Chú thích 1', x: 20, y: 77, w: 60, h: 5.2, font: 'avo-reg', fsRatio: 0.56 },
+          { key: 'circleFoot2', label: 'Chú thích 2', x: 18, y: 82.5, w: 64, h: 5.5, font: 'avo-bold', fsRatio: 0.56 }
+        ];
+      }
+      return [
+        { key: 'circleLine1', label: 'Dòng 1', x: 16, y: 25, w: 68, h: 11, font: 'bungee', fsRatio: 0.62 },
+        { key: 'circleLine2', label: 'Dòng 2', x: 16, y: 38, w: 68, h: 17, font: 'bungee', fsRatio: 0.62 },
+        { key: 'circleLine3', label: 'Dòng 3', x: 12, y: 56, w: 76, h: 17, font: 'bungee', fsRatio: 0.62 },
+        { key: 'circleFoot1', label: 'Chú thích 1', x: 20, y: 77, w: 60, h: 5.2, font: 'avo-reg', fsRatio: 0.56 },
+        { key: 'circleFoot2', label: 'Chú thích 2', x: 18, y: 82.5, w: 64, h: 5.5, font: 'avo-bold', fsRatio: 0.56 }
+      ];
+    }
+    if (isOct) {
+      const list = [
+        { key: 'heading', label: 'Tiêu đề', x: 20, y: 20.5, w: 60, h: 8.5, font: 'avo-bold', fsRatio: 0.62 },
+        { key: 'productName', label: 'Tên sản phẩm', x: 15, y: 30.2, w: 70, h: 8.4, multiline: true, font: 'impact', fsRatio: 0.54 }
+      ];
+      if (variant.hasOldPrice) {
+        list.push({
+          key: 'oldPriceText', label: 'Giá gốc', x: 14, y: 39.5, w: 72, h: 11.5,
+          font: variant.priceStyle === 'strike_condensed' ? 'oswald-med' : 'avo-reg',
+          formatPrice: true, autoClear: true, fsRatio: 0.60
+        });
+        list.push({
+          key: 'priceText', label: 'Giá giảm', x: 10, y: 52.0, w: 80, h: 14.5,
+          font: variant.priceStyle === 'strike_condensed' ? 'oswald-bold' : 'avo-bold',
+          formatPrice: true, autoClear: true, fsRatio: 0.58
+        });
+      } else {
+        list.push({
+          key: 'priceText', label: 'Mức giá', x: 10, y: 41.0, w: 80, h: 24.0,
+          font: 'avo-bold', formatPrice: true, autoClear: true, fsRatio: 0.54
+        });
+      }
+      if (gsState.showTime) {
+        list.push({ key: 'timeLabel', label: 'Nhãn thời gian', x: 24, y: 78.0, w: 52, h: 4.5, font: 'avo-reg', fsRatio: 0.58 });
+        list.push({ key: 'timeValue', label: 'Khung giờ', x: 26, y: 83.0, w: 48, h: 4.5, font: 'avo-reg', fsRatio: 0.58 });
+      }
+      return list;
+    }
+    return [{ key: 'priceText', label: 'Mức giá', x: 10, y: 35, w: 80, h: 30, font: 'avo-bold', formatPrice: true, autoClear: true, fsRatio: 0.55 }];
+  }
+
+  function mapHotspotToSlotCoords(spot, rotate90, rotateDir) {
+    if (!rotate90) {
+      return { left: spot.x, top: spot.y, width: spot.w, height: spot.h, rotated: false };
+    }
+    if (rotateDir === -1) {
+      // 90 deg CCW: (u, v) -> (v, 100 - u)
+      return { left: spot.y, top: 100 - (spot.x + spot.w), width: spot.h, height: spot.w, rotated: true };
+    }
+    // 90 deg CW: (u, v) -> (100 - v, u)
+    return { left: 100 - (spot.y + spot.h), top: spot.x, width: spot.h, height: spot.w, rotated: true };
   }
 
   function getGsActiveSizeMm() {
@@ -3146,7 +3280,27 @@
          </svg>`;
   }
 
-  function buildGsSlotHtml(wMm, hMm, imgSrc, slotIdx, isInteractive) {
+  function buildInlineOverlayHtml(slotIdx, wMm, hMm, dims) {
+    const v = getActiveVariant();
+    const spots = getInlineHotspotsForVariant(v);
+    const rot90 = !!(dims && dims.rotate90);
+    const rotDir = v.rotateDir === -1 ? -1 : 1;
+    const items = spots.map(sp => {
+      const box = mapHotspotToSlotCoords(sp, rot90, rotDir);
+      const boxHMm = (box.height / 100) * hMm;
+      const fsMm = Math.max(2.6, Math.min(18, boxHMm * (sp.fsRatio || 0.55)));
+      const darkCls = sp.darkBg ? ' is-dark-bg' : '';
+      const rotCls = box.rotated ? ' is-rotated-box' : '';
+      const tip = `Bấm để nhập trực tiếp ${sp.label} (Ô #${slotIdx + 1})`;
+      return `<div class="gs-inline-hotspot${darkCls}${rotCls}" data-slot-index="${slotIdx}" data-slot-key="${escapeHtml(sp.key)}" data-font="${escapeHtml(sp.font || 'avo-bold')}" data-fs-mm="${fsMm.toFixed(2)}" data-multiline="${sp.multiline ? '1' : '0'}" data-autoclear="${sp.autoClear ? '1' : '0'}" title="${escapeHtml(tip)}" style="left:${box.left.toFixed(2)}%;top:${box.top.toFixed(2)}%;width:${box.width.toFixed(2)}%;height:${box.height.toFixed(2)}%;"></div>`;
+    }).join('');
+    const resetBtn = hasSlotOverride(slotIdx)
+      ? `<button type="button" class="gs-slot-reset-dot" data-reset-slot="${slotIdx}" title="Đặt lại Ô #${slotIdx + 1} về mẫu chung" aria-label="Đặt lại ô ${slotIdx + 1}">↺</button>`
+      : '';
+    return `<div class="gs-inline-overlay" data-slot-index="${slotIdx}">${items}${resetBtn}</div>`;
+  }
+
+  function buildGsSlotHtml(wMm, hMm, imgSrc, slotIdx, isInteractive, dims) {
     const v = getActiveVariant();
     const isRect = isRectVariant(v);
     const isCircle = isCircleVariant(v);
@@ -3161,14 +3315,11 @@
       const customized = hasSlotOverride(slotIdx);
       const isEditing = activeEditSlot === slotIdx;
       const cls = `gs-sticker-slot is-editable-slot${customized ? ' has-slot-override' : ''}${isEditing ? ' is-editing-slot' : ''}`;
-      const chipLabel = isEditing
-        ? `Đang sửa #${slotIdx + 1}`
-        : (customized ? `Ô ${slotIdx + 1} • Đã sửa` : `✎ Sửa #${slotIdx + 1}`);
       return `
-      <div class="${cls}" data-slot-index="${slotIdx}" title="Bấm để chỉnh sửa riêng Sticker #${slotIdx + 1}" style="width: ${wMm}mm; height: ${hMm}mm;">
+      <div class="${cls}" data-slot-index="${slotIdx}" style="width: ${wMm}mm; height: ${hMm}mm;">
         <img class="gs-oct-img" src="${escapeHtml(imgSrc)}" alt="${alt}">
         ${cutSvg}
-        <span class="gs-slot-edit-chip" aria-hidden="true">${chipLabel}</span>
+        ${buildInlineOverlayHtml(slotIdx, wMm, hMm, dims)}
       </div>
     `;
     }
@@ -3189,7 +3340,7 @@
     let slots = '';
     for (let i = 0; i < perPage; i++) {
       const src = Array.isArray(imgOrUrls) ? (imgOrUrls[i] || imgOrUrls[0] || '') : imgOrUrls;
-      slots += buildGsSlotHtml(dims.wMm, dims.hMm, src, i, !!isInteractive);
+      slots += buildGsSlotHtml(dims.wMm, dims.hMm, src, i, !!isInteractive, dims);
     }
     const shapeCls = isBadgeVariant(v)
       ? ' shape-rect shape-badge'
@@ -3199,7 +3350,8 @@
               ? ' shape-rect shape-rect-portrait'
               : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : '')));
     const orientCls = pageDims.isLandscape ? ' is-page-landscape' : '';
-    return `<div class="gs-a4-page layout-${perPage}${shapeCls}${orientCls}">${slots}</div>`;
+    const pageMeta = isInteractive ? ` data-variant="${escapeHtml(v.id)}" data-cut="${gsState.showCutGuides ? '1' : '0'}" data-showtime="${gsState.showTime ? '1' : '0'}"` : '';
+    return `<div class="gs-a4-page layout-${perPage}${shapeCls}${orientCls}"${pageMeta}>${slots}</div>`;
   }
 
   function updateSlotHintBar() {
@@ -3264,65 +3416,178 @@
   }
 
   function renderSlotEditorPanel() {
+    // Khung sửa rời luôn ẩn — người dùng nhập trực tiếp ngay trên từng vùng chữ/giá của sticker
     const panel = document.getElementById('gsSlotEditorPanel');
-    if (!panel) return;
+    if (panel && panel.classList) {
+      panel.classList.add('hidden');
+    }
+  }
+
+  function commitInlineFieldEditor(restoreIfUntouched) {
+    if (!activeInlineEdit) return;
+    const ed = activeInlineEdit;
+    activeInlineEdit = null;
+    activeEditSlot = null;
+
+    if (restoreIfUntouched && ed.autoClear && !ed.userEdited && ed.inputEl && ed.inputEl.value === '') {
+      // Người dùng chỉ bấm nhầm vào ô giá rồi rời đi không gõ gì -> giữ nguyên giá cũ
+    } else if (ed.inputEl && ed.userEdited) {
+      setSlotFieldValue(ed.slotIdx, ed.key, ed.inputEl.value);
+    }
+
+    if (ed.hotspotEl) {
+      if (ed.hotspotEl.classList) ed.hotspotEl.classList.remove('is-active-inline');
+      ed.hotspotEl.innerHTML = '';
+    }
+    const stage = document.getElementById('gsPreviewStage');
+    if (stage && typeof stage.querySelectorAll === 'function') {
+      stage.querySelectorAll('.gs-sticker-slot.is-editing-slot').forEach(el => {
+        if (el.classList) el.classList.remove('is-editing-slot');
+      });
+    }
+    saveGsState();
+    renderGiaSocTab();
+  }
+
+  function openInlineFieldEditor(slotIdx, key, hotspotEl) {
+    if (!GS_CONTENT_KEYS.includes(key)) return;
+    if (activeInlineEdit) {
+      if (activeInlineEdit.slotIdx === slotIdx && activeInlineEdit.key === key) return;
+      commitInlineFieldEditor(true);
+    }
+
     const v = getActiveVariant();
     const perPage = normalizePerPageForVariant(gsState.perPage, v);
+    const idx = clampInt(slotIdx, 0, Math.max(0, perPage - 1), 0);
+    const eff = getEffectiveSlotState(idx);
+    const prevValue = eff[key] || '';
+    const autoClear = GS_PRICE_FORMAT_KEYS.has(key);
 
-    if (activeEditSlot === null || activeEditSlot < 0 || activeEditSlot >= perPage) {
-      if (panel.classList) panel.classList.add('hidden');
+    activeEditSlot = idx;
+
+    let targetSpot = hotspotEl || null;
+    const stage = document.getElementById('gsPreviewStage');
+    if (!targetSpot && stage && typeof stage.querySelector === 'function') {
+      targetSpot = stage.querySelector(`.gs-inline-hotspot[data-slot-index="${idx}"][data-slot-key="${key}"]`);
+    }
+
+    if (!targetSpot) {
+      activeInlineEdit = { slotIdx: idx, key, prevValue, autoClear, userEdited: false, inputEl: null, hotspotEl: null };
       return;
     }
 
-    if (panel.classList) panel.classList.remove('hidden');
+    const isMultiline = targetSpot.dataset && targetSpot.dataset.multiline === '1';
+    const fontCls = targetSpot.dataset && targetSpot.dataset.font ? ` font-${targetSpot.dataset.font}` : '';
+    const fsMm = targetSpot.dataset && targetSpot.dataset.fsMm ? `${targetSpot.dataset.fsMm}mm` : '4.5mm';
 
-    const tabsEl = document.getElementById('gsSlotEditorTabs');
-    if (tabsEl) {
-      if (tabsEl.classList) tabsEl.classList.toggle('hidden', perPage <= 1);
-      if (perPage > 1) {
-        let tabsHtml = '';
-        for (let i = 0; i < perPage; i++) {
-          const cls = `gs-slot-tab-btn${i === activeEditSlot ? ' active' : ''}${hasSlotOverride(i) ? ' is-customized' : ''}`;
-          tabsHtml += `<button type="button" class="${cls}" data-slot-index="${i}">Ô ${i + 1}</button>`;
+    const inputEl = document.createElement(isMultiline ? 'textarea' : 'input');
+    if (!isMultiline) inputEl.type = 'text';
+    inputEl.className = (isMultiline ? 'gs-inline-editor-textarea' : 'gs-inline-editor-input') + fontCls;
+    inputEl.setAttribute('autocomplete', 'off');
+    inputEl.style.fontSize = fsMm;
+
+    if (autoClear) {
+      inputEl.value = '';
+      inputEl.placeholder = prevValue || 'Nhập giá...';
+    } else {
+      inputEl.value = prevValue;
+      inputEl.placeholder = 'Nhập nội dung...';
+    }
+
+    targetSpot.innerHTML = '';
+    targetSpot.appendChild(inputEl);
+    if (targetSpot.classList) targetSpot.classList.add('is-active-inline');
+
+    const slotWrap = typeof targetSpot.closest === 'function' ? targetSpot.closest('.gs-sticker-slot') : null;
+    if (slotWrap && slotWrap.classList) slotWrap.classList.add('is-editing-slot');
+
+    const edState = {
+      slotIdx: idx,
+      key,
+      prevValue,
+      autoClear,
+      userEdited: false,
+      inputEl,
+      hotspotEl: targetSpot
+    };
+    activeInlineEdit = edState;
+
+    inputEl.addEventListener('input', () => {
+      if (activeInlineEdit !== edState) return;
+      edState.userEdited = true;
+      let val = inputEl.value;
+      if (GS_PRICE_FORMAT_KEYS.has(key)) {
+        const formatted = formatPriceWithDots(val);
+        if (formatted !== val) {
+          const prevPos = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : val.length;
+          inputEl.value = formatted;
+          if (typeof inputEl.setSelectionRange === 'function') {
+            const nextPos = computeCaretAfterDotFormat(val, formatted, prevPos);
+            try {
+              inputEl.setSelectionRange(nextPos, nextPos);
+            } catch (err) { }
+          }
         }
-        tabsEl.innerHTML = tabsHtml;
-      } else {
-        tabsEl.innerHTML = '';
+        val = formatted;
       }
-    }
+      setSlotFieldValue(idx, key, val);
+    });
 
-    const fieldsEl = document.getElementById('gsSlotEditorFields');
-    if (fieldsEl) {
-      const fields = getEditableFieldsForVariant(v);
-      const eff = getEffectiveSlotState(activeEditSlot);
-      fieldsEl.innerHTML = fields.map(f => {
-        const val = eff[f.key] || '';
-        const spanCls = f.fullSpan ? ' is-full-span' : '';
-        const ph = f.placeholder ? ` placeholder="${escapeHtml(f.placeholder)}"` : '';
-        const fmtAttr = f.formatPrice ? ' data-format-price="1"' : '';
-        const controlHtml = f.type === 'textarea'
-          ? `<textarea class="gs-textarea" rows="${f.rows || 2}" data-slot-key="${escapeHtml(f.key)}"${ph}>${escapeHtml(val)}</textarea>`
-          : `<input type="text" class="gs-input" autocomplete="off" data-slot-key="${escapeHtml(f.key)}"${fmtAttr}${ph} value="${escapeHtml(val)}">`;
-        return `<div class="gs-slot-field-item${spanCls}"><label>${escapeHtml(f.label)}:</label>${controlHtml}</div>`;
-      }).join('');
-    }
+    inputEl.addEventListener('keydown', (e) => {
+      if (activeInlineEdit !== edState) return;
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        edState.userEdited = true;
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        edState.userEdited = false;
+        if (edState.autoClear) inputEl.value = '';
+        commitInlineFieldEditor(true);
+      } else if (e.key === 'Enter' && !isMultiline) {
+        e.preventDefault();
+        commitInlineFieldEditor(true);
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        const spots = getInlineHotspotsForVariant(getActiveVariant());
+        const curPos = spots.findIndex(s => s.key === key);
+        const dir = e.shiftKey ? -1 : 1;
+        const nextPos = curPos >= 0 ? (curPos + dir + spots.length) % spots.length : 0;
+        const nextKey = spots[nextPos] ? spots[nextPos].key : null;
+        commitInlineFieldEditor(true);
+        if (nextKey) {
+          openInlineFieldEditor(idx, nextKey, null);
+        }
+      }
+    });
 
-    syncSlotEditorActiveControls();
+    inputEl.addEventListener('blur', () => {
+      if (activeInlineEdit === edState) {
+        commitInlineFieldEditor(true);
+      }
+    });
+
+    if (typeof inputEl.focus === 'function') inputEl.focus();
+    if (!autoClear && typeof inputEl.select === 'function') {
+      try {
+        inputEl.select();
+      } catch (err) { }
+    }
   }
 
   function openSlotEditor(slotIdx) {
     const v = getActiveVariant();
     const perPage = normalizePerPageForVariant(gsState.perPage, v);
     const idx = clampInt(slotIdx, 0, Math.max(0, perPage - 1), 0);
-    activeEditSlot = idx;
-    renderSlotEditorPanel();
-    renderGiaSocTab();
+    const spots = getInlineHotspotsForVariant(v);
+    if (spots.length > 0) {
+      openInlineFieldEditor(idx, spots[0].key, null);
+    } else {
+      activeEditSlot = idx;
+    }
   }
 
   function closeSlotEditor() {
+    commitInlineFieldEditor(true);
     activeEditSlot = null;
-    renderSlotEditorPanel();
-    renderGiaSocTab();
   }
 
   function setSlotFieldValue(slotIdx, key, rawVal) {
@@ -3600,6 +3865,54 @@
       return;
     }
 
+    // Nếu cấu trúc trang A4 không đổi, cập nhật trực tiếp src ảnh tại chỗ để KHÔNG mất con trỏ khi đang gõ trên sticker
+    const v = getActiveVariant();
+    const perPage = normalizePerPageForVariant(gsState.perPage, v);
+    const pageDims = getGsPageDims();
+    const existingPage = typeof stage.querySelector === 'function' ? stage.querySelector('.gs-a4-page') : null;
+    if (
+      existingPage &&
+      existingPage.classList &&
+      existingPage.classList.contains(`layout-${perPage}`) &&
+      existingPage.classList.contains('is-page-landscape') === pageDims.isLandscape &&
+      existingPage.dataset &&
+      existingPage.dataset.variant === v.id &&
+      existingPage.dataset.cut === (gsState.showCutGuides ? '1' : '0') &&
+      existingPage.dataset.showtime === (gsState.showTime ? '1' : '0') &&
+      typeof existingPage.querySelectorAll === 'function'
+    ) {
+      const slotEls = existingPage.querySelectorAll('.gs-sticker-slot[data-slot-index]');
+      if (slotEls.length === perPage) {
+        slotEls.forEach((slotEl, i) => {
+          const src = Array.isArray(imgOrUrls) ? (imgOrUrls[i] || imgOrUrls[0] || '') : imgOrUrls;
+          const img = typeof slotEl.querySelector === 'function' ? slotEl.querySelector('img.gs-oct-img') : null;
+          if (img && img.src !== src) img.src = src;
+          const hasOv = hasSlotOverride(i);
+          if (slotEl.classList) {
+            slotEl.classList.toggle('has-slot-override', hasOv);
+            slotEl.classList.toggle('is-editing-slot', activeEditSlot === i);
+          }
+          const overlay = typeof slotEl.querySelector === 'function' ? slotEl.querySelector('.gs-inline-overlay') : null;
+          if (overlay && typeof overlay.querySelector === 'function') {
+            let rbtn = overlay.querySelector('.gs-slot-reset-dot');
+            if (hasOv && !rbtn) {
+              rbtn = document.createElement('button');
+              rbtn.type = 'button';
+              rbtn.className = 'gs-slot-reset-dot';
+              rbtn.dataset.resetSlot = String(i);
+              rbtn.title = `Đặt lại Ô #${i + 1} về mẫu chung`;
+              rbtn.textContent = '↺';
+              overlay.appendChild(rbtn);
+            } else if (!hasOv && rbtn && rbtn.parentNode) {
+              rbtn.parentNode.removeChild(rbtn);
+            }
+          }
+        });
+        applyGsPreviewScale();
+        return;
+      }
+    }
+
     stage.innerHTML = `
       <div class="gs-a4-scale-wrap">
         ${buildGsA4PageHtml(imgOrUrls, true)}
@@ -3664,7 +3977,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v30">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v31">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -3870,7 +4183,32 @@
     const bindPriceText = (id, key) => {
       const el = document.getElementById(id);
       if (!el) return;
+      // Khi click chuột / focus vào ô giá gốc hoặc giá giảm -> tự động xoá trống để nhập nhanh
+      el.addEventListener('focus', () => {
+        if (!el.dataset) el.dataset = {};
+        el.dataset.prevValue = el.value;
+        el.dataset.prevPlaceholder = el.placeholder || '';
+        el.dataset.userEdited = '0';
+        if (el.value) {
+          el.placeholder = el.value;
+          el.value = '';
+        }
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e && (e.key === 'Backspace' || e.key === 'Delete')) {
+          if (el.dataset) el.dataset.userEdited = '1';
+        }
+      });
+      el.addEventListener('blur', () => {
+        if (el.dataset && el.dataset.userEdited !== '1' && el.value === '' && el.dataset.prevValue) {
+          el.value = el.dataset.prevValue;
+        }
+        if (el.dataset && typeof el.dataset.prevPlaceholder === 'string') {
+          el.placeholder = el.dataset.prevPlaceholder;
+        }
+      });
       el.addEventListener('input', (e) => {
+        if (el.dataset) el.dataset.userEdited = '1';
         const raw = e && e.target ? e.target.value : el.value;
         const formatted = formatPriceWithDots(raw);
         if (formatted !== raw) {
@@ -4066,17 +4404,52 @@
       }
     });
 
-    // Bấm trực tiếp vào từng sticker trên bản xem trước để mở bảng sửa riêng
+    // Bấm trực tiếp vào bất kỳ vùng chữ / giá nào trên từng sticker để nhập ngay tại chỗ (không qua khung sửa rời)
     const previewStage = document.getElementById('gsPreviewStage');
     if (previewStage) {
       previewStage.addEventListener('click', (e) => {
-        const slotEl = e.target && typeof e.target.closest === 'function'
-          ? e.target.closest('.gs-sticker-slot[data-slot-index]')
+        const tgt = e && e.target ? e.target : null;
+        if (!tgt) return;
+
+        // Nếu bấm đúng vào ô input đang mở -> giữ nguyên không mở lại
+        if (typeof tgt.closest === 'function' && tgt.closest('.gs-inline-editor-input, .gs-inline-editor-textarea')) {
+          return;
+        }
+
+        // Nút đặt lại 1 ô về mẫu chung (↺)
+        const resetBtn = typeof tgt.closest === 'function' ? tgt.closest('.gs-slot-reset-dot[data-reset-slot]') : null;
+        if (resetBtn) {
+          e.stopPropagation();
+          const rIdx = parseInt(resetBtn.dataset.resetSlot, 10);
+          if (!isNaN(rIdx)) {
+            commitInlineFieldEditor(true);
+            resetSlotOverride(rIdx);
+          }
+          return;
+        }
+
+        // Bấm trực tiếp vào vùng chữ / giá cụ thể trên sticker
+        const hotspotEl = typeof tgt.closest === 'function'
+          ? tgt.closest('.gs-inline-hotspot[data-slot-index][data-slot-key]')
           : null;
-        if (!slotEl) return;
-        const idx = parseInt(slotEl.dataset.slotIndex, 10);
-        if (!isNaN(idx)) {
-          openSlotEditor(idx);
+        if (hotspotEl) {
+          const idx = parseInt(hotspotEl.dataset.slotIndex, 10);
+          const key = hotspotEl.dataset.slotKey;
+          if (!isNaN(idx) && key) {
+            openInlineFieldEditor(idx, key, hotspotEl);
+          }
+          return;
+        }
+
+        // Fallback: bấm vào vùng trống của 1 sticker -> mở nhập ô đầu tiên của sticker đó
+        const slotEl = typeof tgt.closest === 'function'
+          ? tgt.closest('.gs-sticker-slot[data-slot-index]')
+          : null;
+        if (slotEl) {
+          const idx = parseInt(slotEl.dataset.slotIndex, 10);
+          if (!isNaN(idx)) {
+            openSlotEditor(idx);
+          }
         }
       });
     }
@@ -4315,6 +4688,9 @@
     getActiveSizeMm: getGsActiveSizeMm,
     getActiveEditSlot: () => activeEditSlot,
     getEffectiveSlotState,
+    getInlineHotspotsForVariant,
+    openInlineFieldEditor,
+    commitInlineFieldEditor,
     openSlotEditor,
     closeSlotEditor,
     setSlotFields,
