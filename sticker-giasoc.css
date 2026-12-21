@@ -793,6 +793,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-time-fields.is-hidden-group,
 .gs-field.is-hidden-group,
 .gs-presets.is-hidden-group,
+.gs-layout-card.is-hidden-group,
 .gs-checkbox-row.is-hidden-group {
   display: none !important;
 }
@@ -1097,7 +1098,12 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   height: 5px;
 }
 
-/* Mini icon hình thẻ đứng 7×10 cm cho mẫu Điện Thoại (1/2/4 đứng, 6 xoay ngang) */
+/* Mini icon cho mẫu Điện Thoại: chỉ 1 cái A4 đứng (vừa trang) & 6 cái A4 ngang (lưới 3×2 chuẩn 7×10 cm) */
+.gs-workspace.is-card-7x10 #gsBtnLayout2,
+.gs-workspace.is-card-7x10 #gsBtnLayout4 {
+  display: none !important;
+}
+
 .gs-workspace.is-card-7x10 .gs-mini-oct {
   clip-path: none;
   border-radius: 1.5px;
@@ -1113,25 +1119,22 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .gs-workspace.is-card-7x10 .gs-mini-a4.grid-1 .gs-mini-oct {
-  width: 11px;
-  height: 16px;
+  width: 24px;
+  height: 36px;
 }
 
-.gs-workspace.is-card-7x10 .gs-mini-a4.grid-2 {
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr;
-}
-
-.gs-workspace.is-card-7x10 .gs-mini-a4.grid-2 .gs-mini-oct,
-.gs-workspace.is-card-7x10 .gs-mini-a4.grid-4 .gs-mini-oct {
-  width: 10px;
-  height: 15px;
+.gs-workspace.is-card-7x10 .gs-mini-a4.grid-6 {
+  width: 48px;
+  height: 34px;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 1fr 1fr;
+  padding: 2.5px;
+  gap: 2px;
 }
 
 .gs-workspace.is-card-7x10 .gs-mini-a4.grid-6 .gs-mini-oct {
-  width: 12px;
-  height: 9px;
-  background: linear-gradient(90deg, #ffffff 0 78%, #0f172a 78% 100%);
+  width: 11px;
+  height: 12px;
 }
 
 .gs-layout-meta {
@@ -1345,6 +1348,11 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   flex-shrink: 0;
 }
 
+.gs-a4-page.is-page-landscape {
+  width: 297mm;
+  height: 210mm;
+}
+
 .gs-a4-page.layout-1 {
   grid-template-columns: auto;
   grid-template-rows: auto;
@@ -1413,26 +1421,12 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   row-gap: 8mm;
 }
 
-/* Bố cục chuẩn thẻ Điện Thoại (ngang 7 cm × cao 10 cm = 70×100 mm) trên giấy A4 đứng */
-.gs-a4-page.shape-card-7x10.layout-2 {
-  grid-template-columns: auto auto;
-  grid-template-rows: auto;
-  column-gap: 8mm;
-  row-gap: 8mm;
-}
-
-.gs-a4-page.shape-card-7x10.layout-4 {
-  grid-template-columns: auto auto;
+/* Bố cục chuẩn thẻ Điện Thoại: 1 cái A4 đứng vừa trang (191×273 mm) & 6 cái A4 ngang (lưới 3×2 chuẩn 7×10 cm) */
+.gs-a4-page.shape-card-7x10.layout-6 {
+  grid-template-columns: auto auto auto;
   grid-template-rows: auto auto;
   column-gap: 8mm;
-  row-gap: 8mm;
-}
-
-.gs-a4-page.shape-card-7x10.layout-6 {
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto auto;
-  column-gap: 4mm;
-  row-gap: 8mm;
+  row-gap: 4mm;
 }
 
 .gs-sticker-slot {

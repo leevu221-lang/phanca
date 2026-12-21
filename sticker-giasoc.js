@@ -67,12 +67,12 @@
     6: { cols: 2, rows: 3, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '6 thẻ • 7.4×2.2 cm' }
   };
 
-  // Bố cục chuẩn kích thước thực 7×10 cm (70×100 mm) trên giấy A4 đứng cho mẫu ĐIỆN THOẠI
+  // Bố cục chuẩn cho mẫu ĐIỆN THOẠI:
+  //   - 1 cái / A4: khổ giấy A4 đứng (210×297 mm), 1 sticker phóng vừa trang A4 (191×273 mm)
+  //   - 6 cái / A4: khổ giấy A4 ngang (297×210 mm), 6 sticker giữ đúng kích thước thực 7×10 cm (70×100 mm, lưới 3×2)
   const GS_CARD7X10_LAYOUTS = {
-    1: { cols: 1, rows: 1, slotW: 70,  slotH: 100, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: '1 cái • 7×10 cm' },
-    2: { cols: 2, rows: 1, slotW: 70,  slotH: 100, rotate90: false, colGapMm: 8, rowGapMm: 0, subLabel: '2 cái • 7×10 cm' },
-    4: { cols: 2, rows: 2, slotW: 70,  slotH: 100, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '4 cái • 7×10 cm' },
-    6: { cols: 2, rows: 3, slotW: 100, slotH: 70,  rotate90: true,  colGapMm: 4, rowGapMm: 8, subLabel: '6 cái xoay • 7×10 cm' }
+    1: { cols: 1, rows: 1, slotW: 191, slotH: 273, rotate90: false, pageLandscape: false, colGapMm: 0, rowGapMm: 0, subLabel: 'A4 đứng • 191×273 mm' },
+    6: { cols: 3, rows: 2, slotW: 70,  slotH: 100, rotate90: false, pageLandscape: true,  colGapMm: 8, rowGapMm: 4, subLabel: 'A4 ngang • 7×10 cm' }
   };
 
   // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
@@ -414,10 +414,11 @@
       storageKey: 'phanca_dienthoai_sticker_config_v1',
       filePrefix: 'DienThoai_7x10',
       crumbTitle: 'Điện Thoại (7×10 cm)',
-      panelTitle: 'STICKER ĐIỆN THOẠI — 7×10 CM TRÊN A4',
-      panelSub: 'Kích thước chuẩn ngang 7 cm × cao 10 cm, chia bố cục gọn trên giấy A4 đứng',
+      panelTitle: 'STICKER ĐIỆN THOẠI — A4 ĐỨNG / 6 CÁI A4 NGANG',
+      panelSub: '1 cái vừa trang A4 đứng hoặc 6 cái chuẩn 7×10 cm trên khổ A4 ngang',
       hasOldPrice: true,
-      defaultPerPage: 4,
+      allowedLayouts: [1, 6],
+      defaultPerPage: 6,
       defaultCategory: 'ĐIỆN THOẠI',
       defaultHeading: 'GIÁ SỐC',
       defaultPhonePct: '-00 %',
@@ -805,9 +806,11 @@
         .join('');
     }
 
-    // Cập nhật phụ đề kích thước chuẩn vùng in A4 cho 4 nút bố cục 1 / 2 / 4 / 6
+    // Ẩn / hiện các nút bố cục theo allowedLayouts của từng mẫu (VD: Điện Thoại chỉ giữ 1 & 6)
+    const allowedLayouts = Array.isArray(v.allowedLayouts) && v.allowedLayouts.length ? v.allowedLayouts : [1, 2, 4, 6];
     const layoutMap = getActiveLayoutMap();
     [1, 2, 4, 6].forEach(n => {
+      setHidden(`gsBtnLayout${n}`, !allowedLayouts.includes(n));
       if (layoutMap[n] && layoutMap[n].subLabel) {
         setTxt(`gsLayoutSub${n}`, layoutMap[n].subLabel);
       }
@@ -895,7 +898,7 @@
           if (typeof parsed.timeLabel === 'string') merged.timeLabel = parsed.timeLabel;
           if (typeof parsed.timeValue === 'string') merged.timeValue = parsed.timeValue;
           merged.bgMode = 'bw';
-          merged.perPage = GS_LAYOUT_SPECS[Number(parsed.perPage)] ? Number(parsed.perPage) : (v.defaultPerPage || 2);
+          merged.perPage = normalizePerPageForVariant(parsed.perPage, v);
           merged.pageCount = clampInt(parsed.pageCount, 1, 50, 1);
           merged.showCutGuides = parsed.showCutGuides !== false;
           merged.viewMode = 'a4';
@@ -919,6 +922,15 @@
     } catch (e) { }
   }
 
+  function normalizePerPageForVariant(perPage, v) {
+    const variant = v || getActiveVariant();
+    const n = Number(perPage);
+    if (Array.isArray(variant.allowedLayouts) && variant.allowedLayouts.length) {
+      return variant.allowedLayouts.includes(n) ? n : (variant.defaultPerPage || variant.allowedLayouts[0]);
+    }
+    return GS_LAYOUT_SPECS[n] ? n : (variant.defaultPerPage || 2);
+  }
+
   function getActiveLayoutMap() {
     const v = getActiveVariant();
     if (isBadgeVariant(v)) return GS_BADGE_LAYOUTS;
@@ -931,7 +943,20 @@
   function getGsLayoutSpec() {
     const v = getActiveVariant();
     const map = getActiveLayoutMap();
-    return map[gsState.perPage] || map[v.defaultPerPage || 2] || map[2];
+    const perPage = normalizePerPageForVariant(gsState.perPage, v);
+    return map[perPage] || map[v.defaultPerPage || 2] || map[2] || map[1];
+  }
+
+  function getGsPageDims() {
+    const spec = getGsLayoutSpec();
+    const isLand = !!(spec && spec.pageLandscape);
+    return {
+      isLandscape: isLand,
+      wMm: isLand ? GS_A4_H_MM : GS_A4_W_MM,
+      hMm: isLand ? GS_A4_W_MM : GS_A4_H_MM,
+      wPx: isLand ? GS_A4_H_PX : GS_A4_W_PX,
+      hPx: isLand ? GS_A4_W_PX : GS_A4_H_PX
+    };
   }
 
   function getGsActiveSizeMm() {
@@ -2881,8 +2906,9 @@
 
   function buildGsA4PageHtml(imgSrc) {
     const v = getActiveVariant();
-    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
+    const perPage = normalizePerPageForVariant(gsState.perPage, v);
     const dims = getGsActiveSlotDims();
+    const pageDims = getGsPageDims();
     let slots = '';
     for (let i = 0; i < perPage; i++) {
       slots += buildGsSlotHtml(dims.wMm, dims.hMm, imgSrc);
@@ -2894,15 +2920,17 @@
           : (isRectPortraitVariant(v)
               ? ' shape-rect shape-rect-portrait'
               : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : '')));
-    return `<div class="gs-a4-page layout-${perPage}${shapeCls}">${slots}</div>`;
+    const orientCls = pageDims.isLandscape ? ' is-page-landscape' : '';
+    return `<div class="gs-a4-page layout-${perPage}${shapeCls}${orientCls}">${slots}</div>`;
   }
 
   function updateGsSummaryStats() {
     const v = getActiveVariant();
-    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
+    const perPage = normalizePerPageForVariant(gsState.perPage, v);
     const pageCount = clampInt(gsState.pageCount, 1, 50, 1);
     const total = perPage * pageCount;
     const dims = getGsActiveSlotDims();
+    const pageDims = getGsPageDims();
     const sizeMm = getGsActiveSizeMm();
     const spec = getGsLayoutSpec();
 
@@ -2911,6 +2939,7 @@
       if (el) el.textContent = t;
     };
 
+    setTxt('gsLayoutGroupTitle', pageDims.isLandscape ? 'Bố cục trang A4 ngang (297 × 210 mm)' : 'Bố cục trang A4 đứng (210 × 297 mm)');
     setTxt('gsStatPerPage', `${perPage} cái`);
     setTxt('gsStatPages', `${pageCount} trang`);
     setTxt('gsStatTotal', `${total} cái`);
@@ -3037,13 +3066,14 @@
     const pageEl = scaleWrap ? scaleWrap.querySelector('.gs-a4-page') : null;
     if (!stage || !scaleWrap || !pageEl) return;
 
+    const pageDims = getGsPageDims();
     const availW = Math.max(260, stage.clientWidth - 40);
     const maxH = Math.min(760, Math.max(520, window.innerHeight - 240));
-    const scale = Math.min(1, availW / GS_A4_W_PX, maxH / GS_A4_H_PX);
+    const scale = Math.min(1, availW / pageDims.wPx, maxH / pageDims.hPx);
 
     pageEl.style.transformOrigin = 'top center';
     pageEl.style.transform = `scale(${scale.toFixed(4)})`;
-    scaleWrap.style.height = `${Math.ceil(GS_A4_H_PX * scale)}px`;
+    scaleWrap.style.height = `${Math.ceil(pageDims.hPx * scale)}px`;
   }
 
   function renderGsPreviewWithSrc(imgSrc) {
@@ -3112,7 +3142,10 @@
 
     const v = getActiveVariant();
     const pageCount = clampInt(gsState.pageCount, 1, 50, 1);
-    const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
+    const perPage = normalizePerPageForVariant(gsState.perPage, v);
+    const pageDims = getGsPageDims();
+    const pageOrient = pageDims.isLandscape ? 'landscape' : 'portrait';
+    const orientTitle = pageDims.isLandscape ? 'A4 ngang' : 'A4 đứng';
     let pagesHtml = '';
     for (let p = 0; p < pageCount; p++) {
       pagesHtml += buildGsA4PageHtml(imgSrc);
@@ -3135,10 +3168,10 @@
 <head>
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
-  <title>In ${escapeHtml(v.crumbTitle)} A4 (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v27">
+  <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v28">
   <style>
-    @page { size: A4 portrait; margin: 0; }
+    @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
       margin: 0;
       padding: 0;
@@ -3147,8 +3180,8 @@
       print-color-adjust: exact !important;
     }
     .gs-a4-page {
-      width: 210mm;
-      height: 297mm;
+      width: ${pageDims.wMm}mm;
+      height: ${pageDims.hMm}mm;
       background: transparent !important;
       box-shadow: none !important;
       transform: none !important;
@@ -3191,15 +3224,17 @@
     try {
       const v = getActiveVariant();
       const dims = getGsActiveSlotDims();
+      const pageDims = getGsPageDims();
+      const pdfOrient = pageDims.isLandscape ? 'landscape' : 'portrait';
       const dataUrl = await ensureGiaSocDataUrl(dims.rotate90);
       const doc = new jspdfLib({
-        orientation: 'portrait',
+        orientation: pdfOrient,
         unit: 'mm',
         format: 'a4',
         compress: true
       });
 
-      const perPage = GS_LAYOUT_SPECS[gsState.perPage] ? gsState.perPage : (v.defaultPerPage || 2);
+      const perPage = normalizePerPageForVariant(gsState.perPage, v);
       const spec = getGsLayoutSpec();
       const slotW = dims.wMm;
       const slotH = dims.hMm;
@@ -3207,12 +3242,12 @@
 
       const gridW = spec.cols * slotW + (spec.cols - 1) * spec.colGapMm;
       const gridH = spec.rows * slotH + (spec.rows - 1) * spec.rowGapMm;
-      const startX = (GS_A4_W_MM - gridW) / 2;
-      const startY = (GS_A4_H_MM - gridH) / 2;
+      const startX = (pageDims.wMm - gridW) / 2;
+      const startY = (pageDims.hMm - gridH) / 2;
       const alias = `${v.id}_${gsState.bgMode}_${buildGsFileSlug()}`;
 
       for (let p = 0; p < pageCount; p++) {
-        if (p > 0) doc.addPage('a4', 'portrait');
+        if (p > 0) doc.addPage('a4', pdfOrient);
         for (let r = 0; r < spec.rows; r++) {
           for (let c = 0; c < spec.cols; c++) {
             const xMm = startX + c * (slotW + spec.colGapMm);
@@ -3518,7 +3553,7 @@
       const btn = document.getElementById(`gsBtnLayout${n}`);
       if (btn) {
         btn.addEventListener('click', () => {
-          gsState.perPage = n;
+          gsState.perPage = normalizePerPageForVariant(n);
           saveGsState();
           renderGiaSocTab();
         });
@@ -3700,6 +3735,9 @@
         }
         if (typeof nextPatch.laptopTopPrice === 'string') {
           nextPatch.laptopTopPrice = formatPriceWithDots(nextPatch.laptopTopPrice);
+        }
+        if (typeof nextPatch.perPage !== 'undefined') {
+          nextPatch.perPage = normalizePerPageForVariant(nextPatch.perPage);
         }
         Object.assign(gsState, nextPatch);
         saveGsState();
