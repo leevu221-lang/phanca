@@ -67,12 +67,12 @@
     6: { cols: 2, rows: 3, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '6 thẻ • 7.4×2.2 cm' }
   };
 
-  // Bố cục chuẩn cho mẫu ĐIỆN THOẠI:
-  //   - 1 cái / A4: khổ giấy A4 đứng (210×297 mm), 1 sticker phóng vừa trang A4 (191×273 mm)
-  //   - 6 cái / A4: khổ giấy A4 ngang (297×210 mm), 6 sticker giữ đúng kích thước thực 7×10 cm (70×100 mm, lưới 3×2)
+  // Bố cục chuẩn cho mẫu ĐIỆN THOẠI & STICKER MLN:
+  //   - 1 cái / A4 (STICKER MLN): khổ giấy A4 đứng (210×297 mm), 1 sticker vừa trang A4 (191×273 mm, lề an toàn ≥ 7.5 mm)
+  //   - 6 cái / A4 (ĐIỆN THOẠI): khổ giấy A4 ngang (297×210 mm), lưới 3×2 chuẩn tỷ lệ 7:10 (66×94 mm, khung cắt 70×98 mm, lề an toàn 7 mm không tràn sang trang 2)
   const GS_CARD7X10_LAYOUTS = {
     1: { cols: 1, rows: 1, slotW: 191, slotH: 273, rotate90: false, pageLandscape: false, colGapMm: 0, rowGapMm: 0, subLabel: 'A4 đứng • 191×273 mm' },
-    6: { cols: 3, rows: 2, slotW: 70,  slotH: 100, rotate90: false, pageLandscape: true,  colGapMm: 8, rowGapMm: 4, subLabel: 'A4 ngang • 7×10 cm' }
+    6: { cols: 3, rows: 2, slotW: 66,  slotH: 94,  rotate90: false, pageLandscape: true,  colGapMm: 8, rowGapMm: 4, subLabel: 'A4 ngang • 66×94 mm' }
   };
 
   // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
@@ -4051,13 +4051,18 @@
       background: transparent;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
+      ${pageCount === 1 ? 'width: 100%; height: 100%; overflow: hidden;' : ''}
     }
     .gs-a4-page {
       width: ${pageDims.wMm}mm;
-      height: ${pageDims.hMm}mm;
+      height: ${pageCount === 1 ? `min(${pageDims.hMm}mm, 100vh)` : `${(pageDims.hMm - 0.5).toFixed(1)}mm`};
+      max-width: 100%;
       background: transparent !important;
       box-shadow: none !important;
       transform: none !important;
+      overflow: hidden !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
       page-break-after: always;
       break-after: page;
     }
