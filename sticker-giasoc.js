@@ -157,6 +157,14 @@
     6: { cols: 3, rows: 2, slotW: 66, slotH: 94, rotate90: false, pageLandscape: true, colGapMm: 8, rowGapMm: 4, subLabel: 'A4 ngang • 66×94 mm' }
   };
 
+  // Bố cục chuẩn cho mẫu GIỜ VÀNG GIÁ SỐC (1414×2000 đứng):
+  //   - 2 sticker A5 / A4: khổ A4 ngang (297×210 mm), 2 sticker A5 đứng xếp cạnh nhau xuôi chiều dễ nhìn (134×190 mm, lề an toàn ≥ 8 mm)
+  //   - 1 sticker A4 đứng: khổ A4 đứng (210×297 mm), 1 sticker vừa trang A4 (192×272 mm, lề an toàn ≥ 7 mm)
+  const GS_GIOVANG_LAYOUTS = {
+    1: { cols: 1, rows: 1, slotW: 192, slotH: 272, rotate90: false, pageLandscape: false, colGapMm: 0, rowGapMm: 0, titleLabel: '1 sticker A4 đứng', subLabel: 'Khổ A4 • 192×272 mm' },
+    2: { cols: 2, rows: 1, slotW: 134, slotH: 190, rotate90: false, pageLandscape: true, colGapMm: 6, rowGapMm: 0, titleLabel: '2 sticker A5 / A4', subLabel: 'A4 ngang • 134×190 mm' }
+  };
+
   // Bố cục chuẩn cho mẫu TRANG TRÍ (hình vuông nền trong suốt, giữ lề an toàn ≥ 7 mm gồm cả viền cắt 2 mm trên A4 đứng)
   const GS_DECOR_LAYOUTS = {
     1: { cols: 1, rows: 1, slotW: 192, slotH: 192, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: '1 hình • 192×192 mm' },
@@ -190,6 +198,7 @@
     rectLandscapeUprightLayouts: GS_RECT_LANDSCAPE_UPRIGHT_LAYOUTS,
     badgeLayouts: GS_BADGE_LAYOUTS,
     card7x10Layouts: GS_CARD7X10_LAYOUTS,
+    gioVangLayouts: GS_GIOVANG_LAYOUTS,
     decorLayouts: GS_DECOR_LAYOUTS,
     diamondLayouts: {
       1: { defaultSizeMm: 192, gapMm: 0 },
@@ -334,6 +343,33 @@
       priceLabel: 'Mức giảm phần trăm (hiển thị cỡ đại):',
       pricePlaceholder: 'VD: 5%, 10%, 15%, 20%...',
       pricePresets: ['5%', '10%', '15%', '20%', '30%', '50%']
+    },
+    giovang: {
+      id: 'giovang',
+      shape: 'rect_portrait',
+      rectStyle: 'giovang',
+      allowedLayouts: [1, 2],
+      storageKey: 'phanca_giovang_sticker_config_v1',
+      filePrefix: 'GioVang_GiaSoc',
+      crumbTitle: 'Giờ Vàng Giá Sốc',
+      panelTitle: 'GIỜ VÀNG GIÁ SỐC',
+      panelSub: '2 sticker A5 / A4 (A4 ngang dễ nhìn) hoặc 1 sticker A4 đứng — nền trong suốt',
+      hasOldPrice: true,
+      defaultPerPage: 2,
+      defaultEventTitle: 'GIỜ VÀNG\nGIÁ SỐC',
+      defaultDateBanner: 'TỪ 00/00 ĐẾN 00/00',
+      defaultPromoLabel: '0 SUẤT/NGÀY',
+      defaultProduct: 'TÊN SẢN PHẨM',
+      defaultOldPrice: '00.000.000',
+      defaultPrice: '00.000.000',
+      eventTitleLabel: 'Tiêu đề lớn (Enter để xuống dòng):',
+      dateBannerLabel: 'Dòng thời gian áp dụng (trong khung):',
+      promoLabelText: 'Số suất áp dụng (trong khung):',
+      oldPriceLabel: 'Giá gốc (gạch ngang phía trên):',
+      oldPricePlaceholder: 'VD: 12.990.000, 19.990.000...',
+      priceLabel: 'Giá giờ vàng (hiển thị lớn nhất):',
+      pricePlaceholder: 'VD: 9.990.000, 14.990.000...',
+      pricePresets: ['990.000', '1.990.000', '4.990.000', '9.990.000', '14.990.000']
     },
     donggia: {
       id: 'donggia',
@@ -702,12 +738,16 @@
     return !!(v && v.rectStyle === 'laptop_km4');
   }
 
+  function isGioVangVariant(v) {
+    return !!(v && v.rectStyle === 'giovang');
+  }
+
   function buildDefaultStateForVariant(variantId) {
     const v = GS_VARIANTS[variantId] || GS_VARIANTS.giasoc;
     return {
       variant: v.id,
       heading: v.defaultHeading || 'GIÁ SỐC',
-      productName: 'TÊN SẢN PHẨM',
+      productName: v.defaultProduct || 'TÊN SẢN PHẨM',
       oldPriceText: v.defaultOldPrice || '',
       priceText: v.defaultPrice || '00K',
       eventTitle: v.defaultEventTitle || 'NGÀY SALE\nSẬP SÀN',
@@ -963,8 +1003,9 @@
     const isCalligCircle = isDecorCircleVariant(v);
     const isLaptop = isLaptopHssvVariant(v);
     const isLaptopKm4 = isLaptopKm4Variant(v);
+    const isGioVang = isGioVangVariant(v);
     const isOct = !isRectVariant(v) && !isCircle;
-    const isPortraitEvent = isRectPortraitVariant(v);
+    const isPortraitEvent = isRectPortraitVariant(v) && !isGioVang;
     const isLandscapeSale = isRectLandscapeVariant(v) && !isLaptop && !isLaptopKm4;
     const cStyle = isCircle ? v.circleStyle : '';
 
@@ -979,9 +1020,10 @@
 
     const wsRoot = document.getElementById('gsWorkspaceRoot');
     if (wsRoot && wsRoot.classList) {
-      wsRoot.classList.toggle('is-rect-portrait', isPortraitEvent);
+      wsRoot.classList.toggle('is-rect-portrait', isRectPortraitVariant(v));
       wsRoot.classList.toggle('is-rect-landscape', isRectLandscapeVariant(v));
       wsRoot.classList.toggle('is-landscape-upright', !!v.uprightLandscapePage);
+      wsRoot.classList.toggle('is-giovang', isGioVang);
       wsRoot.classList.toggle('is-circle', isCircle);
       wsRoot.classList.toggle('is-badge', isBadge);
       wsRoot.classList.toggle('is-card-7x10', isCard7x10);
@@ -996,6 +1038,8 @@
     if (v.priceLabel) setTxt('gsPriceInputLabel', v.priceLabel);
     if (v.headingLabel) setTxt('gsHeadingInputLabel', v.headingLabel);
     if (v.eventTitleLabel) setTxt('gsEventTitleLabel', v.eventTitleLabel);
+    setTxt('gsDateBannerLabel', v.dateBannerLabel || 'Dòng ngày áp dụng (nền đen chữ trắng):');
+    setTxt('gsPromoLabelText', v.promoLabelText || 'Chữ bên trái mức giảm (Enter để xuống dòng):');
     setTxt('gsCategoryLabel', v.categoryLabel || 'Tên ngành hàng (trong khung):');
     if (v.circleLine1Label) setTxt('gsCircleLine1Label', v.circleLine1Label);
     if (v.circleLine2Label) setTxt('gsCircleLine2Label', v.circleLine2Label);
@@ -1004,11 +1048,11 @@
 
     // Ẩn / hiện nhóm ô nhập phù hợp theo từng loại sticker
     const showHeading = isOct || isLandscapeSale || isLaptopKm4 || isCard7x10 || cStyle === 'tracham';
-    const showPrice = isOct || isPortraitEvent || isLandscapeSale || isLaptop || isCard7x10 || cStyle === 'tracham';
-    const showPromo = isPortraitEvent || cStyle === 'tracham';
+    const showPrice = isOct || isPortraitEvent || isGioVang || isLandscapeSale || isLaptop || isCard7x10 || cStyle === 'tracham';
+    const showPromo = isPortraitEvent || isGioVang || cStyle === 'tracham';
 
-    setHidden('gsEventTitleFieldWrap', !isPortraitEvent && !isLandscapeSale);
-    setHidden('gsDateBannerFieldWrap', !isPortraitEvent);
+    setHidden('gsEventTitleFieldWrap', !isPortraitEvent && !isLandscapeSale && !isGioVang);
+    setHidden('gsDateBannerFieldWrap', !isPortraitEvent && !isGioVang);
     setHidden('gsCategoryFieldWrap', !isPortraitEvent && !isCard7x10);
     setHidden('gsCategoryPresetsWrap', !isCard7x10);
     setHidden('gsPromoLabelFieldWrap', !showPromo);
@@ -1038,7 +1082,7 @@
     setHidden('gsCircleFoot2FieldWrap', cStyle !== 'tracham' && cStyle !== 'dacquyen');
 
     setHidden('gsHeadingFieldWrap', !showHeading);
-    setHidden('gsProductFieldWrap', !isOct && !isCard7x10);
+    setHidden('gsProductFieldWrap', !isOct && !isCard7x10 && !isGioVang);
     setHidden('gsOldPriceFieldWrap', !v.hasOldPrice);
     setHidden('gsPriceFieldWrap', !showPrice);
     setHidden('gsPriceScaleFieldWrap', !showPrice);
@@ -1052,17 +1096,25 @@
 
     const evInp = document.getElementById('gsInputEventTitle');
     if (evInp) {
-      evInp.rows = isPortraitEvent ? 2 : 1;
-      evInp.placeholder = isPortraitEvent ? 'VD: NGÀY SALE\nSẬP SÀN' : 'VD: NGÀY SALE SẬP SÀN';
+      evInp.rows = (isPortraitEvent || isGioVang) ? 2 : 1;
+      evInp.placeholder = isGioVang
+        ? 'VD: GIỜ VÀNG\nGIÁ SỐC'
+        : (isPortraitEvent ? 'VD: NGÀY SALE\nSẬP SÀN' : 'VD: NGÀY SALE SẬP SÀN');
       evInp.value = gsState.eventTitle || '';
     }
     const dbInp = document.getElementById('gsInputDateBanner');
-    if (dbInp) dbInp.value = gsState.dateBanner || '';
+    if (dbInp) {
+      dbInp.placeholder = isGioVang ? 'VD: TỪ 10/12 ĐẾN 12/12' : 'VD: DUY NHẤT 3 NGÀY TỪ 20/12 - 22/12';
+      dbInp.value = gsState.dateBanner || '';
+    }
     const catInp = document.getElementById('gsInputCategory');
     if (catInp) catInp.value = gsState.categoryName || '';
     const pmInp = document.getElementById('gsInputPromoLabel');
     if (pmInp) {
-      pmInp.placeholder = cStyle === 'tracham' ? 'VD: LÃI\nSUẤT' : 'VD: GIẢM\nTHÊM';
+      pmInp.rows = isGioVang ? 1 : 2;
+      pmInp.placeholder = isGioVang
+        ? 'VD: 5 SUẤT/NGÀY, 10 SUẤT/NGÀY'
+        : (cStyle === 'tracham' ? 'VD: LÃI\nSUẤT' : 'VD: GIẢM\nTHÊM');
       pmInp.value = gsState.promoLabel || '';
     }
     const fnInp = document.getElementById('gsInputFootnote');
@@ -1152,6 +1204,7 @@
     const layoutMap = getActiveLayoutMap();
     [1, 2, 4, 6].forEach(n => {
       setHidden(`gsBtnLayout${n}`, !allowedLayouts.includes(n));
+      setTxt(`gsLayoutTitle${n}`, (layoutMap[n] && layoutMap[n].titleLabel) ? layoutMap[n].titleLabel : `${n} cái / A4`);
       if (layoutMap[n] && layoutMap[n].subLabel) {
         setTxt(`gsLayoutSub${n}`, layoutMap[n].subLabel);
       }
@@ -1202,6 +1255,7 @@
       ['stCardOpenGiamSoc', 'giamsoc'],
       ['stCardOpenEvent10', 'event10'],
       ['stCardOpenEvent5', 'event5'],
+      ['stCardOpenGioVang', 'giovang'],
       ['stCardOpenDongGia', 'donggia'],
       ['stCardOpenSaleGiaSoc', 'salegiasoc'],
       ['stCardOpenHoanTien', 'hoantien'],
@@ -1360,6 +1414,7 @@
     if (isDecorVariant(v)) return GS_DECOR_LAYOUTS;
     if (isBadgeVariant(v)) return GS_BADGE_LAYOUTS;
     if (isCard7x10Variant(v)) return GS_CARD7X10_LAYOUTS;
+    if (isGioVangVariant(v)) return GS_GIOVANG_LAYOUTS;
     if (isRectPortraitVariant(v)) return GS_RECT_PORTRAIT_LAYOUTS;
     if (isRectLandscapeVariant(v)) {
       return v.uprightLandscapePage ? GS_RECT_LANDSCAPE_UPRIGHT_LAYOUTS : GS_RECT_LANDSCAPE_LAYOUTS;
@@ -1413,9 +1468,21 @@
     const isCard7x10 = isCard7x10Variant(variant);
     const isLaptop = isLaptopHssvVariant(variant);
     const isLaptopKm4 = isLaptopKm4Variant(variant);
-    const isPortraitEvent = isRectPortraitVariant(variant);
+    const isGioVang = isGioVangVariant(variant);
+    const isPortraitEvent = isRectPortraitVariant(variant) && !isGioVang;
     const isLandscapeSale = isRectLandscapeVariant(variant) && !isLaptop && !isLaptopKm4;
     const isOct = !isRectVariant(variant) && !isCircle;
+
+    if (isGioVang) {
+      return [
+        { key: 'eventTitle', label: 'Tiêu đề lớn (Enter xuống dòng)', type: 'textarea', rows: 2, fullSpan: true },
+        { key: 'dateBanner', label: 'Thời gian áp dụng', type: 'text', placeholder: 'VD: TỪ 10/12 ĐẾN 12/12' },
+        { key: 'promoLabel', label: 'Số suất áp dụng', type: 'text', placeholder: 'VD: 5 SUẤT/NGÀY' },
+        { key: 'productName', label: 'Tên sản phẩm', type: 'text', fullSpan: true, placeholder: 'VD: TÊN SẢN PHẨM...' },
+        { key: 'oldPriceText', label: 'Giá gốc (gạch ngang)', type: 'text', formatPrice: true, placeholder: 'VD: 12.990.000' },
+        { key: 'priceText', label: 'Giá giờ vàng', type: 'text', formatPrice: true, placeholder: 'VD: 9.990.000' }
+      ];
+    }
 
     if (isCalligDiamondVariant(variant)) {
       return [
@@ -1524,9 +1591,21 @@
     const isCard7x10 = isCard7x10Variant(variant);
     const isLaptop = isLaptopHssvVariant(variant);
     const isLaptopKm4 = isLaptopKm4Variant(variant);
-    const isPortraitEvent = isRectPortraitVariant(variant);
+    const isGioVang = isGioVangVariant(variant);
+    const isPortraitEvent = isRectPortraitVariant(variant) && !isGioVang;
     const isLandscapeSale = isRectLandscapeVariant(variant) && !isLaptop && !isLaptopKm4;
     const isOct = !isRectVariant(variant) && !isCircle;
+
+    if (isGioVang) {
+      return [
+        { key: 'eventTitle', label: 'Tiêu đề lớn', x: 7, y: 10.0, w: 86, h: 29.0, multiline: true, font: 'bungee', fsRatio: 0.34 },
+        { key: 'dateBanner', label: 'Thời gian áp dụng', x: 8, y: 45.2, w: 84, h: 6.4, font: 'bungee', fsRatio: 0.56 },
+        { key: 'promoLabel', label: 'Số suất áp dụng', x: 8, y: 52.6, w: 84, h: 9.8, font: 'bungee', fsRatio: 0.54 },
+        { key: 'productName', label: 'Tên sản phẩm', x: 8, y: 64.0, w: 84, h: 5.2, font: 'oswald-bold', fsRatio: 0.68 },
+        { key: 'oldPriceText', label: 'Giá gốc (gạch ngang)', x: 8, y: 73.5, w: 84, h: 9.2, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.56 },
+        { key: 'priceText', label: 'Giá giờ vàng', x: 6, y: 84.0, w: 88, h: 11.8, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.56 }
+      ];
+    }
 
     if (isCalligDiamondVariant(variant)) {
       return [
@@ -1699,9 +1778,11 @@
             ? `Laptop_${gsState.laptopTopPrice || ''}_${gsState.priceText || ''}`
             : (isCircleVariant(v)
               ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
-              : (isRectPortraitVariant(v)
-                ? (gsState.categoryName || gsState.eventTitle || 'Event')
-                : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker')))))));
+              : (isGioVangVariant(v)
+                ? (gsState.productName || gsState.eventTitle || 'GioVang')
+                : (isRectPortraitVariant(v)
+                  ? (gsState.categoryName || gsState.eventTitle || 'Event')
+                  : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker'))))))));
     const raw = (isBadgeVariant(v) || isCircleVariant(v) || isLaptopHssvVariant(v) || isLaptopKm4Variant(v)) ? primary : `${primary}_${gsState.priceText || ''}`;
     const ascii = raw
       .normalize('NFD')
@@ -2153,6 +2234,168 @@
       ctx.font = avoBoldFont(fsFoot);
       ctx.fillStyle = INK;
       drawOpticallyCenteredText(ctx, footText, W / 2, 1898, 0.92);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 3B-2. RENDERER GIỜ VÀNG GIÁ SỐC (DỌC 1414×2000 — 2 STICKER A5 / A4 & 1 STICKER A4 ĐỨNG)
+  // --------------------------------------------------------------------------
+
+  function drawGioVangCanvas(canvas, brandBarImg) {
+    const W = GS_RECT_PORTRAIT_W;
+    const H = GS_RECT_PORTRAIT_H;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    const INK = '#000000';
+    const bungeeFont = (fs) => `400 ${fs}px "Bungee", "UTM Impact", "Montserrat", sans-serif`;
+    const oswaldBoldFont = (fs) => `700 ${fs}px "Oswald", "UTM Impact", "Montserrat", sans-serif`;
+
+    // 1. Viền khung chữ nhật đen sắc nét sát mép ngoài (cắt viền nét đứt cách đúng 2mm)
+    const borderW = 12;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = borderW;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(borderW / 2, borderW / 2, W - borderW, H - borderW);
+    }
+
+    // 2. Thanh logo thegioididong.com | Điện máy XANH ở trên cùng
+    if (gsState.showBrandBar && brandBarImg) {
+      const barW = 636;
+      const barH = Math.round(barW * 136 / 1220);
+      ctx.drawImage(brandBarImg, Math.round((W - barW) / 2), 68, barW, barH);
+    }
+
+    // 3. Tiêu đề lớn 2 dòng mặc định "GIỜ VÀNG" / "GIÁ SỐC" (font Bungee đậm vuông chuẩn mẫu)
+    ctx.fillStyle = INK;
+    const titleLines = String(gsState.eventTitle || '')
+      .split(/\r?\n/)
+      .map(s => toUpperVi(s))
+      .filter(Boolean)
+      .slice(0, 2);
+
+    if (titleLines.length >= 2) {
+      const fs1 = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1080, 186, 60, 0.90);
+      ctx.font = bungeeFont(fs1);
+      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 330, 0.90);
+
+      const fs2 = fitScaledFontSize(ctx, titleLines[1], bungeeFont, 1210, 290, 78, 0.92);
+      ctx.font = bungeeFont(fs2);
+      drawOpticallyCenteredText(ctx, titleLines[1], W / 2, 642, 0.92);
+    } else if (titleLines.length === 1) {
+      const fsSingle = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1210, 240, 74, 0.92);
+      ctx.font = bungeeFont(fsSingle);
+      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 490, 0.92);
+    }
+
+    // 4. Khung 2 ngăn giữa (trên: Thời gian + Số suất; dưới: Tên sản phẩm + dải chân đen dày)
+    const bx0 = 80;
+    const bw = W - bx0 * 2;
+    const by0 = 852;
+    const topH = 420;
+    const botH = 114;
+    const stripH = 34;
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 10;
+    if (typeof ctx.strokeRect === 'function') {
+      ctx.strokeRect(bx0, by0, bw, topH + botH);
+    }
+    ctx.fillStyle = INK;
+    // Đường kẻ ngăn cách ngang giữa ngăn trên và ngăn tên sản phẩm
+    ctx.fillRect(bx0, by0 + topH - 5, bw, 10);
+    // Dải chân đen dày phía dưới khung
+    ctx.fillRect(bx0 - 5, by0 + topH + botH - 2, bw + 10, stripH);
+
+    const dateText = toUpperVi(gsState.dateBanner);
+    const quotaText = String(gsState.promoLabel || '')
+      .split(/\r?\n/)
+      .map(s => toUpperVi(s))
+      .filter(Boolean)
+      .join(' ');
+
+    if (dateText && quotaText) {
+      const fsDate = fitScaledFontSize(ctx, dateText, bungeeFont, bw - 108, 86, 28, 0.86);
+      ctx.font = bungeeFont(fsDate);
+      drawOpticallyCenteredText(ctx, dateText, W / 2, by0 + 118, 0.86);
+
+      const fsQuota = fitScaledFontSize(ctx, quotaText, bungeeFont, bw - 94, 150, 40, 0.86);
+      ctx.font = bungeeFont(fsQuota);
+      drawOpticallyCenteredText(ctx, quotaText, W / 2, by0 + 294, 0.86);
+    } else if (dateText || quotaText) {
+      const onlyTxt = dateText || quotaText;
+      const fsOnly = fitScaledFontSize(ctx, onlyTxt, bungeeFont, bw - 96, 134, 38, 0.86);
+      ctx.font = bungeeFont(fsOnly);
+      drawOpticallyCenteredText(ctx, onlyTxt, W / 2, by0 + topH / 2, 0.86);
+    }
+
+    // Ngăn dưới: Tên sản phẩm (font Oswald đậm cao chuẩn mẫu)
+    const prodLines = String(gsState.productName || '')
+      .split(/\r?\n/)
+      .map(s => toUpperVi(s))
+      .filter(Boolean)
+      .slice(0, 2);
+    const prodCy = by0 + topH + botH / 2;
+    if (prodLines.length >= 2) {
+      const fsP2 = Math.min(
+        fitScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 42, 20, 0.94),
+        fitScaledFontSize(ctx, prodLines[1], oswaldBoldFont, bw - 84, 42, 20, 0.94)
+      );
+      ctx.font = oswaldBoldFont(fsP2);
+      drawOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy - 23, 0.94);
+      drawOpticallyCenteredText(ctx, prodLines[1], W / 2, prodCy + 25, 0.94);
+    } else if (prodLines.length === 1) {
+      const fsProd = fitScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 66, 24, 0.94);
+      ctx.font = oswaldBoldFont(fsProd);
+      drawOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy + 2, 0.94);
+    }
+
+    // 5. Vùng giá phía dưới: Giá gốc gạch ngang + Giá giờ vàng cỡ đại (font Bungee)
+    const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
+    const oldClean = toUpperVi(gsState.oldPriceText);
+    const saleClean = toUpperVi(gsState.priceText);
+
+    if (oldClean && saleClean) {
+      const oldScaleX = 0.88;
+      const oldCy = 1564;
+      const oldFs = fitScaledFontSize(ctx, oldClean, bungeeFont, W - 260, Math.round(156 * userScale), 54, oldScaleX);
+      ctx.font = bungeeFont(oldFs);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, oldClean, W / 2, oldCy, oldScaleX);
+
+      // Đường gạch ngang đen đậm xuyên giữa giá gốc, nhô đều 2 đầu
+      const oldVisW = measureTextWidthSafe(ctx, oldClean, oldFs) * oldScaleX;
+      const strikeH = Math.max(12, Math.round(oldFs * 0.115));
+      const strikePad = Math.max(36, Math.round(oldFs * 0.34));
+      const strikeW = Math.min(W - 110, oldVisW + strikePad * 2);
+      ctx.fillRect(Math.round((W - strikeW) / 2), Math.round(oldCy - strikeH / 2), Math.round(strikeW), strikeH);
+
+      const saleScaleX = 0.88;
+      const saleCy = 1796;
+      const saleFs = fitScaledFontSize(ctx, saleClean, bungeeFont, W - 156, Math.round(212 * userScale), 68, saleScaleX);
+      ctx.font = bungeeFont(saleFs);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, saleClean, W / 2, saleCy, saleScaleX);
+    } else if (saleClean) {
+      const saleScaleX = 0.88;
+      const saleFs = fitScaledFontSize(ctx, saleClean, bungeeFont, W - 156, Math.round(234 * userScale), 72, saleScaleX);
+      ctx.font = bungeeFont(saleFs);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, saleClean, W / 2, 1690, saleScaleX);
+    } else if (oldClean) {
+      const oldScaleX = 0.88;
+      const oldCy = 1690;
+      const oldFs = fitScaledFontSize(ctx, oldClean, bungeeFont, W - 240, Math.round(180 * userScale), 60, oldScaleX);
+      ctx.font = bungeeFont(oldFs);
+      ctx.fillStyle = INK;
+      drawOpticallyCenteredText(ctx, oldClean, W / 2, oldCy, oldScaleX);
+      const oldVisW = measureTextWidthSafe(ctx, oldClean, oldFs) * oldScaleX;
+      const strikeH = Math.max(12, Math.round(oldFs * 0.115));
+      const strikePad = Math.max(36, Math.round(oldFs * 0.34));
+      const strikeW = Math.min(W - 110, oldVisW + strikePad * 2);
+      ctx.fillRect(Math.round((W - strikeW) / 2), Math.round(oldCy - strikeH / 2), Math.round(strikeW), strikeH);
     }
   }
 
@@ -3723,6 +3966,8 @@
           drawLaptopKm4Canvas(canvas);
         } else if (isLaptopHssvVariant(v)) {
           drawLaptopHssvCanvas(canvas);
+        } else if (isGioVangVariant(v)) {
+          drawGioVangCanvas(canvas, brandBarImg);
         } else if (isRectPortraitVariant(v)) {
           drawEventPortraitCanvas(canvas, brandBarImg);
         } else {
@@ -4779,7 +5024,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v56">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v57">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5880,7 +6125,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v56">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v57">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v56">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v57">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261222_v68';
+        window.__PHANCA_APP_VERSION = '20261222_v69';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -2079,7 +2079,7 @@
           <div class="st-hub-group-title">
             <span class="st-hub-group-dot is-work" aria-hidden="true"></span>
             <h3>CÔNG VIỆC</h3>
-            <span class="st-hub-group-count">15 mẫu</span>
+            <span class="st-hub-group-count">16 mẫu</span>
           </div>
           <div class="st-hub-group-line" aria-hidden="true"></div>
         </div>
@@ -2294,6 +2294,20 @@
             <div class="st-hub-ribbon-main">
               <span class="st-hub-ribbon-text">STICKER MLN</span>
               <span class="st-hub-ribbon-subpill">A4<br>ĐỨNG</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 23: Giờ Vàng Giá Sốc (2 sticker A5 / A4 ngang & 1 sticker A4 đứng) -->
+        <button type="button" class="st-hub-card card-giasoc" id="stCardOpenGioVang" aria-label="Giờ Vàng Giá Sốc">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-giovang-preview.png?v=20261222_v1" alt="Giờ Vàng Giá Sốc">
+          </div>
+          <div class="st-hub-ribbon-wrap">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text">GIỜ VÀNG GIÁ SỐC</span>
             </div>
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
@@ -2698,7 +2712,7 @@ SẬP SÀN</textarea>
               </div>
 
               <div class="gs-field is-hidden-group" id="gsDateBannerFieldWrap">
-                <label for="gsInputDateBanner">Dòng ngày áp dụng (nền đen chữ trắng):</label>
+                <label for="gsInputDateBanner" id="gsDateBannerLabel">Dòng ngày áp dụng (nền đen chữ trắng):</label>
                 <input type="text" id="gsInputDateBanner" class="gs-input" value="DUY NHẤT 0 NGÀY TỪ 00/00 - 00/00" placeholder="VD: DUY NHẤT 3 NGÀY TỪ 20/12 - 22/12">
               </div>
 
@@ -2718,7 +2732,7 @@ SẬP SÀN</textarea>
               </div>
 
               <div class="gs-field is-hidden-group" id="gsPromoLabelFieldWrap">
-                <label for="gsInputPromoLabel">Chữ bên trái mức giảm (Enter để xuống dòng):</label>
+                <label for="gsInputPromoLabel" id="gsPromoLabelText">Chữ bên trái mức giảm (Enter để xuống dòng):</label>
                 <textarea id="gsInputPromoLabel" class="gs-textarea" rows="2" placeholder="VD: GIẢM&#10;THÊM">GIẢM
 THÊM</textarea>
               </div>
@@ -2950,28 +2964,28 @@ RẺ HƠN</textarea>
                 <button type="button" class="gs-layout-card" id="gsBtnLayout1">
                   <div class="gs-mini-a4 grid-1" aria-hidden="true"><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
-                    <span class="gs-layout-title">1 cái / A4</span>
+                    <span class="gs-layout-title" id="gsLayoutTitle1">1 cái / A4</span>
                     <span class="gs-layout-sub" id="gsLayoutSub1">Khổ lớn 194 mm</span>
                   </div>
                 </button>
                 <button type="button" class="gs-layout-card active" id="gsBtnLayout2">
                   <div class="gs-mini-a4 grid-2" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
-                    <span class="gs-layout-title">2 cái / A4</span>
+                    <span class="gs-layout-title" id="gsLayoutTitle2">2 cái / A4</span>
                     <span class="gs-layout-sub" id="gsLayoutSub2">Xếp dọc 138 mm</span>
                   </div>
                 </button>
                 <button type="button" class="gs-layout-card" id="gsBtnLayout4">
                   <div class="gs-mini-a4 grid-4" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
-                    <span class="gs-layout-title">4 cái / A4</span>
+                    <span class="gs-layout-title" id="gsLayoutTitle4">4 cái / A4</span>
                     <span class="gs-layout-sub" id="gsLayoutSub4">Lưới 2×2 • 94 mm</span>
                   </div>
                 </button>
                 <button type="button" class="gs-layout-card" id="gsBtnLayout6">
                   <div class="gs-mini-a4 grid-6" aria-hidden="true"><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div><div class="gs-mini-oct"></div></div>
                   <div class="gs-layout-meta">
-                    <span class="gs-layout-title">6 cái / A4</span>
+                    <span class="gs-layout-title" id="gsLayoutTitle6">6 cái / A4</span>
                     <span class="gs-layout-sub" id="gsLayoutSub6">Lưới 2×3 • 90 mm</span>
                   </div>
                 </button>
@@ -4600,6 +4614,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261222_v64"></script>
+  <script src="sticker-giasoc.js?v=20261222_v65"></script>
 </body>
 </html>
