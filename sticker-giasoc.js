@@ -1601,9 +1601,9 @@
         { key: 'eventTitle', label: 'Tiêu đề lớn', x: 7, y: 10.0, w: 86, h: 29.0, multiline: true, font: 'bungee', fsRatio: 0.34 },
         { key: 'dateBanner', label: 'Thời gian áp dụng', x: 8, y: 45.2, w: 84, h: 6.4, font: 'bungee', fsRatio: 0.56 },
         { key: 'promoLabel', label: 'Số suất áp dụng', x: 8, y: 52.6, w: 84, h: 9.8, font: 'bungee', fsRatio: 0.54 },
-        { key: 'productName', label: 'Tên sản phẩm', x: 8, y: 64.0, w: 84, h: 5.2, font: 'oswald-bold', fsRatio: 0.68 },
-        { key: 'oldPriceText', label: 'Giá gốc (gạch ngang)', x: 8, y: 73.5, w: 84, h: 9.2, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.56 },
-        { key: 'priceText', label: 'Giá giờ vàng', x: 6, y: 84.0, w: 88, h: 11.8, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.56 }
+        { key: 'productName', label: 'Tên sản phẩm', x: 8, y: 64.6, w: 84, h: 5.8, font: 'oswald-bold', fsRatio: 0.68 },
+        { key: 'oldPriceText', label: 'Giá gốc (gạch ngang)', x: 8, y: 74.5, w: 84, h: 9.2, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.56 },
+        { key: 'priceText', label: 'Giá giờ vàng', x: 6, y: 85.2, w: 88, h: 11.4, font: 'bungee', formatPrice: true, autoClear: true, fsRatio: 0.56 }
       ];
     }
 
@@ -2263,12 +2263,12 @@
 
     // 2. Thanh logo thegioididong.com | Điện máy XANH ở trên cùng
     if (gsState.showBrandBar && brandBarImg) {
-      const barW = 636;
+      const barW = 622;
       const barH = Math.round(barW * 136 / 1220);
-      ctx.drawImage(brandBarImg, Math.round((W - barW) / 2), 68, barW, barH);
+      ctx.drawImage(brandBarImg, Math.round((W - barW) / 2), 74, barW, barH);
     }
 
-    // 3. Tiêu đề lớn 2 dòng mặc định "GIỜ VÀNG" / "GIÁ SỐC" (font Bungee đậm vuông chuẩn mẫu)
+    // 3. Tiêu đề lớn 2 dòng mặc định "GIỜ VÀNG" / "GIÁ SỐC" (khớp chính xác 100% tỷ lệ ảnh mẫu)
     ctx.fillStyle = INK;
     const titleLines = String(gsState.eventTitle || '')
       .split(/\r?\n/)
@@ -2277,26 +2277,26 @@
       .slice(0, 2);
 
     if (titleLines.length >= 2) {
-      const fs1 = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1080, 186, 60, 0.90);
+      const fs1 = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1180, 212, 64, 0.94);
       ctx.font = bungeeFont(fs1);
-      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 330, 0.90);
+      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 294, 0.94);
 
-      const fs2 = fitScaledFontSize(ctx, titleLines[1], bungeeFont, 1210, 290, 78, 0.92);
+      const fs2 = fitScaledFontSize(ctx, titleLines[1], bungeeFont, 1260, 304, 80, 0.94);
       ctx.font = bungeeFont(fs2);
-      drawOpticallyCenteredText(ctx, titleLines[1], W / 2, 642, 0.92);
+      drawOpticallyCenteredText(ctx, titleLines[1], W / 2, 616, 0.94);
     } else if (titleLines.length === 1) {
-      const fsSingle = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1210, 240, 74, 0.92);
+      const fsSingle = fitScaledFontSize(ctx, titleLines[0], bungeeFont, 1250, 256, 76, 0.94);
       ctx.font = bungeeFont(fsSingle);
-      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 490, 0.92);
+      drawOpticallyCenteredText(ctx, titleLines[0], W / 2, 460, 0.94);
     }
 
     // 4. Khung 2 ngăn giữa (trên: Thời gian + Số suất; dưới: Tên sản phẩm + dải chân đen dày)
-    const bx0 = 80;
+    const bx0 = 84;
     const bw = W - bx0 * 2;
-    const by0 = 852;
-    const topH = 420;
-    const botH = 114;
-    const stripH = 34;
+    const by0 = 868;
+    const topH = 425;
+    const botH = 119;
+    const stripH = 32;
 
     ctx.strokeStyle = INK;
     ctx.lineWidth = 10;
@@ -2317,21 +2317,21 @@
       .join(' ');
 
     if (dateText && quotaText) {
-      const fsDate = fitScaledFontSize(ctx, dateText, bungeeFont, bw - 108, 86, 28, 0.86);
+      const fsDate = fitScaledFontSize(ctx, dateText, bungeeFont, bw - 92, 96, 30, 0.96);
       ctx.font = bungeeFont(fsDate);
-      drawOpticallyCenteredText(ctx, dateText, W / 2, by0 + 118, 0.86);
+      drawOpticallyCenteredText(ctx, dateText, W / 2, by0 + 92, 0.96);
 
-      const fsQuota = fitScaledFontSize(ctx, quotaText, bungeeFont, bw - 94, 150, 40, 0.86);
+      const fsQuota = fitScaledFontSize(ctx, quotaText, bungeeFont, bw - 76, 166, 42, 0.97);
       ctx.font = bungeeFont(fsQuota);
-      drawOpticallyCenteredText(ctx, quotaText, W / 2, by0 + 294, 0.86);
+      drawOpticallyCenteredText(ctx, quotaText, W / 2, by0 + 286, 0.97);
     } else if (dateText || quotaText) {
       const onlyTxt = dateText || quotaText;
-      const fsOnly = fitScaledFontSize(ctx, onlyTxt, bungeeFont, bw - 96, 134, 38, 0.86);
+      const fsOnly = fitScaledFontSize(ctx, onlyTxt, bungeeFont, bw - 80, 148, 40, 0.96);
       ctx.font = bungeeFont(fsOnly);
-      drawOpticallyCenteredText(ctx, onlyTxt, W / 2, by0 + topH / 2, 0.86);
+      drawOpticallyCenteredText(ctx, onlyTxt, W / 2, by0 + topH / 2, 0.96);
     }
 
-    // Ngăn dưới: Tên sản phẩm (font Oswald đậm cao chuẩn mẫu)
+    // Ngăn dưới: Tên sản phẩm (font Oswald đậm cao khớp 100% ảnh mẫu)
     const prodLines = String(gsState.productName || '')
       .split(/\r?\n/)
       .map(s => toUpperVi(s))
@@ -2340,27 +2340,27 @@
     const prodCy = by0 + topH + botH / 2;
     if (prodLines.length >= 2) {
       const fsP2 = Math.min(
-        fitScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 42, 20, 0.94),
-        fitScaledFontSize(ctx, prodLines[1], oswaldBoldFont, bw - 84, 42, 20, 0.94)
+        fitScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 40, 20, 0.89),
+        fitScaledFontSize(ctx, prodLines[1], oswaldBoldFont, bw - 84, 40, 20, 0.89)
       );
       ctx.font = oswaldBoldFont(fsP2);
-      drawOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy - 23, 0.94);
-      drawOpticallyCenteredText(ctx, prodLines[1], W / 2, prodCy + 25, 0.94);
+      drawOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy - 22, 0.89);
+      drawOpticallyCenteredText(ctx, prodLines[1], W / 2, prodCy + 24, 0.89);
     } else if (prodLines.length === 1) {
-      const fsProd = fitScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 66, 24, 0.94);
+      const fsProd = fitScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 58, 24, 0.89);
       ctx.font = oswaldBoldFont(fsProd);
-      drawOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy + 2, 0.94);
+      drawOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy + 2, 0.89);
     }
 
-    // 5. Vùng giá phía dưới: Giá gốc gạch ngang + Giá giờ vàng cỡ đại (font Bungee)
+    // 5. Vùng giá phía dưới: Giá gốc gạch ngang + Giá giờ vàng cỡ đại (font Bungee khớp 100% ảnh mẫu)
     const userScale = clampInt(gsState.priceScale, 70, 125, 100) / 100;
     const oldClean = toUpperVi(gsState.oldPriceText);
     const saleClean = toUpperVi(gsState.priceText);
 
     if (oldClean && saleClean) {
-      const oldScaleX = 0.88;
-      const oldCy = 1564;
-      const oldFs = fitScaledFontSize(ctx, oldClean, bungeeFont, W - 260, Math.round(156 * userScale), 54, oldScaleX);
+      const oldScaleX = 0.83;
+      const oldCy = 1591;
+      const oldFs = fitScaledFontSize(ctx, oldClean, bungeeFont, W - 220, Math.round(177 * userScale), 56, oldScaleX);
       ctx.font = bungeeFont(oldFs);
       ctx.fillStyle = INK;
       drawOpticallyCenteredText(ctx, oldClean, W / 2, oldCy, oldScaleX);
@@ -2368,32 +2368,32 @@
       // Đường gạch ngang đen đậm xuyên giữa giá gốc, nhô đều 2 đầu
       const oldVisW = measureTextWidthSafe(ctx, oldClean, oldFs) * oldScaleX;
       const strikeH = Math.max(12, Math.round(oldFs * 0.115));
-      const strikePad = Math.max(36, Math.round(oldFs * 0.34));
+      const strikePad = Math.max(38, Math.round(oldFs * 0.33));
       const strikeW = Math.min(W - 110, oldVisW + strikePad * 2);
       ctx.fillRect(Math.round((W - strikeW) / 2), Math.round(oldCy - strikeH / 2), Math.round(strikeW), strikeH);
 
-      const saleScaleX = 0.88;
-      const saleCy = 1796;
-      const saleFs = fitScaledFontSize(ctx, saleClean, bungeeFont, W - 156, Math.round(212 * userScale), 68, saleScaleX);
+      const saleScaleX = 0.81;
+      const saleCy = 1818;
+      const saleFs = fitScaledFontSize(ctx, saleClean, bungeeFont, W - 140, Math.round(232 * userScale), 70, saleScaleX);
       ctx.font = bungeeFont(saleFs);
       ctx.fillStyle = INK;
       drawOpticallyCenteredText(ctx, saleClean, W / 2, saleCy, saleScaleX);
     } else if (saleClean) {
-      const saleScaleX = 0.88;
-      const saleFs = fitScaledFontSize(ctx, saleClean, bungeeFont, W - 156, Math.round(234 * userScale), 72, saleScaleX);
+      const saleScaleX = 0.81;
+      const saleFs = fitScaledFontSize(ctx, saleClean, bungeeFont, W - 140, Math.round(252 * userScale), 74, saleScaleX);
       ctx.font = bungeeFont(saleFs);
       ctx.fillStyle = INK;
-      drawOpticallyCenteredText(ctx, saleClean, W / 2, 1690, saleScaleX);
+      drawOpticallyCenteredText(ctx, saleClean, W / 2, 1710, saleScaleX);
     } else if (oldClean) {
-      const oldScaleX = 0.88;
-      const oldCy = 1690;
-      const oldFs = fitScaledFontSize(ctx, oldClean, bungeeFont, W - 240, Math.round(180 * userScale), 60, oldScaleX);
+      const oldScaleX = 0.83;
+      const oldCy = 1710;
+      const oldFs = fitScaledFontSize(ctx, oldClean, bungeeFont, W - 220, Math.round(196 * userScale), 60, oldScaleX);
       ctx.font = bungeeFont(oldFs);
       ctx.fillStyle = INK;
       drawOpticallyCenteredText(ctx, oldClean, W / 2, oldCy, oldScaleX);
       const oldVisW = measureTextWidthSafe(ctx, oldClean, oldFs) * oldScaleX;
       const strikeH = Math.max(12, Math.round(oldFs * 0.115));
-      const strikePad = Math.max(36, Math.round(oldFs * 0.34));
+      const strikePad = Math.max(38, Math.round(oldFs * 0.33));
       const strikeW = Math.min(W - 110, oldVisW + strikePad * 2);
       ctx.fillRect(Math.round((W - strikeW) / 2), Math.round(oldCy - strikeH / 2), Math.round(strikeW), strikeH);
     }
