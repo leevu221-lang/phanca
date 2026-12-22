@@ -2287,7 +2287,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   background: #ffffff;
   color: #000000;
   display: grid;
-  grid-template-columns: 56% 18% 26%;
+  grid-template-columns: 60% 16% 24%;
   overflow: hidden;
   font-family: 'Oswald', 'UTM Avo', 'Plus Jakarta Sans', Arial, sans-serif;
 }
@@ -2316,14 +2316,14 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .ship-tag {
   position: relative;
-  width: 142px;
+  width: 128px;
   height: 44px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 6px;
-  padding: 0 18px 0 10px;
+  gap: 5px;
+  padding: 0 15px 0 9px;
   box-sizing: border-box;
 }
 
@@ -2372,29 +2372,34 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   justify-content: center;
   align-items: flex-start;
   text-align: left;
-  gap: 2px;
+  overflow: hidden;
 }
 
 .ship-store-main {
+  display: inline-block;
   font-size: 1.38rem;
   font-weight: 900;
   color: #000000;
-  line-height: 1.08;
-  letter-spacing: 0.01em;
-  word-break: break-word;
-  max-width: 100%;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  transform-origin: left center;
 }
 
 .ship-store-main.is-med {
-  font-size: 1.2rem;
+  font-size: 1.18rem;
 }
 
 .ship-store-main.is-long {
-  font-size: 1.02rem;
+  font-size: 0.98rem;
 }
 
 .ship-store-main.is-xlong {
-  font-size: 0.88rem;
+  font-size: 0.84rem;
+}
+
+.ship-store-main.is-xxlong {
+  font-size: 0.72rem;
 }
 
 .ship-store-addr {
@@ -2525,11 +2530,13 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .ship-col3-val {
-  font-size: 1.38rem;
+  display: inline-block;
+  font-size: 1.32rem;
   font-weight: 900;
   color: #000000;
   line-height: 1.05;
-  word-break: break-word;
+  white-space: nowrap;
+  transform-origin: left center;
 }
 
 .ship-col3-val.is-long {

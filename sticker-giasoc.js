@@ -4743,7 +4743,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v41">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v42">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5567,28 +5567,34 @@
   }
 
   function parseShipStoreText(raw) {
-    const clean = toUpperVi(raw);
-    if (!clean) return { main: '', addr: '' };
-    const nlParts = clean.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    if (nlParts.length >= 2) {
-      return { main: nlParts[0], addr: nlParts.slice(1).join(' ') };
-    }
-    const dashParts = clean.split(/\s+[-–—]\s+/).map(s => s.trim()).filter(Boolean);
-    if (dashParts.length >= 3) {
-      return {
-        main: `${dashParts[0]} - ${dashParts[1]}`,
-        addr: dashParts.slice(2).join(' - ')
-      };
-    }
+    const clean = toUpperVi(raw).replace(/\s*\r?\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
     return { main: clean, addr: '' };
   }
 
   function getShipRouteLineSizeClass(txt) {
     const len = String(txt || '').length;
-    if (len > 34) return ' is-xlong';
-    if (len > 25) return ' is-long';
+    if (len > 48) return ' is-xxlong';
+    if (len > 36) return ' is-xlong';
+    if (len > 26) return ' is-long';
     if (len > 19) return ' is-med';
     return '';
+  }
+
+  function fitShipSingleLineTexts(rootEl) {
+    if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
+    try {
+      const nodes = rootEl.querySelectorAll('.ship-store-main, .ship-col3-val, .ship-count-val');
+      nodes.forEach(el => {
+        if (!el || !el.style || !el.parentElement) return;
+        el.style.transform = '';
+        const avail = el.parentElement.clientWidth || 0;
+        const needed = el.scrollWidth || 0;
+        if (avail > 10 && needed > avail + 0.5) {
+          const ratio = Math.max(0.45, Math.min(1, (avail - 1) / needed));
+          el.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        }
+      });
+    } catch (e) { }
   }
 
   function getShipInvoiceSizeClass(txt) {
@@ -5766,6 +5772,7 @@
       html += buildShipLabelHtml(i, total, shipState);
     }
     wrap.innerHTML = html;
+    fitShipSingleLineTexts(wrap);
   }
 
   function printShipLabelsA4() {
@@ -5790,7 +5797,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v41">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v42">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -5832,78 +5839,82 @@
       border: 2.4pt solid #000000;
       border-radius: 4.5mm;
       background: transparent !important;
-      grid-template-columns: 56% 18% 26%;
+      grid-template-columns: 60% 16% 24%;
       flex-shrink: 0;
     }
     .ship-col-route {
       border-right: 2.2pt solid #000000;
-      padding: 0 3.2mm;
+      padding: 0 2.6mm;
     }
     .ship-route-row {
-      gap: 3.2mm;
+      gap: 2.4mm;
       padding: 1.8mm 0;
     }
     .ship-route-row.is-top {
       border-bottom: 1.8pt solid #000000;
     }
     .ship-tag {
-      width: 41mm;
-      height: 16mm;
-      padding: 0 5.5mm 0 2.8mm;
-      gap: 2mm;
+      width: 33mm;
+      height: 15.5mm;
+      padding: 0 4.2mm 0 2.2mm;
+      gap: 1.4mm;
     }
     .ship-tag-icon {
-      width: 8.4mm;
-      height: 7.8mm;
+      width: 7mm;
+      height: 6.5mm;
     }
     .ship-tag-text {
-      font-size: 13.5pt;
+      font-size: 11.2pt;
       font-weight: 900;
     }
     .ship-store-main {
-      font-size: 19.5pt;
+      font-size: 19pt;
       font-weight: 900;
       line-height: 1.05;
+      white-space: nowrap;
+      display: inline-block;
+      transform-origin: left center;
     }
-    .ship-store-main.is-med { font-size: 16.5pt; }
-    .ship-store-main.is-long { font-size: 14pt; }
-    .ship-store-main.is-xlong { font-size: 12pt; }
-    .ship-store-addr {
-      font-size: 13pt;
-      font-weight: 800;
-      gap: 1.3mm;
-      line-height: 1.08;
-    }
-    .ship-store-addr.is-long { font-size: 11pt; }
-    .ship-pin-svg {
-      width: 4.4mm;
-      height: 5.2mm;
-    }
+    .ship-store-main.is-med { font-size: 16pt; }
+    .ship-store-main.is-long { font-size: 13.2pt; }
+    .ship-store-main.is-xlong { font-size: 11pt; }
+    .ship-store-main.is-xxlong { font-size: 9.5pt; }
     .ship-col-count {
       border-right: 2.2pt solid #000000;
-      padding: 2.6mm 2.6mm 2.2mm 2.6mm;
+      padding: 2.6mm 2mm 2.2mm 2mm;
     }
     .ship-count-pill {
-      font-size: 11pt;
-      padding: 1.5mm 4.5mm;
+      font-size: 10pt;
+      padding: 1.4mm 3.6mm;
       border-radius: 2mm;
     }
     .ship-count-val {
-      font-size: 38pt;
+      font-size: 34pt;
       font-weight: 900;
+      white-space: nowrap;
+      display: inline-block;
+      transform-origin: center center;
     }
-    .ship-count-val.is-compact { font-size: 28pt; }
-    .ship-count-foot { gap: 2mm; }
+    .ship-count-val.is-compact { font-size: 25pt; }
+    .ship-count-foot { gap: 1.8mm; }
     .ship-count-line { height: 1.8pt; }
-    .ship-box-svg { width: 8.4mm; height: 8.4mm; }
-    .ship-col-meta { padding: 0 3mm; }
-    .ship-meta-row { gap: 2.6mm; padding: 1.8mm 0; }
+    .ship-box-svg { width: 8mm; height: 8mm; }
+    .ship-col-meta { padding: 0 2.6mm; }
+    .ship-meta-row { gap: 2.2mm; padding: 1.8mm 0; }
     .ship-meta-row.is-top { border-bottom: 1.8pt solid #000000; }
-    .ship-meta-icon { width: 9.2mm; height: 10mm; }
-    .ship-col3-lbl { font-size: 10.5pt; font-weight: 800; color: #000000; line-height: 1.04; }
-    .ship-col3-val { font-size: 19pt; font-weight: 900; color: #000000; line-height: 1.05; }
-    .ship-col3-val.is-long { font-size: 15.5pt; }
-    .ship-col3-val.is-xlong { font-size: 12.5pt; }
+    .ship-meta-icon { width: 8.2mm; height: 9mm; }
+    .ship-col3-lbl { font-size: 10pt; font-weight: 800; color: #000000; line-height: 1.04; }
+    .ship-col3-val {
+      font-size: 17.5pt;
+      font-weight: 900;
+      color: #000000;
+      line-height: 1.05;
+      white-space: nowrap;
+      display: inline-block;
+      transform-origin: left center;
+    }
+    .ship-col3-val.is-long { font-size: 14.5pt; }
+    .ship-col3-val.is-xlong { font-size: 12pt; }
   </style>
 </head>
 <body>${pagesHtml}</body>
@@ -5912,6 +5923,9 @@
 
     iframe.onload = () => {
       const doPrint = () => {
+        if (iframe.contentWindow && iframe.contentWindow.document && iframe.contentWindow.document.body) {
+          fitShipSingleLineTexts(iframe.contentWindow.document.body);
+        }
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
         setTimeout(() => {
