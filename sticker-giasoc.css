@@ -174,15 +174,15 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .st-hub-group-dot.is-decor {
-  background: linear-gradient(135deg, #ec4899, #f59e0b);
+  background: linear-gradient(135deg, #ec4899, #be185d);
 }
 
 .st-hub-group-dot.is-work {
-  background: linear-gradient(135deg, #0284c7, #1e293b);
+  background: linear-gradient(135deg, #ffaf01, #ff8502);
 }
 
 .st-hub-group-dot.is-admin {
-  background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+  background: linear-gradient(135deg, #4e86c5, #2e538b);
 }
 
 .st-hub-group-title h3 {
@@ -513,6 +513,76 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   text-transform: uppercase;
   letter-spacing: 0.01em;
   flex-shrink: 0;
+}
+
+/* Đồng bộ màu thẻ tên chuẩn theo 3 nhóm:
+   - TRANG TRÍ: Hồng (#ec4899 / #be185d)
+   - CÔNG VIỆC: Vàng (#ffaf01 / #ff8502)
+   - HÀNH CHÍNH: Xanh dương như PHIẾU BỐC THĂM (#4e86c5 / #2e538b) */
+#stHubGroupTrangTri .st-hub-ribbon-wrap .st-hub-ribbon-topline,
+#stHubGroupTrangTri .st-hub-ribbon-wrap .st-hub-ribbon-main {
+  background: #ec4899;
+}
+
+#stHubGroupTrangTri .st-hub-ribbon-wrap .st-hub-ribbon-bottom {
+  background: #be185d;
+}
+
+#stHubGroupTrangTri .st-hub-ribbon-wrap .st-hub-ribbon-subpill {
+  color: #be185d;
+}
+
+#stHubGroupTrangTri .st-hub-card:hover {
+  border-color: #ec4899;
+  box-shadow: 0 18px 36px -14px rgba(236, 72, 153, 0.34);
+}
+
+#stHubGroupTrangTri .st-hub-card:hover .st-hub-ribbon-wrap {
+  box-shadow: 0 8px 18px -6px rgba(190, 24, 93, 0.45);
+}
+
+#stHubGroupCongViec .st-hub-ribbon-wrap .st-hub-ribbon-topline,
+#stHubGroupCongViec .st-hub-ribbon-wrap .st-hub-ribbon-main {
+  background: #ffaf01;
+}
+
+#stHubGroupCongViec .st-hub-ribbon-wrap .st-hub-ribbon-bottom {
+  background: #ff8502;
+}
+
+#stHubGroupCongViec .st-hub-ribbon-wrap .st-hub-ribbon-subpill {
+  color: #c26100;
+}
+
+#stHubGroupCongViec .st-hub-card:hover {
+  border-color: #ffaf01;
+  box-shadow: 0 18px 36px -14px rgba(255, 133, 2, 0.28);
+}
+
+#stHubGroupCongViec .st-hub-card:hover .st-hub-ribbon-wrap {
+  box-shadow: 0 8px 18px -6px rgba(255, 133, 2, 0.45);
+}
+
+#stHubGroupHanhChinh .st-hub-ribbon-wrap .st-hub-ribbon-topline,
+#stHubGroupHanhChinh .st-hub-ribbon-wrap .st-hub-ribbon-main {
+  background: #4e86c5;
+}
+
+#stHubGroupHanhChinh .st-hub-ribbon-wrap .st-hub-ribbon-bottom {
+  background: #2e538b;
+}
+
+#stHubGroupHanhChinh .st-hub-ribbon-wrap .st-hub-ribbon-subpill {
+  color: #2e538b;
+}
+
+#stHubGroupHanhChinh .st-hub-card:hover {
+  border-color: #4e86c5;
+  box-shadow: 0 18px 36px -14px rgba(78, 134, 197, 0.34);
+}
+
+#stHubGroupHanhChinh .st-hub-card:hover .st-hub-ribbon-wrap {
+  box-shadow: 0 8px 18px -6px rgba(46, 83, 139, 0.45);
 }
 
 /* ==========================================================================
