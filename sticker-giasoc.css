@@ -620,6 +620,9 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .st-preview-toolbar,
 .lt-panel-header,
 .lt-summary-strip,
+.lt-presets:not(.lt-time-presets),
+#ltBtnExportPdf,
+#ltPdfProgressWrap,
 .lt-preview-toolbar,
 .st-detail-crumb,
 .sticker-std-hidden {

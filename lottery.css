@@ -41,6 +41,9 @@
 
 #stDetailLotteryWrap .lt-panel-header,
 #stDetailLotteryWrap .lt-summary-strip,
+#stDetailLotteryWrap .lt-presets:not(.lt-time-presets),
+#stDetailLotteryWrap #ltBtnExportPdf,
+#stDetailLotteryWrap #ltPdfProgressWrap,
 #stDetailLotteryWrap .lt-preview-toolbar {
   display: none !important;
 }
