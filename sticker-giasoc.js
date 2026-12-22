@@ -1146,15 +1146,19 @@
   }
 
   function setHubGroupFilter(groupKey) {
-    const next = (groupKey === 'trangtri' || groupKey === 'congviec') ? groupKey : 'all';
+    const next = (groupKey === 'trangtri' || groupKey === 'congviec' || groupKey === 'hanhchinh') ? groupKey : 'all';
     activeHubGroup = next;
     const grpDecor = document.getElementById('stHubGroupTrangTri');
     const grpWork = document.getElementById('stHubGroupCongViec');
+    const grpAdmin = document.getElementById('stHubGroupHanhChinh');
     if (grpDecor && grpDecor.classList) {
-      grpDecor.classList.toggle('hidden', next === 'congviec');
+      grpDecor.classList.toggle('hidden', next !== 'all' && next !== 'trangtri');
     }
     if (grpWork && grpWork.classList) {
-      grpWork.classList.toggle('hidden', next === 'trangtri');
+      grpWork.classList.toggle('hidden', next !== 'all' && next !== 'congviec');
+    }
+    if (grpAdmin && grpAdmin.classList) {
+      grpAdmin.classList.toggle('hidden', next !== 'all' && next !== 'hanhchinh');
     }
     document.querySelectorAll('.st-hub-filter-pill').forEach(btn => {
       const isMatch = (btn.dataset && btn.dataset.hubGroup) === next;
@@ -4760,7 +4764,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v51">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v52">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5861,7 +5865,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v51">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v52">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

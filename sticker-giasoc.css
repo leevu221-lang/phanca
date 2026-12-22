@@ -181,6 +181,10 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   background: linear-gradient(135deg, #0284c7, #1e293b);
 }
 
+.st-hub-group-dot.is-admin {
+  background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+}
+
 .st-hub-group-title h3 {
   margin: 0;
   font-size: 0.92rem;

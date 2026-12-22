@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v51">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v52">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261222_v60';
+        window.__PHANCA_APP_VERSION = '20261222_v61';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -1999,7 +1999,8 @@
         <div class="st-hub-filter-bar" id="stHubGroupFilter" role="tablist" aria-label="Lọc nhóm mẫu Sticker">
           <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (22)</button>
           <button type="button" class="st-hub-filter-pill is-decor" data-hub-group="trangtri" role="tab" aria-selected="false"><i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí (4)</button>
-          <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (18)</button>
+          <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (15)</button>
+          <button type="button" class="st-hub-filter-pill is-admin" data-hub-group="hanhchinh" role="tab" aria-selected="false"><i class="fa-solid fa-folder-open"></i> Hành chính (3)</button>
         </div>
       </div>
 
@@ -2078,7 +2079,7 @@
           <div class="st-hub-group-title">
             <span class="st-hub-group-dot is-work" aria-hidden="true"></span>
             <h3>CÔNG VIỆC</h3>
-            <span class="st-hub-group-count">18 mẫu</span>
+            <span class="st-hub-group-count">15 mẫu</span>
           </div>
           <div class="st-hub-group-line" aria-hidden="true"></div>
         </div>
@@ -2268,21 +2269,6 @@
           </div>
         </button>
 
-        <!-- Mẫu 15: Bảng Tên Nhân Viên — Mẫu Mới (Nhỏ) -->
-        <button type="button" class="st-hub-card card-indigo" id="stCardOpenBangTen" aria-label="Bảng Tên Mẫu Mới (Nhỏ)">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-bangten-preview.png?v=20261221_v1" alt="Bảng Tên Mẫu Mới (Nhỏ)">
-          </div>
-          <div class="st-hub-ribbon-wrap is-indigo">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">BẢNG TÊN</span>
-              <span class="st-hub-ribbon-subpill">MẪU MỚI<br>(NHỎ)</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
-
         <!-- Mẫu 16: Điện Thoại (6 cái / A4 ngang • 7×10 cm — nhập trực tiếp) -->
         <button type="button" class="st-hub-card card-teal" id="stCardOpenDienThoai" aria-label="Điện Thoại 6 cái A4 ngang 7×10 cm">
           <div class="st-hub-thumb-stage">
@@ -2312,34 +2298,62 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
+        </div>
+      </div>
 
-        <!-- Mẫu 21: Tem Chuyển Hàng (Kho gửi, Kho nhận, Số Hóa Đơn, Ngày Tháng, Số kiện 1/N..N/N) -->
-        <button type="button" class="st-hub-card card-indigo" id="stCardOpenChuyenHang" aria-label="Tem Chuyển Hàng">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-chuyenhang-preview.png?v=20261222_v5" alt="Tem Chuyển Hàng">
+      <!-- NHÓM 3: HÀNH CHÍNH (BẢNG TÊN, TEM CHUYỂN HÀNG, PHIẾU BỐC THĂM) -->
+      <div class="st-hub-group is-admin-group" id="stHubGroupHanhChinh" data-hub-group="hanhchinh">
+        <div class="st-hub-group-head">
+          <div class="st-hub-group-title">
+            <span class="st-hub-group-dot is-admin" aria-hidden="true"></span>
+            <h3>HÀNH CHÍNH</h3>
+            <span class="st-hub-group-count">3 mẫu</span>
           </div>
-          <div class="st-hub-ribbon-wrap is-indigo">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text is-compact-title">TEM CHUYỂN HÀNG</span>
+          <div class="st-hub-group-line" aria-hidden="true"></div>
+        </div>
+        <div class="st-hub-grid">
+          <!-- Mẫu 15: Bảng Tên Nhân Viên — Mẫu Mới (Nhỏ) -->
+          <button type="button" class="st-hub-card card-indigo" id="stCardOpenBangTen" aria-label="Bảng Tên Mẫu Mới (Nhỏ)">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-bangten-preview.png?v=20261221_v1" alt="Bảng Tên Mẫu Mới (Nhỏ)">
             </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
+            <div class="st-hub-ribbon-wrap is-indigo">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">BẢNG TÊN</span>
+                <span class="st-hub-ribbon-subpill">MẪU MỚI<br>(NHỎ)</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
 
-        <!-- Mẫu 22: Phiếu Bốc Thăm Trúng Thưởng (chuyển từ tab Phiếu Bốc Thăm vào Sticker) -->
-        <button type="button" class="st-hub-card card-blue" id="stCardOpenLottery" aria-label="Phiếu Bốc Thăm">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-phieuboctham-preview.png?v=20261222_v2" alt="Phiếu Bốc Thăm">
-          </div>
-          <div class="st-hub-ribbon-wrap is-blue">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text is-compact-title">PHIẾU BỐC THĂM</span>
+          <!-- Mẫu 21: Tem Chuyển Hàng (Kho gửi, Kho nhận, Số Hóa Đơn, Ngày Tháng, Số kiện 1/N..N/N) -->
+          <button type="button" class="st-hub-card card-indigo" id="stCardOpenChuyenHang" aria-label="Tem Chuyển Hàng">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-chuyenhang-preview.png?v=20261222_v5" alt="Tem Chuyển Hàng">
             </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
+            <div class="st-hub-ribbon-wrap is-indigo">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text is-compact-title">TEM CHUYỂN HÀNG</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 22: Phiếu Bốc Thăm Trúng Thưởng (chuyển từ tab Phiếu Bốc Thăm vào Sticker) -->
+          <button type="button" class="st-hub-card card-blue" id="stCardOpenLottery" aria-label="Phiếu Bốc Thăm">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-phieuboctham-preview.png?v=20261222_v2" alt="Phiếu Bốc Thăm">
+            </div>
+            <div class="st-hub-ribbon-wrap is-blue">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text is-compact-title">PHIẾU BỐC THĂM</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
         </div>
       </div>
     </section>
@@ -4586,6 +4600,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261222_v57"></script>
+  <script src="sticker-giasoc.js?v=20261222_v58"></script>
 </body>
 </html>
