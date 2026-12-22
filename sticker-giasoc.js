@@ -134,6 +134,14 @@
     6: { cols: 2, rows: 3, slotW: 92, slotH: 65, rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Lưới 2×3 • 92×65 mm' }
   };
 
+  // Bố cục xoay ngang khổ giấy A4 ngang (297×210 mm) cho các mẫu chữ nhật ngang (1 cái / 4 cái hiển thị xuôi chiều dễ nhìn, không phải nghiêng đầu)
+  const GS_RECT_LANDSCAPE_UPRIGHT_LAYOUTS = {
+    1: { cols: 1, rows: 1, slotW: 272, slotH: 192, rotate90: false, pageLandscape: true, colGapMm: 0, rowGapMm: 0, subLabel: 'A4 ngang • 272×192 mm' },
+    2: { cols: 1, rows: 2, slotW: 190, slotH: 134, rotate90: false, pageLandscape: false, colGapMm: 0, rowGapMm: 6, subLabel: 'Khổ A5 • 190×134 mm' },
+    4: { cols: 2, rows: 2, slotW: 130, slotH: 92, rotate90: false, pageLandscape: true, colGapMm: 6, rowGapMm: 6, subLabel: 'A4 ngang • 130×92 mm' },
+    6: { cols: 2, rows: 3, slotW: 92, slotH: 65, rotate90: false, pageLandscape: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Lưới 2×3 • 92×65 mm' }
+  };
+
   // Bố cục chuẩn kích thước thực bảng tên cài áo (Mẫu Mới Nhỏ — 7.4×2.2 cm = 74×22 mm) căn từ đầu trang A4 đứng, dàn đều toàn trang (tối đa 20 thẻ = 2×10)
   const GS_BADGE_LAYOUTS = {
     6: { cols: 2, rows: 3, slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '6 thẻ • 7.4×2.2 cm' },
@@ -179,6 +187,7 @@
     circleLayouts: GS_LAYOUT_SPECS,
     rectPortraitLayouts: GS_RECT_PORTRAIT_LAYOUTS,
     rectLandscapeLayouts: GS_RECT_LANDSCAPE_LAYOUTS,
+    rectLandscapeUprightLayouts: GS_RECT_LANDSCAPE_UPRIGHT_LAYOUTS,
     badgeLayouts: GS_BADGE_LAYOUTS,
     card7x10Layouts: GS_CARD7X10_LAYOUTS,
     decorLayouts: GS_DECOR_LAYOUTS,
@@ -329,6 +338,7 @@
     donggia: {
       id: 'donggia',
       shape: 'rect_landscape',
+      uprightLandscapePage: true,
       storageKey: 'phanca_donggia_sticker_config_v1',
       filePrefix: 'DongGia',
       crumbTitle: 'Đồng Giá',
@@ -351,6 +361,7 @@
     salegiasoc: {
       id: 'salegiasoc',
       shape: 'rect_landscape',
+      uprightLandscapePage: true,
       storageKey: 'phanca_salegiasoc_sticker_config_v1',
       filePrefix: 'SaleGiaSoc',
       crumbTitle: 'Giá Sốc (Sale Sập Sàn)',
@@ -458,6 +469,7 @@
       id: 'laptopkm4',
       shape: 'rect_landscape',
       rectStyle: 'laptop_km4',
+      uprightLandscapePage: true,
       rotateDir: -1,
       storageKey: 'phanca_laptopkm4_sticker_config_v1',
       filePrefix: 'Laptop_4O_KM',
@@ -969,6 +981,7 @@
     if (wsRoot && wsRoot.classList) {
       wsRoot.classList.toggle('is-rect-portrait', isPortraitEvent);
       wsRoot.classList.toggle('is-rect-landscape', isRectLandscapeVariant(v));
+      wsRoot.classList.toggle('is-landscape-upright', !!v.uprightLandscapePage);
       wsRoot.classList.toggle('is-circle', isCircle);
       wsRoot.classList.toggle('is-badge', isBadge);
       wsRoot.classList.toggle('is-card-7x10', isCard7x10);
@@ -1348,7 +1361,9 @@
     if (isBadgeVariant(v)) return GS_BADGE_LAYOUTS;
     if (isCard7x10Variant(v)) return GS_CARD7X10_LAYOUTS;
     if (isRectPortraitVariant(v)) return GS_RECT_PORTRAIT_LAYOUTS;
-    if (isRectLandscapeVariant(v)) return GS_RECT_LANDSCAPE_LAYOUTS;
+    if (isRectLandscapeVariant(v)) {
+      return v.uprightLandscapePage ? GS_RECT_LANDSCAPE_UPRIGHT_LAYOUTS : GS_RECT_LANDSCAPE_LAYOUTS;
+    }
     return GS_LAYOUT_SPECS;
   }
 
@@ -4764,7 +4779,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v54">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v56">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5865,7 +5880,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v54">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v56">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

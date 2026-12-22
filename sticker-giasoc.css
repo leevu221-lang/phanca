@@ -1278,6 +1278,23 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   max-width: none;
 }
 
+/* Mini icon khổ giấy A4 ngang cho mẫu chữ nhật xoay ngang dễ nhìn (1 cái / 4 cái) */
+.gs-workspace.is-landscape-upright .gs-mini-a4.grid-1,
+.gs-workspace.is-landscape-upright .gs-mini-a4.grid-4 {
+  width: 44px;
+  height: 32px;
+}
+
+.gs-workspace.is-landscape-upright .gs-mini-a4.grid-1 .gs-mini-oct {
+  width: 34px;
+  height: 22px;
+}
+
+.gs-workspace.is-landscape-upright .gs-mini-a4.grid-4 .gs-mini-oct {
+  width: 16px;
+  height: 10px;
+}
+
 /* Mini icon hình tròn cho nhóm mẫu Sticker Tròn (Hoàn Tiền, Trả Chậm, Đặc Quyền & Tròn Trang Trí) */
 .gs-workspace.is-circle .gs-mini-oct,
 .gs-workspace.is-callig-circle .gs-mini-oct {
