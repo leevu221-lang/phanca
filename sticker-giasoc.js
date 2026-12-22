@@ -610,11 +610,25 @@
     return `-${pct} %`;
   }
 
+  function clearSlotOverrideKey(key) {
+    if (!key || !gsState || !gsState.slotOverrides || typeof gsState.slotOverrides !== 'object') return;
+    Object.keys(gsState.slotOverrides).forEach(sk => {
+      const ov = gsState.slotOverrides[sk];
+      if (ov && typeof ov === 'object' && key in ov) {
+        delete ov[key];
+        if (Object.keys(ov).length === 0) {
+          delete gsState.slotOverrides[sk];
+        }
+      }
+    });
+  }
+
   function syncAutoPhonePctForMaster() {
     if (!isCard7x10Variant(getActiveVariant())) return;
     const autoPct = computeDiscountPercentLabel(gsState.oldPriceText, gsState.priceText);
     if (!autoPct) return;
     gsState.phonePct = autoPct;
+    clearSlotOverrideKey('phonePct');
     const ppInp = document.getElementById('gsInputPhonePct');
     if (ppInp && document.activeElement !== ppInp) ppInp.value = autoPct;
   }
@@ -4262,6 +4276,7 @@
       if (!el) return;
       el.addEventListener('input', (e) => {
         gsState[key] = e.target.value;
+        clearSlotOverrideKey(key);
         scheduleGsRender();
       });
     };
@@ -4308,6 +4323,7 @@
           }
         }
         gsState[key] = formatted;
+        clearSlotOverrideKey(key);
         if (key === 'oldPriceText' || key === 'priceText') {
           syncAutoPhonePctForMaster();
         }
@@ -4349,6 +4365,7 @@
         const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-category-preset') : null;
         if (!btn) return;
         gsState.categoryName = btn.dataset.category || 'ĐIỆN THOẠI';
+        clearSlotOverrideKey('categoryName');
         const inp = document.getElementById('gsInputCategory');
         if (inp) inp.value = gsState.categoryName;
         saveGsState();
@@ -4362,6 +4379,7 @@
         const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-phone-pct-preset') : null;
         if (!btn) return;
         gsState.phonePct = btn.dataset.pct || '-00 %';
+        clearSlotOverrideKey('phonePct');
         const inp = document.getElementById('gsInputPhonePct');
         if (inp) inp.value = gsState.phonePct;
         saveGsState();
@@ -4375,6 +4393,7 @@
         const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-badge-dept-preset') : null;
         if (!btn) return;
         gsState.badgeDept = btn.dataset.dept || 'BỘ PHẬN';
+        clearSlotOverrideKey('badgeDept');
         const inp = document.getElementById('gsInputBadgeDept');
         if (inp) inp.value = gsState.badgeDept;
         saveGsState();
@@ -4388,6 +4407,7 @@
         const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-laptop-top-preset') : null;
         if (!btn) return;
         gsState.laptopTopPrice = formatPriceWithDots(btn.dataset.price || '300 K');
+        clearSlotOverrideKey('laptopTopPrice');
         const inp = document.getElementById('gsInputLaptopTopPrice');
         if (inp) inp.value = gsState.laptopTopPrice;
         saveGsState();
@@ -4402,6 +4422,7 @@
         const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-heading-preset') : null;
         if (!btn) return;
         gsState.heading = btn.dataset.heading || getActiveVariant().defaultHeading || 'GIÁ SỐC';
+        clearSlotOverrideKey('heading');
         const inp = document.getElementById('gsInputHeading');
         if (inp) inp.value = gsState.heading;
         saveGsState();
@@ -4411,6 +4432,7 @@
       document.querySelectorAll('.gs-heading-preset').forEach(btn => {
         btn.addEventListener('click', () => {
           gsState.heading = btn.dataset.heading || 'GIÁ SỐC';
+          clearSlotOverrideKey('heading');
           const inp = document.getElementById('gsInputHeading');
           if (inp) inp.value = gsState.heading;
           saveGsState();
@@ -4426,6 +4448,7 @@
         const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-price-preset') : null;
         if (!btn) return;
         gsState.priceText = btn.dataset.price || getActiveVariant().defaultPrice;
+        clearSlotOverrideKey('priceText');
         const inp = document.getElementById('gsInputPrice');
         if (inp) inp.value = gsState.priceText;
         syncAutoPhonePctForMaster();
