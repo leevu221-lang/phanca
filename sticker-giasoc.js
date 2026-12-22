@@ -22,6 +22,8 @@
   const GS_RUNNINGMAN_URL = 'assets/sticker-runningman-bw.png?v=20261221_v1';
   const GS_TRANGTRI_URL = 'assets/sticker-trangtri-bw.png?v=20261222_v1';
   const GS_XUAN_URL = 'assets/sticker-xuan-bw.png?v=20261222_v1';
+  const GS_TRON_URL = 'assets/sticker-tron-bw.png?v=20261222_v1';
+  const GS_TRON_FRAME_URL = 'assets/sticker-tron-frame-bw.png?v=20261222_v1';
   const GS_TET_FRAME_URL = 'assets/sticker-tet-frame-bw.png?v=20261220_v7';
   const GS_THIENAN_DIGITS_URL = 'assets/sticker-thienan-digits.png?v=20261220_v6';
   const GS_THIENAN_DIGIT_ATLAS = {
@@ -567,6 +569,8 @@
       artUrl: GS_XUAN_URL,
       frameUrl: GS_TET_FRAME_URL,
       originalArtworkWord: 'xuân',
+      originalFontOptionLabel: 'Ảnh tách gốc chữ Xuân (tự đổi sang Đức Thủy khi nhập chữ khác)',
+      fallbackCustomFont: 'ducthuy',
       fileSlug: 'ChuXuan',
       storageKey: 'phanca_xuan_sticker_config_v2',
       filePrefix: 'Xuan',
@@ -578,6 +582,30 @@
       allowedLayouts: [1, 2, 4, 6],
       defaultPerPage: 1,
       defaultCalligText: 'Xuân',
+      defaultCalligFont: 'original',
+      defaultCalligTitleCase: true,
+      defaultCalligScale: 135,
+      pricePresets: []
+    },
+    tron: {
+      id: 'tron',
+      shape: 'decor_circle',
+      artUrl: GS_TRON_URL,
+      frameUrl: GS_TRON_FRAME_URL,
+      originalArtworkWord: 'tết',
+      originalFontOptionLabel: 'Ảnh tách gốc chữ Tết tròn (tự đổi sang Thiên Ân khi nhập chữ khác)',
+      fallbackCustomFont: 'thienan',
+      fileSlug: 'Tron_Tet',
+      storageKey: 'phanca_tron_sticker_config_v1',
+      filePrefix: 'Tron',
+      crumbTitle: 'Sticker Tròn',
+      panelTitle: 'STICKER TRÒN — IN A4 ĐỨNG',
+      panelSub: 'Mẫu hình tròn chữ thư pháp viền đen đôi — tuỳ chỉnh nội dung giống Sticker Tết',
+      hasOldPrice: false,
+      directOnly: false,
+      allowedLayouts: [1, 2, 4, 6],
+      defaultPerPage: 1,
+      defaultCalligText: 'Tết',
       defaultCalligFont: 'original',
       defaultCalligTitleCase: true,
       defaultCalligScale: 135,
@@ -631,15 +659,19 @@
   }
 
   function isDecorVariant(v) {
-    return !!(v && (v.shape === 'decor_square' || v.shape === 'decor_diamond'));
+    return !!(v && (v.shape === 'decor_square' || v.shape === 'decor_diamond' || v.shape === 'decor_circle'));
   }
 
   function isDecorDiamondVariant(v) {
     return !!(v && v.shape === 'decor_diamond');
   }
 
+  function isDecorCircleVariant(v) {
+    return !!(v && v.shape === 'decor_circle');
+  }
+
   function isCalligDiamondVariant(v) {
-    return isDecorDiamondVariant(v);
+    return isDecorDiamondVariant(v) || isDecorCircleVariant(v);
   }
 
   function isRectVariant(v) {
@@ -895,6 +927,7 @@
     const isBadge = isBadgeVariant(v);
     const isCard7x10 = isCard7x10Variant(v);
     const isCalligDiamond = isCalligDiamondVariant(v);
+    const isCalligCircle = isDecorCircleVariant(v);
     const isLaptop = isLaptopHssvVariant(v);
     const isLaptopKm4 = isLaptopKm4Variant(v);
     const isOct = !isRectVariant(v) && !isCircle;
@@ -918,7 +951,8 @@
       wsRoot.classList.toggle('is-circle', isCircle);
       wsRoot.classList.toggle('is-badge', isBadge);
       wsRoot.classList.toggle('is-card-7x10', isCard7x10);
-      wsRoot.classList.toggle('is-callig-diamond', isCalligDiamond);
+      wsRoot.classList.toggle('is-callig-diamond', isDecorDiamondVariant(v));
+      wsRoot.classList.toggle('is-callig-circle', isCalligCircle);
       wsRoot.classList.toggle('is-direct-only', !!v.directOnly);
     }
 
@@ -1024,6 +1058,8 @@
     if (cgInp) cgInp.value = gsState.calligText || '';
     const cgFont = document.getElementById('gsSelectCalligFont');
     if (cgFont) cgFont.value = GS_CALLIG_FONTS[gsState.calligFont] ? gsState.calligFont : 'original';
+    const cgOrigOpt = document.getElementById('gsCalligOrigFontOption');
+    if (cgOrigOpt && v.originalFontOptionLabel) cgOrigOpt.textContent = v.originalFontOptionLabel;
     const cgTitle = document.getElementById('gsChkCalligTitleCase');
     if (cgTitle) cgTitle.checked = gsState.calligTitleCase !== false;
     const cgScale = document.getElementById('gsRangeCalligScale');
@@ -1139,7 +1175,8 @@
       ['stCardOpenDienThoai', 'dienthoai'],
       ['stCardOpenMln', 'mln'],
       ['stCardOpenTrangTri', 'trangtri'],
-      ['stCardOpenXuan', 'xuan']
+      ['stCardOpenXuan', 'xuan'],
+      ['stCardOpenTron', 'tron']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -3228,10 +3265,14 @@
     return norm === origWord;
   }
 
-  function getEffectiveCalligFontSpec(st) {
+  function getEffectiveCalligFontSpec(st, v) {
     const src = st || gsState;
+    const variant = v || getActiveVariant();
+    const fallbackKey = (variant && variant.fallbackCustomFont && GS_CALLIG_FONTS[variant.fallbackCustomFont])
+      ? variant.fallbackCustomFont
+      : 'ducthuy';
     const key = (src.calligFont === 'original' || !GS_CALLIG_FONTS[src.calligFont])
-      ? 'ducthuy'
+      ? fallbackKey
       : src.calligFont;
     return GS_CALLIG_FONTS[key];
   }
@@ -3282,17 +3323,22 @@
       const cx = (minX + maxX) / 2;
       const cy = (minY + maxY) / 2;
       let maxDiamondDist = 0;
+      let maxCircleDist = 0;
       for (let y = minY; y <= maxY; y += stride) {
         const rowOff = y * width * 4;
         const dy = Math.abs(y - cy);
+        const dy2 = dy * dy;
         for (let x = minX; x <= maxX; x += stride) {
           if (data[rowOff + x * 4 + 3] > 32) {
-            const d = Math.abs(x - cx) + dy;
+            const dx = Math.abs(x - cx);
+            const d = dx + dy;
             if (d > maxDiamondDist) maxDiamondDist = d;
+            const cr = Math.sqrt(dx * dx + dy2);
+            if (cr > maxCircleDist) maxCircleDist = cr;
           }
         }
       }
-      return { minX, maxX, minY, maxY, width: maxX - minX + 1, height: maxY - minY + 1, cx, cy, maxDiamondDist };
+      return { minX, maxX, minY, maxY, width: maxX - minX + 1, height: maxY - minY + 1, cx, cy, maxDiamondDist, maxCircleDist };
     } catch (e) {
       return null;
     }
@@ -3436,7 +3482,7 @@
     return fs;
   }
 
-  function drawCalligDiamondCanvas(canvas, frameImg, digitAtlasImg, st) {
+  function drawCalligDiamondCanvas(canvas, frameImg, digitAtlasImg, st, v) {
     canvas.width = GS_CANVAS_SIZE;
     canvas.height = GS_CANVAS_SIZE;
     const ctx = canvas.getContext('2d');
@@ -3446,7 +3492,9 @@
     const lines = getCleanCalligLines(st);
     if (lines.length === 0) return;
 
-    const fontSpec = getEffectiveCalligFontSpec(st);
+    const variant = v || getActiveVariant();
+    const isCircleFrame = isDecorCircleVariant(variant);
+    const fontSpec = getEffectiveCalligFontSpec(st, variant);
     const inkColor = '#000000';
     const userScale = clampInt(st.calligScale, 55, 135, 135) / 100;
 
@@ -3458,10 +3506,15 @@
     const probeFs = lines.length === 1 ? 210 : Math.max(84, Math.floor(260 / lines.length));
     renderCalligLinesOnContext(pctx, lines, fontSpec, probeFs, probeSize / 2, probeSize / 2, inkColor, digitAtlasImg);
     const probeMetrics = scanCalligInkMetrics(pctx, probeSize, probeSize, 4);
+    const measuredDist = probeMetrics
+      ? (isCircleFrame ? (probeMetrics.maxCircleDist || probeMetrics.maxDiamondDist) : probeMetrics.maxDiamondDist)
+      : 0;
 
-    if (probeMetrics && probeMetrics.maxDiamondDist > 10) {
-      const targetRadius = Math.min(800, 695 * userScale);
-      const rawScale = targetRadius / probeMetrics.maxDiamondDist;
+    if (probeMetrics && measuredDist > 10) {
+      const targetRadius = isCircleFrame
+        ? Math.min(820, 725 * userScale)
+        : Math.min(800, 695 * userScale);
+      const rawScale = targetRadius / measuredDist;
       const finalFs = clampInt(Math.round(probeFs * rawScale), 56, 980, 320);
 
       const inkCanvasSize = 2400;
@@ -3563,7 +3616,7 @@
         return dataUrl;
       }
       const lines = getCleanCalligLines(st);
-      const fontSpec = getEffectiveCalligFontSpec(st);
+      const fontSpec = getEffectiveCalligFontSpec(st, v);
       const needsDigitAtlas = Boolean(fontSpec.useDigitAtlas && /[0-9]/.test(lines.join('')));
       const [frameImg, digitAtlasImg] = await Promise.all([
         loadGsImage(v.frameUrl || GS_TET_FRAME_URL),
@@ -3571,7 +3624,7 @@
         ensureCalligFontsLoaded(fontSpec, lines.join(' '))
       ]);
       const canvas = document.createElement('canvas');
-      drawCalligDiamondCanvas(canvas, frameImg, digitAtlasImg, st);
+      drawCalligDiamondCanvas(canvas, frameImg, digitAtlasImg, st, v);
       const dataUrl = canvas.toDataURL('image/png');
       setCacheDataUrl(cacheKey, dataUrl, '');
       return dataUrl;
@@ -3923,15 +3976,17 @@
   function buildGsSlotHtml(wMm, hMm, imgSrc, slotIdx, isInteractive, dims) {
     const v = getActiveVariant();
     const isDiamond = isDecorDiamondVariant(v);
-    const isRect = isRectVariant(v);
-    const isCircle = isCircleVariant(v);
+    const isCircle = isCircleVariant(v) || isDecorCircleVariant(v);
+    const isRect = isRectVariant(v) && !isDiamond && !isDecorCircleVariant(v);
     const cutSvg = gsState.showCutGuides
       ? (isDiamond
         ? buildGsCutDiamondSvg(wMm)
-        : (isRect ? buildGsCutRectSvg(wMm, hMm) : (isCircle ? buildGsCutCircleSvg(wMm) : buildGsCutOctSvg(wMm))))
+        : (isCircle ? buildGsCutCircleSvg(wMm) : (isRect ? buildGsCutRectSvg(wMm, hMm) : buildGsCutOctSvg(wMm))))
       : '';
     const slotState = isInteractive ? getEffectiveSlotState(slotIdx) : gsState;
-    const altText = isBadgeVariant(v) ? (slotState.badgeName || 'Bảng tên') : (slotState.priceText || '');
+    const altText = isCalligDiamondVariant(v)
+      ? (getCleanCalligLines(slotState).join(' ') || v.defaultCalligText || 'Tết')
+      : (isBadgeVariant(v) ? (slotState.badgeName || 'Bảng tên') : (slotState.priceText || ''));
     const alt = `Sticker ${escapeHtml(v.crumbTitle || '')} ${escapeHtml(altText)}`;
 
     if (isInteractive) {
@@ -4680,7 +4735,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v37">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v38">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -4787,16 +4842,7 @@
                 doc.line(cx + cutHalf, cy, cx, cy + cutHalf);
                 doc.line(cx, cy + cutHalf, cx - cutHalf, cy);
                 doc.line(cx - cutHalf, cy, cx, cy - cutHalf);
-              } else if (isRectVariant(v)) {
-                const rx1 = xMm - 2;
-                const ry1 = yMm - 2;
-                const rx2 = xMm + slotW + 2;
-                const ry2 = yMm + slotH + 2;
-                doc.line(rx1, ry1, rx2, ry1);
-                doc.line(rx2, ry1, rx2, ry2);
-                doc.line(rx2, ry2, rx1, ry2);
-                doc.line(rx1, ry2, rx1, ry1);
-              } else if (isCircleVariant(v)) {
+              } else if (isCircleVariant(v) || isDecorCircleVariant(v)) {
                 const cx = xMm + slotW / 2;
                 const cy = yMm + slotH / 2;
                 const rad = slotW * 0.49 + 2;
@@ -4810,6 +4856,15 @@
                     doc.line(cx + rad * Math.cos(a1), cy + rad * Math.sin(a1), cx + rad * Math.cos(a2), cy + rad * Math.sin(a2));
                   }
                 }
+              } else if (isRectVariant(v)) {
+                const rx1 = xMm - 2;
+                const ry1 = yMm - 2;
+                const rx2 = xMm + slotW + 2;
+                const ry2 = yMm + slotH + 2;
+                doc.line(rx1, ry1, rx2, ry1);
+                doc.line(rx2, ry1, rx2, ry2);
+                doc.line(rx2, ry2, rx1, ry2);
+                doc.line(rx1, ry2, rx1, ry1);
               } else {
                 const cx = xMm + slotW / 2;
                 const cy = yMm + slotH / 2;

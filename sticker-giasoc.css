@@ -1190,13 +1190,15 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   max-width: none;
 }
 
-/* Mini icon hình tròn cho nhóm mẫu Sticker Tròn (Hoàn Tiền, Trả Chậm, Đặc Quyền) */
-.gs-workspace.is-circle .gs-mini-oct {
+/* Mini icon hình tròn cho nhóm mẫu Sticker Tròn (Hoàn Tiền, Trả Chậm, Đặc Quyền & Tròn Trang Trí) */
+.gs-workspace.is-circle .gs-mini-oct,
+.gs-workspace.is-callig-circle .gs-mini-oct {
   clip-path: none;
   border-radius: 50%;
 }
 
-.gs-workspace.is-circle .gs-mini-oct::after {
+.gs-workspace.is-circle .gs-mini-oct::after,
+.gs-workspace.is-callig-circle .gs-mini-oct::after {
   clip-path: none;
   border-radius: 50%;
 }

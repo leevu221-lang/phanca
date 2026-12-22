@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v37">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v38">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261222_v41';
+        window.__PHANCA_APP_VERSION = '20261222_v42';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2200,19 +2200,19 @@
           <h2>CHỌN MẪU STICKER</h2>
         </div>
         <div class="st-hub-filter-bar" id="stHubGroupFilter" role="tablist" aria-label="Lọc nhóm mẫu Sticker">
-          <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (19)</button>
-          <button type="button" class="st-hub-filter-pill is-decor" data-hub-group="trangtri" role="tab" aria-selected="false"><i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí (3)</button>
+          <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (20)</button>
+          <button type="button" class="st-hub-filter-pill is-decor" data-hub-group="trangtri" role="tab" aria-selected="false"><i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí (4)</button>
           <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (16)</button>
         </div>
       </div>
 
-      <!-- NHÓM 1: TRANG TRÍ (HÀNG ĐẦU: STICKER TẾT, TRANG TRÍ TRÁI TIM, STICKER XUÂN) -->
+      <!-- NHÓM 1: TRANG TRÍ (HÀNG ĐẦU: STICKER TẾT, TRANG TRÍ TRÁI TIM, STICKER XUÂN, TRÒN) -->
       <div class="st-hub-group is-decor-group" id="stHubGroupTrangTri" data-hub-group="trangtri">
         <div class="st-hub-group-head">
           <div class="st-hub-group-title">
             <span class="st-hub-group-dot is-decor" aria-hidden="true"></span>
             <h3>TRANG TRÍ</h3>
-            <span class="st-hub-group-count">3 mẫu</span>
+            <span class="st-hub-group-count">4 mẫu</span>
           </div>
           <div class="st-hub-group-line" aria-hidden="true"></div>
         </div>
@@ -2254,6 +2254,20 @@
               <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
               <div class="st-hub-ribbon-main">
                 <span class="st-hub-ribbon-text">STICKER XUÂN</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 4: Tròn (chữ thư pháp Tết hình tròn bản in trắng đen nền trong suốt) -->
+          <button type="button" class="st-hub-card card-tet" id="stCardOpenTron" aria-label="Sticker Tròn Thư Pháp">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-tron-preview.png?v=20261222_v1" alt="Tròn">
+            </div>
+            <div class="st-hub-ribbon-wrap">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">TRÒN</span>
               </div>
               <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
             </div>
@@ -2809,7 +2823,7 @@
               <div class="gs-field is-hidden-group" id="gsCalligFontFieldWrap">
                 <label for="gsSelectCalligFont">Kiểu chữ thư pháp (chuẩn tiếng Việt):</label>
                 <select id="gsSelectCalligFont" class="st-select-input gs-select-input">
-                  <option value="original">Ảnh tách gốc chữ Xuân (tự đổi sang Đức Thủy khi nhập chữ khác)</option>
+                  <option value="original" id="gsCalligOrigFontOption">Ảnh tách gốc chữ Xuân (tự đổi sang Đức Thủy khi nhập chữ khác)</option>
                   <option value="ducthuy">Đức Thủy Thư Pháp (Nét đậm tròn cổ điển)</option>
                   <option value="thienan">UTM Thư Pháp Thiên Ân (Chuẩn font chữ TẾT)</option>
                   <option value="ongdogia">UTM Ông Đồ Già (Nét thư pháp thanh lịch)</option>
@@ -4466,6 +4480,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261222_v40"></script>
+  <script src="sticker-giasoc.js?v=20261222_v41"></script>
 </body>
 </html>
