@@ -754,7 +754,10 @@
   }
 
   function toUpperVi(str) {
-    return String(str == null ? '' : str).trim().toLocaleUpperCase('vi-VN');
+    const raw = String(str == null ? '' : str);
+    const nfc = typeof raw.normalize === 'function' ? raw.normalize('NFC') : raw;
+    const upper = nfc.trim().toLocaleUpperCase('vi-VN');
+    return typeof upper.normalize === 'function' ? upper.normalize('NFC') : upper;
   }
 
   function parsePriceNumber(raw) {
@@ -4743,7 +4746,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v46">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v47">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5842,7 +5845,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v46">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v47">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -5921,7 +5924,7 @@
     .ship-store-main {
       font-size: 18.5pt;
       font-weight: 900;
-      line-height: 1.05;
+      line-height: 1.55;
       white-space: nowrap;
       display: inline-block;
       transform-origin: left center;
@@ -5950,12 +5953,12 @@
     .ship-meta-row { gap: 1.8mm; padding: 1.4mm 0; }
     .ship-meta-row.is-top { border-bottom: 1.8pt solid #000000; }
     .ship-meta-icon { width: 7.6mm; height: 8.4mm; }
-    .ship-col3-lbl { font-size: 9.5pt; font-weight: 800; color: #000000; line-height: 1.04; }
+    .ship-col3-lbl { font-size: 9.5pt; font-weight: 800; color: #000000; line-height: 1.25; }
     .ship-col3-val {
       font-size: 16pt;
       font-weight: 900;
       color: #000000;
-      line-height: 1.05;
+      line-height: 1.42;
       white-space: nowrap;
       display: inline-block;
       transform-origin: left center;

@@ -2004,6 +2004,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 @media print {
+
   .gs-direct-action-bar,
   .gs-slot-hint-bar,
   .gs-slot-editor-panel,
@@ -2360,7 +2361,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 1.04rem;
   font-weight: 900;
   letter-spacing: 0.015em;
-  line-height: 1;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -2380,7 +2381,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   justify-content: center;
   align-items: flex-start;
   text-align: left;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .ship-store-main {
@@ -2388,10 +2389,26 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 1.38rem;
   font-weight: 900;
   color: #000000;
-  line-height: 1.1;
+  line-height: 1.55;
   letter-spacing: 0.005em;
   white-space: nowrap;
   transform-origin: left center;
+}
+
+.ship-store-main.is-med {
+  font-size: 1.18rem;
+}
+
+.ship-store-main.is-long {
+  font-size: 0.98rem;
+}
+
+.ship-store-main.is-xlong {
+  font-size: 0.84rem;
+}
+
+.ship-store-main.is-xxlong {
+  font-size: 0.72rem;
 }
 
 .ship-store-addr {
@@ -2433,7 +2450,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 0.82rem;
   font-weight: 900;
   letter-spacing: 0.03em;
-  line-height: 1;
+  line-height: 1.22;
   padding: 5px 14px;
   border-radius: 7px;
   white-space: nowrap;
@@ -2514,14 +2531,14 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   justify-content: center;
   text-align: left;
   gap: 1px;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .ship-col3-lbl {
   font-size: 0.78rem;
   font-weight: 800;
   color: #000000;
-  line-height: 1.05;
+  line-height: 1.25;
   letter-spacing: 0.02em;
 }
 
@@ -2530,9 +2547,17 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 1.32rem;
   font-weight: 900;
   color: #000000;
-  line-height: 1.05;
+  line-height: 1.42;
   white-space: nowrap;
   transform-origin: left center;
+}
+
+.ship-col3-val.is-long {
+  font-size: 1.12rem;
+}
+
+.ship-col3-val.is-xlong {
+  font-size: 0.92rem;
 }
 
 .ship-col3-val.is-empty {
@@ -2592,7 +2617,16 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   }
 
   .ship-store-main {
+    font-size: 0.76rem;
     font-size: 0.85rem;
+  }
+
+  .ship-store-main.is-med {
+    font-size: 0.68rem;
+  }
+
+  .ship-store-main.is-long {
+    font-size: 0.62rem;
   }
 
   .ship-store-addr {
