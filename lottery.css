@@ -39,6 +39,11 @@
   padding: 0 0 60px 0;
 }
 
+#stDetailLotteryWrap .lt-panel-header,
+#stDetailLotteryWrap .lt-preview-toolbar {
+  display: none !important;
+}
+
 .lt-workspace {
   max-width: 1440px;
   margin: 0 auto;

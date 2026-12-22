@@ -618,6 +618,8 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .st-group-pagecount,
 .st-footer-sub,
 .st-preview-toolbar,
+.lt-panel-header,
+.lt-preview-toolbar,
 .st-detail-crumb,
 .sticker-std-hidden {
   display: none !important;
