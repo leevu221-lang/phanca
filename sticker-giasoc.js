@@ -119,23 +119,23 @@
   // Bố cục chuẩn vùng in A4 đứng (chừa lề an toàn ≥ 7mm kể cả viền cắt nét đứt 2mm) cho mẫu chữ nhật đứng (1414×2000)
   const GS_RECT_PORTRAIT_LAYOUTS = {
     1: { cols: 1, rows: 1, slotW: 192, slotH: 272, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ A4 • 192×272 mm' },
-    2: { cols: 1, rows: 2, slotW: 190, slotH: 134, rotate90: true,  colGapMm: 0, rowGapMm: 6, subLabel: 'Khổ A5 • 134×190 mm' },
-    4: { cols: 2, rows: 2, slotW: 92,  slotH: 130, rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Khổ A6 • 92×130 mm' },
-    6: { cols: 2, rows: 3, slotW: 62,  slotH: 88,  rotate90: false, colGapMm: 8, rowGapMm: 6, subLabel: 'Lưới 2×3 • 62×88 mm' }
+    2: { cols: 1, rows: 2, slotW: 190, slotH: 134, rotate90: true, colGapMm: 0, rowGapMm: 6, subLabel: 'Khổ A5 • 134×190 mm' },
+    4: { cols: 2, rows: 2, slotW: 92, slotH: 130, rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Khổ A6 • 92×130 mm' },
+    6: { cols: 2, rows: 3, slotW: 62, slotH: 88, rotate90: false, colGapMm: 8, rowGapMm: 6, subLabel: 'Lưới 2×3 • 62×88 mm' }
   };
 
   // Bố cục chuẩn vùng in A4 đứng cho mẫu chữ nhật ngang (2000×1414)
   const GS_RECT_LANDSCAPE_LAYOUTS = {
-    1: { cols: 1, rows: 1, slotW: 192, slotH: 272, rotate90: true,  colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ A4 • 272×192 mm' },
+    1: { cols: 1, rows: 1, slotW: 192, slotH: 272, rotate90: true, colGapMm: 0, rowGapMm: 0, subLabel: 'Khổ A4 • 272×192 mm' },
     2: { cols: 1, rows: 2, slotW: 190, slotH: 134, rotate90: false, colGapMm: 0, rowGapMm: 6, subLabel: 'Khổ A5 • 190×134 mm' },
-    4: { cols: 2, rows: 2, slotW: 92,  slotH: 130, rotate90: true,  colGapMm: 6, rowGapMm: 6, subLabel: 'Khổ A6 • 130×92 mm' },
-    6: { cols: 2, rows: 3, slotW: 92,  slotH: 65,  rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Lưới 2×3 • 92×65 mm' }
+    4: { cols: 2, rows: 2, slotW: 92, slotH: 130, rotate90: true, colGapMm: 6, rowGapMm: 6, subLabel: 'Khổ A6 • 130×92 mm' },
+    6: { cols: 2, rows: 3, slotW: 92, slotH: 65, rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Lưới 2×3 • 92×65 mm' }
   };
 
   // Bố cục chuẩn kích thước thực bảng tên cài áo (Mẫu Mới Nhỏ — 7.4×2.2 cm = 74×22 mm) căn từ đầu trang A4 đứng, dàn đều toàn trang (tối đa 20 thẻ = 2×10)
   const GS_BADGE_LAYOUTS = {
-    6:  { cols: 2, rows: 3,  slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '6 thẻ • 7.4×2.2 cm' },
-    12: { cols: 2, rows: 6,  slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '12 thẻ • 7.4×2.2 cm' },
+    6: { cols: 2, rows: 3, slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '6 thẻ • 7.4×2.2 cm' },
+    12: { cols: 2, rows: 6, slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '12 thẻ • 7.4×2.2 cm' },
     20: { cols: 2, rows: 10, slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '20 thẻ • Đầy A4' }
   };
 
@@ -144,15 +144,15 @@
   //   - 6 cái / A4 (ĐIỆN THOẠI): khổ giấy A4 ngang (297×210 mm), lưới 3×2 chuẩn tỷ lệ 7:10 (66×94 mm, khung cắt 70×98 mm, lề an toàn 7 mm không tràn sang trang 2)
   const GS_CARD7X10_LAYOUTS = {
     1: { cols: 1, rows: 1, slotW: 191, slotH: 273, rotate90: false, pageLandscape: false, colGapMm: 0, rowGapMm: 0, subLabel: 'A4 đứng • 191×273 mm' },
-    6: { cols: 3, rows: 2, slotW: 66,  slotH: 94,  rotate90: false, pageLandscape: true,  colGapMm: 8, rowGapMm: 4, subLabel: 'A4 ngang • 66×94 mm' }
+    6: { cols: 3, rows: 2, slotW: 66, slotH: 94, rotate90: false, pageLandscape: true, colGapMm: 8, rowGapMm: 4, subLabel: 'A4 ngang • 66×94 mm' }
   };
 
   // Bố cục chuẩn cho mẫu TRANG TRÍ (hình vuông nền trong suốt, giữ lề an toàn ≥ 7 mm gồm cả viền cắt 2 mm trên A4 đứng)
   const GS_DECOR_LAYOUTS = {
     1: { cols: 1, rows: 1, slotW: 192, slotH: 192, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: '1 hình • 192×192 mm' },
     2: { cols: 1, rows: 2, slotW: 136, slotH: 136, rotate90: false, colGapMm: 0, rowGapMm: 6, subLabel: '2 hình • 136×136 mm' },
-    4: { cols: 2, rows: 2, slotW: 92,  slotH: 92,  rotate90: false, colGapMm: 6, rowGapMm: 8, subLabel: '4 hình • 92×92 mm' },
-    6: { cols: 2, rows: 3, slotW: 88,  slotH: 88,  rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: '6 hình • 88×88 mm' }
+    4: { cols: 2, rows: 2, slotW: 92, slotH: 92, rotate90: false, colGapMm: 6, rowGapMm: 8, subLabel: '4 hình • 92×92 mm' },
+    6: { cols: 2, rows: 3, slotW: 88, slotH: 88, rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: '6 hình • 88×88 mm' }
   };
 
   // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
@@ -1613,16 +1613,16 @@
     const primary = isBadgeVariant(v)
       ? `${gsState.badgeName || 'Ten'}_${gsState.badgeDept || 'BoPhan'}`
       : (isCard7x10Variant(v)
-          ? `${gsState.categoryName || 'DienThoai'}_${gsState.productName || ''}`
-          : (isLaptopKm4Variant(v)
+        ? `${gsState.categoryName || 'DienThoai'}_${gsState.productName || ''}`
+        : (isLaptopKm4Variant(v)
           ? `Laptop_KM_${gsState.heading || 'KhuyenMai'}`
           : (isLaptopHssvVariant(v)
-              ? `Laptop_${gsState.laptopTopPrice || ''}_${gsState.priceText || ''}`
-              : (isCircleVariant(v)
-                  ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
-                  : (isRectPortraitVariant(v)
-                      ? (gsState.categoryName || gsState.eventTitle || 'Event')
-                      : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker')))))));
+            ? `Laptop_${gsState.laptopTopPrice || ''}_${gsState.priceText || ''}`
+            : (isCircleVariant(v)
+              ? (v.circleStyle === 'tracham' ? `${gsState.heading || 'TraCham'}_${gsState.priceText || ''}` : `${gsState.circleLine1 || ''}_${gsState.circleLine2 || ''}`)
+              : (isRectPortraitVariant(v)
+                ? (gsState.categoryName || gsState.eventTitle || 'Event')
+                : (isRectLandscapeVariant(v) ? (gsState.heading || gsState.eventTitle || 'Sale') : (gsState.productName || gsState.heading || 'Sticker')))))));
     const raw = (isBadgeVariant(v) || isCircleVariant(v) || isLaptopHssvVariant(v) || isLaptopKm4Variant(v)) ? primary : `${primary}_${gsState.priceText || ''}`;
     const ascii = raw
       .normalize('NFD')
@@ -3927,8 +3927,8 @@
     const isCircle = isCircleVariant(v);
     const cutSvg = gsState.showCutGuides
       ? (isDiamond
-          ? buildGsCutDiamondSvg(wMm)
-          : (isRect ? buildGsCutRectSvg(wMm, hMm) : (isCircle ? buildGsCutCircleSvg(wMm) : buildGsCutOctSvg(wMm))))
+        ? buildGsCutDiamondSvg(wMm)
+        : (isRect ? buildGsCutRectSvg(wMm, hMm) : (isCircle ? buildGsCutCircleSvg(wMm) : buildGsCutOctSvg(wMm))))
       : '';
     const slotState = isInteractive ? getEffectiveSlotState(slotIdx) : gsState;
     const altText = isBadgeVariant(v) ? (slotState.badgeName || 'Bảng tên') : (slotState.priceText || '');
@@ -3968,12 +3968,12 @@
     const shapeCls = isBadgeVariant(v)
       ? ' shape-rect shape-badge'
       : (isDecorVariant(v)
-          ? ' shape-rect shape-decor'
-          : (isCard7x10Variant(v)
-              ? ' shape-rect shape-card-7x10'
-              : (isRectPortraitVariant(v)
-                  ? ' shape-rect shape-rect-portrait'
-                  : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : ''))));
+        ? ' shape-rect shape-decor'
+        : (isCard7x10Variant(v)
+          ? ' shape-rect shape-card-7x10'
+          : (isRectPortraitVariant(v)
+            ? ' shape-rect shape-rect-portrait'
+            : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : ''))));
     const orientCls = pageDims.isLandscape ? ' is-page-landscape' : '';
     const pageMeta = isInteractive ? ` data-variant="${escapeHtml(v.id)}" data-cut="${gsState.showCutGuides ? '1' : '0'}" data-showtime="${gsState.showTime ? '1' : '0'}"` : '';
     return `<div class="gs-a4-page layout-${perPage}${shapeCls}${orientCls}"${pageMeta}>${slots}</div>`;
@@ -3995,8 +3995,8 @@
         dHint.textContent = isDecorVariant(v)
           ? 'Bản in trắng đen nền trong suốt — chọn số lượng hình trên trang A4 đứng rồi bấm IN NGAY'
           : (perPage > 1
-              ? 'Bấm trực tiếp vào chữ hoặc giá trên từng sticker để sửa riêng (Tab chuyển dòng)'
-              : 'Bấm trực tiếp vào chữ hoặc giá trên sticker để sửa ngay (Tab chuyển dòng)');
+            ? 'Bấm trực tiếp vào chữ hoặc giá trên từng sticker để sửa riêng (Tab chuyển dòng)'
+            : 'Bấm trực tiếp vào chữ hoặc giá trên sticker để sửa ngay (Tab chuyển dòng)');
       }
       const dPills = document.getElementById('gsDirectLayoutPills');
       const allowed = Array.isArray(v.allowedLayouts) ? v.allowedLayouts : [];
@@ -4680,7 +4680,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v36">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v37">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -4853,10 +4853,10 @@
     const dimTag = isBadgeVariant(v)
       ? `${GS_BADGE_W}x${GS_BADGE_H}`
       : (isCard7x10Variant(v)
-          ? `${GS_CARD7X10_W}x${GS_CARD7X10_H}`
-          : (isRectPortraitVariant(v)
-              ? `${GS_RECT_PORTRAIT_W}x${GS_RECT_PORTRAIT_H}`
-              : (isRectLandscapeVariant(v) ? `${GS_RECT_LANDSCAPE_W}x${GS_RECT_LANDSCAPE_H}` : `${GS_CANVAS_SIZE}x${GS_CANVAS_SIZE}`)));
+        ? `${GS_CARD7X10_W}x${GS_CARD7X10_H}`
+        : (isRectPortraitVariant(v)
+          ? `${GS_RECT_PORTRAIT_W}x${GS_RECT_PORTRAIT_H}`
+          : (isRectLandscapeVariant(v) ? `${GS_RECT_LANDSCAPE_W}x${GS_RECT_LANDSCAPE_H}` : `${GS_CANVAS_SIZE}x${GS_CANVAS_SIZE}`)));
     const fileName = `Sticker_${v.filePrefix}_${buildGsFileSlug()}_${modeTag}_${dimTag}.png`;
     try {
       const dataUrl = await ensureGiaSocDataUrl(false);
@@ -5471,6 +5471,7 @@
     bindGsEvents();
     bindHeaderActionsAutoHide();
     updateGsSummaryStats();
+    setHubGroupFilter('all');
     openStickerView('gallery');
 
     // Đồng bộ lại trạng thái checkbox/preview khi Safari/Chrome/Firefox khôi phục trang từ BFCache

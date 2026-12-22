@@ -96,14 +96,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .st-hub-filter-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  background: #f1f5f9;
-  padding: 4px;
-  border-radius: 999px;
-  border: 1px solid #e2e8f0;
+  display: none !important;
 }
 
 .st-hub-filter-pill {
@@ -2118,8 +2111,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   }
 
   .st-hub-filter-bar {
-    width: 100%;
-    justify-content: space-between;
+    display: none !important;
   }
 
   .st-hub-filter-pill {
