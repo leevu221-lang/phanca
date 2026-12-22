@@ -2280,37 +2280,27 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .ship-label-box {
   width: 100%;
-  min-height: 92px;
+  min-height: 104px;
   box-sizing: border-box;
-  border: 2px solid #000000;
+  border: 2.5px solid #000000;
   background: #ffffff;
   color: #000000;
   display: grid;
-  grid-template-columns: 50% 20% 30%;
-  font-family: 'Plus Jakarta Sans', 'UTM Avo', Arial, sans-serif;
+  grid-template-columns: 54% 18% 28%;
+  font-family: 'Oswald', 'UTM Avo', 'Plus Jakarta Sans', Arial, sans-serif;
 }
 
 .ship-col-route {
-  border-right: 2px solid #000000;
+  border-right: 2.5px solid #000000;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 10px;
   text-align: center;
-  font-size: 1.05rem;
-  font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.12;
   overflow: hidden;
-}
-
-.ship-col-route.is-long {
-  font-size: 0.88rem;
-}
-
-.ship-col-route.is-xlong {
-  font-size: 0.74rem;
 }
 
 .ship-route-line {
@@ -2319,7 +2309,23 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   justify-content: center;
   gap: 7px;
   max-width: 100%;
+  font-size: 1.38rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: #000000;
   word-break: break-word;
+}
+
+.ship-route-line.is-med {
+  font-size: 1.18rem;
+}
+
+.ship-route-line.is-long {
+  font-size: 1.02rem;
+}
+
+.ship-route-line.is-xlong {
+  font-size: 0.88rem;
 }
 
 .ship-sym-svg {
@@ -2329,14 +2335,19 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .ship-col-count {
-  border-right: 2px solid #000000;
+  border-right: 2.5px solid #000000;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.45rem;
+  font-size: 2.05rem;
   font-weight: 900;
   letter-spacing: 0.01em;
-  padding: 6px;
+  color: #000000;
+  padding: 6px 4px;
+}
+
+.ship-col-count.is-compact {
+  font-size: 1.65rem;
 }
 
 .ship-col-meta {
@@ -2345,7 +2356,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   justify-content: center;
   align-items: stretch;
   text-align: center;
-  padding: 5px 10px;
+  padding: 5px 8px;
 }
 
 .ship-meta-top {
@@ -2355,7 +2366,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   align-items: center;
   justify-content: center;
   padding-bottom: 4px;
-  border-bottom: 1px solid #cbd5e1;
+  border-bottom: 1.5px solid #64748b;
   min-height: 0;
 }
 
@@ -2371,22 +2382,32 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .ship-col3-lbl {
   font-size: 0.78rem;
-  font-weight: 600;
-  color: #475569;
-  line-height: 1.2;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
 }
 
 .ship-col3-lbl.is-empty-inv {
-  font-size: 0.88rem;
-  color: #334155;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
 }
 
 .ship-col3-val {
-  font-size: 0.94rem;
+  font-size: 1.24rem;
   font-weight: 900;
   color: #000000;
-  line-height: 1.2;
+  line-height: 1.15;
   word-break: break-word;
+}
+
+.ship-col3-val.is-long {
+  font-size: 1.02rem;
+}
+
+.ship-col3-val.is-xlong {
+  font-size: 0.86rem;
 }
 
 @media (max-width: 640px) {
@@ -2404,23 +2425,38 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   }
 
   .ship-label-box {
-    min-height: 76px;
+    min-height: 84px;
   }
 
   .ship-col-route {
-    font-size: 0.82rem;
     padding: 6px 6px;
   }
 
+  .ship-route-line {
+    font-size: 0.96rem;
+  }
+
+  .ship-route-line.is-med {
+    font-size: 0.84rem;
+  }
+
+  .ship-route-line.is-long {
+    font-size: 0.74rem;
+  }
+
+  .ship-route-line.is-xlong {
+    font-size: 0.66rem;
+  }
+
   .ship-col-count {
-    font-size: 1.05rem;
+    font-size: 1.35rem;
   }
 
   .ship-col3-lbl {
-    font-size: 0.68rem;
+    font-size: 0.64rem;
   }
 
   .ship-col3-val {
-    font-size: 0.78rem;
+    font-size: 0.9rem;
   }
 }

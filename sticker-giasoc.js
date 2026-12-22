@@ -4743,7 +4743,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v39">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v40">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5566,6 +5566,21 @@
     } catch (e) { }
   }
 
+  function getShipRouteLineSizeClass(txt) {
+    const len = String(txt || '').length;
+    if (len > 44) return ' is-xlong';
+    if (len > 30) return ' is-long';
+    if (len > 20) return ' is-med';
+    return '';
+  }
+
+  function getShipInvoiceSizeClass(txt) {
+    const len = String(txt || '').length;
+    if (len > 16) return ' is-xlong';
+    if (len > 10) return ' is-long';
+    return '';
+  }
+
   function buildShipLabelHtml(idx, total, st) {
     const s = st || shipState;
     const fromTxt = toUpperVi(s.fromStore);
@@ -5573,30 +5588,33 @@
     const invTxt = toUpperVi(s.invoiceNo);
     const dateTxt = String(s.dateStr == null ? '' : s.dateStr).trim() || formatTodayDateVi();
 
-    const maxRouteLen = Math.max(fromTxt.length, toTxt.length);
-    const routeSizeCls = maxRouteLen > 28 ? ' is-xlong' : (maxRouteLen > 18 ? ' is-long' : '');
+    const fromSizeCls = getShipRouteLineSizeClass(fromTxt);
+    const toSizeCls = getShipRouteLineSizeClass(toTxt);
+    const countStr = `${idx}/${total}`;
+    const countSizeCls = countStr.length >= 6 ? ' is-compact' : '';
+    const invSizeCls = getShipInvoiceSizeClass(invTxt);
 
-    const sqSvg = '<svg class="ship-sym-svg" width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><rect x="0" y="0" width="8" height="8" fill="#000000"/></svg>';
-    const triSvg = '<svg class="ship-sym-svg" width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><polygon points="0,0 11,6 0,12" fill="#000000"/></svg>';
+    const sqSvg = '<svg class="ship-sym-svg" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0" y="0" width="10" height="10" fill="#000000"/></svg>';
+    const triSvg = '<svg class="ship-sym-svg" width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><polygon points="0,0 13,7 0,14" fill="#000000"/></svg>';
 
     const line1Html = fromTxt
-      ? `<span class="ship-route-line">${sqSvg}<span>${escapeHtml(fromTxt)}</span></span>`
+      ? `<span class="ship-route-line${fromSizeCls}">${sqSvg}<span>${escapeHtml(fromTxt)}</span></span>`
       : `<span class="ship-route-line">${sqSvg}</span>`;
     const line2Html = toTxt
-      ? `<span class="ship-route-line">${triSvg}<span>${escapeHtml(toTxt)}</span></span>`
+      ? `<span class="ship-route-line${toSizeCls}">${triSvg}<span>${escapeHtml(toTxt)}</span></span>`
       : `<span class="ship-route-line">${triSvg}</span>`;
 
     const invHtml = invTxt
-      ? `<span class="ship-col3-lbl">HÓA ĐƠN</span><span class="ship-col3-val">${escapeHtml(invTxt)}</span>`
+      ? `<span class="ship-col3-lbl">HÓA ĐƠN</span><span class="ship-col3-val${invSizeCls}">${escapeHtml(invTxt)}</span>`
       : `<span class="ship-col3-lbl is-empty-inv">Hóa đơn</span>`;
 
     return `
       <div class="ship-label-box">
-        <div class="ship-col-route${routeSizeCls}">
+        <div class="ship-col-route">
           ${line1Html}
           ${line2Html}
         </div>
-        <div class="ship-col-count">${idx}/${total}</div>
+        <div class="ship-col-count${countSizeCls}">${countStr}</div>
         <div class="ship-col-meta">
           <div class="ship-meta-top">${invHtml}</div>
           <div class="ship-meta-bot">
@@ -5673,7 +5691,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v39">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v40">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -5685,13 +5703,17 @@
       ${pageCount === 1 ? 'width: 100%; height: 100%; overflow: hidden;' : ''}
     }
     .ship-a4-page {
-      width: 210mm;
-      height: ${pageCount === 1 ? 'min(297mm, 100vh)' : '296.5mm'};
+      width: 100%;
+      max-width: 210mm;
+      height: ${pageCount === 1 ? 'min(297mm, 100vh)' : '296mm'};
+      margin: 0 auto;
       box-sizing: border-box;
-      padding: 11.5mm 10mm;
+      padding: 7mm 0;
       display: flex;
       flex-direction: column;
-      gap: 6mm;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 2.8mm;
       background: transparent !important;
       overflow: hidden !important;
       page-break-inside: avoid;
@@ -5704,31 +5726,43 @@
       break-after: auto;
     }
     .ship-label-box {
-      width: 190mm;
-      height: 22mm;
-      min-height: 22mm;
-      border: 1.5pt solid #000000;
+      width: 194mm;
+      max-width: calc(100% - 8mm);
+      height: 25mm;
+      min-height: 25mm;
+      border: 2pt solid #000000;
       background: transparent !important;
+      grid-template-columns: 54% 18% 28%;
       flex-shrink: 0;
     }
     .ship-col-route {
-      border-right: 1.5pt solid #000000;
-      gap: 1.5mm;
-      padding: 1.5mm 3mm;
-      font-size: 11.5pt;
+      border-right: 2pt solid #000000;
+      gap: 1.6mm;
+      padding: 1.4mm 2.5mm;
     }
-    .ship-col-route.is-long { font-size: 9.5pt; }
-    .ship-col-route.is-xlong { font-size: 8pt; }
+    .ship-route-line {
+      font-size: 15.5pt;
+      font-weight: 900;
+      gap: 1.8mm;
+      line-height: 1.08;
+    }
+    .ship-route-line.is-med { font-size: 13.5pt; }
+    .ship-route-line.is-long { font-size: 12pt; }
+    .ship-route-line.is-xlong { font-size: 10.5pt; }
     .ship-col-count {
-      border-right: 1.5pt solid #000000;
-      font-size: 16pt;
+      border-right: 2pt solid #000000;
+      font-size: 25pt;
+      font-weight: 900;
     }
-    .ship-col-meta { padding: 1mm 2.5mm; }
-    .ship-meta-top { padding-bottom: 0.8mm; border-bottom: 0.7pt solid #94a3b8; }
+    .ship-col-count.is-compact { font-size: 20pt; }
+    .ship-col-meta { padding: 1mm 2.2mm; }
+    .ship-meta-top { padding-bottom: 0.8mm; border-bottom: 1pt solid #334155; }
     .ship-meta-bot { padding-top: 0.8mm; }
-    .ship-col3-lbl { font-size: 7.5pt; color: #334155; }
-    .ship-col3-lbl.is-empty-inv { font-size: 9pt; color: #1e293b; }
-    .ship-col3-val { font-size: 9.5pt; color: #000000; }
+    .ship-col3-lbl { font-size: 8pt; font-weight: 700; color: #0f172a; line-height: 1.05; }
+    .ship-col3-lbl.is-empty-inv { font-size: 11pt; font-weight: 800; color: #000000; }
+    .ship-col3-val { font-size: 14.5pt; font-weight: 900; color: #000000; line-height: 1.1; }
+    .ship-col3-val.is-long { font-size: 12pt; }
+    .ship-col3-val.is-xlong { font-size: 10pt; }
   </style>
 </head>
 <body>${pagesHtml}</body>
@@ -5736,13 +5770,21 @@
     doc.close();
 
     iframe.onload = () => {
-      setTimeout(() => {
+      const doPrint = () => {
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
         setTimeout(() => {
           if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
         }, 2000);
-      }, 220);
+      };
+      const fReady = iframe.contentWindow && iframe.contentWindow.document && iframe.contentWindow.document.fonts
+        ? iframe.contentWindow.document.fonts.ready
+        : null;
+      if (fReady && typeof fReady.then === 'function') {
+        Promise.race([fReady, new Promise(res => setTimeout(res, 600))]).then(() => setTimeout(doPrint, 120));
+      } else {
+        setTimeout(doPrint, 220);
+      }
     };
   }
 
