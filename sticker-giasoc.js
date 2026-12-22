@@ -20,6 +20,7 @@
   const GS_BRANDBAR_URL = 'assets/sticker-giasoc-brandbar-bw.png?v=20261220_v1';
   const GS_CIRCLE_EMBLEM_URL = 'assets/sticker-circle-emblem-bw.png?v=20261221_v1';
   const GS_RUNNINGMAN_URL = 'assets/sticker-runningman-bw.png?v=20261221_v1';
+  const GS_TRANGTRI_URL = 'assets/sticker-trangtri-bw.png?v=20261222_v1';
 
   const GS_A4_W_MM = 210;
   const GS_A4_H_MM = 297;
@@ -74,6 +75,14 @@
     6: { cols: 3, rows: 2, slotW: 66,  slotH: 94,  rotate90: false, pageLandscape: true,  colGapMm: 8, rowGapMm: 4, subLabel: 'A4 ngang • 66×94 mm' }
   };
 
+  // Bố cục chuẩn cho mẫu TRANG TRÍ (hình vuông nền trong suốt, giữ lề an toàn ≥ 7 mm gồm cả viền cắt 2 mm trên A4 đứng)
+  const GS_DECOR_LAYOUTS = {
+    1: { cols: 1, rows: 1, slotW: 192, slotH: 192, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: '1 hình • 192×192 mm' },
+    2: { cols: 1, rows: 2, slotW: 136, slotH: 136, rotate90: false, colGapMm: 0, rowGapMm: 6, subLabel: '2 hình • 136×136 mm' },
+    4: { cols: 2, rows: 2, slotW: 92,  slotH: 92,  rotate90: false, colGapMm: 6, rowGapMm: 8, subLabel: '4 hình • 92×92 mm' },
+    6: { cols: 2, rows: 3, slotW: 88,  slotH: 88,  rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: '6 hình • 88×88 mm' }
+  };
+
   // Quy chuẩn chung cho tất cả mẫu Sticker hiện tại và mở rộng về sau
   const STICKER_A4_STANDARD = {
     paperWidthMm: 210,
@@ -98,6 +107,7 @@
     rectLandscapeLayouts: GS_RECT_LANDSCAPE_LAYOUTS,
     badgeLayouts: GS_BADGE_LAYOUTS,
     card7x10Layouts: GS_CARD7X10_LAYOUTS,
+    decorLayouts: GS_DECOR_LAYOUTS,
     diamondLayouts: {
       1: { defaultSizeMm: 192, gapMm: 0 },
       2: { defaultSizeMm: 136, gapMm: 5 }
@@ -462,6 +472,21 @@
       priceLabel: 'Giá giảm cỡ đại (tự thu gọn đuôi .000Đ):',
       pricePlaceholder: 'VD: 5.990.000Đ, 9.990.000Đ...',
       pricePresets: ['00.000.000Đ', '3.990.000Đ', '5.990.000Đ', '7.990.000Đ', '9.990.000Đ']
+    },
+    trangtri: {
+      id: 'trangtri',
+      shape: 'decor_square',
+      artUrl: GS_TRANGTRI_URL,
+      storageKey: 'phanca_trangtri_sticker_config_v1',
+      filePrefix: 'TrangTri_TraiTim',
+      crumbTitle: 'Trang Trí (Trắng Đen)',
+      panelTitle: 'STICKER TRANG TRÍ — BẢN IN TRẮNG ĐEN',
+      panelSub: 'Hình trái tim đôi mực đen nền trong suốt 100% trên khổ giấy A4 đứng',
+      hasOldPrice: false,
+      directOnly: true,
+      allowedLayouts: [1, 2, 4, 6],
+      defaultPerPage: 2,
+      pricePresets: []
     }
   };
 
@@ -509,8 +534,12 @@
     return !!(v && v.shape === 'rect_7x10');
   }
 
+  function isDecorVariant(v) {
+    return !!(v && v.shape === 'decor_square');
+  }
+
   function isRectVariant(v) {
-    return isRectPortraitVariant(v) || isRectLandscapeVariant(v) || isBadgeVariant(v) || isCard7x10Variant(v);
+    return isRectPortraitVariant(v) || isRectLandscapeVariant(v) || isBadgeVariant(v) || isCard7x10Variant(v) || isDecorVariant(v);
   }
 
   function isCircleVariant(v) {
@@ -955,7 +984,8 @@
       ['stCardOpenLaptopKm4', 'laptopkm4'],
       ['stCardOpenBangTen', 'bangten'],
       ['stCardOpenDienThoai', 'dienthoai'],
-      ['stCardOpenMln', 'mln']
+      ['stCardOpenMln', 'mln'],
+      ['stCardOpenTrangTri', 'trangtri']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -1092,6 +1122,7 @@
 
   function getActiveLayoutMap() {
     const v = getActiveVariant();
+    if (isDecorVariant(v)) return GS_DECOR_LAYOUTS;
     if (isBadgeVariant(v)) return GS_BADGE_LAYOUTS;
     if (isCard7x10Variant(v)) return GS_CARD7X10_LAYOUTS;
     if (isRectPortraitVariant(v)) return GS_RECT_PORTRAIT_LAYOUTS;
@@ -1149,6 +1180,7 @@
     const isLandscapeSale = isRectLandscapeVariant(variant) && !isLaptop && !isLaptopKm4;
     const isOct = !isRectVariant(variant) && !isCircle;
 
+    if (isDecorVariant(variant)) return [];
     if (isCard7x10) {
       return [
         { key: 'categoryName', label: 'Ngành hàng (thanh đen trên)', type: 'text', placeholder: 'VD: ĐIỆN THOẠI, OPPO, SAMSUNG...' },
@@ -1254,6 +1286,7 @@
     const isLandscapeSale = isRectLandscapeVariant(variant) && !isLaptop && !isLaptopKm4;
     const isOct = !isRectVariant(variant) && !isCircle;
 
+    if (isDecorVariant(variant)) return [];
     if (isCard7x10) {
       return [
         { key: 'categoryName', label: 'Ngành hàng', x: 3.6, y: 2.3, w: 92.8, h: 7.0, darkBg: true, font: 'avo-bold', fsRatio: 0.56 },
@@ -1396,6 +1429,7 @@
 
   function buildGsFileSlug() {
     const v = getActiveVariant();
+    if (isDecorVariant(v)) return 'TrangTri_TraiTim';
     const primary = isBadgeVariant(v)
       ? `${gsState.badgeName || 'Ten'}_${gsState.badgeDept || 'BoPhan'}`
       : (isCard7x10Variant(v)
@@ -3032,6 +3066,19 @@
 
     const sample = `${st.heading} ${st.productName} ${st.oldPriceText} ${st.priceText} ${st.eventTitle} ${st.dateBanner} ${st.categoryName} ${st.promoLabel} ${st.footnote} ${st.circleLine1} ${st.circleLine2} ${st.circleLine3} ${st.circleSub} ${st.circleFoot1} ${st.circleFoot2} ${st.laptopTopTitle} ${st.laptopTopPrice} ${st.laptopBotTitle} ${st.kmBox1} ${st.kmBox2} ${st.kmBox3} ${st.kmBox4} ${st.badgeName} ${st.badgeDept} ${st.phonePct} ${st.timeLabel} ${st.timeValue}`;
 
+    if (isDecorVariant(v)) {
+      const artImg = await loadGsImage(v.artUrl || GS_TRANGTRI_URL);
+      const canvas = document.createElement('canvas');
+      canvas.width = GS_CANVAS_SIZE;
+      canvas.height = GS_CANVAS_SIZE;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, GS_CANVAS_SIZE, GS_CANVAS_SIZE);
+      ctx.drawImage(artImg, 0, 0, GS_CANVAS_SIZE, GS_CANVAS_SIZE);
+      const dataUrl = canvas.toDataURL('image/png');
+      setCacheDataUrl(cacheKey, dataUrl, '');
+      return dataUrl;
+    }
+
     if (isBadgeVariant(v)) {
       const [runningManImg] = await Promise.all([
         st.showBrandBar ? loadGsImage(GS_RUNNINGMAN_URL).catch(() => null) : Promise.resolve(null),
@@ -3391,11 +3438,13 @@
     }
     const shapeCls = isBadgeVariant(v)
       ? ' shape-rect shape-badge'
-      : (isCard7x10Variant(v)
-          ? ' shape-rect shape-card-7x10'
-          : (isRectPortraitVariant(v)
-              ? ' shape-rect shape-rect-portrait'
-              : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : '')));
+      : (isDecorVariant(v)
+          ? ' shape-rect shape-decor'
+          : (isCard7x10Variant(v)
+              ? ' shape-rect shape-card-7x10'
+              : (isRectPortraitVariant(v)
+                  ? ' shape-rect shape-rect-portrait'
+                  : (isRectLandscapeVariant(v) ? ' shape-rect shape-rect-landscape' : ''))));
     const orientCls = pageDims.isLandscape ? ' is-page-landscape' : '';
     const pageMeta = isInteractive ? ` data-variant="${escapeHtml(v.id)}" data-cut="${gsState.showCutGuides ? '1' : '0'}" data-showtime="${gsState.showTime ? '1' : '0'}"` : '';
     return `<div class="gs-a4-page layout-${perPage}${shapeCls}${orientCls}"${pageMeta}>${slots}</div>`;
@@ -3414,9 +3463,11 @@
     if (isDirectOnly) {
       const dHint = document.getElementById('gsDirectHintText');
       if (dHint) {
-        dHint.textContent = perPage > 1
-          ? 'Bấm trực tiếp vào chữ hoặc giá trên từng sticker để sửa riêng (Tab chuyển dòng)'
-          : 'Bấm trực tiếp vào chữ hoặc giá trên sticker để sửa ngay (Tab chuyển dòng)';
+        dHint.textContent = isDecorVariant(v)
+          ? 'Bản in trắng đen nền trong suốt — chọn số lượng hình trên trang A4 đứng rồi bấm IN NGAY'
+          : (perPage > 1
+              ? 'Bấm trực tiếp vào chữ hoặc giá trên từng sticker để sửa riêng (Tab chuyển dòng)'
+              : 'Bấm trực tiếp vào chữ hoặc giá trên sticker để sửa ngay (Tab chuyển dòng)');
       }
       const dPills = document.getElementById('gsDirectLayoutPills');
       const allowed = Array.isArray(v.allowedLayouts) ? v.allowedLayouts : [];
@@ -3425,7 +3476,9 @@
         if (dPills.classList) dPills.classList.toggle('hidden', !showPills);
         if (showPills) {
           dPills.innerHTML = allowed.map(n => {
-            const lbl = (isBadgeVariant(v) && n === 20) ? '20 thẻ (Đầy A4)' : `${n} thẻ`;
+            const lbl = isDecorVariant(v)
+              ? `${n} cái / A4`
+              : ((isBadgeVariant(v) && n === 20) ? '20 thẻ (Đầy A4)' : `${n} thẻ`);
             return `<button type="button" class="gs-direct-layout-pill${perPage === n ? ' active' : ''}" data-per-page="${n}">${lbl}</button>`;
           }).join('');
         } else {
@@ -4072,7 +4125,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v33">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v34">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
