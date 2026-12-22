@@ -48,6 +48,22 @@
   display: none !important;
 }
 
+#ltBtnPrintA4 {
+  border-color: #0284c7;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 4px 14px -2px rgba(2, 132, 199, 0.42);
+}
+
+#ltBtnPrintA4:hover {
+  border-color: #0369a1;
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px -2px rgba(2, 132, 199, 0.52);
+}
+
 .lt-workspace {
   max-width: 1440px;
   margin: 0 auto;
