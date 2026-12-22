@@ -90,8 +90,127 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 18px;
   padding: 0 2px;
+}
+
+.st-hub-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+}
+
+.st-hub-filter-pill {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.st-hub-filter-pill:hover {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.st-hub-filter-pill.active {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.35);
+}
+
+.st-hub-filter-pill.is-decor.active {
+  background: #ec4899;
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(236, 72, 153, 0.45);
+}
+
+.st-hub-filter-pill.is-work.active {
+  background: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(2, 132, 199, 0.45);
+}
+
+.st-hub-group {
+  margin-bottom: 28px;
+}
+
+.st-hub-group:last-child {
+  margin-bottom: 0;
+}
+
+.st-hub-group.hidden {
+  display: none !important;
+}
+
+.st-hub-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 0 2px;
+}
+
+.st-hub-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.st-hub-group-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.st-hub-group-dot.is-decor {
+  background: linear-gradient(135deg, #ec4899, #f59e0b);
+}
+
+.st-hub-group-dot.is-work {
+  background: linear-gradient(135deg, #0284c7, #1e293b);
+}
+
+.st-hub-group-title h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #0f172a;
+  text-transform: uppercase;
+}
+
+.st-hub-group-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.st-hub-group-line {
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(90deg, #e2e8f0 0%, rgba(226, 232, 240, 0.15) 100%);
 }
 
 .st-hub-header-left {
@@ -1974,6 +2093,22 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   .st-hub-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
+  }
+
+  .st-hub-filter-bar {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .st-hub-filter-pill {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 0.72rem;
+  }
+
+  .st-hub-group {
+    margin-bottom: 20px;
   }
 
   .st-hub-card {

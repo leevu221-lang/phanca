@@ -520,6 +520,7 @@
   const GS_PRICE_FORMAT_KEYS = new Set(['oldPriceText', 'priceText', 'laptopTopPrice']);
 
   let activeView = 'gallery'; // 'gallery' | 'tet' | any key in GS_VARIANTS
+  let activeHubGroup = 'all'; // 'all' | 'trangtri' | 'congviec'
   let activeVariantId = 'giasoc';
   let gsState = buildDefaultStateForVariant('giasoc');
   const gsImgCache = {};
@@ -988,7 +989,38 @@
     });
   }
 
+  function setHubGroupFilter(groupKey) {
+    const next = (groupKey === 'trangtri' || groupKey === 'congviec') ? groupKey : 'all';
+    activeHubGroup = next;
+    const grpDecor = document.getElementById('stHubGroupTrangTri');
+    const grpWork = document.getElementById('stHubGroupCongViec');
+    if (grpDecor && grpDecor.classList) {
+      grpDecor.classList.toggle('hidden', next === 'congviec');
+    }
+    if (grpWork && grpWork.classList) {
+      grpWork.classList.toggle('hidden', next === 'trangtri');
+    }
+    document.querySelectorAll('.st-hub-filter-pill').forEach(btn => {
+      const isMatch = (btn.dataset && btn.dataset.hubGroup) === next;
+      if (btn.classList) btn.classList.toggle('active', isMatch);
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      }
+    });
+  }
+
   function bindGalleryHubEvents() {
+    const hubFilter = document.getElementById('stHubGroupFilter');
+    if (hubFilter) {
+      hubFilter.addEventListener('click', (e) => {
+        const btn = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.st-hub-filter-pill')
+          : null;
+        if (!btn) return;
+        setHubGroupFilter(btn.dataset ? btn.dataset.hubGroup : 'all');
+      });
+    }
+
     const mapCards = [
       ['stCardOpenTet', 'tet'],
       ['stCardOpenGiaSoc', 'giasoc'],
@@ -4167,7 +4199,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v34">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v35">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -4929,7 +4961,9 @@
   window.StickerGalleryHub = {
     openView: openStickerView,
     getActiveView: () => activeView,
-    getActiveVariant: () => activeVariantId
+    getActiveVariant: () => activeVariantId,
+    setHubGroupFilter,
+    getActiveHubGroup: () => activeHubGroup
   };
 
   window.GiaSocStickerModule = {

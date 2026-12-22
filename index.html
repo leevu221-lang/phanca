@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v34">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v35">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261222_v38';
+        window.__PHANCA_APP_VERSION = '20261222_v39';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2199,25 +2199,81 @@
           <div class="st-hub-header-icon"><i class="fa-solid fa-layer-group"></i></div>
           <h2>CHỌN MẪU STICKER</h2>
         </div>
+        <div class="st-hub-filter-bar" id="stHubGroupFilter" role="tablist" aria-label="Lọc nhóm mẫu Sticker">
+          <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (19)</button>
+          <button type="button" class="st-hub-filter-pill is-decor" data-hub-group="trangtri" role="tab" aria-selected="false"><i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí (3)</button>
+          <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (16)</button>
+        </div>
       </div>
 
-      <div class="st-hub-grid">
-        <!-- Mẫu 1: Sticker Tết Hình Thoi (giữ nguyên 100% code cũ) -->
-        <button type="button" class="st-hub-card card-tet" id="stCardOpenTet" aria-label="Sticker Tết">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-tet-bw.png?v=20261220_v7" alt="Sticker Tết">
+      <!-- NHÓM 1: TRANG TRÍ (HÀNG ĐẦU: STICKER TẾT, TRANG TRÍ TRÁI TIM, STICKER XUÂN) -->
+      <div class="st-hub-group is-decor-group" id="stHubGroupTrangTri" data-hub-group="trangtri">
+        <div class="st-hub-group-head">
+          <div class="st-hub-group-title">
+            <span class="st-hub-group-dot is-decor" aria-hidden="true"></span>
+            <h3>TRANG TRÍ</h3>
+            <span class="st-hub-group-count">3 mẫu</span>
           </div>
-          <div class="st-hub-ribbon-wrap">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">STICKER TẾT</span>
+          <div class="st-hub-group-line" aria-hidden="true"></div>
+        </div>
+        <div class="st-hub-grid">
+          <!-- Mẫu 1: Sticker Tết Hình Thoi (giữ nguyên 100% code cũ) -->
+          <button type="button" class="st-hub-card card-tet" id="stCardOpenTet" aria-label="Sticker Tết">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-tet-bw.png?v=20261220_v7" alt="Sticker Tết">
             </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
+            <div class="st-hub-ribbon-wrap">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">STICKER TẾT</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
 
-        <!-- Mẫu 2: Sticker Giá Sốc Bát Giác -->
-        <button type="button" class="st-hub-card card-giasoc" id="stCardOpenGiaSoc" aria-label="Sticker Giá Sốc">
+          <!-- Mẫu 2: Trang Trí (trái tim đôi bản in trắng đen nền trong suốt) -->
+          <button type="button" class="st-hub-card card-rose" id="stCardOpenTrangTri" aria-label="Trang Trí Trái Tim Đôi Trắng Đen">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-trangtri-preview.png?v=20261222_v1" alt="Trang Trí">
+            </div>
+            <div class="st-hub-ribbon-wrap is-rose">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">TRANG TRÍ</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 3: Sticker Xuân (chữ thư pháp Xuân hình thoi bản in trắng đen nền trong suốt) -->
+          <button type="button" class="st-hub-card card-tet" id="stCardOpenXuan" aria-label="Sticker Xuân Hình Thoi">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-xuan-preview.png?v=20261222_v1" alt="Sticker Xuân">
+            </div>
+            <div class="st-hub-ribbon-wrap">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">STICKER XUÂN</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- NHÓM 2: CÔNG VIỆC (CÁC STICKER CÒN LẠI PHỤC VỤ BÁN HÀNG / SIÊU THỊ) -->
+      <div class="st-hub-group is-work-group" id="stHubGroupCongViec" data-hub-group="congviec">
+        <div class="st-hub-group-head">
+          <div class="st-hub-group-title">
+            <span class="st-hub-group-dot is-work" aria-hidden="true"></span>
+            <h3>CÔNG VIỆC</h3>
+            <span class="st-hub-group-count">16 mẫu</span>
+          </div>
+          <div class="st-hub-group-line" aria-hidden="true"></div>
+        </div>
+        <div class="st-hub-grid">
+          <!-- Mẫu 4: Sticker Giá Sốc Bát Giác -->
+          <button type="button" class="st-hub-card card-giasoc" id="stCardOpenGiaSoc" aria-label="Sticker Giá Sốc">
           <div class="st-hub-thumb-stage">
             <img class="st-hub-thumb-img" src="assets/sticker-giasoc-preview.png?v=20261220_v1" alt="Sticker Giá Sốc">
           </div>
@@ -2445,34 +2501,7 @@
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
         </button>
-
-        <!-- Mẫu 18: Trang Trí (trái tim đôi bản in trắng đen nền trong suốt) -->
-        <button type="button" class="st-hub-card card-rose" id="stCardOpenTrangTri" aria-label="Trang Trí Trái Tim Đôi Trắng Đen">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-trangtri-preview.png?v=20261222_v1" alt="Trang Trí">
-          </div>
-          <div class="st-hub-ribbon-wrap is-rose">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">TRANG TRÍ</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
-
-        <!-- Mẫu 19: Sticker Xuân (chữ thư pháp Xuân hình thoi bản in trắng đen nền trong suốt) -->
-        <button type="button" class="st-hub-card card-tet" id="stCardOpenXuan" aria-label="Sticker Xuân Hình Thoi">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-xuan-preview.png?v=20261222_v1" alt="Sticker Xuân">
-          </div>
-          <div class="st-hub-ribbon-wrap">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">STICKER XUÂN</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
+        </div>
       </div>
     </section>
 
@@ -4387,6 +4416,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261222_v37"></script>
+  <script src="sticker-giasoc.js?v=20261222_v38"></script>
 </body>
 </html>
