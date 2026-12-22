@@ -1399,26 +1399,20 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   row-gap: 6mm;
 }
 
-/* Bố cục chuẩn bảng tên nhỏ (7.4×2.2 cm = 74×22 mm) — căn gọn trên giấy A4 đứng, không chồng viền cắt 2mm */
-.gs-a4-page.shape-badge.layout-2 {
+/* Bố cục chuẩn bảng tên nhỏ (7.4×2.2 cm = 74×22 mm) — căn lề trên đầu trang A4 đứng, dàn đều 2 cột × tối đa 10 hàng (20 thẻ/A4) */
+.gs-a4-page.shape-badge,
+.gs-a4-page.shape-badge.layout-6,
+.gs-a4-page.shape-badge.layout-12,
+.gs-a4-page.shape-badge.layout-20 {
   grid-template-columns: auto auto;
-  grid-template-rows: auto;
-  column-gap: 8mm;
-  row-gap: 8mm;
-}
-
-.gs-a4-page.shape-badge.layout-4 {
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  column-gap: 8mm;
-  row-gap: 8mm;
-}
-
-.gs-a4-page.shape-badge.layout-6 {
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto auto;
-  column-gap: 8mm;
-  row-gap: 8mm;
+  grid-template-rows: none;
+  grid-auto-rows: auto;
+  column-gap: 14mm;
+  row-gap: 6mm;
+  justify-content: center;
+  align-content: start;
+  padding-top: 11.5mm;
+  padding-bottom: 11.5mm;
 }
 
 /* Bố cục chuẩn thẻ Điện Thoại: 1 cái A4 đứng vừa trang (191×273 mm) & 6 cái A4 ngang (lưới 3×2 chuẩn 7×10 cm) */
@@ -1612,6 +1606,53 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-slot-reset-dot:hover {
   background: #dc2626;
   transform: scale(1.1);
+}
+
+.gs-a4-page.shape-badge .gs-slot-reset-dot {
+  width: 4.2mm;
+  height: 4.2mm;
+  font-size: 2.4mm;
+  top: -1.4mm;
+  right: -1.4mm;
+}
+
+/* Chọn nhanh số thẻ ngay trên thanh thao tác (VD: Bảng Tên 6 / 12 / 20 thẻ đầy A4) */
+.gs-direct-layout-pills {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.gs-direct-layout-pills.hidden {
+  display: none !important;
+}
+
+.gs-direct-layout-pill {
+  border: none;
+  background: transparent;
+  color: #475569;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+
+.gs-direct-layout-pill:hover {
+  color: #0f172a;
+}
+
+.gs-direct-layout-pill.active {
+  background: #0f172a;
+  color: #fde047;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
 }
 
 /* Ẩn hoàn toàn khung sửa rời phía trên — người dùng nhập trực tiếp ngay trên từng sticker */

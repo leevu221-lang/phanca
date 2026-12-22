@@ -59,12 +59,11 @@
     6: { cols: 2, rows: 3, slotW: 92,  slotH: 65,  rotate90: false, colGapMm: 6, rowGapMm: 6, subLabel: 'Lưới 2×3 • 92×65 mm' }
   };
 
-  // Bố cục chuẩn kích thước thực bảng tên cài áo (Mẫu Mới Nhỏ — 7.4×2.2 cm = 74×22 mm) trên giấy A4 đứng
+  // Bố cục chuẩn kích thước thực bảng tên cài áo (Mẫu Mới Nhỏ — 7.4×2.2 cm = 74×22 mm) căn từ đầu trang A4 đứng, dàn đều toàn trang (tối đa 20 thẻ = 2×10)
   const GS_BADGE_LAYOUTS = {
-    1: { cols: 1, rows: 1, slotW: 74, slotH: 22, rotate90: false, colGapMm: 0, rowGapMm: 0, subLabel: '1 thẻ • 7.4×2.2 cm' },
-    2: { cols: 2, rows: 1, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 0, subLabel: '2 thẻ • 7.4×2.2 cm' },
-    4: { cols: 2, rows: 2, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '4 thẻ • 7.4×2.2 cm' },
-    6: { cols: 2, rows: 3, slotW: 74, slotH: 22, rotate90: false, colGapMm: 8, rowGapMm: 8, subLabel: '6 thẻ • 7.4×2.2 cm' }
+    6:  { cols: 2, rows: 3,  slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '6 thẻ • 7.4×2.2 cm' },
+    12: { cols: 2, rows: 6,  slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '12 thẻ • 7.4×2.2 cm' },
+    20: { cols: 2, rows: 10, slotW: 74, slotH: 22, rotate90: false, topMarginMm: 11.5, colGapMm: 14, rowGapMm: 6, subLabel: '20 thẻ • Đầy A4' }
   };
 
   // Bố cục chuẩn cho mẫu ĐIỆN THOẠI & STICKER MLN:
@@ -396,13 +395,15 @@
     bangten: {
       id: 'bangten',
       shape: 'rect_badge',
-      storageKey: 'phanca_bangten_sticker_config_v1',
+      storageKey: 'phanca_bangten_sticker_config_v2',
       filePrefix: 'BangTen',
-      crumbTitle: 'Bảng Tên (Mẫu Mới Nhỏ)',
+      crumbTitle: 'Bảng Tên (7.4×2.2 cm)',
       panelTitle: 'BẢNG TÊN — MẪU MỚI (7.4×2.2 CM)',
-      panelSub: 'Chuẩn kích thước thực 7.4×2.2 cm (74×22 mm) trên giấy A4 đứng, nền trong suốt',
+      panelSub: 'Chuẩn kích thước thực 7.4×2.2 cm (74×22 mm) căn đầu trang A4 đứng — nhập trực tiếp trên từng thẻ',
       hasOldPrice: false,
-      defaultPerPage: 6,
+      directOnly: true,
+      allowedLayouts: [6, 12, 20],
+      defaultPerPage: 20,
       defaultBadgeName: 'TÊN',
       defaultBadgeDept: 'BỘ PHẬN',
       brandToggleLabel: 'Hiện logo biểu tượng bên trái',
@@ -1021,7 +1022,7 @@
             Object.keys(parsed.slotOverrides).forEach(slotKey => {
               const idx = parseInt(slotKey, 10);
               const rawSlot = parsed.slotOverrides[slotKey];
-              if (isNaN(idx) || idx < 0 || idx > 5 || !rawSlot || typeof rawSlot !== 'object') return;
+              if (isNaN(idx) || idx < 0 || idx > 29 || !rawSlot || typeof rawSlot !== 'object') return;
               const entry = {};
               GS_CONTENT_KEYS.forEach(k => {
                 if (typeof rawSlot[k] === 'string') {
@@ -1252,8 +1253,8 @@
     }
     if (isBadge) {
       return [
-        { key: 'badgeName', label: 'Tên nhân viên', x: 32, y: 8, w: 66, h: 40, font: 'avo-bold', fsRatio: 0.54 },
-        { key: 'badgeDept', label: 'Bộ phận', x: 32, y: 51, w: 66, h: 41, font: 'avo-reg', fsRatio: 0.48 }
+        { key: 'badgeName', label: 'Tên nhân viên', x: 32, y: 8, w: 66, h: 40, font: 'avo-bold', fsRatio: 0.48 },
+        { key: 'badgeDept', label: 'Bộ phận', x: 32, y: 51, w: 66, h: 41, font: 'avo-reg', fsRatio: 0.38 }
       ];
     }
     if (isLaptop) {
@@ -2955,7 +2956,7 @@
   }
 
   function setCacheDataUrl(key, normalUrl, rotUrl) {
-    if (gsDataUrlCache.size >= 36) {
+    if (gsDataUrlCache.size >= 64) {
       const oldest = gsDataUrlCache.keys().next().value;
       if (oldest !== undefined) gsDataUrlCache.delete(oldest);
     }
@@ -3403,14 +3404,29 @@
           ? 'Bấm trực tiếp vào chữ hoặc giá trên từng sticker để sửa riêng (Tab chuyển dòng)'
           : 'Bấm trực tiếp vào chữ hoặc giá trên sticker để sửa ngay (Tab chuyển dòng)';
       }
+      const dPills = document.getElementById('gsDirectLayoutPills');
+      const allowed = Array.isArray(v.allowedLayouts) ? v.allowedLayouts : [];
+      if (dPills) {
+        const showPills = allowed.length > 1;
+        if (dPills.classList) dPills.classList.toggle('hidden', !showPills);
+        if (showPills) {
+          dPills.innerHTML = allowed.map(n => {
+            const lbl = (isBadgeVariant(v) && n === 20) ? '20 thẻ (Đầy A4)' : `${n} thẻ`;
+            return `<button type="button" class="gs-direct-layout-pill${perPage === n ? ' active' : ''}" data-per-page="${n}">${lbl}</button>`;
+          }).join('');
+        } else {
+          dPills.innerHTML = '';
+        }
+      }
       const dCount = document.getElementById('gsDirectCustomCountBadge');
       if (dCount) {
         dCount.textContent = `Đã sửa riêng ${customCnt}/${perPage} ô`;
         if (dCount.classList) dCount.classList.toggle('hidden', perPage <= 1 || customCnt === 0);
       }
       const dClone = document.getElementById('gsBtnDirectCloneToAll');
-      if (dClone && dClone.classList) {
-        dClone.classList.toggle('hidden', perPage <= 1 || customCnt === 0);
+      if (dClone) {
+        if (dClone.classList) dClone.classList.toggle('hidden', perPage <= 1 || customCnt === 0);
+        dClone.innerHTML = `<i class="fa-solid fa-clone"></i> Nhân bản cả ${perPage} ô`;
       }
       const dReset = document.getElementById('gsBtnDirectResetAll');
       if (dReset && dReset.classList) {
@@ -4042,7 +4058,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v32">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261221_v33">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -4121,7 +4137,7 @@
       const gridW = spec.cols * slotW + (spec.cols - 1) * spec.colGapMm;
       const gridH = spec.rows * slotH + (spec.rows - 1) * spec.rowGapMm;
       const startX = (pageDims.wMm - gridW) / 2;
-      const startY = (pageDims.hMm - gridH) / 2;
+      const startY = typeof spec.topMarginMm === 'number' ? spec.topMarginMm : (pageDims.hMm - gridH) / 2;
       const baseAlias = `${v.id}_${gsState.bgMode}_${buildGsFileSlug()}`;
 
       for (let p = 0; p < pageCount; p++) {
@@ -4585,6 +4601,23 @@
       btnDirectResetAll.addEventListener('click', () => {
         commitInlineFieldEditor(true);
         resetAllSlotOverrides();
+      });
+    }
+
+    const directLayoutPills = document.getElementById('gsDirectLayoutPills');
+    if (directLayoutPills) {
+      directLayoutPills.addEventListener('click', (e) => {
+        const btn = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.gs-direct-layout-pill[data-per-page]')
+          : null;
+        if (!btn) return;
+        commitInlineFieldEditor(true);
+        gsState.perPage = normalizePerPageForVariant(parseInt(btn.dataset.perPage, 10));
+        if (activeEditSlot !== null && activeEditSlot >= gsState.perPage) {
+          activeEditSlot = null;
+        }
+        saveGsState();
+        renderGiaSocTab();
       });
     }
 
