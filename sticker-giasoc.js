@@ -4743,7 +4743,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v40">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v41">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5527,7 +5527,7 @@
   // --------------------------------------------------------------------------
 
   const SHIP_STORAGE_KEY = 'phanca_chuyenhang_sticker_config_v1';
-  const SHIP_PER_PAGE = 10;
+  const SHIP_PER_PAGE = 8;
 
   function formatTodayDateVi() {
     const d = new Date();
@@ -5566,60 +5566,159 @@
     } catch (e) { }
   }
 
+  function parseShipStoreText(raw) {
+    const clean = toUpperVi(raw);
+    if (!clean) return { main: '', addr: '' };
+    const nlParts = clean.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (nlParts.length >= 2) {
+      return { main: nlParts[0], addr: nlParts.slice(1).join(' ') };
+    }
+    const dashParts = clean.split(/\s+[-–—]\s+/).map(s => s.trim()).filter(Boolean);
+    if (dashParts.length >= 3) {
+      return {
+        main: `${dashParts[0]} - ${dashParts[1]}`,
+        addr: dashParts.slice(2).join(' - ')
+      };
+    }
+    return { main: clean, addr: '' };
+  }
+
   function getShipRouteLineSizeClass(txt) {
     const len = String(txt || '').length;
-    if (len > 44) return ' is-xlong';
-    if (len > 30) return ' is-long';
-    if (len > 20) return ' is-med';
+    if (len > 34) return ' is-xlong';
+    if (len > 25) return ' is-long';
+    if (len > 19) return ' is-med';
     return '';
   }
 
   function getShipInvoiceSizeClass(txt) {
     const len = String(txt || '').length;
-    if (len > 16) return ' is-xlong';
-    if (len > 10) return ' is-long';
+    if (len > 14) return ' is-xlong';
+    if (len > 9) return ' is-long';
     return '';
   }
 
+  const SHIP_CHEVRON_PATH = 'M 10,2 L 160,2 Q 164,2 167,5.5 L 180,24.5 Q 182,27 180,29.5 L 167,48.5 Q 164,52 160,52 L 10,52 Q 2,52 2,44 L 2,10 Q 2,2 10,2 Z';
+
+  const SHIP_SVG_TAG_FROM_BG = `<svg class="ship-tag-bg" viewBox="0 0 184 54" preserveAspectRatio="none" aria-hidden="true"><path d="${SHIP_CHEVRON_PATH}" fill="#000000" stroke="#000000" stroke-width="2"/></svg>`;
+  const SHIP_SVG_TAG_TO_BG = `<svg class="ship-tag-bg" viewBox="0 0 184 54" preserveAspectRatio="none" aria-hidden="true"><path d="${SHIP_CHEVRON_PATH}" fill="none" stroke="#000000" stroke-width="2.8"/></svg>`;
+
+  const SHIP_SVG_WAREHOUSE_FROM = `<svg class="ship-tag-icon" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+    <path d="M2,13 L18,3 L34,13" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6,13 L6,29 M30,13 L30,29 M6,13 L30,13" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="9.5" y="21.5" width="7" height="7" rx="0.8" fill="#ffffff"/>
+    <rect x="18" y="21.5" width="8.5" height="7" rx="0.8" fill="#ffffff"/>
+    <rect x="13.5" y="15.2" width="8.5" height="5.2" rx="0.8" fill="#ffffff"/>
+    <line x1="17.8" y1="15.2" x2="17.8" y2="17.4" stroke="#000000" stroke-width="1.3"/>
+    <line x1="22.2" y1="21.5" x2="22.2" y2="23.8" stroke="#000000" stroke-width="1.3"/>
+  </svg>`;
+
+  const SHIP_SVG_WAREHOUSE_TO = `<svg class="ship-tag-icon" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+    <path d="M2,13 L18,3 L34,13" stroke="#000000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6,13 L6,29 M30,13 L30,29 M6,13 L30,13" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M8.5,19.5 L15.5,19.5 M13,16.8 L16,19.5 L13,22.2" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="18.5" y="15.5" width="7.5" height="5.5" rx="0.8" fill="#000000"/>
+    <rect x="12.5" y="22.2" width="6.5" height="6.5" rx="0.8" fill="#000000"/>
+    <rect x="20.2" y="22.2" width="6.8" height="6.5" rx="0.8" fill="#000000"/>
+  </svg>`;
+
+  const SHIP_SVG_PIN = `<svg class="ship-pin-svg" viewBox="0 0 20 24" fill="none" aria-hidden="true">
+    <path d="M10,1.5 C5.6,1.5 2.2,4.9 2.2,9.2 C2.2,14.5 10,21.5 10,21.5 C10,21.5 17.8,14.5 17.8,9.2 C17.8,4.9 14.4,1.5 10,1.5 Z" fill="#000000"/>
+    <circle cx="10" cy="9.2" r="3" fill="#ffffff"/>
+    <ellipse cx="10" cy="22.2" rx="5.5" ry="1.3" stroke="#000000" stroke-width="1.3" fill="none"/>
+  </svg>`;
+
+  const SHIP_SVG_BOX = `<svg class="ship-box-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <polygon points="16,3 28,9.5 28,22.5 16,29 4,22.5 4,9.5" stroke="#000000" stroke-width="2.4" stroke-linejoin="round" fill="none"/>
+    <polyline points="4,9.5 16,16 28,9.5" stroke="#000000" stroke-width="2.2" stroke-linejoin="round" fill="none"/>
+    <line x1="16" y1="16" x2="16" y2="29" stroke="#000000" stroke-width="2.2"/>
+    <polyline points="10,6.2 22,12.7 22,17.2" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>`;
+
+  const SHIP_SVG_DOC = `<svg class="ship-meta-icon" viewBox="0 0 32 36" fill="none" aria-hidden="true">
+    <path d="M6,3 L20,3 L27,10 L27,31 Q27,33 25,33 L6,33 Q4,33 4,31 L4,5 Q4,3 6,3 Z" stroke="#000000" stroke-width="2.6" stroke-linejoin="round" fill="none"/>
+    <polyline points="20,3 20,10 27,10" stroke="#000000" stroke-width="2.4" stroke-linejoin="round" fill="none"/>
+    <line x1="9" y1="15.5" x2="22" y2="15.5" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="9" y1="21.5" x2="22" y2="21.5" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="9" y1="27.5" x2="17" y2="27.5" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>`;
+
+  const SHIP_SVG_CAL = `<svg class="ship-meta-icon" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+    <rect x="3" y="6" width="28" height="25" rx="4" stroke="#000000" stroke-width="2.6" fill="none"/>
+    <path d="M3,10 Q3,6 7,6 L27,6 Q31,6 31,10 L31,14 L3,14 Z" fill="#000000"/>
+    <line x1="11" y1="2.5" x2="11" y2="9" stroke="#000000" stroke-width="3" stroke-linecap="round"/>
+    <line x1="23" y1="2.5" x2="23" y2="9" stroke="#000000" stroke-width="3" stroke-linecap="round"/>
+    <rect x="8.5" y="18" width="4.2" height="3.8" rx="0.6" fill="#000000"/>
+    <rect x="14.9" y="18" width="4.2" height="3.8" rx="0.6" fill="#000000"/>
+    <rect x="21.3" y="18" width="4.2" height="3.8" rx="0.6" fill="#000000"/>
+    <rect x="8.5" y="24" width="4.2" height="3.8" rx="0.6" fill="#000000"/>
+    <rect x="14.9" y="24" width="4.2" height="3.8" rx="0.6" fill="#000000"/>
+    <rect x="21.3" y="24" width="4.2" height="3.8" rx="0.6" fill="#000000"/>
+  </svg>`;
+
   function buildShipLabelHtml(idx, total, st) {
     const s = st || shipState;
-    const fromTxt = toUpperVi(s.fromStore);
-    const toTxt = toUpperVi(s.toStore);
+    const fromParsed = parseShipStoreText(s.fromStore);
+    const toParsed = parseShipStoreText(s.toStore);
     const invTxt = toUpperVi(s.invoiceNo);
     const dateTxt = String(s.dateStr == null ? '' : s.dateStr).trim() || formatTodayDateVi();
 
-    const fromSizeCls = getShipRouteLineSizeClass(fromTxt);
-    const toSizeCls = getShipRouteLineSizeClass(toTxt);
+    const fromMainCls = getShipRouteLineSizeClass(fromParsed.main);
+    const fromAddrCls = fromParsed.addr.length > 26 ? ' is-long' : '';
+    const toMainCls = getShipRouteLineSizeClass(toParsed.main);
+    const toAddrCls = toParsed.addr.length > 26 ? ' is-long' : '';
+
     const countStr = `${idx}/${total}`;
     const countSizeCls = countStr.length >= 6 ? ' is-compact' : '';
     const invSizeCls = getShipInvoiceSizeClass(invTxt);
 
-    const sqSvg = '<svg class="ship-sym-svg" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0" y="0" width="10" height="10" fill="#000000"/></svg>';
-    const triSvg = '<svg class="ship-sym-svg" width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><polygon points="0,0 13,7 0,14" fill="#000000"/></svg>';
+    const fromInfoHtml = `
+      <div class="ship-route-info">
+        ${fromParsed.main ? `<span class="ship-store-main${fromMainCls}">${escapeHtml(fromParsed.main)}</span>` : ''}
+        ${fromParsed.addr ? `<span class="ship-store-addr${fromAddrCls}">${SHIP_SVG_PIN}<span>${escapeHtml(fromParsed.addr)}</span></span>` : ''}
+      </div>`;
 
-    const line1Html = fromTxt
-      ? `<span class="ship-route-line${fromSizeCls}">${sqSvg}<span>${escapeHtml(fromTxt)}</span></span>`
-      : `<span class="ship-route-line">${sqSvg}</span>`;
-    const line2Html = toTxt
-      ? `<span class="ship-route-line${toSizeCls}">${triSvg}<span>${escapeHtml(toTxt)}</span></span>`
-      : `<span class="ship-route-line">${triSvg}</span>`;
+    const toInfoHtml = `
+      <div class="ship-route-info">
+        ${toParsed.main ? `<span class="ship-store-main${toMainCls}">${escapeHtml(toParsed.main)}</span>` : ''}
+        ${toParsed.addr ? `<span class="ship-store-addr${toAddrCls}">${SHIP_SVG_PIN}<span>${escapeHtml(toParsed.addr)}</span></span>` : ''}
+      </div>`;
 
-    const invHtml = invTxt
-      ? `<span class="ship-col3-lbl">HÓA ĐƠN</span><span class="ship-col3-val${invSizeCls}">${escapeHtml(invTxt)}</span>`
-      : `<span class="ship-col3-lbl is-empty-inv">Hóa đơn</span>`;
+    const invValHtml = invTxt
+      ? `<span class="ship-col3-val${invSizeCls}">${escapeHtml(invTxt)}</span>`
+      : `<span class="ship-col3-val is-empty">—</span>`;
 
     return `
       <div class="ship-label-box">
         <div class="ship-col-route">
-          ${line1Html}
-          ${line2Html}
+          <div class="ship-route-row is-top">
+            <div class="ship-tag is-from">${SHIP_SVG_TAG_FROM_BG}${SHIP_SVG_WAREHOUSE_FROM}<span class="ship-tag-text">KHO GỬI</span></div>
+            ${fromInfoHtml}
+          </div>
+          <div class="ship-route-row is-bot">
+            <div class="ship-tag is-to">${SHIP_SVG_TAG_TO_BG}${SHIP_SVG_WAREHOUSE_TO}<span class="ship-tag-text">KHO NHẬN</span></div>
+            ${toInfoHtml}
+          </div>
         </div>
-        <div class="ship-col-count${countSizeCls}">${countStr}</div>
+        <div class="ship-col-count">
+          <span class="ship-count-pill">SỐ KIỆN</span>
+          <span class="ship-count-val${countSizeCls}">${countStr}</span>
+          <div class="ship-count-foot"><span class="ship-count-line"></span>${SHIP_SVG_BOX}<span class="ship-count-line"></span></div>
+        </div>
         <div class="ship-col-meta">
-          <div class="ship-meta-top">${invHtml}</div>
-          <div class="ship-meta-bot">
-            <span class="ship-col3-lbl">NGÀY THÁNG</span>
-            <span class="ship-col3-val">${escapeHtml(dateTxt)}</span>
+          <div class="ship-meta-row is-top">
+            ${SHIP_SVG_DOC}
+            <div class="ship-meta-text">
+              <span class="ship-col3-lbl">HÓA ĐƠN</span>
+              ${invValHtml}
+            </div>
+          </div>
+          <div class="ship-meta-row is-bot">
+            ${SHIP_SVG_CAL}
+            <div class="ship-meta-text">
+              <span class="ship-col3-lbl">NGÀY THÁNG</span>
+              <span class="ship-col3-val">${escapeHtml(dateTxt)}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -5691,7 +5790,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v40">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v41">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -5708,12 +5807,12 @@
       height: ${pageCount === 1 ? 'min(297mm, 100vh)' : '296mm'};
       margin: 0 auto;
       box-sizing: border-box;
-      padding: 7mm 0;
+      padding: 6.5mm 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      gap: 2.8mm;
+      gap: 3mm;
       background: transparent !important;
       overflow: hidden !important;
       page-break-inside: avoid;
@@ -5728,41 +5827,83 @@
     .ship-label-box {
       width: 194mm;
       max-width: calc(100% - 8mm);
-      height: 25mm;
-      min-height: 25mm;
+      height: 31.8mm;
+      min-height: 31.8mm;
       border: 2pt solid #000000;
+      border-radius: 3.6mm;
       background: transparent !important;
-      grid-template-columns: 54% 18% 28%;
+      grid-template-columns: 56% 18% 26%;
       flex-shrink: 0;
     }
     .ship-col-route {
       border-right: 2pt solid #000000;
-      gap: 1.6mm;
-      padding: 1.4mm 2.5mm;
+      padding: 0 2.6mm;
     }
-    .ship-route-line {
+    .ship-route-row {
+      gap: 2.6mm;
+      padding: 1.2mm 0;
+    }
+    .ship-route-row.is-top {
+      border-bottom: 1.4pt solid #000000;
+    }
+    .ship-tag {
+      width: 37mm;
+      height: 11.4mm;
+      padding: 0 4.5mm 0 2.4mm;
+      gap: 1.6mm;
+    }
+    .ship-tag-icon {
+      width: 6.6mm;
+      height: 6.2mm;
+    }
+    .ship-tag-text {
+      font-size: 11.2pt;
+      font-weight: 900;
+    }
+    .ship-store-main {
       font-size: 15.5pt;
       font-weight: 900;
-      gap: 1.8mm;
-      line-height: 1.08;
+      line-height: 1.04;
     }
-    .ship-route-line.is-med { font-size: 13.5pt; }
-    .ship-route-line.is-long { font-size: 12pt; }
-    .ship-route-line.is-xlong { font-size: 10.5pt; }
+    .ship-store-main.is-med { font-size: 13.5pt; }
+    .ship-store-main.is-long { font-size: 11.5pt; }
+    .ship-store-main.is-xlong { font-size: 10pt; }
+    .ship-store-addr {
+      font-size: 10.5pt;
+      font-weight: 800;
+      gap: 1mm;
+      line-height: 1.06;
+    }
+    .ship-store-addr.is-long { font-size: 9pt; }
+    .ship-pin-svg {
+      width: 3.4mm;
+      height: 4mm;
+    }
     .ship-col-count {
       border-right: 2pt solid #000000;
-      font-size: 25pt;
+      padding: 1.8mm 2.2mm 1.5mm 2.2mm;
+    }
+    .ship-count-pill {
+      font-size: 8.5pt;
+      padding: 1mm 3.6mm;
+      border-radius: 1.6mm;
+    }
+    .ship-count-val {
+      font-size: 27pt;
       font-weight: 900;
     }
-    .ship-col-count.is-compact { font-size: 20pt; }
-    .ship-col-meta { padding: 1mm 2.2mm; }
-    .ship-meta-top { padding-bottom: 0.8mm; border-bottom: 1pt solid #334155; }
-    .ship-meta-bot { padding-top: 0.8mm; }
-    .ship-col3-lbl { font-size: 8pt; font-weight: 700; color: #0f172a; line-height: 1.05; }
-    .ship-col3-lbl.is-empty-inv { font-size: 11pt; font-weight: 800; color: #000000; }
-    .ship-col3-val { font-size: 14.5pt; font-weight: 900; color: #000000; line-height: 1.1; }
-    .ship-col3-val.is-long { font-size: 12pt; }
-    .ship-col3-val.is-xlong { font-size: 10pt; }
+    .ship-count-val.is-compact { font-size: 21pt; }
+    .ship-count-foot { gap: 1.5mm; }
+    .ship-count-line { height: 1.4pt; }
+    .ship-box-svg { width: 5.8mm; height: 5.8mm; }
+    .ship-col-meta { padding: 0 2.6mm; }
+    .ship-meta-row { gap: 2.2mm; padding: 1.2mm 0; }
+    .ship-meta-row.is-top { border-bottom: 1.4pt solid #000000; }
+    .ship-meta-icon { width: 7.2mm; height: 7.8mm; }
+    .ship-col3-lbl { font-size: 8.5pt; font-weight: 800; color: #000000; line-height: 1.02; }
+    .ship-col3-val { font-size: 15pt; font-weight: 900; color: #000000; line-height: 1.04; }
+    .ship-col3-val.is-long { font-size: 12.2pt; }
+    .ship-col3-val.is-xlong { font-size: 10.2pt; }
   </style>
 </head>
 <body>${pagesHtml}</body>
@@ -5879,6 +6020,7 @@
     },
     buildShipLabelHtml,
     buildShipPrintPagesHtml,
+    parseShipStoreText,
     renderShipTab,
     printShipLabelsA4
   };
