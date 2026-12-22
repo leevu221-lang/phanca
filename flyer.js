@@ -1168,7 +1168,7 @@ const PHANCA_TAB_META = {
     label: 'STICKER',
     headerTitle: 'STICKER',
     pageTitle: 'IN STICKER',
-    description: 'In sticker Tết, Giá Sốc, Gạch Giá, Giảm Sốc %, Điện Thoại, Bảng Tên, Tem Chuyển Hàng chuẩn khổ giấy A4, nền trong suốt, viền cắt sắc nét.'
+    description: 'In sticker Tết, Giá Sốc, Gạch Giá, Giảm Sốc %, Điện Thoại, Bảng Tên, Tem Chuyển Hàng & Phiếu Bốc Thăm chuẩn khổ giấy A4 sắc nét.'
   }
 };
 
@@ -1383,10 +1383,14 @@ function setupFlyerNavTabs() {
       }
     } else if (target === 'lottery') {
       if (tabLottery) tabLottery.classList.add('active');
+      else if (tabSticker) tabSticker.classList.add('active');
+      if (sectionSticker) sectionSticker.style.display = 'block';
       if (sectionLottery) sectionLottery.style.display = 'block';
       if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
 
-      if (typeof window.renderLotteryTab === 'function') {
+      if (window.StickerGalleryHub && typeof window.StickerGalleryHub.openView === 'function') {
+        window.StickerGalleryHub.openView('lottery');
+      } else if (typeof window.renderLotteryTab === 'function') {
         window.renderLotteryTab();
       }
     } else if (target === 'sticker') {

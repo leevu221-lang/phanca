@@ -924,7 +924,9 @@
       allPagesHtml += buildA4PageHtml(p);
     }
 
-    const baseHref = window.location.href.replace(/[^/]*$/, '');
+    const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : window.location.href.replace(/[^/]*$/, '');
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
@@ -942,26 +944,29 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Phiếu Bốc Thăm A4 (${getSafeQuantity()} bộ)</title>
-  <link rel="stylesheet" href="lottery.css?v=20261212_v3">
+  <link rel="stylesheet" href="lottery.css?v=20261222_v4">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: auto;
       background: #ffffff;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
     .lt-a4-page {
       width: 210mm;
-      height: 297mm;
+      height: min(296mm, 99.6vh);
+      max-height: 99.6vh;
+      margin: 0 auto;
       zoom: 1;
-      page-break-after: always;
-      break-after: page;
+      overflow: hidden;
     }
-    .lt-a4-page:last-child {
-      page-break-after: auto;
-      break-after: auto;
+    .lt-a4-page + .lt-a4-page {
+      page-break-before: always;
+      break-before: page;
     }
   </style>
 </head>

@@ -881,18 +881,23 @@
   function openStickerView(viewName) {
     const isOctVariant = !!GS_VARIANTS[viewName];
     const isShipView = viewName === 'chuyenhang';
-    const target = (viewName === 'tet' || isShipView || isOctVariant) ? viewName : 'gallery';
+    const isLotteryView = viewName === 'lottery';
+    const target = (viewName === 'tet' || isShipView || isLotteryView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
 
     const hub = document.getElementById('stGalleryHub');
     const tetWrap = document.getElementById('stDetailTetWrap');
     const gsWrap = document.getElementById('stDetailGiaSocWrap');
     const shipWrap = document.getElementById('stDetailShipWrap');
+    const lotteryWrap = document.getElementById('stDetailLotteryWrap');
+    const secLottery = document.getElementById('sectionLottery');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
     if (tetWrap) tetWrap.classList.toggle('hidden', target !== 'tet');
     if (gsWrap) gsWrap.classList.toggle('hidden', !isOctVariant);
     if (shipWrap) shipWrap.classList.toggle('hidden', !isShipView);
+    if (lotteryWrap) lotteryWrap.classList.toggle('hidden', !isLotteryView);
+    if (secLottery && secLottery.style) secLottery.style.display = isLotteryView ? 'block' : 'none';
 
     if (target === 'tet') {
       activeEditSlot = null;
@@ -904,6 +909,12 @@
       activeEditSlot = null;
       activeInlineEdit = null;
       renderShipTab();
+    } else if (isLotteryView) {
+      activeEditSlot = null;
+      activeInlineEdit = null;
+      if (typeof window.renderLotteryTab === 'function') {
+        window.renderLotteryTab();
+      }
     } else if (isOctVariant) {
       selectOctagonVariant(target);
       renderGiaSocTab();
@@ -1187,7 +1198,8 @@
       ['stCardOpenTrangTri', 'trangtri'],
       ['stCardOpenXuan', 'xuan'],
       ['stCardOpenTron', 'tron'],
-      ['stCardOpenChuyenHang', 'chuyenhang']
+      ['stCardOpenChuyenHang', 'chuyenhang'],
+      ['stCardOpenLottery', 'lottery']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -6094,7 +6106,7 @@
     updateGsSummaryStats();
     renderShipTab();
     setHubGroupFilter('all');
-    openStickerView('gallery');
+    openStickerView(window.__PHANCA_INITIAL_DIRECT_TAB === 'lottery' ? 'lottery' : 'gallery');
 
     // Đồng bộ lại trạng thái checkbox/preview khi Safari/Chrome/Firefox khôi phục trang từ BFCache
     window.addEventListener('pageshow', (e) => {

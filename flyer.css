@@ -153,7 +153,7 @@ html.single-tab-mode .main-tab-btn {
 html.single-tab-mode.single-tab-schedule #tabNavSchedule,
 html.single-tab-mode.single-tab-flyer #tabNavFlyer,
 html.single-tab-mode.single-tab-8nttt #tabNav8NTTT,
-html.single-tab-mode.single-tab-lottery #tabNavLottery,
+html.single-tab-mode.single-tab-lottery #tabNavSticker,
 html.single-tab-mode.single-tab-sticker #tabNavSticker {
   display: inline-flex !important;
   cursor: default;
@@ -163,7 +163,6 @@ html.single-tab-mode.single-tab-sticker #tabNavSticker {
 html.single-tab-mode #sectionSchedule,
 html.single-tab-mode #sectionFlyer,
 html.single-tab-mode #section8NTTT,
-html.single-tab-mode #sectionLottery,
 html.single-tab-mode #sectionSticker {
   display: none !important;
 }
@@ -171,7 +170,7 @@ html.single-tab-mode #sectionSticker {
 html.single-tab-mode.single-tab-schedule #sectionSchedule,
 html.single-tab-mode.single-tab-flyer #sectionFlyer,
 html.single-tab-mode.single-tab-8nttt #section8NTTT,
-html.single-tab-mode.single-tab-lottery #sectionLottery,
+html.single-tab-mode.single-tab-lottery #sectionSticker,
 html.single-tab-mode.single-tab-sticker #sectionSticker {
   display: block !important;
 }
