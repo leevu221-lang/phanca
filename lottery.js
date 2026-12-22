@@ -944,7 +944,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Phiếu Bốc Thăm A4 (${getSafeQuantity()} bộ)</title>
-  <link rel="stylesheet" href="lottery.css?v=20261222_v5">
+  <link rel="stylesheet" href="lottery.css?v=20261222_v6">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
