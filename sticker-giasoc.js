@@ -4743,7 +4743,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v44">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v45">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5466,6 +5466,9 @@
       gsResizeTimer = setTimeout(() => {
         if (GS_VARIANTS[activeView] && gsState.viewMode === 'a4') {
           applyGsPreviewScale();
+        } else if (activeView === 'chuyenhang') {
+          const shipWrap = document.getElementById('stShipPreviewWrap');
+          if (shipWrap) fitShipSingleLineTexts(shipWrap);
         }
       }, 120);
     });
@@ -5582,17 +5585,45 @@
   function fitShipSingleLineTexts(rootEl, safetyScale) {
     if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
     const factor = typeof safetyScale === 'number' && safetyScale > 0 && safetyScale <= 1 ? safetyScale : 1;
+    const doc = rootEl.ownerDocument || document;
+    const win = (doc && doc.defaultView) || window;
+    const getCS = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
     try {
       const nodes = rootEl.querySelectorAll('.ship-store-main, .ship-col3-val, .ship-count-val');
       nodes.forEach(el => {
         if (!el || !el.style || !el.parentElement) return;
+        el.style.fontSize = '';
         el.style.transform = '';
-        const avail = el.parentElement.clientWidth || 0;
+        const parent = el.parentElement;
+        let avail = parent.clientWidth || 0;
+        if (getCS && avail > 0) {
+          const pcs = getCS(parent);
+          const padX = (parseFloat(pcs.paddingLeft) || 0) + (parseFloat(pcs.paddingRight) || 0);
+          avail = Math.max(0, avail - padX);
+        }
+        const limit = (avail - 2) * factor;
         const needed = el.scrollWidth || 0;
-        if (avail > 10 && needed > avail * factor - 0.5) {
-          const ratio = Math.max(0.45, Math.min(1, ((avail - 1.5) * factor) / needed));
+        if (avail <= 10 || needed <= limit) return;
+
+        const basePx = getCS ? (parseFloat(getCS(el).fontSize) || 0) : 0;
+        if (basePx > 6) {
+          let targetPx = Math.max(6, basePx * (limit / needed));
+          el.style.fontSize = `${targetPx.toFixed(2)}px`;
+          for (let iter = 0; iter < 3; iter++) {
+            const curW = el.scrollWidth || 0;
+            if (curW <= limit || targetPx <= 6) break;
+            targetPx = Math.max(6, targetPx * (limit / curW) * 0.985);
+            el.style.fontSize = `${targetPx.toFixed(2)}px`;
+          }
+          const finalW = el.scrollWidth || 0;
+          if (finalW > limit) {
+            const ratio = Math.max(0.45, Math.min(1, limit / finalW));
+            el.style.transform = `scale(${ratio.toFixed(4)})`;
+          }
+        } else {
+          const ratio = Math.max(0.45, Math.min(1, limit / needed));
           if (ratio < 0.999) {
-            el.style.transform = `scaleX(${ratio.toFixed(4)})`;
+            el.style.transform = `scale(${ratio.toFixed(4)})`;
           }
         }
       });
@@ -5775,6 +5806,14 @@
     }
     wrap.innerHTML = html;
     fitShipSingleLineTexts(wrap);
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(() => {
+        if (activeView === 'chuyenhang') {
+          const curWrap = document.getElementById('stShipPreviewWrap');
+          if (curWrap) fitShipSingleLineTexts(curWrap);
+        }
+      });
+    }
   }
 
   function printShipLabelsA4() {
@@ -5801,7 +5840,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v44">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v45">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -5877,10 +5916,6 @@
       display: inline-block;
       transform-origin: left center;
     }
-    .ship-store-main.is-med { font-size: 16pt; }
-    .ship-store-main.is-long { font-size: 13.2pt; }
-    .ship-store-main.is-xlong { font-size: 11pt; }
-    .ship-store-main.is-xxlong { font-size: 9.5pt; }
     .ship-col-count {
       border-right: 2.2pt solid #000000;
       padding: 2.4mm 2mm 2mm 2mm;
@@ -5915,8 +5950,6 @@
       display: inline-block;
       transform-origin: left center;
     }
-    .ship-col3-val.is-long { font-size: 14pt; }
-    .ship-col3-val.is-xlong { font-size: 11.8pt; }
   </style>
 </head>
 <body>${pagesHtml}</body>
@@ -6044,6 +6077,7 @@
     buildShipLabelHtml,
     buildShipPrintPagesHtml,
     parseShipStoreText,
+    fitShipSingleLineTexts,
     renderShipTab,
     printShipLabelsA4
   };

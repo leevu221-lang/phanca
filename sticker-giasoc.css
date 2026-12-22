@@ -2386,22 +2386,6 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   transform-origin: left center;
 }
 
-.ship-store-main.is-med {
-  font-size: 1.18rem;
-}
-
-.ship-store-main.is-long {
-  font-size: 0.98rem;
-}
-
-.ship-store-main.is-xlong {
-  font-size: 0.84rem;
-}
-
-.ship-store-main.is-xxlong {
-  font-size: 0.72rem;
-}
-
 .ship-store-addr {
   display: inline-flex;
   align-items: center;
@@ -2448,11 +2432,14 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .ship-count-val {
+  display: inline-block;
   font-size: 2.45rem;
   font-weight: 900;
   color: #000000;
   line-height: 0.95;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  transform-origin: center center;
 }
 
 .ship-count-val.is-compact {
@@ -2540,14 +2527,6 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   transform-origin: left center;
 }
 
-.ship-col3-val.is-long {
-  font-size: 1.12rem;
-}
-
-.ship-col3-val.is-xlong {
-  font-size: 0.92rem;
-}
-
 .ship-col3-val.is-empty {
   color: #94a3b8;
   font-size: 1.05rem;
@@ -2600,15 +2579,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   }
 
   .ship-store-main {
-    font-size: 0.76rem;
-  }
-
-  .ship-store-main.is-med {
-    font-size: 0.68rem;
-  }
-
-  .ship-store-main.is-long {
-    font-size: 0.62rem;
+    font-size: 0.85rem;
   }
 
   .ship-store-addr {
