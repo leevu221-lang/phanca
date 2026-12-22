@@ -4746,7 +4746,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v47">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v48">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5845,7 +5845,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v47">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v48">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -5999,10 +5999,47 @@
   }
 
   function bindShipEvents() {
+    const bindAutoClear = (el, onClearEmpty) => {
+      el.addEventListener('focus', () => {
+        if (!el.dataset) el.dataset = {};
+        el.dataset.prevValue = el.value;
+        el.dataset.prevPlaceholder = el.placeholder || '';
+        el.dataset.userEdited = '0';
+        if (el.value) {
+          el.placeholder = el.value;
+          el.value = '';
+        }
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e && (e.key === 'Backspace' || e.key === 'Delete')) {
+          if (el.dataset) el.dataset.userEdited = '1';
+          if (el.value === '' && typeof onClearEmpty === 'function') {
+            onClearEmpty();
+          }
+        }
+      });
+      el.addEventListener('blur', () => {
+        if (el.dataset && el.dataset.userEdited !== '1' && el.value === '' && el.dataset.prevValue) {
+          el.value = el.dataset.prevValue;
+        }
+        if (el.dataset && typeof el.dataset.prevPlaceholder === 'string') {
+          el.placeholder = el.dataset.prevPlaceholder;
+        }
+      });
+    };
+
     const bindField = (id, key) => {
       const el = document.getElementById(id);
       if (!el) return;
+      bindAutoClear(el, () => {
+        if (key !== 'dateStr') {
+          shipState[key] = '';
+          saveShipState();
+          renderShipTab();
+        }
+      });
       el.addEventListener('input', (e) => {
+        if (el.dataset) el.dataset.userEdited = '1';
         shipState[key] = e && e.target ? e.target.value : el.value;
         saveShipState();
         renderShipTab();
@@ -6015,11 +6052,19 @@
 
     const qtyEl = document.getElementById('stShipQtyInput');
     if (qtyEl) {
+      bindAutoClear(qtyEl);
       qtyEl.addEventListener('input', (e) => {
+        if (qtyEl.dataset) qtyEl.dataset.userEdited = '1';
         const raw = e && e.target ? e.target.value : qtyEl.value;
+        if (String(raw).trim() === '') return;
         shipState.qty = clampInt(raw, 1, 100, 1);
         saveShipState();
         renderShipTab();
+      });
+      qtyEl.addEventListener('blur', () => {
+        if (String(qtyEl.value).trim() === '') {
+          qtyEl.value = String(clampInt(shipState.qty, 1, 100, 1));
+        }
       });
     }
 
