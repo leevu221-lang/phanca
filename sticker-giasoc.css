@@ -2283,7 +2283,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   min-height: 136px;
   box-sizing: border-box;
   border: 2.5px solid #000000;
-  border-radius: 14px;
+  border-radius: 0;
   background: #ffffff;
   color: #000000;
   display: grid;
@@ -2569,7 +2569,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
   .ship-label-box {
     min-height: 92px;
-    border-radius: 10px;
+    border-radius: 0;
     border-width: 2px;
   }
 
