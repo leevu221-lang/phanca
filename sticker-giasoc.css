@@ -2660,6 +2660,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   color: #000000;
   line-height: 1.25;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .ship-col3-val {
