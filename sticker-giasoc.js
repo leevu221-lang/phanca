@@ -5527,7 +5527,7 @@
   // --------------------------------------------------------------------------
 
   const SHIP_STORAGE_KEY = 'phanca_chuyenhang_sticker_config_v1';
-  const SHIP_PER_PAGE = 8;
+  const SHIP_PER_PAGE = 5;
 
   function formatTodayDateVi() {
     const d = new Date();
@@ -5807,12 +5807,12 @@
       height: ${pageCount === 1 ? 'min(297mm, 100vh)' : '296mm'};
       margin: 0 auto;
       box-sizing: border-box;
-      padding: 6.5mm 0;
+      padding: 8mm 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      gap: 3mm;
+      gap: 6mm;
       background: transparent !important;
       overflow: hidden !important;
       page-break-inside: avoid;
@@ -5827,83 +5827,83 @@
     .ship-label-box {
       width: 194mm;
       max-width: calc(100% - 8mm);
-      height: 31.8mm;
-      min-height: 31.8mm;
-      border: 2pt solid #000000;
-      border-radius: 3.6mm;
+      height: 49mm;
+      min-height: 49mm;
+      border: 2.4pt solid #000000;
+      border-radius: 4.5mm;
       background: transparent !important;
       grid-template-columns: 56% 18% 26%;
       flex-shrink: 0;
     }
     .ship-col-route {
-      border-right: 2pt solid #000000;
-      padding: 0 2.6mm;
+      border-right: 2.2pt solid #000000;
+      padding: 0 3.2mm;
     }
     .ship-route-row {
-      gap: 2.6mm;
-      padding: 1.2mm 0;
+      gap: 3.2mm;
+      padding: 1.8mm 0;
     }
     .ship-route-row.is-top {
-      border-bottom: 1.4pt solid #000000;
+      border-bottom: 1.8pt solid #000000;
     }
     .ship-tag {
-      width: 37mm;
-      height: 11.4mm;
-      padding: 0 4.5mm 0 2.4mm;
-      gap: 1.6mm;
+      width: 41mm;
+      height: 16mm;
+      padding: 0 5.5mm 0 2.8mm;
+      gap: 2mm;
     }
     .ship-tag-icon {
-      width: 6.6mm;
-      height: 6.2mm;
+      width: 8.4mm;
+      height: 7.8mm;
     }
     .ship-tag-text {
-      font-size: 11.2pt;
+      font-size: 13.5pt;
       font-weight: 900;
     }
     .ship-store-main {
-      font-size: 15.5pt;
+      font-size: 19.5pt;
       font-weight: 900;
-      line-height: 1.04;
+      line-height: 1.05;
     }
-    .ship-store-main.is-med { font-size: 13.5pt; }
-    .ship-store-main.is-long { font-size: 11.5pt; }
-    .ship-store-main.is-xlong { font-size: 10pt; }
+    .ship-store-main.is-med { font-size: 16.5pt; }
+    .ship-store-main.is-long { font-size: 14pt; }
+    .ship-store-main.is-xlong { font-size: 12pt; }
     .ship-store-addr {
-      font-size: 10.5pt;
+      font-size: 13pt;
       font-weight: 800;
-      gap: 1mm;
-      line-height: 1.06;
+      gap: 1.3mm;
+      line-height: 1.08;
     }
-    .ship-store-addr.is-long { font-size: 9pt; }
+    .ship-store-addr.is-long { font-size: 11pt; }
     .ship-pin-svg {
-      width: 3.4mm;
-      height: 4mm;
+      width: 4.4mm;
+      height: 5.2mm;
     }
     .ship-col-count {
-      border-right: 2pt solid #000000;
-      padding: 1.8mm 2.2mm 1.5mm 2.2mm;
+      border-right: 2.2pt solid #000000;
+      padding: 2.6mm 2.6mm 2.2mm 2.6mm;
     }
     .ship-count-pill {
-      font-size: 8.5pt;
-      padding: 1mm 3.6mm;
-      border-radius: 1.6mm;
+      font-size: 11pt;
+      padding: 1.5mm 4.5mm;
+      border-radius: 2mm;
     }
     .ship-count-val {
-      font-size: 27pt;
+      font-size: 38pt;
       font-weight: 900;
     }
-    .ship-count-val.is-compact { font-size: 21pt; }
-    .ship-count-foot { gap: 1.5mm; }
-    .ship-count-line { height: 1.4pt; }
-    .ship-box-svg { width: 5.8mm; height: 5.8mm; }
-    .ship-col-meta { padding: 0 2.6mm; }
-    .ship-meta-row { gap: 2.2mm; padding: 1.2mm 0; }
-    .ship-meta-row.is-top { border-bottom: 1.4pt solid #000000; }
-    .ship-meta-icon { width: 7.2mm; height: 7.8mm; }
-    .ship-col3-lbl { font-size: 8.5pt; font-weight: 800; color: #000000; line-height: 1.02; }
-    .ship-col3-val { font-size: 15pt; font-weight: 900; color: #000000; line-height: 1.04; }
-    .ship-col3-val.is-long { font-size: 12.2pt; }
-    .ship-col3-val.is-xlong { font-size: 10.2pt; }
+    .ship-count-val.is-compact { font-size: 28pt; }
+    .ship-count-foot { gap: 2mm; }
+    .ship-count-line { height: 1.8pt; }
+    .ship-box-svg { width: 8.4mm; height: 8.4mm; }
+    .ship-col-meta { padding: 0 3mm; }
+    .ship-meta-row { gap: 2.6mm; padding: 1.8mm 0; }
+    .ship-meta-row.is-top { border-bottom: 1.8pt solid #000000; }
+    .ship-meta-icon { width: 9.2mm; height: 10mm; }
+    .ship-col3-lbl { font-size: 10.5pt; font-weight: 800; color: #000000; line-height: 1.04; }
+    .ship-col3-val { font-size: 19pt; font-weight: 900; color: #000000; line-height: 1.05; }
+    .ship-col3-val.is-long { font-size: 15.5pt; }
+    .ship-col3-val.is-xlong { font-size: 12.5pt; }
   </style>
 </head>
 <body>${pagesHtml}</body>
