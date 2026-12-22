@@ -877,16 +877,19 @@
 
   function openStickerView(viewName) {
     const isOctVariant = !!GS_VARIANTS[viewName];
-    const target = (viewName === 'tet' || isOctVariant) ? viewName : 'gallery';
+    const isShipView = viewName === 'chuyenhang';
+    const target = (viewName === 'tet' || isShipView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
 
     const hub = document.getElementById('stGalleryHub');
     const tetWrap = document.getElementById('stDetailTetWrap');
     const gsWrap = document.getElementById('stDetailGiaSocWrap');
+    const shipWrap = document.getElementById('stDetailShipWrap');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
     if (tetWrap) tetWrap.classList.toggle('hidden', target !== 'tet');
     if (gsWrap) gsWrap.classList.toggle('hidden', !isOctVariant);
+    if (shipWrap) shipWrap.classList.toggle('hidden', !isShipView);
 
     if (target === 'tet') {
       activeEditSlot = null;
@@ -894,6 +897,10 @@
       if (typeof window.renderStickerTab === 'function') {
         window.renderStickerTab();
       }
+    } else if (isShipView) {
+      activeEditSlot = null;
+      activeInlineEdit = null;
+      renderShipTab();
     } else if (isOctVariant) {
       selectOctagonVariant(target);
       renderGiaSocTab();
@@ -1176,7 +1183,8 @@
       ['stCardOpenMln', 'mln'],
       ['stCardOpenTrangTri', 'trangtri'],
       ['stCardOpenXuan', 'xuan'],
-      ['stCardOpenTron', 'tron']
+      ['stCardOpenTron', 'tron'],
+      ['stCardOpenChuyenHang', 'chuyenhang']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -4735,7 +4743,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v38">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v39">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5514,6 +5522,261 @@
     } catch (e) { }
   }
 
+  // --------------------------------------------------------------------------
+  // 7. TEM CHUYỂN HÀNG (KHO GỬI / KHO NHẬN / SỐ HÓA ĐƠN / NGÀY THÁNG / SỐ KIỆN)
+  // --------------------------------------------------------------------------
+
+  const SHIP_STORAGE_KEY = 'phanca_chuyenhang_sticker_config_v1';
+  const SHIP_PER_PAGE = 10;
+
+  function formatTodayDateVi() {
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  let shipState = {
+    fromStore: '',
+    invoiceNo: '',
+    toStore: '',
+    dateStr: formatTodayDateVi(),
+    qty: 1
+  };
+
+  function loadShipState() {
+    try {
+      const raw = localStorage.getItem(SHIP_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.fromStore === 'string') shipState.fromStore = parsed.fromStore;
+        if (typeof parsed.invoiceNo === 'string') shipState.invoiceNo = parsed.invoiceNo;
+        if (typeof parsed.toStore === 'string') shipState.toStore = parsed.toStore;
+        if (typeof parsed.dateStr === 'string' && parsed.dateStr.trim()) shipState.dateStr = parsed.dateStr;
+        shipState.qty = clampInt(parsed.qty, 1, 100, 1);
+      }
+    } catch (e) { }
+  }
+
+  function saveShipState() {
+    try {
+      localStorage.setItem(SHIP_STORAGE_KEY, JSON.stringify(shipState));
+    } catch (e) { }
+  }
+
+  function buildShipLabelHtml(idx, total, st) {
+    const s = st || shipState;
+    const fromTxt = toUpperVi(s.fromStore);
+    const toTxt = toUpperVi(s.toStore);
+    const invTxt = toUpperVi(s.invoiceNo);
+    const dateTxt = String(s.dateStr == null ? '' : s.dateStr).trim() || formatTodayDateVi();
+
+    const maxRouteLen = Math.max(fromTxt.length, toTxt.length);
+    const routeSizeCls = maxRouteLen > 28 ? ' is-xlong' : (maxRouteLen > 18 ? ' is-long' : '');
+
+    const sqSvg = '<svg class="ship-sym-svg" width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><rect x="0" y="0" width="8" height="8" fill="#000000"/></svg>';
+    const triSvg = '<svg class="ship-sym-svg" width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><polygon points="0,0 11,6 0,12" fill="#000000"/></svg>';
+
+    const line1Html = fromTxt
+      ? `<span class="ship-route-line">${sqSvg}<span>${escapeHtml(fromTxt)}</span></span>`
+      : `<span class="ship-route-line">${sqSvg}</span>`;
+    const line2Html = toTxt
+      ? `<span class="ship-route-line">${triSvg}<span>${escapeHtml(toTxt)}</span></span>`
+      : `<span class="ship-route-line">${triSvg}</span>`;
+
+    const invHtml = invTxt
+      ? `<span class="ship-col3-lbl">HÓA ĐƠN</span><span class="ship-col3-val">${escapeHtml(invTxt)}</span>`
+      : `<span class="ship-col3-lbl is-empty-inv">Hóa đơn</span>`;
+
+    return `
+      <div class="ship-label-box">
+        <div class="ship-col-route${routeSizeCls}">
+          ${line1Html}
+          ${line2Html}
+        </div>
+        <div class="ship-col-count">${idx}/${total}</div>
+        <div class="ship-col-meta">
+          <div class="ship-meta-top">${invHtml}</div>
+          <div class="ship-meta-bot">
+            <span class="ship-col3-lbl">NGÀY THÁNG</span>
+            <span class="ship-col3-val">${escapeHtml(dateTxt)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildShipPrintPagesHtml(st) {
+    const s = st || shipState;
+    const total = clampInt(s.qty, 1, 100, 1);
+    const pages = [];
+    for (let start = 1; start <= total; start += SHIP_PER_PAGE) {
+      const end = Math.min(total, start + SHIP_PER_PAGE - 1);
+      let itemsHtml = '';
+      for (let i = start; i <= end; i++) {
+        itemsHtml += buildShipLabelHtml(i, total, s);
+      }
+      pages.push(`<div class="ship-a4-page">${itemsHtml}</div>`);
+    }
+    return pages.join('');
+  }
+
+  function syncShipInputsFromState() {
+    const syncEl = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = val;
+    };
+    syncEl('stShipFromInput', shipState.fromStore || '');
+    syncEl('stShipInvoiceInput', shipState.invoiceNo || '');
+    syncEl('stShipToInput', shipState.toStore || '');
+    syncEl('stShipDateInput', shipState.dateStr || formatTodayDateVi());
+    syncEl('stShipQtyInput', String(clampInt(shipState.qty, 1, 100, 1)));
+  }
+
+  function renderShipTab() {
+    syncShipInputsFromState();
+    const wrap = document.getElementById('stShipPreviewWrap');
+    if (!wrap) return;
+    const total = clampInt(shipState.qty, 1, 100, 1);
+    const pageCount = Math.ceil(total / SHIP_PER_PAGE);
+    let html = '';
+    if (total > 1) {
+      html += `<div class="ship-preview-meta"><span>Tổng ${total} tem (1/${total} → ${total}/${total})</span><span>${pageCount} trang A4 đứng (${SHIP_PER_PAGE} tem/trang)</span></div>`;
+    }
+    for (let i = 1; i <= total; i++) {
+      html += buildShipLabelHtml(i, total, shipState);
+    }
+    wrap.innerHTML = html;
+  }
+
+  function printShipLabelsA4() {
+    const total = clampInt(shipState.qty, 1, 100, 1);
+    const pageCount = Math.ceil(total / SHIP_PER_PAGE);
+    const pagesHtml = buildShipPrintPagesHtml(shipState);
+    const baseHref = window.location.href.replace(/[^/]*$/, '');
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <base href="${escapeHtml(baseHref)}">
+  <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v39">
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      ${pageCount === 1 ? 'width: 100%; height: 100%; overflow: hidden;' : ''}
+    }
+    .ship-a4-page {
+      width: 210mm;
+      height: ${pageCount === 1 ? 'min(297mm, 100vh)' : '296.5mm'};
+      box-sizing: border-box;
+      padding: 11.5mm 10mm;
+      display: flex;
+      flex-direction: column;
+      gap: 6mm;
+      background: transparent !important;
+      overflow: hidden !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      page-break-after: always;
+      break-after: page;
+    }
+    .ship-a4-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .ship-label-box {
+      width: 190mm;
+      height: 22mm;
+      min-height: 22mm;
+      border: 1.5pt solid #000000;
+      background: transparent !important;
+      flex-shrink: 0;
+    }
+    .ship-col-route {
+      border-right: 1.5pt solid #000000;
+      gap: 1.5mm;
+      padding: 1.5mm 3mm;
+      font-size: 11.5pt;
+    }
+    .ship-col-route.is-long { font-size: 9.5pt; }
+    .ship-col-route.is-xlong { font-size: 8pt; }
+    .ship-col-count {
+      border-right: 1.5pt solid #000000;
+      font-size: 16pt;
+    }
+    .ship-col-meta { padding: 1mm 2.5mm; }
+    .ship-meta-top { padding-bottom: 0.8mm; border-bottom: 0.7pt solid #94a3b8; }
+    .ship-meta-bot { padding-top: 0.8mm; }
+    .ship-col3-lbl { font-size: 7.5pt; color: #334155; }
+    .ship-col3-lbl.is-empty-inv { font-size: 9pt; color: #1e293b; }
+    .ship-col3-val { font-size: 9.5pt; color: #000000; }
+  </style>
+</head>
+<body>${pagesHtml}</body>
+</html>`);
+    doc.close();
+
+    iframe.onload = () => {
+      setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 2000);
+      }, 220);
+    };
+  }
+
+  function bindShipEvents() {
+    const bindField = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', (e) => {
+        shipState[key] = e && e.target ? e.target.value : el.value;
+        saveShipState();
+        renderShipTab();
+      });
+    };
+    bindField('stShipFromInput', 'fromStore');
+    bindField('stShipInvoiceInput', 'invoiceNo');
+    bindField('stShipToInput', 'toStore');
+    bindField('stShipDateInput', 'dateStr');
+
+    const qtyEl = document.getElementById('stShipQtyInput');
+    if (qtyEl) {
+      qtyEl.addEventListener('input', (e) => {
+        const raw = e && e.target ? e.target.value : qtyEl.value;
+        shipState.qty = clampInt(raw, 1, 100, 1);
+        saveShipState();
+        renderShipTab();
+      });
+    }
+
+    const btnPrint = document.getElementById('stShipBtnPrint');
+    if (btnPrint) {
+      btnPrint.addEventListener('click', printShipLabelsA4);
+    }
+  }
+
   let gsInitialized = false;
 
   function initStickerGalleryAndGiaSoc() {
@@ -5521,11 +5784,14 @@
     gsInitialized = true;
     cleanupLegacyStickerStorage();
     loadGsState('giasoc');
+    loadShipState();
     applyVariantUiChrome();
     bindGalleryHubEvents();
     bindGsEvents();
+    bindShipEvents();
     bindHeaderActionsAutoHide();
     updateGsSummaryStats();
+    renderShipTab();
     setHubGroupFilter('all');
     openStickerView('gallery');
 
@@ -5554,6 +5820,25 @@
     getActiveVariant: () => activeVariantId,
     setHubGroupFilter,
     getActiveHubGroup: () => activeHubGroup
+  };
+
+  window.ShipLabelStickerModule = {
+    getState: () => Object.assign({}, shipState),
+    setFields: (patch) => {
+      if (patch && typeof patch === 'object') {
+        if (typeof patch.fromStore === 'string') shipState.fromStore = patch.fromStore;
+        if (typeof patch.invoiceNo === 'string') shipState.invoiceNo = patch.invoiceNo;
+        if (typeof patch.toStore === 'string') shipState.toStore = patch.toStore;
+        if (typeof patch.dateStr === 'string') shipState.dateStr = patch.dateStr;
+        if (typeof patch.qty !== 'undefined') shipState.qty = clampInt(patch.qty, 1, 100, 1);
+        saveShipState();
+        renderShipTab();
+      }
+    },
+    buildShipLabelHtml,
+    buildShipPrintPagesHtml,
+    renderShipTab,
+    printShipLabelsA4
   };
 
   window.GiaSocStickerModule = {

@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v38">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v39">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261222_v42';
+        window.__PHANCA_APP_VERSION = '20261222_v43';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2200,9 +2200,9 @@
           <h2>CHỌN MẪU STICKER</h2>
         </div>
         <div class="st-hub-filter-bar" id="stHubGroupFilter" role="tablist" aria-label="Lọc nhóm mẫu Sticker">
-          <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (20)</button>
+          <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (21)</button>
           <button type="button" class="st-hub-filter-pill is-decor" data-hub-group="trangtri" role="tab" aria-selected="false"><i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí (4)</button>
-          <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (16)</button>
+          <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (17)</button>
         </div>
       </div>
 
@@ -2281,7 +2281,7 @@
           <div class="st-hub-group-title">
             <span class="st-hub-group-dot is-work" aria-hidden="true"></span>
             <h3>CÔNG VIỆC</h3>
-            <span class="st-hub-group-count">16 mẫu</span>
+            <span class="st-hub-group-count">17 mẫu</span>
           </div>
           <div class="st-hub-group-line" aria-hidden="true"></div>
         </div>
@@ -2511,6 +2511,20 @@
             <div class="st-hub-ribbon-main">
               <span class="st-hub-ribbon-text">STICKER MLN</span>
               <span class="st-hub-ribbon-subpill">A4<br>ĐỨNG</span>
+            </div>
+            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+          </div>
+        </button>
+
+        <!-- Mẫu 21: Tem Chuyển Hàng (Kho gửi, Kho nhận, Số Hóa Đơn, Ngày Tháng, Số kiện 1/N..N/N) -->
+        <button type="button" class="st-hub-card card-indigo" id="stCardOpenChuyenHang" aria-label="Tem Chuyển Hàng">
+          <div class="st-hub-thumb-stage">
+            <img class="st-hub-thumb-img" src="assets/sticker-chuyenhang-preview.png?v=20261222_v1" alt="Tem Chuyển Hàng">
+          </div>
+          <div class="st-hub-ribbon-wrap is-indigo">
+            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+            <div class="st-hub-ribbon-main">
+              <span class="st-hub-ribbon-text is-compact-title">TEM CHUYỂN HÀNG</span>
             </div>
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
@@ -3284,6 +3298,57 @@ RẺ HƠN</textarea>
           </div>
           <div class="gs-preview-stage" id="gsPreviewStage"></div>
         </section>
+      </div>
+    </div>
+
+    <!-- 4. CHI TIẾT MẪU TEM CHUYỂN HÀNG (KHO GỬI / KHO NHẬN / SỐ HÓA ĐƠN / NGÀY THÁNG / SỐ KIỆN 1/N..N/N) -->
+    <div class="st-detail-wrap hidden" id="stDetailShipWrap">
+      <div class="st-detail-topbar">
+        <button type="button" class="st-btn-back-hub" id="stBtnBackFromShip">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>Mẫu Sticker</span>
+        </button>
+        <div class="st-detail-crumb">
+          <strong>Tem Chuyển Hàng</strong>
+        </div>
+      </div>
+
+      <div class="ship-workspace" id="shipWorkspaceRoot">
+        <div class="ship-form-card">
+          <div class="ship-field">
+            <label for="stShipFromInput">Kho gửi:</label>
+            <input type="text" id="stShipFromInput" class="ship-input" autocomplete="off" placeholder="VD: ĐMX CÀ MAU, KHO TỔNG...">
+          </div>
+
+          <div class="ship-row-2">
+            <div class="ship-field">
+              <label for="stShipInvoiceInput">Số Hóa Đơn:</label>
+              <input type="text" id="stShipInvoiceInput" class="ship-input" autocomplete="off" placeholder="VD: HD001234">
+            </div>
+            <div class="ship-field">
+              <label for="stShipToInput">Kho Nhận:</label>
+              <input type="text" id="stShipToInput" class="ship-input" autocomplete="off" placeholder="VD: ĐMX BẠC LIÊU...">
+            </div>
+          </div>
+
+          <div class="ship-row-2">
+            <div class="ship-field">
+              <label for="stShipDateInput">Ngày Tháng:</label>
+              <input type="text" id="stShipDateInput" class="ship-input" autocomplete="off" placeholder="DD/MM/YYYY">
+            </div>
+            <div class="ship-field">
+              <label for="stShipQtyInput">Số kiện:</label>
+              <input type="number" id="stShipQtyInput" class="ship-input" min="1" max="100" value="1">
+            </div>
+          </div>
+
+          <button type="button" class="ship-btn-print" id="stShipBtnPrint">
+            <i class="fa-solid fa-print"></i>
+            <span>Tạo Mẫu &amp; In Tem</span>
+          </button>
+
+          <div class="ship-preview-wrap" id="stShipPreviewWrap" aria-label="Bản xem trước Tem Chuyển Hàng"></div>
+        </div>
       </div>
     </div>
   </main>
@@ -4480,6 +4545,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261222_v41"></script>
+  <script src="sticker-giasoc.js?v=20261222_v42"></script>
 </body>
 </html>
