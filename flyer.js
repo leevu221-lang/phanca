@@ -1168,7 +1168,7 @@ const PHANCA_TAB_META = {
     label: 'STICKER',
     headerTitle: 'STICKER',
     pageTitle: 'IN STICKER',
-    description: 'In sticker Tết, Giá Sốc, Gạch Giá, Giảm Sốc % chuẩn khổ giấy A4 đứng, nền trong suốt, viền cắt sắc nét.'
+    description: 'In sticker Tết, Giá Sốc, Gạch Giá, Giảm Sốc %, Điện Thoại, Bảng Tên, Tem Chuyển Hàng chuẩn khổ giấy A4, nền trong suốt, viền cắt sắc nét.'
   }
 };
 
@@ -1215,8 +1215,12 @@ function getTabDirectLink(tabName) {
       return `${baseHref}#${slug}`;
     }
     const origin = window.location.origin || '';
-    const rawPath = (window.location.pathname || '/').replace(/\/index\.html$/i, '/');
-    const baseDir = rawPath.endsWith('/') ? rawPath : `${rawPath}/`;
+    const rawRoot = (typeof window.__PHANCA_APP_ROOT_PATH === 'string' && window.__PHANCA_APP_ROOT_PATH)
+      ? window.__PHANCA_APP_ROOT_PATH
+      : (window.location.pathname || '/')
+          .replace(/\/index\.html$/i, '/')
+          .replace(/\/(phanca|toroi|8nttt|phieuboctham|sticker)\/?$/i, '/');
+    const baseDir = rawRoot.endsWith('/') ? rawRoot : `${rawRoot}/`;
     if (origin && origin !== 'null') {
       return `${origin}${baseDir}${slug}/`;
     }
@@ -1446,6 +1450,22 @@ function setupFlyerNavTabs() {
     lockedPhancaSingleTab = initialDirectTab;
     applySingleTabDocumentState(initialDirectTab);
     switchTab(initialDirectTab, { updateUrl: false, forceSingle: true });
+    // Giữ nguyên URL chuẩn /phanca/<slug>/ trên thanh địa chỉ để khi copy dán Zalo/Messenger luôn hiển thị đúng mô tả & ảnh đại diện của tab
+    if (
+      typeof window !== 'undefined' &&
+      window.location &&
+      /^https?:$/i.test(window.location.protocol) &&
+      window.history &&
+      typeof window.history.replaceState === 'function'
+    ) {
+      const rootPath = (typeof window.__PHANCA_APP_ROOT_PATH === 'string' && window.__PHANCA_APP_ROOT_PATH)
+        ? window.__PHANCA_APP_ROOT_PATH
+        : '/';
+      const slug = PHANCA_TAB_META[initialDirectTab].slug;
+      try {
+        window.history.replaceState(null, '', `${rootPath}${slug}/`);
+      } catch (e) {}
+    }
   } else {
     isPhancaSingleTabMode = false;
     lockedPhancaSingleTab = null;

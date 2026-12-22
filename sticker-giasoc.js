@@ -4728,7 +4728,9 @@
       pagesHtml += buildGsA4PageHtml(imgUrls, false);
     }
 
-    const baseHref = window.location.href.replace(/[^/]*$/, '');
+    const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : window.location.href.replace(/[^/]*$/, '');
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
@@ -5825,7 +5827,9 @@
     const total = clampInt(shipState.qty, 1, 100, 1);
     const pageCount = Math.ceil(total / SHIP_PER_PAGE);
     const pagesHtml = buildShipPrintPagesHtml(shipState);
-    const baseHref = window.location.href.replace(/[^/]*$/, '');
+    const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : window.location.href.replace(/[^/]*$/, '');
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.left = '-10000px';
