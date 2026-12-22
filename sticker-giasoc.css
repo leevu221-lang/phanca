@@ -2278,6 +2278,14 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   padding: 0 2px;
 }
 
+.ship-cut-frame {
+  width: 100%;
+  padding: 6px;
+  border: 1.5px dashed #64748b;
+  box-sizing: border-box;
+  background: transparent;
+}
+
 .ship-label-box {
   width: 100%;
   min-height: 136px;
@@ -2544,6 +2552,11 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   .ship-row-2 {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .ship-cut-frame {
+    padding: 4px;
+    border-width: 1.2px;
   }
 
   .ship-label-box {

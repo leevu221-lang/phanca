@@ -4743,7 +4743,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v45">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v46">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5728,35 +5728,37 @@
       : `<span class="ship-col3-val is-empty">—</span>`;
 
     return `
-      <div class="ship-label-box">
-        <div class="ship-col-route">
-          <div class="ship-route-row is-top">
-            <div class="ship-tag is-from">${SHIP_SVG_TAG_FROM_BG}${SHIP_SVG_WAREHOUSE_FROM}<span class="ship-tag-text">KHO GỬI</span></div>
-            ${fromInfoHtml}
-          </div>
-          <div class="ship-route-row is-bot">
-            <div class="ship-tag is-to">${SHIP_SVG_TAG_TO_BG}${SHIP_SVG_WAREHOUSE_TO}<span class="ship-tag-text">KHO NHẬN</span></div>
-            ${toInfoHtml}
-          </div>
-        </div>
-        <div class="ship-col-count">
-          <span class="ship-count-pill">SỐ KIỆN</span>
-          <span class="ship-count-val${countSizeCls}">${countStr}</span>
-          <div class="ship-count-foot"><span class="ship-count-line"></span>${SHIP_SVG_BOX}<span class="ship-count-line"></span></div>
-        </div>
-        <div class="ship-col-meta">
-          <div class="ship-meta-row is-top">
-            ${SHIP_SVG_DOC}
-            <div class="ship-meta-text">
-              <span class="ship-col3-lbl">HÓA ĐƠN</span>
-              ${invValHtml}
+      <div class="ship-cut-frame">
+        <div class="ship-label-box">
+          <div class="ship-col-route">
+            <div class="ship-route-row is-top">
+              <div class="ship-tag is-from">${SHIP_SVG_TAG_FROM_BG}${SHIP_SVG_WAREHOUSE_FROM}<span class="ship-tag-text">KHO GỬI</span></div>
+              ${fromInfoHtml}
+            </div>
+            <div class="ship-route-row is-bot">
+              <div class="ship-tag is-to">${SHIP_SVG_TAG_TO_BG}${SHIP_SVG_WAREHOUSE_TO}<span class="ship-tag-text">KHO NHẬN</span></div>
+              ${toInfoHtml}
             </div>
           </div>
-          <div class="ship-meta-row is-bot">
-            ${SHIP_SVG_CAL}
-            <div class="ship-meta-text">
-              <span class="ship-col3-lbl">NGÀY THÁNG</span>
-              <span class="ship-col3-val">${escapeHtml(dateTxt)}</span>
+          <div class="ship-col-count">
+            <span class="ship-count-pill">SỐ KIỆN</span>
+            <span class="ship-count-val${countSizeCls}">${countStr}</span>
+            <div class="ship-count-foot"><span class="ship-count-line"></span>${SHIP_SVG_BOX}<span class="ship-count-line"></span></div>
+          </div>
+          <div class="ship-col-meta">
+            <div class="ship-meta-row is-top">
+              ${SHIP_SVG_DOC}
+              <div class="ship-meta-text">
+                <span class="ship-col3-lbl">HÓA ĐƠN</span>
+                ${invValHtml}
+              </div>
+            </div>
+            <div class="ship-meta-row is-bot">
+              ${SHIP_SVG_CAL}
+              <div class="ship-meta-text">
+                <span class="ship-col3-lbl">NGÀY THÁNG</span>
+                <span class="ship-col3-val">${escapeHtml(dateTxt)}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -5840,7 +5842,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v45">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v46">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -5859,7 +5861,7 @@
       height: auto;
       margin: 0 auto;
       box-sizing: border-box;
-      padding: 7mm 0 0 0;
+      padding: 6mm 0 0 0;
       background: transparent !important;
       overflow: visible;
     }
@@ -5867,21 +5869,29 @@
       page-break-before: always;
       break-before: page;
     }
-    .ship-label-box {
-      width: 192mm;
+    .ship-cut-frame {
+      width: 190mm;
       max-width: calc(100% - 6mm);
-      height: 48mm;
-      min-height: 48mm;
-      margin: 0 auto 5.2mm auto;
+      margin: 0 auto 3.2mm auto;
+      padding: 2mm;
+      border: 1.1pt dashed #64748b;
+      box-sizing: border-box;
+      background: transparent !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .ship-cut-frame:last-child {
+      margin-bottom: 0;
+    }
+    .ship-label-box {
+      width: 100%;
+      height: 45mm;
+      min-height: 45mm;
+      margin: 0;
       border: 2.4pt solid #000000;
       border-radius: 0;
       background: transparent !important;
       grid-template-columns: 60% 16% 24%;
-      page-break-inside: avoid;
-      break-inside: avoid;
-    }
-    .ship-label-box:last-child {
-      margin-bottom: 0;
     }
     .ship-col-route {
       border-right: 2.2pt solid #000000;
@@ -5889,27 +5899,27 @@
     }
     .ship-route-row {
       gap: 2.4mm;
-      padding: 1.6mm 0;
+      padding: 1.4mm 0;
     }
     .ship-route-row.is-top {
       border-bottom: 1.8pt solid #000000;
     }
     .ship-tag {
-      width: 33mm;
-      height: 15mm;
-      padding: 0 4.2mm 0 2.2mm;
+      width: 32mm;
+      height: 14.5mm;
+      padding: 0 4mm 0 2.2mm;
       gap: 1.4mm;
     }
     .ship-tag-icon {
-      width: 7mm;
-      height: 6.4mm;
+      width: 6.8mm;
+      height: 6.2mm;
     }
     .ship-tag-text {
-      font-size: 11.2pt;
+      font-size: 11pt;
       font-weight: 900;
     }
     .ship-store-main {
-      font-size: 19pt;
+      font-size: 18.5pt;
       font-weight: 900;
       line-height: 1.05;
       white-space: nowrap;
@@ -5918,31 +5928,31 @@
     }
     .ship-col-count {
       border-right: 2.2pt solid #000000;
-      padding: 2.4mm 2mm 2mm 2mm;
+      padding: 2.2mm 1.8mm 1.8mm 1.8mm;
     }
     .ship-count-pill {
-      font-size: 10pt;
-      padding: 1.3mm 3.6mm;
+      font-size: 9.8pt;
+      padding: 1.2mm 3.4mm;
       border-radius: 2mm;
     }
     .ship-count-val {
-      font-size: 33pt;
+      font-size: 31pt;
       font-weight: 900;
       white-space: nowrap;
       display: inline-block;
       transform-origin: center center;
     }
-    .ship-count-val.is-compact { font-size: 24.5pt; }
+    .ship-count-val.is-compact { font-size: 23.5pt; }
     .ship-count-foot { gap: 1.8mm; }
     .ship-count-line { height: 1.8pt; }
-    .ship-box-svg { width: 7.8mm; height: 7.8mm; }
-    .ship-col-meta { padding: 0 2.4mm; }
-    .ship-meta-row { gap: 2mm; padding: 1.6mm 0; }
+    .ship-box-svg { width: 7.4mm; height: 7.4mm; }
+    .ship-col-meta { padding: 0 2.2mm; }
+    .ship-meta-row { gap: 1.8mm; padding: 1.4mm 0; }
     .ship-meta-row.is-top { border-bottom: 1.8pt solid #000000; }
-    .ship-meta-icon { width: 8mm; height: 8.8mm; }
-    .ship-col3-lbl { font-size: 9.8pt; font-weight: 800; color: #000000; line-height: 1.04; }
+    .ship-meta-icon { width: 7.6mm; height: 8.4mm; }
+    .ship-col3-lbl { font-size: 9.5pt; font-weight: 800; color: #000000; line-height: 1.04; }
     .ship-col3-val {
-      font-size: 16.5pt;
+      font-size: 16pt;
       font-weight: 900;
       color: #000000;
       line-height: 1.05;
