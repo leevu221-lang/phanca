@@ -2519,6 +2519,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   justify-content: center;
   text-align: left;
   gap: 1px;
+  overflow: hidden;
 }
 
 .ship-col3-lbl {
@@ -2552,7 +2553,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 1.05rem;
 }
 
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .ship-workspace {
     padding: 0 12px 28px 12px;
   }

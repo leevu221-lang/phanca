@@ -4743,33 +4743,32 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v42">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v43">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: auto;
       background: transparent;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
-      ${pageCount === 1 ? 'width: 100%; height: 100%; overflow: hidden;' : ''}
     }
     .gs-a4-page {
       width: ${pageDims.wMm}mm;
-      height: ${pageCount === 1 ? `min(${pageDims.hMm}mm, 100vh)` : `${(pageDims.hMm - 0.5).toFixed(1)}mm`};
+      height: min(${(pageDims.hMm - 1).toFixed(1)}mm, 99.6vh);
       max-width: 100%;
+      max-height: 99.6vh;
+      margin: 0 auto;
       background: transparent !important;
       box-shadow: none !important;
       transform: none !important;
       overflow: hidden !important;
-      page-break-inside: avoid;
-      break-inside: avoid;
-      page-break-after: always;
-      break-after: page;
     }
-    .gs-a4-page:last-child {
-      page-break-after: auto;
-      break-after: auto;
+    .gs-a4-page + .gs-a4-page {
+      page-break-before: always;
+      break-before: page;
     }
   </style>
 </head>
@@ -5580,8 +5579,9 @@
     return '';
   }
 
-  function fitShipSingleLineTexts(rootEl) {
+  function fitShipSingleLineTexts(rootEl, safetyScale) {
     if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
+    const factor = typeof safetyScale === 'number' && safetyScale > 0 && safetyScale <= 1 ? safetyScale : 1;
     try {
       const nodes = rootEl.querySelectorAll('.ship-store-main, .ship-col3-val, .ship-count-val');
       nodes.forEach(el => {
@@ -5589,9 +5589,11 @@
         el.style.transform = '';
         const avail = el.parentElement.clientWidth || 0;
         const needed = el.scrollWidth || 0;
-        if (avail > 10 && needed > avail + 0.5) {
-          const ratio = Math.max(0.45, Math.min(1, (avail - 1) / needed));
-          el.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        if (avail > 10 && needed > avail * factor - 0.5) {
+          const ratio = Math.max(0.45, Math.min(1, ((avail - 1.5) * factor) / needed));
+          if (ratio < 0.999) {
+            el.style.transform = `scaleX(${ratio.toFixed(4)})`;
+          }
         }
       });
     } catch (e) { }
@@ -5782,11 +5784,13 @@
     const baseHref = window.location.href.replace(/[^/]*$/, '');
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
+    iframe.style.left = '-10000px';
+    iframe.style.top = '0';
+    iframe.style.width = '210mm';
+    iframe.style.height = '297mm';
     iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
     document.body.appendChild(iframe);
 
     const doc = iframe.contentWindow.document;
@@ -5797,50 +5801,48 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v42">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v43">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: auto;
       background: transparent;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
-      ${pageCount === 1 ? 'width: 100%; height: 100%; overflow: hidden;' : ''}
     }
     .ship-a4-page {
+      display: block;
       width: 100%;
       max-width: 210mm;
-      height: ${pageCount === 1 ? 'min(297mm, 100vh)' : '296mm'};
+      height: auto;
       margin: 0 auto;
       box-sizing: border-box;
-      padding: 8mm 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 6mm;
+      padding: 7mm 0 0 0;
       background: transparent !important;
-      overflow: hidden !important;
-      page-break-inside: avoid;
-      break-inside: avoid;
-      page-break-after: always;
-      break-after: page;
+      overflow: visible;
     }
-    .ship-a4-page:last-child {
-      page-break-after: auto;
-      break-after: auto;
+    .ship-a4-page + .ship-a4-page {
+      page-break-before: always;
+      break-before: page;
     }
     .ship-label-box {
-      width: 194mm;
-      max-width: calc(100% - 8mm);
-      height: 49mm;
-      min-height: 49mm;
+      width: 192mm;
+      max-width: calc(100% - 6mm);
+      height: 48mm;
+      min-height: 48mm;
+      margin: 0 auto 5.2mm auto;
       border: 2.4pt solid #000000;
       border-radius: 4.5mm;
       background: transparent !important;
       grid-template-columns: 60% 16% 24%;
-      flex-shrink: 0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .ship-label-box:last-child {
+      margin-bottom: 0;
     }
     .ship-col-route {
       border-right: 2.2pt solid #000000;
@@ -5848,20 +5850,20 @@
     }
     .ship-route-row {
       gap: 2.4mm;
-      padding: 1.8mm 0;
+      padding: 1.6mm 0;
     }
     .ship-route-row.is-top {
       border-bottom: 1.8pt solid #000000;
     }
     .ship-tag {
       width: 33mm;
-      height: 15.5mm;
+      height: 15mm;
       padding: 0 4.2mm 0 2.2mm;
       gap: 1.4mm;
     }
     .ship-tag-icon {
       width: 7mm;
-      height: 6.5mm;
+      height: 6.4mm;
     }
     .ship-tag-text {
       font-size: 11.2pt;
@@ -5881,31 +5883,31 @@
     .ship-store-main.is-xxlong { font-size: 9.5pt; }
     .ship-col-count {
       border-right: 2.2pt solid #000000;
-      padding: 2.6mm 2mm 2.2mm 2mm;
+      padding: 2.4mm 2mm 2mm 2mm;
     }
     .ship-count-pill {
       font-size: 10pt;
-      padding: 1.4mm 3.6mm;
+      padding: 1.3mm 3.6mm;
       border-radius: 2mm;
     }
     .ship-count-val {
-      font-size: 34pt;
+      font-size: 33pt;
       font-weight: 900;
       white-space: nowrap;
       display: inline-block;
       transform-origin: center center;
     }
-    .ship-count-val.is-compact { font-size: 25pt; }
+    .ship-count-val.is-compact { font-size: 24.5pt; }
     .ship-count-foot { gap: 1.8mm; }
     .ship-count-line { height: 1.8pt; }
-    .ship-box-svg { width: 8mm; height: 8mm; }
-    .ship-col-meta { padding: 0 2.6mm; }
-    .ship-meta-row { gap: 2.2mm; padding: 1.8mm 0; }
+    .ship-box-svg { width: 7.8mm; height: 7.8mm; }
+    .ship-col-meta { padding: 0 2.4mm; }
+    .ship-meta-row { gap: 2mm; padding: 1.6mm 0; }
     .ship-meta-row.is-top { border-bottom: 1.8pt solid #000000; }
-    .ship-meta-icon { width: 8.2mm; height: 9mm; }
-    .ship-col3-lbl { font-size: 10pt; font-weight: 800; color: #000000; line-height: 1.04; }
+    .ship-meta-icon { width: 8mm; height: 8.8mm; }
+    .ship-col3-lbl { font-size: 9.8pt; font-weight: 800; color: #000000; line-height: 1.04; }
     .ship-col3-val {
-      font-size: 17.5pt;
+      font-size: 16.5pt;
       font-weight: 900;
       color: #000000;
       line-height: 1.05;
@@ -5913,8 +5915,8 @@
       display: inline-block;
       transform-origin: left center;
     }
-    .ship-col3-val.is-long { font-size: 14.5pt; }
-    .ship-col3-val.is-xlong { font-size: 12pt; }
+    .ship-col3-val.is-long { font-size: 14pt; }
+    .ship-col3-val.is-xlong { font-size: 11.8pt; }
   </style>
 </head>
 <body>${pagesHtml}</body>
@@ -5922,9 +5924,16 @@
     doc.close();
 
     iframe.onload = () => {
+      if (iframe.contentWindow && typeof iframe.contentWindow.addEventListener === 'function') {
+        iframe.contentWindow.addEventListener('beforeprint', () => {
+          if (iframe.contentWindow && iframe.contentWindow.document && iframe.contentWindow.document.body) {
+            fitShipSingleLineTexts(iframe.contentWindow.document.body, 0.97);
+          }
+        });
+      }
       const doPrint = () => {
         if (iframe.contentWindow && iframe.contentWindow.document && iframe.contentWindow.document.body) {
-          fitShipSingleLineTexts(iframe.contentWindow.document.body);
+          fitShipSingleLineTexts(iframe.contentWindow.document.body, 0.97);
         }
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
