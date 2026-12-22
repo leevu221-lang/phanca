@@ -21,6 +21,7 @@
   const GS_CIRCLE_EMBLEM_URL = 'assets/sticker-circle-emblem-bw.png?v=20261221_v1';
   const GS_RUNNINGMAN_URL = 'assets/sticker-runningman-bw.png?v=20261221_v1';
   const GS_TRANGTRI_URL = 'assets/sticker-trangtri-bw.png?v=20261222_v1';
+  const GS_XUAN_URL = 'assets/sticker-xuan-bw.png?v=20261222_v1';
 
   const GS_A4_W_MM = 210;
   const GS_A4_H_MM = 297;
@@ -477,6 +478,7 @@
       id: 'trangtri',
       shape: 'decor_square',
       artUrl: GS_TRANGTRI_URL,
+      fileSlug: 'TrangTri_TraiTim',
       storageKey: 'phanca_trangtri_sticker_config_v1',
       filePrefix: 'TrangTri_TraiTim',
       crumbTitle: 'Trang Trí (Trắng Đen)',
@@ -486,6 +488,22 @@
       directOnly: true,
       allowedLayouts: [1, 2, 4, 6],
       defaultPerPage: 2,
+      pricePresets: []
+    },
+    xuan: {
+      id: 'xuan',
+      shape: 'decor_diamond',
+      artUrl: GS_XUAN_URL,
+      fileSlug: 'ChuXuan',
+      storageKey: 'phanca_xuan_sticker_config_v1',
+      filePrefix: 'Xuan',
+      crumbTitle: 'Sticker Xuân',
+      panelTitle: 'STICKER XUÂN — HÌNH THOI IN A4 ĐỨNG',
+      panelSub: 'Mẫu chữ thư pháp Xuân viền đen đôi nền trong suốt 100% trên khổ A4 đứng',
+      hasOldPrice: false,
+      directOnly: true,
+      allowedLayouts: [1, 2, 4, 6],
+      defaultPerPage: 1,
       pricePresets: []
     }
   };
@@ -535,7 +553,11 @@
   }
 
   function isDecorVariant(v) {
-    return !!(v && v.shape === 'decor_square');
+    return !!(v && (v.shape === 'decor_square' || v.shape === 'decor_diamond'));
+  }
+
+  function isDecorDiamondVariant(v) {
+    return !!(v && v.shape === 'decor_diamond');
   }
 
   function isRectVariant(v) {
@@ -985,7 +1007,8 @@
       ['stCardOpenBangTen', 'bangten'],
       ['stCardOpenDienThoai', 'dienthoai'],
       ['stCardOpenMln', 'mln'],
-      ['stCardOpenTrangTri', 'trangtri']
+      ['stCardOpenTrangTri', 'trangtri'],
+      ['stCardOpenXuan', 'xuan']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -1429,7 +1452,7 @@
 
   function buildGsFileSlug() {
     const v = getActiveVariant();
-    if (isDecorVariant(v)) return 'TrangTri_TraiTim';
+    if (isDecorVariant(v)) return v.fileSlug || 'TrangTri_TraiTim';
     const primary = isBadgeVariant(v)
       ? `${gsState.badgeName || 'Ten'}_${gsState.badgeDept || 'BoPhan'}`
       : (isCard7x10Variant(v)
@@ -3374,6 +3397,21 @@
          </svg>`;
   }
 
+  function buildGsCutDiamondSvg(sizeMm) {
+    // Mép ngoài viền đen hình thoi nằm ở bán kính 491.515/1000 * sizeMm; dịch vuông góc ra ngoài đúng 2mm => + 2*sqrt(2) mm
+    const radUnits = 491.515 + ((2 * Math.SQRT2) / sizeMm) * 1000;
+    const pTop = `500,${(500 - radUnits).toFixed(2)}`;
+    const pRight = `${(500 + radUnits).toFixed(2)},500`;
+    const pBot = `500,${(500 + radUnits).toFixed(2)}`;
+    const pLeft = `${(500 - radUnits).toFixed(2)},500`;
+    const sw = ((0.38 / sizeMm) * 1000).toFixed(2);
+    const dash = ((2.4 / sizeMm) * 1000).toFixed(2);
+    const gap = ((1.8 / sizeMm) * 1000).toFixed(2);
+    return `<svg class="gs-cut-oct-svg" viewBox="0 0 1000 1000" overflow="visible" preserveAspectRatio="none" aria-hidden="true">
+           <polygon points="${pTop} ${pRight} ${pBot} ${pLeft}" fill="none" stroke="#64748b" stroke-width="${sw}" stroke-dasharray="${dash},${gap}" />
+         </svg>`;
+  }
+
   function buildInlineOverlayHtml(slotIdx, wMm, hMm, dims) {
     const v = getActiveVariant();
     const spots = getInlineHotspotsForVariant(v);
@@ -3396,10 +3434,13 @@
 
   function buildGsSlotHtml(wMm, hMm, imgSrc, slotIdx, isInteractive, dims) {
     const v = getActiveVariant();
+    const isDiamond = isDecorDiamondVariant(v);
     const isRect = isRectVariant(v);
     const isCircle = isCircleVariant(v);
     const cutSvg = gsState.showCutGuides
-      ? (isRect ? buildGsCutRectSvg(wMm, hMm) : (isCircle ? buildGsCutCircleSvg(wMm) : buildGsCutOctSvg(wMm)))
+      ? (isDiamond
+          ? buildGsCutDiamondSvg(wMm)
+          : (isRect ? buildGsCutRectSvg(wMm, hMm) : (isCircle ? buildGsCutCircleSvg(wMm) : buildGsCutOctSvg(wMm))))
       : '';
     const slotState = isInteractive ? getEffectiveSlotState(slotIdx) : gsState;
     const altText = isBadgeVariant(v) ? (slotState.badgeName || 'Bảng tên') : (slotState.priceText || '');
@@ -4081,7 +4122,8 @@
       })
       .catch(() => {
         if (mySeq !== gsRenderSeq) return;
-        renderGsPreviewWithSrc(GS_FRAME_URL);
+        const v = getActiveVariant();
+        renderGsPreviewWithSrc(v.artUrl || GS_FRAME_URL);
       });
   }
 
@@ -4090,13 +4132,13 @@
   // --------------------------------------------------------------------------
 
   async function printGiaSocA4() {
+    const v = getActiveVariant();
     const dims = getGsActiveSlotDims();
-    let imgUrls = [GS_FRAME_URL];
+    let imgUrls = [v.artUrl || GS_FRAME_URL];
     try {
       imgUrls = await resolveSlotImagesForPage(dims.rotate90);
     } catch (e) { }
 
-    const v = getActiveVariant();
     const pageCount = clampInt(gsState.pageCount, 1, 50, 1);
     const perPage = normalizePerPageForVariant(gsState.perPage, v);
     const pageDims = getGsPageDims();
@@ -4224,7 +4266,15 @@
               if (typeof doc.setLineDashPattern === 'function') {
                 doc.setLineDashPattern([2.5, 2], 0);
               }
-              if (isRectVariant(v)) {
+              if (isDecorDiamondVariant(v)) {
+                const cx = xMm + slotW / 2;
+                const cy = yMm + slotH / 2;
+                const cutHalf = slotW * 0.491515 + 2 * Math.SQRT2;
+                doc.line(cx, cy - cutHalf, cx + cutHalf, cy);
+                doc.line(cx + cutHalf, cy, cx, cy + cutHalf);
+                doc.line(cx, cy + cutHalf, cx - cutHalf, cy);
+                doc.line(cx - cutHalf, cy, cx, cy - cutHalf);
+              } else if (isRectVariant(v)) {
                 const rx1 = xMm - 2;
                 const ry1 = yMm - 2;
                 const rx2 = xMm + slotW + 2;
@@ -4307,7 +4357,7 @@
     } catch (err) {
       const link = document.createElement('a');
       link.download = fileName;
-      link.href = GS_FRAME_URL;
+      link.href = v.artUrl || GS_FRAME_URL;
       link.click();
     }
   }
