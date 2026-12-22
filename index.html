@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261212_v3">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v35">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v36">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -70,7 +70,7 @@
         };
         var directTab = map[token] || null;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261222_v39';
+        window.__PHANCA_APP_VERSION = '20261222_v40';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
         }
@@ -2787,6 +2787,56 @@
                 <i class="fa-solid fa-pen-to-square"></i> Nội dung trên Sticker
               </div>
 
+              <!-- Các trường riêng cho mẫu Sticker Xuân hình thoi (giống 100% chức năng chỉnh sửa Sticker Tết) -->
+              <div class="gs-field is-hidden-group" id="gsCalligTextFieldWrap">
+                <label for="gsInputCalligText">Chữ hiển thị (nhấn Enter nếu muốn xuống dòng):</label>
+                <textarea id="gsInputCalligText" class="gs-textarea" rows="2" placeholder="Nhập chữ bất kỳ (VD: Xuân, Tết, Phúc, Lộc, Thọ...)">Xuân</textarea>
+                <div class="gs-presets" id="gsCalligWordPresetsWrap">
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset active" data-word="Xuân">Xuân</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Tết">Tết</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Phúc">Phúc</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Lộc">Lộc</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Thọ">Thọ</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Tài">Tài</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="An">An</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="2027">2027</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Xuân&#10;2027">Xuân 2027</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Chúc Mừng&#10;Năm Mới">Chúc Mừng Năm Mới</button>
+                  <button type="button" class="gs-preset-btn gs-callig-word-preset" data-word="Vạn Sự&#10;Như Ý">Vạn Sự Như Ý</button>
+                </div>
+              </div>
+
+              <div class="gs-field is-hidden-group" id="gsCalligFontFieldWrap">
+                <label for="gsSelectCalligFont">Kiểu chữ thư pháp (chuẩn tiếng Việt):</label>
+                <select id="gsSelectCalligFont" class="st-select-input gs-select-input">
+                  <option value="original">Ảnh tách gốc chữ Xuân (tự đổi sang Đức Thủy khi nhập chữ khác)</option>
+                  <option value="ducthuy">Đức Thủy Thư Pháp (Nét đậm tròn cổ điển)</option>
+                  <option value="thienan">UTM Thư Pháp Thiên Ân (Chuẩn font chữ TẾT)</option>
+                  <option value="ongdogia">UTM Ông Đồ Già (Nét thư pháp thanh lịch)</option>
+                  <option value="ongdotre">UTM Ông Đồ Trẻ (Nét nghiêng phóng khoáng)</option>
+                </select>
+              </div>
+
+              <label class="gs-checkbox-row is-hidden-group" id="gsCalligTitleCaseRow">
+                <input type="checkbox" id="gsChkCalligTitleCase" checked>
+                <span>Tự chuẩn hoá viết hoa chữ đầu (VD: XUÂN → Xuân) đúng nét thư pháp</span>
+              </label>
+
+              <div class="gs-field is-hidden-group" id="gsCalligScaleFieldWrap">
+                <div class="gs-field-row">
+                  <label for="gsRangeCalligScale">Cỡ chữ thủ công:</label>
+                  <span class="gs-size-badge" id="gsCalligScaleBadge">Ảnh gốc</span>
+                </div>
+                <input type="range" id="gsRangeCalligScale" class="gs-range-input" min="55" max="135" step="5" value="135">
+                <div class="gs-range-hints">
+                  <span>55%</span>
+                  <button type="button" class="gs-preset-btn" id="gsBtnResetCalligScale" style="padding: 2px 8px; font-size: 0.7rem;">
+                    <i class="fa-solid fa-rotate-left"></i> Cỡ chuẩn
+                  </button>
+                  <span>135%</span>
+                </div>
+              </div>
+
               <!-- Các trường riêng cho nhóm Ngày Sale Sập Sàn (Event 10%, Event 5%, Đồng Giá, Giá Sốc) -->
               <div class="gs-field is-hidden-group" id="gsEventTitleFieldWrap">
                 <label for="gsInputEventTitle" id="gsEventTitleLabel">Tiêu đề sự kiện (Enter để xuống dòng):</label>
@@ -4416,6 +4466,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261222_v38"></script>
+  <script src="sticker-giasoc.js?v=20261222_v39"></script>
 </body>
 </html>

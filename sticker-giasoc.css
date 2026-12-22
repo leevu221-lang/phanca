@@ -1208,6 +1208,21 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   border-radius: 50%;
 }
 
+/* Mini icon hình thoi cho mẫu Sticker Xuân thư pháp */
+.gs-workspace.is-callig-diamond .gs-mini-oct {
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  border-radius: 0;
+}
+
+.gs-workspace.is-callig-diamond .gs-mini-oct::after {
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  border-radius: 0;
+}
+
+.gs-field.is-disabled-scale {
+  opacity: 0.55;
+}
+
 /* Mini icon hình bảng tên ngang mảnh cho mẫu Bảng Tên (7.4×2.2 cm = 74×22 mm) */
 .gs-workspace.is-badge .gs-mini-oct {
   clip-path: none;
@@ -1686,6 +1701,13 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .gs-inline-editor-textarea.font-bungee {
   font-family: 'Bungee', 'UTM Impact', 'Montserrat', sans-serif;
   font-weight: 400;
+}
+
+.gs-inline-editor-input.font-callig,
+.gs-inline-editor-textarea.font-callig {
+  font-family: 'Fz DucThuy ThuPhap', 'UTM ThuPhap Thien An', 'UTM Ong Do Gia', serif;
+  font-weight: 400;
+  text-transform: none;
 }
 
 .gs-inline-editor-input.font-oswald-bold,

@@ -22,6 +22,77 @@
   const GS_RUNNINGMAN_URL = 'assets/sticker-runningman-bw.png?v=20261221_v1';
   const GS_TRANGTRI_URL = 'assets/sticker-trangtri-bw.png?v=20261222_v1';
   const GS_XUAN_URL = 'assets/sticker-xuan-bw.png?v=20261222_v1';
+  const GS_TET_FRAME_URL = 'assets/sticker-tet-frame-bw.png?v=20261220_v7';
+  const GS_THIENAN_DIGITS_URL = 'assets/sticker-thienan-digits.png?v=20261220_v6';
+  const GS_THIENAN_DIGIT_ATLAS = {
+    '0': { x: 12, y: 12, w: 259, h: 380 },
+    '1': { x: 283, y: 12, w: 216, h: 380 },
+    '2': { x: 511, y: 12, w: 276, h: 380 },
+    '3': { x: 799, y: 12, w: 265, h: 380 },
+    '4': { x: 1076, y: 12, w: 286, h: 380 },
+    '5': { x: 1374, y: 12, w: 270, h: 380 },
+    '6': { x: 1656, y: 12, w: 253, h: 380 },
+    '7': { x: 1921, y: 12, w: 265, h: 380 },
+    '8': { x: 2198, y: 12, w: 215, h: 380 },
+    '9': { x: 2425, y: 12, w: 256, h: 380 }
+  };
+  const GS_CALLIG_FONTS = {
+    original: {
+      label: 'Ảnh tách gốc chữ Xuân',
+      family: 'Fz DucThuy ThuPhap',
+      useDigitAtlas: false,
+      fallbackFamily: 'UTM Ong Do Gia',
+      fallbackPattern: /([%.,/+\-!?():&#@*=$₫'"•]+)/,
+      fallbackScale: 1.0,
+      weight: '400',
+      italic: false,
+      lineGap: 1.14
+    },
+    ducthuy: {
+      label: 'Đức Thủy Thư Pháp',
+      family: 'Fz DucThuy ThuPhap',
+      useDigitAtlas: false,
+      fallbackFamily: 'UTM Ong Do Gia',
+      fallbackPattern: /([%.,/+\-!?():&#@*=$₫'"•]+)/,
+      fallbackScale: 1.0,
+      weight: '400',
+      italic: false,
+      lineGap: 1.14
+    },
+    thienan: {
+      label: 'UTM Thư Pháp Thiên Ân',
+      family: 'UTM ThuPhap Thien An',
+      useDigitAtlas: true,
+      fallbackFamily: 'UTM Ong Do Gia',
+      fallbackPattern: /([%.,/+\-!?():&#@*=$₫'"•]+)/,
+      fallbackScale: 1.0,
+      weight: '400',
+      italic: false,
+      lineGap: 1.15
+    },
+    ongdogia: {
+      label: 'UTM Ông Đồ Già',
+      family: 'UTM Ong Do Gia',
+      useDigitAtlas: false,
+      fallbackFamily: null,
+      fallbackPattern: null,
+      fallbackScale: 1.0,
+      weight: '400',
+      italic: false,
+      lineGap: 1.18
+    },
+    ongdotre: {
+      label: 'UTM Ông Đồ Trẻ',
+      family: 'UTM Ong Do Tre',
+      useDigitAtlas: false,
+      fallbackFamily: null,
+      fallbackPattern: null,
+      fallbackScale: 1.0,
+      weight: '400',
+      italic: false,
+      lineGap: 1.18
+    }
+  };
 
   const GS_A4_W_MM = 210;
   const GS_A4_H_MM = 297;
@@ -494,16 +565,22 @@
       id: 'xuan',
       shape: 'decor_diamond',
       artUrl: GS_XUAN_URL,
+      frameUrl: GS_TET_FRAME_URL,
+      originalArtworkWord: 'xuân',
       fileSlug: 'ChuXuan',
-      storageKey: 'phanca_xuan_sticker_config_v1',
+      storageKey: 'phanca_xuan_sticker_config_v2',
       filePrefix: 'Xuan',
       crumbTitle: 'Sticker Xuân',
-      panelTitle: 'STICKER XUÂN — HÌNH THOI IN A4 ĐỨNG',
-      panelSub: 'Mẫu chữ thư pháp Xuân viền đen đôi nền trong suốt 100% trên khổ A4 đứng',
+      panelTitle: 'STICKER XUÂN — IN A4 ĐỨNG',
+      panelSub: 'Mẫu hình thoi chữ thư pháp Xuân viền đen đôi — tuỳ chỉnh nội dung giống Sticker Tết',
       hasOldPrice: false,
-      directOnly: true,
+      directOnly: false,
       allowedLayouts: [1, 2, 4, 6],
       defaultPerPage: 1,
+      defaultCalligText: 'Xuân',
+      defaultCalligFont: 'original',
+      defaultCalligTitleCase: true,
+      defaultCalligScale: 135,
       pricePresets: []
     }
   };
@@ -514,7 +591,7 @@
     'circleLine1', 'circleLine2', 'circleLine3', 'circleSub', 'circleFoot1', 'circleFoot2',
     'laptopTopTitle', 'laptopTopPrice', 'laptopBotTitle',
     'kmBox1', 'kmBox2', 'kmBox3', 'kmBox4',
-    'badgeName', 'badgeDept', 'phonePct',
+    'badgeName', 'badgeDept', 'phonePct', 'calligText',
     'timeLabel', 'timeValue'
   ];
   const GS_PRICE_FORMAT_KEYS = new Set(['oldPriceText', 'priceText', 'laptopTopPrice']);
@@ -559,6 +636,10 @@
 
   function isDecorDiamondVariant(v) {
     return !!(v && v.shape === 'decor_diamond');
+  }
+
+  function isCalligDiamondVariant(v) {
+    return isDecorDiamondVariant(v);
   }
 
   function isRectVariant(v) {
@@ -606,6 +687,10 @@
       badgeName: v.defaultBadgeName || 'TÊN',
       badgeDept: v.defaultBadgeDept || 'BỘ PHẬN',
       phonePct: v.defaultPhonePct || '-00 %',
+      calligText: typeof v.defaultCalligText === 'string' ? v.defaultCalligText : 'Xuân',
+      calligFont: v.defaultCalligFont || 'original',
+      calligTitleCase: v.defaultCalligTitleCase !== false,
+      calligScale: clampInt(v.defaultCalligScale, 55, 135, 135),
       priceScale: 100,
       showBrandBar: true,
       showTime: false,
@@ -809,6 +894,7 @@
     const isCircle = isCircleVariant(v);
     const isBadge = isBadgeVariant(v);
     const isCard7x10 = isCard7x10Variant(v);
+    const isCalligDiamond = isCalligDiamondVariant(v);
     const isLaptop = isLaptopHssvVariant(v);
     const isLaptopKm4 = isLaptopKm4Variant(v);
     const isOct = !isRectVariant(v) && !isCircle;
@@ -832,6 +918,7 @@
       wsRoot.classList.toggle('is-circle', isCircle);
       wsRoot.classList.toggle('is-badge', isBadge);
       wsRoot.classList.toggle('is-card-7x10', isCard7x10);
+      wsRoot.classList.toggle('is-callig-diamond', isCalligDiamond);
       wsRoot.classList.toggle('is-direct-only', !!v.directOnly);
     }
 
@@ -868,8 +955,12 @@
     setHidden('gsKmBox4FieldWrap', !isLaptopKm4);
     setHidden('gsBadgeNameFieldWrap', !isBadge);
     setHidden('gsBadgeDeptFieldWrap', !isBadge);
+    setHidden('gsCalligTextFieldWrap', !isCalligDiamond);
+    setHidden('gsCalligFontFieldWrap', !isCalligDiamond);
+    setHidden('gsCalligTitleCaseRow', !isCalligDiamond);
+    setHidden('gsCalligScaleFieldWrap', !isCalligDiamond);
     setHidden('gsPhonePctFieldWrap', !isCard7x10);
-    setHidden('gsBrandBarToggleRow', isLaptop || isCard7x10);
+    setHidden('gsBrandBarToggleRow', isLaptop || isCard7x10 || isCalligDiamond);
 
     setHidden('gsCircleLine1FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
     setHidden('gsCircleLine2FieldWrap', cStyle !== 'hoantien' && cStyle !== 'dacquyen');
@@ -929,6 +1020,14 @@
     if (bdInp) bdInp.value = gsState.badgeDept || '';
     const ppInp = document.getElementById('gsInputPhonePct');
     if (ppInp) ppInp.value = gsState.phonePct || '';
+    const cgInp = document.getElementById('gsInputCalligText');
+    if (cgInp) cgInp.value = gsState.calligText || '';
+    const cgFont = document.getElementById('gsSelectCalligFont');
+    if (cgFont) cgFont.value = GS_CALLIG_FONTS[gsState.calligFont] ? gsState.calligFont : 'original';
+    const cgTitle = document.getElementById('gsChkCalligTitleCase');
+    if (cgTitle) cgTitle.checked = gsState.calligTitleCase !== false;
+    const cgScale = document.getElementById('gsRangeCalligScale');
+    if (cgScale) cgScale.value = String(clampInt(gsState.calligScale, 55, 135, 135));
 
     const c1Inp = document.getElementById('gsInputCircleLine1');
     if (c1Inp) c1Inp.value = gsState.circleLine1 || '';
@@ -1098,6 +1197,10 @@
           if (typeof parsed.badgeName === 'string') merged.badgeName = parsed.badgeName;
           if (typeof parsed.badgeDept === 'string') merged.badgeDept = parsed.badgeDept;
           if (typeof parsed.phonePct === 'string') merged.phonePct = parsed.phonePct;
+          if (typeof parsed.calligText === 'string') merged.calligText = parsed.calligText;
+          if (typeof parsed.calligFont === 'string' && GS_CALLIG_FONTS[parsed.calligFont]) merged.calligFont = parsed.calligFont;
+          if (typeof parsed.calligTitleCase === 'boolean') merged.calligTitleCase = parsed.calligTitleCase;
+          if (typeof parsed.calligScale !== 'undefined') merged.calligScale = clampInt(parsed.calligScale, 55, 135, 135);
           merged.priceScale = clampInt(parsed.priceScale, 70, 125, 100);
           merged.showBrandBar = parsed.showBrandBar !== false;
           merged.showTime = parsed.showTime === true;
@@ -1235,6 +1338,11 @@
     const isLandscapeSale = isRectLandscapeVariant(variant) && !isLaptop && !isLaptopKm4;
     const isOct = !isRectVariant(variant) && !isCircle;
 
+    if (isCalligDiamondVariant(variant)) {
+      return [
+        { key: 'calligText', label: 'Chữ hiển thị (Enter xuống dòng)', type: 'textarea', rows: 2, fullSpan: true }
+      ];
+    }
     if (isDecorVariant(variant)) return [];
     if (isCard7x10) {
       return [
@@ -1341,6 +1449,11 @@
     const isLandscapeSale = isRectLandscapeVariant(variant) && !isLaptop && !isLaptopKm4;
     const isOct = !isRectVariant(variant) && !isCircle;
 
+    if (isCalligDiamondVariant(variant)) {
+      return [
+        { key: 'calligText', label: 'Nội dung chữ', x: 18, y: 28, w: 64, h: 44, multiline: true, font: 'callig', fsRatio: 0.34 }
+      ];
+    }
     if (isDecorVariant(variant)) return [];
     if (isCard7x10) {
       return [
@@ -1484,6 +1597,18 @@
 
   function buildGsFileSlug() {
     const v = getActiveVariant();
+    if (isCalligDiamondVariant(v)) {
+      if (isUsingOriginalCalligArtwork(gsState, v)) return v.fileSlug || 'ChuXuan';
+      const joined = getCleanCalligLines(gsState).join('_');
+      const asciiCallig = joined
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .replace(/[^a-zA-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return (asciiCallig || v.fileSlug || 'ChuXuan').slice(0, 28);
+    }
     if (isDecorVariant(v)) return v.fileSlug || 'TrangTri_TraiTim';
     const primary = isBadgeVariant(v)
       ? `${gsState.badgeName || 'Ten'}_${gsState.badgeDept || 'BoPhan'}`
@@ -3058,6 +3183,305 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 3B. CALLIGRAPHY DIAMOND COMPOSITOR (STICKER XUÂN — 100% GIỐNG STICKER TẾT)
+  // --------------------------------------------------------------------------
+
+  function formatCalligTitleCase(line) {
+    return String(line || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(word => {
+        const chars = Array.from(word);
+        if (chars.length === 0) return '';
+        const first = chars[0].toLocaleUpperCase('vi-VN');
+        const rest = chars.slice(1).join('').toLocaleLowerCase('vi-VN');
+        return first + rest;
+      })
+      .join(' ');
+  }
+
+  function getCleanCalligLines(st) {
+    const src = st || gsState;
+    const raw = String(src.calligText == null ? '' : src.calligText);
+    const lines = raw
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+    if (src.calligTitleCase !== false) {
+      return lines.map(formatCalligTitleCase);
+    }
+    return lines;
+  }
+
+  function isUsingOriginalCalligArtwork(st, v) {
+    const variant = v || getActiveVariant();
+    if (!isCalligDiamondVariant(variant)) return false;
+    const src = st || gsState;
+    if ((src.calligFont || 'original') !== 'original') return false;
+    const lines = getCleanCalligLines(src);
+    if (lines.length === 0) return true;
+    if (lines.length !== 1) return false;
+    const norm = lines[0].toLowerCase().normalize('NFC');
+    const origWord = String(variant.originalArtworkWord || 'xuân').toLowerCase().normalize('NFC');
+    return norm === origWord;
+  }
+
+  function getEffectiveCalligFontSpec(st) {
+    const src = st || gsState;
+    const key = (src.calligFont === 'original' || !GS_CALLIG_FONTS[src.calligFont])
+      ? 'ducthuy'
+      : src.calligFont;
+    return GS_CALLIG_FONTS[key];
+  }
+
+  async function ensureCalligFontsLoaded(fontSpec, sampleText) {
+    try {
+      if (document.fonts && typeof document.fonts.load === 'function') {
+        const loads = [
+          document.fonts.load(`${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} 120px "${fontSpec.family}"`, sampleText || 'Xuân Tết Phúc Lộc Thọ')
+        ];
+        if (fontSpec.fallbackFamily) {
+          loads.push(document.fonts.load(`400 120px "${fontSpec.fallbackFamily}"`, '0123456789%/-.,!'));
+        }
+        await Promise.race([
+          Promise.all(loads),
+          new Promise(res => setTimeout(res, 2200))
+        ]);
+        if (document.fonts.ready) {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise(res => setTimeout(res, 1000))
+          ]);
+        }
+      }
+    } catch (e) { }
+  }
+
+  function scanCalligInkMetrics(ctx, width, height, step) {
+    const stride = step || 4;
+    try {
+      if (typeof ctx.getImageData !== 'function') return null;
+      const imgData = ctx.getImageData(0, 0, width, height);
+      const data = imgData && imgData.data ? imgData.data : null;
+      if (!data) return null;
+      let minX = width, maxX = -1, minY = height, maxY = -1;
+      for (let y = 0; y < height; y += stride) {
+        const rowOff = y * width * 4;
+        for (let x = 0; x < width; x += stride) {
+          if (data[rowOff + x * 4 + 3] > 32) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < minX || maxY < minY) return null;
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      let maxDiamondDist = 0;
+      for (let y = minY; y <= maxY; y += stride) {
+        const rowOff = y * width * 4;
+        const dy = Math.abs(y - cy);
+        for (let x = minX; x <= maxX; x += stride) {
+          if (data[rowOff + x * 4 + 3] > 32) {
+            const d = Math.abs(x - cx) + dy;
+            if (d > maxDiamondDist) maxDiamondDist = d;
+          }
+        }
+      }
+      return { minX, maxX, minY, maxY, width: maxX - minX + 1, height: maxY - minY + 1, cx, cy, maxDiamondDist };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function splitCalligLineIntoSegments(line, fontSpec, hasDigitAtlas) {
+    const raw = String(line);
+    const out = [];
+    const digitParts = (fontSpec.useDigitAtlas && hasDigitAtlas)
+      ? raw.split(/([0-9]+)/).filter(Boolean)
+      : [raw];
+    digitParts.forEach(part => {
+      if (fontSpec.useDigitAtlas && hasDigitAtlas && /^[0-9]+$/.test(part)) {
+        out.push({ type: 'digits', text: part });
+        return;
+      }
+      if (!fontSpec.fallbackFamily || !fontSpec.fallbackPattern) {
+        out.push({ type: 'text', text: part });
+        return;
+      }
+      const subParts = part.split(fontSpec.fallbackPattern).filter(Boolean);
+      subParts.forEach(sub => {
+        out.push({ type: fontSpec.fallbackPattern.test(sub) ? 'symbol' : 'text', text: sub });
+      });
+    });
+    return out;
+  }
+
+  function measureCalligDigitRunWidth(digitStr, digitH) {
+    const gap = digitH * 0.08;
+    let totalW = 0, count = 0;
+    for (let i = 0; i < digitStr.length; i++) {
+      const g = GS_THIENAN_DIGIT_ATLAS[digitStr[i]];
+      if (!g) continue;
+      totalW += (g.w / g.h) * digitH;
+      count++;
+    }
+    if (count > 1) totalW += gap * (count - 1);
+    return totalW;
+  }
+
+  function drawCalligDigitRun(ctx, digitAtlasImg, digitStr, startX, topY, digitH) {
+    const gap = digitH * 0.08;
+    let curX = startX;
+    for (let i = 0; i < digitStr.length; i++) {
+      const g = GS_THIENAN_DIGIT_ATLAS[digitStr[i]];
+      if (!g) continue;
+      const dw = (g.w / g.h) * digitH;
+      ctx.drawImage(digitAtlasImg, g.x, g.y, g.w, g.h, curX, topY, dw, digitH);
+      curX += dw + gap;
+    }
+  }
+
+  function buildCalligCanvasFontString(fontSpec, fontSize, isFallback) {
+    if (isFallback && fontSpec.fallbackFamily) {
+      const fbSize = Math.round(fontSize * (fontSpec.fallbackScale || 1.0));
+      return `400 ${fbSize}px "${fontSpec.fallbackFamily}", serif`;
+    }
+    const stack = fontSpec.fallbackFamily
+      ? `"${fontSpec.family}", "${fontSpec.fallbackFamily}", serif`
+      : `"${fontSpec.family}", serif`;
+    return `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fontSize}px ${stack}`;
+  }
+
+  function renderCalligLinesOnContext(ctx, lines, fontSpec, fontSize, centerX, centerY, fillColor, digitAtlasImg) {
+    const hasDigitAtlas = Boolean(digitAtlasImg);
+    const stepY = fontSize * (fontSpec.lineGap || 1.15);
+    const firstY = centerY - ((lines.length - 1) * stepY) / 2;
+    const digitH = fontSize * 0.78;
+    ctx.save();
+    ctx.fillStyle = fillColor;
+    lines.forEach((line, idx) => {
+      const lineY = firstY + idx * stepY;
+      const segments = splitCalligLineIntoSegments(line, fontSpec, hasDigitAtlas);
+      if (segments.length === 1 && segments[0].type === 'digits') {
+        const totalW = measureCalligDigitRunWidth(segments[0].text, digitH);
+        drawCalligDigitRun(ctx, digitAtlasImg, segments[0].text, centerX - totalW / 2, lineY - digitH / 2, digitH);
+      } else if (segments.length === 1) {
+        ctx.font = buildCalligCanvasFontString(fontSpec, fontSize, segments[0].type === 'symbol');
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(segments[0].text, centerX, lineY);
+      } else {
+        const measured = segments.map(seg => {
+          if (seg.type === 'digits') {
+            return { type: 'digits', text: seg.text, width: measureCalligDigitRunWidth(seg.text, digitH) };
+          }
+          const fStr = buildCalligCanvasFontString(fontSpec, fontSize, seg.type === 'symbol');
+          ctx.font = fStr;
+          const m = ctx.measureText(seg.text);
+          const w = (m && typeof m.width === 'number') ? m.width : (seg.text.length * fontSize * 0.55);
+          return { type: seg.type, text: seg.text, fontStr: fStr, width: w };
+        });
+        const totalW = measured.reduce((sum, item) => sum + item.width, 0);
+        let curX = centerX - totalW / 2;
+        const baselineY = lineY + fontSize * 0.28;
+        measured.forEach(item => {
+          if (item.type === 'digits') {
+            drawCalligDigitRun(ctx, digitAtlasImg, item.text, curX, baselineY - digitH * 0.94, digitH);
+          } else {
+            ctx.font = item.fontStr;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(item.text, curX, baselineY);
+          }
+          curX += item.width;
+        });
+      }
+    });
+    ctx.restore();
+  }
+
+  function computeCalligFallbackFontSize(ctx, lines, fontSpec, userScalePct) {
+    const scaleFactor = clampInt(userScalePct, 55, 135, 135) / 100;
+    const maxChars = Math.max(...lines.map(l => l.length), 1);
+    let fs = lines.length === 1
+      ? (maxChars <= 4 ? 540 : 380)
+      : Math.max(150, Math.floor(620 / lines.length));
+    fs = Math.round(fs * scaleFactor);
+    const SAFE_RADIUS = 695;
+    const lineGap = fontSpec.lineGap || 1.14;
+    while (fs > 64) {
+      ctx.font = `${fontSpec.italic ? 'italic ' : ''}${fontSpec.weight} ${fs}px "${fontSpec.family}", serif`;
+      const stepY = fs * lineGap;
+      const totalH = (lines.length - 1) * stepY + fs;
+      let ok = totalH <= 1100;
+      if (ok) {
+        const y0 = 1000 - ((lines.length - 1) * stepY) / 2;
+        for (let i = 0; i < lines.length; i++) {
+          const w = (ctx.measureText(lines[i]).width) || (lines[i].length * fs * 0.55);
+          const dy = Math.abs(y0 + i * stepY - 1000) + fs * 0.45;
+          if (w > Math.max(0, 2 * (SAFE_RADIUS - dy))) {
+            ok = false;
+            break;
+          }
+        }
+      }
+      if (ok) break;
+      fs = Math.floor(fs * 0.92);
+    }
+    return fs;
+  }
+
+  function drawCalligDiamondCanvas(canvas, frameImg, digitAtlasImg, st) {
+    canvas.width = GS_CANVAS_SIZE;
+    canvas.height = GS_CANVAS_SIZE;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, GS_CANVAS_SIZE, GS_CANVAS_SIZE);
+    if (frameImg) ctx.drawImage(frameImg, 0, 0, GS_CANVAS_SIZE, GS_CANVAS_SIZE);
+
+    const lines = getCleanCalligLines(st);
+    if (lines.length === 0) return;
+
+    const fontSpec = getEffectiveCalligFontSpec(st);
+    const inkColor = '#000000';
+    const userScale = clampInt(st.calligScale, 55, 135, 135) / 100;
+
+    const probeSize = 1200;
+    const probeCanvas = document.createElement('canvas');
+    probeCanvas.width = probeSize;
+    probeCanvas.height = probeSize;
+    const pctx = probeCanvas.getContext('2d');
+    const probeFs = lines.length === 1 ? 210 : Math.max(84, Math.floor(260 / lines.length));
+    renderCalligLinesOnContext(pctx, lines, fontSpec, probeFs, probeSize / 2, probeSize / 2, inkColor, digitAtlasImg);
+    const probeMetrics = scanCalligInkMetrics(pctx, probeSize, probeSize, 4);
+
+    if (probeMetrics && probeMetrics.maxDiamondDist > 10) {
+      const targetRadius = Math.min(800, 695 * userScale);
+      const rawScale = targetRadius / probeMetrics.maxDiamondDist;
+      const finalFs = clampInt(Math.round(probeFs * rawScale), 56, 980, 320);
+
+      const inkCanvasSize = 2400;
+      const inkCanvas = document.createElement('canvas');
+      inkCanvas.width = inkCanvasSize;
+      inkCanvas.height = inkCanvasSize;
+      const ictx = inkCanvas.getContext('2d');
+      renderCalligLinesOnContext(ictx, lines, fontSpec, finalFs, inkCanvasSize / 2, inkCanvasSize / 2, inkColor, digitAtlasImg);
+      const finalMetrics = scanCalligInkMetrics(ictx, inkCanvasSize, inkCanvasSize, 4);
+      if (finalMetrics) {
+        ctx.drawImage(inkCanvas, Math.round(GS_CANVAS_SIZE / 2 - finalMetrics.cx), Math.round(GS_CANVAS_SIZE / 2 - finalMetrics.cy));
+      } else {
+        ctx.drawImage(inkCanvas, (GS_CANVAS_SIZE - inkCanvasSize) / 2, (GS_CANVAS_SIZE - inkCanvasSize) / 2);
+      }
+    } else {
+      const fallbackFs = computeCalligFallbackFontSize(ctx, lines, fontSpec, st.calligScale);
+      renderCalligLinesOnContext(ctx, lines, fontSpec, fallbackFs, GS_CANVAS_SIZE / 2, GS_CANVAS_SIZE / 2, inkColor, digitAtlasImg);
+    }
+  }
+
   function setCacheDataUrl(key, normalUrl, rotUrl) {
     if (gsDataUrlCache.size >= 64) {
       const oldest = gsDataUrlCache.keys().next().value;
@@ -3106,6 +3530,10 @@
       bn: st.badgeName,
       bd: st.badgeDept,
       pp: st.phonePct,
+      ct: st.calligText,
+      cf: st.calligFont,
+      ctc: st.calligTitleCase,
+      cscl: st.calligScale,
       ps: st.priceScale,
       bb: st.showBrandBar,
       st: st.showTime,
@@ -3120,6 +3548,34 @@
     }
 
     const sample = `${st.heading} ${st.productName} ${st.oldPriceText} ${st.priceText} ${st.eventTitle} ${st.dateBanner} ${st.categoryName} ${st.promoLabel} ${st.footnote} ${st.circleLine1} ${st.circleLine2} ${st.circleLine3} ${st.circleSub} ${st.circleFoot1} ${st.circleFoot2} ${st.laptopTopTitle} ${st.laptopTopPrice} ${st.laptopBotTitle} ${st.kmBox1} ${st.kmBox2} ${st.kmBox3} ${st.kmBox4} ${st.badgeName} ${st.badgeDept} ${st.phonePct} ${st.timeLabel} ${st.timeValue}`;
+
+    if (isCalligDiamondVariant(v)) {
+      if (isUsingOriginalCalligArtwork(st, v)) {
+        const artImg = await loadGsImage(v.artUrl || GS_XUAN_URL);
+        const canvas = document.createElement('canvas');
+        canvas.width = GS_CANVAS_SIZE;
+        canvas.height = GS_CANVAS_SIZE;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, GS_CANVAS_SIZE, GS_CANVAS_SIZE);
+        ctx.drawImage(artImg, 0, 0, GS_CANVAS_SIZE, GS_CANVAS_SIZE);
+        const dataUrl = canvas.toDataURL('image/png');
+        setCacheDataUrl(cacheKey, dataUrl, '');
+        return dataUrl;
+      }
+      const lines = getCleanCalligLines(st);
+      const fontSpec = getEffectiveCalligFontSpec(st);
+      const needsDigitAtlas = Boolean(fontSpec.useDigitAtlas && /[0-9]/.test(lines.join('')));
+      const [frameImg, digitAtlasImg] = await Promise.all([
+        loadGsImage(v.frameUrl || GS_TET_FRAME_URL),
+        needsDigitAtlas ? loadGsImage(GS_THIENAN_DIGITS_URL).catch(() => null) : Promise.resolve(null),
+        ensureCalligFontsLoaded(fontSpec, lines.join(' '))
+      ]);
+      const canvas = document.createElement('canvas');
+      drawCalligDiamondCanvas(canvas, frameImg, digitAtlasImg, st);
+      const dataUrl = canvas.toDataURL('image/png');
+      setCacheDataUrl(cacheKey, dataUrl, '');
+      return dataUrl;
+    }
 
     if (isDecorVariant(v)) {
       const artImg = await loadGsImage(v.artUrl || GS_TRANGTRI_URL);
@@ -3922,7 +4378,9 @@
     setTxt('gsPriceScaleBadge', `${gsState.priceScale}%`);
 
     const modeLbl = gsState.bgMode === 'yellow' ? 'Nền vàng nổi bật' : 'Trắng đen (nền trong suốt)';
-    const dimTagText = isBadgeVariant(v) ? `${gsState.badgeName || ''} • ${gsState.badgeDept || ''}` : (gsState.priceText || '');
+    const dimTagText = isCalligDiamondVariant(v)
+      ? `"${getCleanCalligLines(gsState).join(' ') || 'Xuân'}"`
+      : (isBadgeVariant(v) ? `${gsState.badgeName || ''} • ${gsState.badgeDept || ''}` : (gsState.priceText || ''));
     setTxt('gsPreviewDimBadge', `${v.crumbTitle} • ${dimTagText} • ${modeLbl} • ${perPage} cái/A4 (${dims.wMm}×${dims.hMm} mm)`);
 
     const slider = document.getElementById('gsRangeSizeMm');
@@ -3965,9 +4423,32 @@
     syncVal('gsInputBadgeName', gsState.badgeName || '');
     syncVal('gsInputBadgeDept', gsState.badgeDept || '');
     syncVal('gsInputPhonePct', gsState.phonePct || '');
+    syncVal('gsInputCalligText', gsState.calligText || '');
     syncVal('gsInputTimeLabel', gsState.timeLabel);
     syncVal('gsInputTimeValue', gsState.timeValue);
     syncVal('gsInputPageCount', String(pageCount));
+
+    const calligUsingOrig = isUsingOriginalCalligArtwork(gsState, v);
+    const calligFontSel = document.getElementById('gsSelectCalligFont');
+    if (calligFontSel) calligFontSel.value = GS_CALLIG_FONTS[gsState.calligFont] ? gsState.calligFont : 'original';
+    const calligTitleChk = document.getElementById('gsChkCalligTitleCase');
+    if (calligTitleChk) calligTitleChk.checked = gsState.calligTitleCase !== false;
+    const calligScaleVal = clampInt(gsState.calligScale, 55, 135, 135);
+    setTxt('gsCalligScaleBadge', calligUsingOrig ? 'Ảnh gốc' : `${calligScaleVal}%`);
+    const calligSlider = document.getElementById('gsRangeCalligScale');
+    if (calligSlider) {
+      calligSlider.value = String(calligScaleVal);
+      calligSlider.disabled = calligUsingOrig;
+    }
+    const calligScaleWrap = document.getElementById('gsCalligScaleFieldWrap');
+    if (calligScaleWrap && calligScaleWrap.classList) {
+      calligScaleWrap.classList.toggle('is-disabled-scale', calligUsingOrig);
+    }
+    const activeCalligJoined = getCleanCalligLines(gsState).join('\n');
+    document.querySelectorAll('.gs-callig-word-preset').forEach(btn => {
+      const presetWord = (btn.dataset && btn.dataset.word ? btn.dataset.word : '').trim();
+      if (btn.classList) btn.classList.toggle('active', activeCalligJoined === presetWord);
+    });
 
     const priceSlider = document.getElementById('gsRangePriceScale');
     if (priceSlider) priceSlider.value = String(gsState.priceScale);
@@ -4199,7 +4680,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v35">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v36">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -4491,8 +4972,61 @@
     bindText('gsInputBadgeName', 'badgeName');
     bindText('gsInputBadgeDept', 'badgeDept');
     bindText('gsInputPhonePct', 'phonePct');
+    bindText('gsInputCalligText', 'calligText');
     bindText('gsInputTimeLabel', 'timeLabel');
     bindText('gsInputTimeValue', 'timeValue');
+
+    const calligWordPresetsWrap = document.getElementById('gsCalligWordPresetsWrap');
+    if (calligWordPresetsWrap) {
+      calligWordPresetsWrap.addEventListener('click', (e) => {
+        const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.gs-callig-word-preset') : null;
+        if (!btn) return;
+        const word = (btn.dataset && btn.dataset.word) ? btn.dataset.word : 'Xuân';
+        gsState.calligText = word;
+        clearSlotOverrideKey('calligText');
+        const inp = document.getElementById('gsInputCalligText');
+        if (inp) inp.value = word;
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
+
+    const calligFontSel = document.getElementById('gsSelectCalligFont');
+    if (calligFontSel) {
+      calligFontSel.addEventListener('change', (e) => {
+        const val = e && e.target ? e.target.value : calligFontSel.value;
+        gsState.calligFont = GS_CALLIG_FONTS[val] ? val : 'original';
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
+
+    const calligTitleChk = document.getElementById('gsChkCalligTitleCase');
+    if (calligTitleChk) {
+      calligTitleChk.addEventListener('change', (e) => {
+        gsState.calligTitleCase = !!(e && e.target ? e.target.checked : calligTitleChk.checked);
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
+
+    const calligScaleSlider = document.getElementById('gsRangeCalligScale');
+    if (calligScaleSlider) {
+      calligScaleSlider.addEventListener('input', (e) => {
+        gsState.calligScale = clampInt(e && e.target ? e.target.value : calligScaleSlider.value, 55, 135, 135);
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
+
+    const btnResetCalligScale = document.getElementById('gsBtnResetCalligScale');
+    if (btnResetCalligScale) {
+      btnResetCalligScale.addEventListener('click', () => {
+        gsState.calligScale = 135;
+        saveGsState();
+        renderGiaSocTab();
+      });
+    }
 
     const categoryPresetsWrap = document.getElementById('gsCategoryPresetsWrap');
     if (categoryPresetsWrap) {
