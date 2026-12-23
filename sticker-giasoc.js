@@ -7486,7 +7486,7 @@
         createBaoGiaRow('product', '1'),
         createBaoGiaRow('note', '')
       ],
-      term1: '1. Giá trên đã bao gồm 10% VAT,',
+      term1: '1. Giá trên đã bao gồm 8% VAT,',
       term2: '2. Thanh toán bằng chuyển khoản hoặc tiền mặt trước khi nhận hàng',
       term3: '3. Hàng hoá được bảo hành theo tiêu chuẩn nhà sản xuất và phân phối',
       term4: '4. Hàng hóa được giao tại 63 tỉnh thành',
@@ -7535,6 +7535,9 @@
       ].forEach(k => {
         if (typeof parsed[k] === 'string') def[k] = parsed[k];
       });
+      if (def.term1 === '1. Giá trên đã bao gồm 10% VAT,') {
+        def.term1 = '1. Giá trên đã bao gồm 8% VAT,';
+      }
       // Ngày báo giá luôn lấy theo ngày hiện tại, Hiệu lực đến = Ngày báo giá + 7 ngày
       const todayNow = formatBaoGiaDateObj(new Date());
       def.quoteDate = todayNow;
