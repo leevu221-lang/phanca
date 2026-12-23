@@ -5048,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v79">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v80">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6161,7 +6161,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v79">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v80">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -9052,7 +9052,7 @@
                 Số./No.: <input type="text" class="hd-inline-input hd-no-inp${fCls(s.contractNo)}" data-hd-doc-field="contractNo" value="${escapeHtml(s.contractNo || '')}" placeholder="____" autocomplete="off" aria-label="Số hợp đồng">-<input type="text" class="hd-inline-input hd-year-inp${fCls(s.signYear)}" data-hd-doc-field="signYear" value="${escapeHtml(s.signYear || '2026')}" placeholder="2026" maxlength="4" autocomplete="off" aria-label="Năm hợp đồng">/KD-TGDD/HĐMB
               </div>
               <div class="hd-doc-date-line">
-                Hôm nay, ngày <input type="text" class="hd-inline-input hd-date-inp${fCls(s.signDay)}" data-hd-doc-field="signDay" value="${escapeHtml(s.signDay || '')}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Ngày ký"> / <input type="text" class="hd-inline-input hd-date-inp${fCls(s.signMonth)}" data-hd-doc-field="signMonth" value="${escapeHtml(s.signMonth || '')}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Tháng ký"> /<span data-hd-sync="signYearText">${escapeHtml(s.signYear || '2026')}</span> (“<strong>Ngày Ký</strong>”), chúng tôi gồm có:
+                Hôm nay, ngày <input type="text" class="hd-inline-input hd-date-inp${fCls(s.signDay)}" data-hd-doc-field="signDay" value="${escapeHtml(s.signDay || '')}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Ngày ký"> / <input type="text" class="hd-inline-input hd-date-inp${fCls(s.signMonth)}" data-hd-doc-field="signMonth" value="${escapeHtml(s.signMonth || '')}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Tháng ký"> /<strong data-hd-sync="signYearText">${escapeHtml(s.signYear || '2026')}</strong> (“<strong>Ngày Ký</strong>”), chúng tôi gồm có:
               </div>
 
               <table class="hd-parties-table">
@@ -9292,9 +9292,9 @@
     const vatTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.vatAmount)} vnd` : '';
     const totalTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.totalInclVat)} vnd` : '';
     const yearStr = String(s.signYear || '2026').trim() || '2026';
-    const noStr = isTthhValueFilled(s.contractNo) ? escapeHtml(s.contractNo.trim()) : '____';
-    const dayStr = isTthhValueFilled(s.signDay) ? escapeHtml(s.signDay.trim()) : '___';
-    const monthStr = isTthhValueFilled(s.signMonth) ? escapeHtml(s.signMonth.trim()) : '___';
+    const noStr = isTthhValueFilled(s.contractNo) ? `<strong>${escapeHtml(s.contractNo.trim())}</strong>` : '____';
+    const dayStr = isTthhValueFilled(s.signDay) ? `<strong>${escapeHtml(s.signDay.trim())}</strong>` : '___';
+    const monthStr = isTthhValueFilled(s.signMonth) ? `<strong>${escapeHtml(s.signMonth.trim())}</strong>` : '___';
     const repPrint = getHopDongBuyerRepPrintText(s);
 
     const prodRowsHtml = rows.map(r => {
@@ -9314,8 +9314,8 @@
       <div class="hd-a4-page" data-hd-print-page="1">
         <div class="hd-page-body">
           <div class="hd-doc-title">HỢP ĐỒNG MUA BÁN</div>
-          <div class="hd-doc-no">Số./No.: ${noStr}-${escapeHtml(yearStr)}/KD-TGDD/HĐMB</div>
-          <div class="hd-doc-date-line">Hôm nay, ngày ${dayStr} / ${monthStr} /${escapeHtml(yearStr)} (“<strong>Ngày Ký</strong>”), chúng tôi gồm có:</div>
+          <div class="hd-doc-no">Số./No.: ${noStr}-<strong>${escapeHtml(yearStr)}</strong>/KD-TGDD/HĐMB</div>
+          <div class="hd-doc-date-line">Hôm nay, ngày ${dayStr} / ${monthStr} /<strong>${escapeHtml(yearStr)}</strong> (“<strong>Ngày Ký</strong>”), chúng tôi gồm có:</div>
 
           <table class="hd-parties-table">
             <colgroup>
@@ -9453,7 +9453,7 @@
         <div class="hd-page-body">
           <div class="hd-p-words"><u>Tổng giá bằng chữ: ${escapeTthhMultiline(wordsVal || '')}</u></div>
           ${buildHopDongStaticClausesPage2BeforeDeliveryHtml()}
-          <p class="hd-p">2.2 &nbsp;<strong>Địa điểm giao hàng:</strong> ${escapeTthhMultiline(s.deliveryAddr || '')}</p>
+          <p class="hd-p">2.2 &nbsp;<strong>Địa điểm giao hàng:</strong> <strong>${escapeTthhMultiline(s.deliveryAddr || '')}</strong></p>
           ${buildHopDongStaticClausesPage2AfterDeliveryHtml()}
         </div>
         <div class="hd-page-footer">
@@ -9588,6 +9588,7 @@
     .bbnt-prod-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 4.5mm; font-size: 10.8pt; line-height: 1.32; }
     .bbnt-prod-table th, .bbnt-prod-table td { border: 1.1pt solid #000000; padding: 1.5mm 2mm; vertical-align: middle; word-break: break-word; }
     .bbnt-prod-table th { font-weight: 700; text-align: center; }
+    .bbnt-prod-table td { font-weight: 700; }
     .bbnt-col-stt { text-align: center; }
     .bbnt-col-desc { text-align: left; }
     .bbnt-col-qty { text-align: center; }
@@ -9654,18 +9655,23 @@
     const dayClean = String(s.signDay || '').trim();
     const monthClean = String(s.signMonth || '').trim();
     return {
+      noClean,
+      dayClean,
+      monthClean,
+      yearStr,
       docNoHtml: noClean
-        ? `Số: ${escapeHtml(noClean)} - ${escapeHtml(yearStr)} /KD-ĐMX/BBTL`
-        : `Số: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - ${escapeHtml(yearStr)} /KD-ĐMX/BBTL`,
+        ? `Số: <strong>${escapeHtml(noClean)}</strong> - <strong>${escapeHtml(yearStr)}</strong> /KD-ĐMX/BBTL`
+        : `Số: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - <strong>${escapeHtml(yearStr)}</strong> /KD-ĐMX/BBTL`,
       docNoText: noClean
         ? `Số: ${noClean} - ${yearStr} /KD-ĐMX/BBTL`
         : `Số:         - ${yearStr} /KD-ĐMX/BBTL`,
       refContractHtml: noClean
-        ? `Căn cứ Hợp đồng số ${escapeHtml(noClean)}-${escapeHtml(yearStr)} /KD-ĐMX/HĐMB`
-        : `Căn cứ Hợp đồng số &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${escapeHtml(yearStr)} /KD-ĐMX/HĐMB`,
+        ? `Căn cứ Hợp đồng số <strong>${escapeHtml(noClean)}</strong>-<strong>${escapeHtml(yearStr)}</strong> /KD-ĐMX/HĐMB`
+        : `Căn cứ Hợp đồng số &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <strong>${escapeHtml(yearStr)}</strong> /KD-ĐMX/HĐMB`,
       refContractText: noClean
         ? `Căn cứ Hợp đồng số ${noClean}-${yearStr} /KD-ĐMX/HĐMB`
         : `Căn cứ Hợp đồng số           ${yearStr} /KD-ĐMX/HĐMB`,
+      dateHtml: `Hôm nay ngày ${dayClean ? `<strong>${escapeHtml(dayClean)}</strong>` : '.....'} tháng ${monthClean ? `<strong>${escapeHtml(monthClean)}</strong>` : '.....'} năm <strong>${escapeHtml(yearStr)}</strong>`,
       dateText: `Hôm nay ngày ${dayClean || '.....'} tháng ${monthClean || '.....'} năm ${yearStr}`,
       buyerName: String(s.buyerName || '').trim().toUpperCase(),
       buyerAddr: String(s.buyerAddr || '').trim(),
@@ -9738,7 +9744,7 @@
 
         <ul class="bbnt-meta-list">
           <li><span>-</span><span${isPrint ? '' : ' data-bbnt-sync="refContract"'}>${d.refContractHtml}</span></li>
-          <li><span>-</span><span class="bbnt-meta-date"${isPrint ? '' : ' data-bbnt-sync="dateLine"'}>${escapeHtml(d.dateText)}</span></li>
+          <li><span>-</span><span class="bbnt-meta-date"${isPrint ? '' : ' data-bbnt-sync="dateLine"'}>${d.dateHtml}</span></li>
         </ul>
 
         <table class="bbnt-info-table">
@@ -9756,22 +9762,22 @@
             <tr>
               <td class="bbnt-info-lbl">Địa chỉ</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</td>
             </tr>
             <tr>
               <td class="bbnt-info-lbl">Mã số thuế</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</td>
             </tr>
             <tr>
               <td class="bbnt-info-lbl">Đại diện bởi</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerRepName, '(Đồng bộ Đại diện bởi)', 'buyerRepName', false)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerRepName, '(Đồng bộ Đại diện bởi)', 'buyerRepName', false)}</td>
             </tr>
             <tr>
               <td class="bbnt-info-lbl">Chức Vụ</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerRepRole, '(Đồng bộ Chức vụ)', 'buyerRepRole', false)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerRepRole, '(Đồng bộ Chức vụ)', 'buyerRepRole', false)}</td>
             </tr>
           </tbody>
         </table>
@@ -9957,10 +9963,10 @@
         </w:tblPr>
         <w:tblGrid><w:gridCol w:w="2380"/><w:gridCol w:w="300"/><w:gridCol w:w="7286"/></w:tblGrid>
         ${infoRow('BÊN MUA (BÊN A)', d.buyerName, { uLabel: true, bVal: true })}
-        ${infoRow('Địa chỉ', d.buyerAddr)}
-        ${infoRow('Mã số thuế', d.buyerTax)}
-        ${infoRow('Đại diện bởi', d.buyerRepName)}
-        ${infoRow('Chức Vụ', d.buyerRepRole)}
+        ${infoRow('Địa chỉ', d.buyerAddr, { bVal: true })}
+        ${infoRow('Mã số thuế', d.buyerTax, { bVal: true })}
+        ${infoRow('Đại diện bởi', d.buyerRepName, { bVal: true })}
+        ${infoRow('Chức Vụ', d.buyerRepRole, { bVal: true })}
       </w:tbl>`;
 
     const sellerTbl = `
@@ -9982,9 +9988,9 @@
 
     const prodRowsXml = prodList.map(p => (
       `<w:tr><w:trPr><w:trHeight w:val="380" w:hRule="atLeast"/></w:trPr>` +
-      wCell(wPara(wRun(p.stt || '', { sz: 22 }), { before: 0, after: 0, line: 260, jc: 'center' }), 1100, { vAlign: 'center' }) +
-      wCell(wPara(wRun(p.desc || '', { sz: 22 }), { before: 0, after: 0, line: 260, jc: 'left' }), 7266, { vAlign: 'center' }) +
-      wCell(wPara(wRun(p.qty || '', { sz: 22 }), { before: 0, after: 0, line: 260, jc: 'center' }), 1600, { vAlign: 'center' }) +
+      wCell(wPara(wRun(p.stt || '', { sz: 22, b: true }), { before: 0, after: 0, line: 260, jc: 'center' }), 1100, { vAlign: 'center' }) +
+      wCell(wPara(wRun(p.desc || '', { sz: 22, b: true }), { before: 0, after: 0, line: 260, jc: 'left' }), 7266, { vAlign: 'center' }) +
+      wCell(wPara(wRun(p.qty || '', { sz: 22, b: true }), { before: 0, after: 0, line: 260, jc: 'center' }), 1600, { vAlign: 'center' }) +
       '</w:tr>'
     )).join('');
 
@@ -10029,11 +10035,27 @@
         </w:tr>
       </w:tbl>`;
 
+    const docNoRuns = d.noClean
+      ? [wRun('Số: ', { sz: 22 }), wRun(d.noClean, { sz: 22, b: true }), wRun(' - ', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/BBTL', { sz: 22 })]
+      : [wRun('Số:         - ', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/BBTL', { sz: 22 })];
+    const refContractRuns = d.noClean
+      ? [wRun('-    Căn cứ Hợp đồng số ', { sz: 22 }), wRun(d.noClean, { sz: 22, b: true }), wRun('-', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/HĐMB', { sz: 22 })]
+      : [wRun('-    Căn cứ Hợp đồng số           ', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/HĐMB', { sz: 22 })];
+    const dateLineRuns = [
+      wRun('-    ', { sz: 22 }),
+      wRun('Hôm nay ngày ', { sz: 22, i: true }),
+      wRun(d.dayClean || '.....', { sz: 22, i: true, b: !!d.dayClean }),
+      wRun(' tháng ', { sz: 22, i: true }),
+      wRun(d.monthClean || '.....', { sz: 22, i: true, b: !!d.monthClean }),
+      wRun(' năm ', { sz: 22, i: true }),
+      wRun(d.yearStr, { sz: 22, i: true, b: true })
+    ];
+
     const bodyParts = [
       wPara(wRun('BIÊN BẢN NGHIỆM THU, GIAO NHẬN HÀNG HÓA', { sz: 27, b: true }), { before: 0, after: 45, line: 260, jc: 'center' }),
-      wPara(wRun(d.docNoText, { sz: 22 }), { before: 0, after: 220, line: 260, jc: 'center' }),
-      wPara(wRun(`-    ${d.refContractText}`, { sz: 22 }), { before: 0, after: 55, left: 420 }),
-      wPara([wRun('-    ', { sz: 22 }), wRun(d.dateText, { sz: 22, i: true })], { before: 0, after: 180, left: 420 }),
+      wPara(docNoRuns, { before: 0, after: 220, line: 260, jc: 'center' }),
+      wPara(refContractRuns, { before: 0, after: 55, left: 420 }),
+      wPara(dateLineRuns, { before: 0, after: 180, left: 420 }),
       buyerTbl,
       wPara('', { before: 0, after: 100, line: 120 }),
       sellerTbl,
@@ -10156,8 +10178,8 @@
       return isPrint ? rendered : `<span data-bbnt-sync="${syncKey}">${rendered}</span>`;
     };
     const handOverSpan = isPrint
-      ? (d.handOverDate ? ` ${escapeHtml(d.handOverDate)}` : '')
-      : ` <span data-bbnt-sync="handOverDate">${d.handOverDate ? escapeHtml(d.handOverDate) : ''}</span>`;
+      ? (d.handOverDate ? ` <strong>${escapeHtml(d.handOverDate)}</strong>` : '')
+      : ` <strong data-bbnt-sync="handOverDate">${d.handOverDate ? escapeHtml(d.handOverDate) : ''}</strong>`;
     const totalValHtml = showVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', 'totalMoney', false);
 
     return `
@@ -10168,7 +10190,7 @@
         <ul class="bbnt-meta-list">
           <li><span>-</span><span${isPrint ? '' : ' data-bbnt-sync="refContract"'}>${d.refContractHtml}</span></li>
           <li><span>-</span><span>Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày:${handOverSpan}</span></li>
-          <li><span>-</span><span class="bbnt-meta-date"${isPrint ? '' : ' data-bbnt-sync="dateLine"'}>${escapeHtml(d.dateText)}</span></li>
+          <li><span>-</span><span class="bbnt-meta-date"${isPrint ? '' : ' data-bbnt-sync="dateLine"'}>${d.dateHtml}</span></li>
         </ul>
 
         <table class="bbnt-info-table">
@@ -10186,22 +10208,22 @@
             <tr>
               <td class="bbnt-info-lbl">Trụ sở đăng ký</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</td>
             </tr>
             <tr>
               <td class="bbnt-info-lbl">Mã số thuế</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</td>
             </tr>
             <tr>
               <td class="bbnt-info-lbl">Đại diện bởi</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerRepName, '(Đồng bộ Đại diện bởi)', 'buyerRepName', false)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerRepName, '(Đồng bộ Đại diện bởi)', 'buyerRepName', false)}</td>
             </tr>
             <tr>
               <td class="bbnt-info-lbl">Chức Vụ</td>
               <td class="bbnt-info-colon">:</td>
-              <td class="bbnt-info-val">${showVal(d.buyerRepRole, '(Đồng bộ Chức vụ)', 'buyerRepRole', false)}</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerRepRole, '(Đồng bộ Chức vụ)', 'buyerRepRole', false)}</td>
             </tr>
           </tbody>
         </table>
@@ -10256,7 +10278,7 @@
 
         <p class="bbtl-art-p"><strong>Điều 2:</strong> Giá trị thanh lý :</p>
         <ul class="bbtl-sub-list">
-          <li><span class="bbtl-sub-num">2.1</span><span>Tổng giá trị thanh lý : ${totalValHtml}</span></li>
+          <li><span class="bbtl-sub-num">2.1</span><span>Tổng giá trị thanh lý : <strong>${totalValHtml}</strong></span></li>
           <li><span class="bbtl-sub-num">2.2</span><span>Thời gian thanh toán : Trước khi bên B giao hàng</span></li>
         </ul>
 
@@ -10369,10 +10391,10 @@
         </w:tblPr>
         <w:tblGrid><w:gridCol w:w="2380"/><w:gridCol w:w="300"/><w:gridCol w:w="7286"/></w:tblGrid>
         ${infoRow('BÊN MUA (BÊN A)', d.buyerName, { uLabel: true, bVal: true })}
-        ${infoRow('Trụ sở đăng ký', d.buyerAddr)}
-        ${infoRow('Mã số thuế', d.buyerTax)}
-        ${infoRow('Đại diện bởi', d.buyerRepName)}
-        ${infoRow('Chức Vụ', d.buyerRepRole)}
+        ${infoRow('Trụ sở đăng ký', d.buyerAddr, { bVal: true })}
+        ${infoRow('Mã số thuế', d.buyerTax, { bVal: true })}
+        ${infoRow('Đại diện bởi', d.buyerRepName, { bVal: true })}
+        ${infoRow('Chức Vụ', d.buyerRepRole, { bVal: true })}
       </w:tbl>`;
 
     const sellerTbl = `
@@ -10416,16 +10438,31 @@
         </w:tr>
       </w:tbl>`;
 
-    const handOverLine = d.handOverDate
-      ? `-    Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày: ${d.handOverDate}`
-      : '-    Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày:';
+    const docNoRuns = d.noClean
+      ? [wRun('Số: ', { sz: 22 }), wRun(d.noClean, { sz: 22, b: true }), wRun(' - ', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/BBTL', { sz: 22 })]
+      : [wRun('Số:         - ', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/BBTL', { sz: 22 })];
+    const refContractRuns = d.noClean
+      ? [wRun('-    Căn cứ Hợp đồng số ', { sz: 22 }), wRun(d.noClean, { sz: 22, b: true }), wRun('-', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/HĐMB', { sz: 22 })]
+      : [wRun('-    Căn cứ Hợp đồng số           ', { sz: 22 }), wRun(d.yearStr, { sz: 22, b: true }), wRun(' /KD-ĐMX/HĐMB', { sz: 22 })];
+    const handOverRuns = d.handOverDate
+      ? [wRun('-    Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày: ', { sz: 22 }), wRun(d.handOverDate, { sz: 22, b: true })]
+      : [wRun('-    Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày:', { sz: 22 })];
+    const dateLineRuns = [
+      wRun('-    ', { sz: 22 }),
+      wRun('Hôm nay ngày ', { sz: 22, i: true }),
+      wRun(d.dayClean || '.....', { sz: 22, i: true, b: !!d.dayClean }),
+      wRun(' tháng ', { sz: 22, i: true }),
+      wRun(d.monthClean || '.....', { sz: 22, i: true, b: !!d.monthClean }),
+      wRun(' năm ', { sz: 22, i: true }),
+      wRun(d.yearStr, { sz: 22, i: true, b: true })
+    ];
 
     const bodyParts = [
       wPara(wRun('BIÊN BẢN THANH LÝ HỢP ĐỒNG', { sz: 27, b: true }), { before: 0, after: 45, line: 260, jc: 'center' }),
-      wPara(wRun(d.docNoText, { sz: 22 }), { before: 0, after: 220, line: 260, jc: 'center' }),
-      wPara(wRun(`-    ${d.refContractText}`, { sz: 22 }), { before: 0, after: 55, left: 420 }),
-      wPara(wRun(handOverLine, { sz: 22 }), { before: 0, after: 55, left: 420 }),
-      wPara([wRun('-    ', { sz: 22 }), wRun(d.dateText, { sz: 22, i: true })], { before: 0, after: 180, left: 420 }),
+      wPara(docNoRuns, { before: 0, after: 220, line: 260, jc: 'center' }),
+      wPara(refContractRuns, { before: 0, after: 55, left: 420 }),
+      wPara(handOverRuns, { before: 0, after: 55, left: 420 }),
+      wPara(dateLineRuns, { before: 0, after: 180, left: 420 }),
       buyerTbl,
       wPara('', { before: 0, after: 100, line: 120 }),
       sellerTbl,
@@ -10434,7 +10471,7 @@
       wPara(wRun('1.1       Chất lượng và Quy cách hàng hóa, sản phẩm : đảm bảo đạt yêu cầu', { sz: 22 }), { before: 0, after: 45, left: 320 }),
       wPara(wRun('1.2       Bên A đã nhận hóa đơn do bên B xuất theo quy định', { sz: 22 }), { before: 0, after: 110, left: 320 }),
       wPara([wRun('Điều 2:', { sz: 22, b: true }), wRun(' Giá trị thanh lý :', { sz: 22 })], { before: 40, after: 60 }),
-      wPara(wRun(`2.1       Tổng giá trị thanh lý : ${d.totalMoneyText || ''}`, { sz: 22 }), { before: 0, after: 45, left: 320 }),
+      wPara([wRun('2.1       Tổng giá trị thanh lý : ', { sz: 22 }), wRun(d.totalMoneyText || '', { sz: 22, b: true })], { before: 0, after: 45, left: 320 }),
       wPara(wRun('2.2       Thời gian thanh toán : Trước khi bên B giao hàng', { sz: 22 }), { before: 0, after: 120, left: 320 }),
       wPara(wRun('Thanh lý hợp đồng này được làm thành 2 bản, có giá trị như nhau. Mỗi bên giữ 1 bản.', { sz: 22 }), { before: 0, after: 280 }),
       sigTbl
@@ -10585,8 +10622,8 @@
     };
     const fCls = (v) => (isTthhValueFilled(v) ? ' is-filled' : '');
     const deadlineHtml = isPrint
-      ? `<span class="tyctt-red">${d.payDeadlineDay ? escapeHtml(d.payDeadlineDay) : '&nbsp;&nbsp;&nbsp;&nbsp;'} / ${d.payDeadlineMonth ? escapeHtml(d.payDeadlineMonth) : '&nbsp;&nbsp;&nbsp;&nbsp;'}/${escapeHtml(d.yearStr)}</span>`
-      : `<input type="text" class="hd-inline-input tyctt-deadline-inp${fCls(d.payDeadlineDay)}" data-hd-doc-field="payDeadlineDay" value="${escapeHtml(d.payDeadlineDay)}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Ngày hạn thanh toán"><span class="tyctt-red"> / </span><input type="text" class="hd-inline-input tyctt-deadline-inp${fCls(d.payDeadlineMonth)}" data-hd-doc-field="payDeadlineMonth" value="${escapeHtml(d.payDeadlineMonth)}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Tháng hạn thanh toán"><span class="tyctt-red">/<span data-bbnt-sync="tycttYear">${escapeHtml(d.yearStr)}</span></span>`;
+      ? `<strong class="tyctt-red">${d.payDeadlineDay ? escapeHtml(d.payDeadlineDay) : '&nbsp;&nbsp;&nbsp;&nbsp;'} / ${d.payDeadlineMonth ? escapeHtml(d.payDeadlineMonth) : '&nbsp;&nbsp;&nbsp;&nbsp;'}/${escapeHtml(d.yearStr)}</strong>`
+      : `<input type="text" class="hd-inline-input tyctt-deadline-inp${fCls(d.payDeadlineDay)}" data-hd-doc-field="payDeadlineDay" value="${escapeHtml(d.payDeadlineDay)}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Ngày hạn thanh toán"><strong class="tyctt-red"> / </strong><input type="text" class="hd-inline-input tyctt-deadline-inp${fCls(d.payDeadlineMonth)}" data-hd-doc-field="payDeadlineMonth" value="${escapeHtml(d.payDeadlineMonth)}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Tháng hạn thanh toán"><strong class="tyctt-red">/<span data-bbnt-sync="tycttYear">${escapeHtml(d.yearStr)}</span></strong>`;
 
     return `
       <div class="hd-page-body">
@@ -10618,8 +10655,8 @@
         <div class="tyctt-title">THƯ YÊU CẦU THANH TOÁN</div>
 
         <p class="tyctt-recip-p"><strong class="tyctt-red"><u>Kính gởi:</u></strong> &nbsp;<strong>${showVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', 'buyerName', false)}</strong></p>
-        <p class="tyctt-recip-p"><span class="tyctt-red">Địa chỉ:</span> ${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</p>
-        <p class="tyctt-recip-p"><span class="tyctt-red">Mã số thuế:</span> ${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</p>
+        <p class="tyctt-recip-p"><span class="tyctt-red">Địa chỉ:</span> <strong>${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</strong></p>
+        <p class="tyctt-recip-p"><span class="tyctt-red">Mã số thuế:</span> <strong>${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</strong></p>
 
         <p class="tyctt-amount-p"><span class="tyctt-red">Quý Công ty vui lòng thanh toán số tiền:</span> ${showVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', 'totalMoney', false)}</p>
         <p class="tyctt-words-p"><span class="tyctt-red">Bằng chữ:</span> ${showVal(d.wordsWithDot, '(Đồng bộ Tổng giá bằng chữ)', 'tycttWords', false)}</p>
@@ -10772,11 +10809,11 @@
       ], { before: 0, after: 45 }),
       wPara([
         wRun('Địa chỉ: ', { sz: 22, color: RED }),
-        wRun(d.buyerAddr || '', { sz: 22 })
+        wRun(d.buyerAddr || '', { sz: 22, b: true })
       ], { before: 0, after: 45 }),
       wPara([
         wRun('Mã số thuế: ', { sz: 22, color: RED }),
-        wRun(d.buyerTax || '', { sz: 22 })
+        wRun(d.buyerTax || '', { sz: 22, b: true })
       ], { before: 0, after: 220 }),
       wPara([
         wRun('Quý Công ty vui lòng thanh toán số tiền: ', { sz: 23, b: true, color: RED }),
@@ -10816,7 +10853,7 @@
       ], { before: 0, after: 220, left: 320 }),
       wPara([
         wRun('Quý công ty vui lòng thanh toán trước ngày  ', { sz: 22 }),
-        wRun(`${dlDay} / ${dlMon}/${d.yearStr}`, { sz: 22, color: RED }),
+        wRun(`${dlDay} / ${dlMon}/${d.yearStr}`, { sz: 22, b: true, color: RED }),
         wRun(' để chúng tôi giao hàng', { sz: 22 })
       ], { before: 0, after: 180 }),
       wPara(wRun('Trân trọng !', { sz: 22 }), { before: 0, after: 320 }),
@@ -11575,9 +11612,21 @@
     const bodyParts = [
       // Trang 1
       wPara(wRun('HỢP ĐỒNG MUA BÁN', { sz: 28, b: true }), { before: 0, after: 25, line: 250, jc: 'center' }),
-      wPara(wRun(`Số./No.: ${noStr}-${yearStr}/KD-TGDD/HĐMB`, { sz: 21 }), { before: 0, after: 110, line: 250, jc: 'center' }),
       wPara([
-        wRun(`Hôm nay, ngày ${dayStr} / ${monthStr} /${yearStr} (“`, { sz: 21 }),
+        wRun('Số./No.: ', { sz: 21 }),
+        wRun(noStr, { sz: 21, b: isTthhValueFilled(s.contractNo) }),
+        wRun('-', { sz: 21 }),
+        wRun(yearStr, { sz: 21, b: true }),
+        wRun('/KD-TGDD/HĐMB', { sz: 21 })
+      ], { before: 0, after: 110, line: 250, jc: 'center' }),
+      wPara([
+        wRun('Hôm nay, ngày ', { sz: 21 }),
+        wRun(dayStr, { sz: 21, b: isTthhValueFilled(s.signDay) }),
+        wRun(' / ', { sz: 21 }),
+        wRun(monthStr, { sz: 21, b: isTthhValueFilled(s.signMonth) }),
+        wRun(' /', { sz: 21 }),
+        wRun(yearStr, { sz: 21, b: true }),
+        wRun(' (“', { sz: 21 }),
         wRun('Ngày Ký', { sz: 21, b: true }),
         wRun('”), chúng tôi gồm có:', { sz: 21 })
       ], { before: 0, after: 70, line: 255 }),
@@ -11632,7 +11681,7 @@
       wPara([
         wRun('2.2  ', { sz: 21 }),
         wRun('Địa điểm giao hàng: ', { sz: 21, b: true }),
-        wRun(s.deliveryAddr || '', { sz: 21 })
+        wRun(s.deliveryAddr || '', { sz: 21, b: true })
       ], { before: 0, after: 95, line: 262, jc: 'both' }),
 
       wPara(wRun('ĐIỀU 3: THANH TOÁN', { sz: 21, b: true, u: true }), { before: 40, after: 55, line: 260, keepNext: true }),
@@ -11890,7 +11939,7 @@
           setBbntHtml('docNo', d.docNoHtml);
           setBbntHtml('refContract', d.refContractHtml);
           setBbntHtml('handOverDate', d.handOverDate ? escapeHtml(d.handOverDate) : '');
-          setBbntHtml('dateLine', escapeHtml(d.dateText));
+          setBbntHtml('dateLine', d.dateHtml);
           setBbntHtml('tycttDate', escapeHtml(d.letterDateText));
           setBbntHtml('tycttYear', escapeHtml(d.yearStr));
           setBbntHtml('buyerName', phVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', false));

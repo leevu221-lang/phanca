@@ -4478,11 +4478,16 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   padding: 6px 8px;
   font-family: inherit;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
   color: #0f172a;
   background: #ffffff;
   outline: none;
   transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hd-form-input::placeholder,
+.hd-form-textarea::placeholder {
+  font-weight: 400;
 }
 
 .hd-form-textarea {
@@ -4832,19 +4837,19 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .hd-no-inp {
   width: 14mm;
   text-align: center;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .hd-date-inp {
   width: 9mm;
   text-align: center;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .hd-year-inp {
   width: 12mm;
   text-align: center;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 /* Parties Table (Page 1) */
@@ -5174,6 +5179,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .hd-delivery-wrap .hd-inline-textarea {
   width: 100%;
+  font-weight: 700;
   padding: 0.4mm 1.2mm;
 }
 
@@ -5317,6 +5323,10 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .bbnt-prod-table th {
   font-weight: 700;
   text-align: center;
+}
+
+.bbnt-prod-table td {
+  font-weight: 700;
 }
 
 .bbnt-col-stt {
@@ -5539,7 +5549,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   width: 8mm;
   text-align: center;
   color: #c81e1e !important;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .tyctt-closing-p {
