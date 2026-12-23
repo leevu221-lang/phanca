@@ -2546,7 +2546,7 @@
     }
     const btnDocx = document.getElementById('stHdBtnExportDocx');
     if (btnDocx) {
-      btnDocx.title = `Xuất file Word (.docx) ${docLabel} (${docPrefix})`;
+      btnDocx.title = 'Xuất trọn bộ 4 file Word (.docx) nén thành file .zip theo tên BÊN A';
     }
     const btnPdf = document.getElementById('stHdBtnExportPdf');
     if (btnPdf) {
@@ -3360,25 +3360,43 @@
     ]);
   }
 
+  function buildHopDongZipFileName(st) {
+    const s = st || hdState;
+    const cleaned = String(s.buyerName || '')
+      .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase()
+      .slice(0, 80)
+      .replace(/[. ]+$/, '');
+    return cleaned ? `${cleaned}.zip` : 'HO_SO_HOP_DONG_2026.zip';
+  }
+
+  function buildHopDongBundleZipUint8Array(st, logoBytesOverride) {
+    const s = st || hdState;
+    const hdBytes = buildHopDongDocxUint8Array(s);
+    const bbntBytes = buildBbntDocxUint8Array(s);
+    const bbtlBytes = buildBbtlDocxUint8Array(s);
+    const tycttBytes = buildTycttDocxUint8Array(s, logoBytesOverride);
+    return buildStoreZipBytes([
+      { name: `1. ${buildHopDongDocxFileName(s)}`, data: hdBytes },
+      { name: `2. ${buildBbntDocxFileName(s)}`, data: bbntBytes },
+      { name: `3. ${buildBbtlDocxFileName(s)}`, data: bbtlBytes },
+      { name: `4. ${buildTycttDocxFileName(s)}`, data: tycttBytes }
+    ]);
+  }
+
   async function exportHopDong2026Docx() {
     try {
       let logoBytes = null;
-      if (hdActiveDocTab === 'tyctt') {
+      try {
         const assets = await ensureTgddLogoAssets();
         logoBytes = assets.pngBytes;
-      }
-      const fileName = hdActiveDocTab === 'bbnt'
-        ? buildBbntDocxFileName(hdState)
-        : (hdActiveDocTab === 'bbtl'
-          ? buildBbtlDocxFileName(hdState)
-          : (hdActiveDocTab === 'tyctt' ? buildTycttDocxFileName(hdState) : buildHopDongDocxFileName(hdState)));
-      const bytes = hdActiveDocTab === 'bbnt'
-        ? buildBbntDocxUint8Array(hdState)
-        : (hdActiveDocTab === 'bbtl'
-          ? buildBbtlDocxUint8Array(hdState)
-          : (hdActiveDocTab === 'tyctt' ? buildTycttDocxUint8Array(hdState, logoBytes) : buildHopDongDocxUint8Array(hdState)));
+      } catch (logoErr) { }
+      const fileName = buildHopDongZipFileName(hdState);
+      const bytes = buildHopDongBundleZipUint8Array(hdState, logoBytes);
       const blob = new Blob([bytes], {
-        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        type: 'application/zip'
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -3391,11 +3409,11 @@
         try { URL.revokeObjectURL(url); } catch (e) { }
       }, 1500);
       if (typeof showToast === 'function') {
-        showToast(`Đã xuất file ${fileName}`, 'success');
+        showToast(`Đã xuất bộ 4 file Word (.docx): ${fileName}`, 'success');
       }
     } catch (err) {
       if (typeof showToast === 'function') {
-        showToast('Không thể xuất file Word (.docx): ' + (err && err.message ? err.message : err), 'error');
+        showToast('Không thể xuất file nén (.zip) bộ hồ sơ Word: ' + (err && err.message ? err.message : err), 'error');
       }
     }
   }
@@ -3759,6 +3777,8 @@
     buildHopDongFileBaseName,
     buildHopDongDocxFileName,
     buildHopDongDocxUint8Array,
+    buildHopDongZipFileName,
+    buildHopDongBundleZipUint8Array,
     setActiveDocTab: setHopDongActiveDocTab,
     getActiveDocTab: () => hdActiveDocTab,
     buildBbntEditorHtml,
