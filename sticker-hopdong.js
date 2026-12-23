@@ -967,7 +967,7 @@
         <div class="hd-page-body">
           <div class="hd-p-words"><u>Tổng giá bằng chữ: ${escapeTthhMultiline(wordsVal || '')}</u></div>
           ${buildHopDongStaticClausesPage2BeforeDeliveryHtml()}
-          <p class="hd-p">2.2 &nbsp;<strong>Địa điểm giao hàng:</strong> <strong>${escapeTthhMultiline(s.deliveryAddr || '')}</strong></p>
+          <p class="hd-p">2.2 &nbsp;<strong>Địa điểm giao hàng:</strong> <strong class="hd-p-delivery-val">${escapeTthhMultiline(s.deliveryAddr || '')}</strong></p>
           ${buildHopDongStaticClausesPage2AfterDeliveryHtml(s)}
         </div>
         <div class="hd-page-footer">
@@ -1082,6 +1082,7 @@
     .hd-p-row.is-blank td { height: 6.4mm; }
     .hd-sum-row td { font-weight: 700; padding: 1mm 1.5mm !important; }
     .hd-p-words { margin: 0 0 2.4mm 0; color: #dc2626; font-weight: 700; font-size: 10.6pt; }
+    .hd-p-delivery-val { color: #dc2626; font-weight: 700; }
     .hd-sig-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 6mm; page-break-inside: avoid; break-inside: avoid; }
     .hd-sig-table td { width: 50%; vertical-align: top; padding: 2mm 2.2mm; border: none; }
     .hd-sig-head-cell { text-align: center; font-weight: 700; font-size: 10.6pt; height: 42mm; }
@@ -3208,7 +3209,7 @@
       wPara([
         wRun('2.2  ', { sz: 21 }),
         wRun('Địa điểm giao hàng: ', { sz: 21, b: true }),
-        wRun(s.deliveryAddr || '', { sz: 21, b: true })
+        wRun(s.deliveryAddr || '', { sz: 21, b: true, color: 'DC2626' })
       ], { before: 0, after: 95, line: 262, jc: 'both' }),
 
       wPara(wRun('ĐIỀU 3: THANH TOÁN', { sz: 21, b: true, u: true }), { before: 40, after: 55, line: 260, keepNext: true }),
