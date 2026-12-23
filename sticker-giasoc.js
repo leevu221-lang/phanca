@@ -936,7 +936,8 @@
     const isLotteryView = viewName === 'lottery';
     const isTthhView = viewName === 'bienbantthh';
     const isBaoGiaView = viewName === 'baogia';
-    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isOctVariant) ? viewName : 'gallery';
+    const isHopDongView = viewName === 'hopdong2026';
+    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isHopDongView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
 
     const hub = document.getElementById('stGalleryHub');
@@ -946,6 +947,7 @@
     const lotteryWrap = document.getElementById('stDetailLotteryWrap');
     const tthhWrap = document.getElementById('stDetailTthhWrap');
     const baoGiaWrap = document.getElementById('stDetailBaoGiaWrap');
+    const hopDongWrap = document.getElementById('stDetailHopDong2026Wrap');
     const secLottery = document.getElementById('sectionLottery');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
@@ -955,6 +957,7 @@
     if (lotteryWrap) lotteryWrap.classList.toggle('hidden', !isLotteryView);
     if (tthhWrap) tthhWrap.classList.toggle('hidden', !isTthhView);
     if (baoGiaWrap) baoGiaWrap.classList.toggle('hidden', !isBaoGiaView);
+    if (hopDongWrap) hopDongWrap.classList.toggle('hidden', !isHopDongView);
     if (secLottery && secLottery.style) secLottery.style.display = isLotteryView ? 'block' : 'none';
 
     if (target === 'tet') {
@@ -975,6 +978,10 @@
       activeEditSlot = null;
       activeInlineEdit = null;
       renderBaoGiaTab();
+    } else if (isHopDongView) {
+      activeEditSlot = null;
+      activeInlineEdit = null;
+      renderHopDong2026Tab();
     } else if (isLotteryView) {
       activeEditSlot = null;
       activeInlineEdit = null;
@@ -1286,7 +1293,8 @@
       ['stCardOpenChuyenHang', 'chuyenhang'],
       ['stCardOpenLottery', 'lottery'],
       ['stCardOpenBienBanTthh', 'bienbantthh'],
-      ['stCardOpenBaoGia', 'baogia']
+      ['stCardOpenBaoGia', 'baogia'],
+      ['stCardOpenHopDong2026', 'hopdong2026']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -5040,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v69">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v70">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6145,7 +6153,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v69">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v70">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -8562,6 +8570,1423 @@
     if (btnPrint) btnPrint.addEventListener('click', printBaoGiaA4);
   }
 
+  // --------------------------------------------------------------------------
+  // 10. HỢP ĐỒNG MUA BÁN 2026 (3 TRANG A4 ĐỨNG — Ô TÔ VÀNG BÊN MUA & 2.2)
+  // --------------------------------------------------------------------------
+
+  const HD_STORAGE_KEY = 'phanca_hopdong2026_v1';
+  const HD_MIN_ROWS = 1;
+  const HD_MAX_ROWS = 25;
+
+  const HD_SELLER_DEFAULT = {
+    name: 'CHI NHÁNH CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN MÁY XANH',
+    sigCompany: 'CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN MÁY XANH',
+    addr: 'Số 2A, Đường Trần Hưng Đạo, Khóm 6, Phường Tân Thành, Tỉnh Cà Mau, Việt Nam.',
+    office: 'ĐML_CMA_LVL - 155A Nguyễn Tất Thành',
+    tax: '0303217354-006',
+    phone: '18001060 – (+84) 8 38125957',
+    account: '1243 666 888',
+    bank: 'Vietcombank - CN Tân Bình',
+    bankAddr: 'CN Tân Bình',
+    repLine1: 'Ông/Bà: ĐỖ THỊ THÁI THANH',
+    repLine2: 'Chức vụ: Giám Đốc Bán Hàng Vùng Tây Nam Bộ',
+    repLine3: '(Theo giấy ủy quyền số 50/2025/ĐMX/UQ ký ngày 4/12/2025)',
+    sigName: 'ĐỖ THỊ THÁI THANH',
+    sigRole: 'GIÁM ĐỐC BÁN HÀNG'
+  };
+
+  function createHopDongRow(stt) {
+    return {
+      stt: stt || '',
+      desc: '',
+      qty: '',
+      unitPrice: '',
+      amountOverride: ''
+    };
+  }
+
+  function createDefaultHopDongState() {
+    return {
+      contractNo: '',
+      signDay: '',
+      signMonth: '',
+      signYear: '2026',
+      buyerName: '',
+      buyerAddr: '',
+      buyerTax: '',
+      buyerPhone: '',
+      buyerAccount: '',
+      buyerBank: '',
+      buyerRepHonorific: 'Ông',
+      buyerRepName: '',
+      buyerRepRole: '',
+      deliveryAddr: '',
+      vatRate: 8,
+      amountWordsOverride: '',
+      rows: [
+        createHopDongRow('01'),
+        createHopDongRow(''),
+        createHopDongRow('')
+      ]
+    };
+  }
+
+  let hdState = createDefaultHopDongState();
+  let hdResizeBound = false;
+  let hdExportingPdf = false;
+
+  function loadHopDongState() {
+    const def = createDefaultHopDongState();
+    try {
+      const raw = localStorage.getItem(HD_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          const strKeys = [
+            'contractNo', 'signDay', 'signMonth', 'signYear',
+            'buyerName', 'buyerAddr', 'buyerTax', 'buyerPhone',
+            'buyerAccount', 'buyerBank', 'buyerRepHonorific',
+            'buyerRepName', 'buyerRepRole', 'deliveryAddr', 'amountWordsOverride'
+          ];
+          strKeys.forEach(k => {
+            if (typeof parsed[k] === 'string') def[k] = parsed[k];
+          });
+          if (parsed.vatRate === 0 || parsed.vatRate === 8 || parsed.vatRate === 10) {
+            def.vatRate = parsed.vatRate;
+          }
+          if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+            def.rows = parsed.rows.slice(0, HD_MAX_ROWS).map(r => ({
+              stt: r && typeof r.stt === 'string' ? r.stt : '',
+              desc: r && typeof r.desc === 'string' ? r.desc : '',
+              qty: r && typeof r.qty === 'string' ? r.qty : '',
+              unitPrice: r && typeof r.unitPrice === 'string' ? r.unitPrice : '',
+              amountOverride: r && typeof r.amountOverride === 'string' ? r.amountOverride : ''
+            }));
+          }
+        }
+      }
+    } catch (e) { }
+    hdState = def;
+  }
+
+  function saveHopDongState() {
+    try {
+      localStorage.setItem(HD_STORAGE_KEY, JSON.stringify(hdState));
+    } catch (e) { }
+  }
+
+  function parseHopDongInt(raw) {
+    const digits = String(raw == null ? '' : raw).replace(/\D/g, '');
+    if (!digits) return 0;
+    const n = parseInt(digits, 10);
+    return isFinite(n) ? n : 0;
+  }
+
+  function parseHopDongQty(raw) {
+    const cleaned = String(raw == null ? '' : raw).trim().replace(/,/g, '.').replace(/[^0-9.]/g, '');
+    if (!cleaned) return 0;
+    const n = parseFloat(cleaned);
+    return isFinite(n) ? n : 0;
+  }
+
+  function formatHopDongDots(raw) {
+    if (typeof raw === 'number') {
+      if (!isFinite(raw)) return '';
+      const rounded = Math.round(raw);
+      return rounded === 0 ? '0' : String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    const digits = String(raw == null ? '' : raw).replace(/\D/g, '');
+    if (!digits) return '';
+    const trimmed = digits.replace(/^0+(?=\d)/, '');
+    return trimmed.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function computeHopDongRowAmount(row) {
+    if (!row || typeof row !== 'object') return null;
+    if (isTthhValueFilled(row.amountOverride)) {
+      const ov = parseHopDongInt(row.amountOverride);
+      return ov > 0 ? ov : null;
+    }
+    const qty = parseHopDongQty(row.qty);
+    const price = parseHopDongInt(row.unitPrice);
+    if (qty > 0 && price > 0) {
+      return Math.round(qty * price);
+    }
+    return null;
+  }
+
+  function computeHopDongSummary(st) {
+    const s = st || hdState;
+    const rows = Array.isArray(s.rows) ? s.rows : [];
+    let totalInclVat = 0;
+    rows.forEach(r => {
+      const amt = computeHopDongRowAmount(r);
+      if (amt !== null && amt > 0) totalInclVat += amt;
+    });
+    const rate = (s.vatRate === 0 || s.vatRate === 8 || s.vatRate === 10) ? s.vatRate : 8;
+    const preTax = totalInclVat > 0 ? Math.round(totalInclVat / (1 + rate / 100)) : 0;
+    const vatAmount = totalInclVat - preTax;
+    return {
+      totalInclVat,
+      preTax,
+      vatAmount,
+      vatRate: rate,
+      words: totalInclVat > 0 ? numberToVietnameseVndWords(totalInclVat) : ''
+    };
+  }
+
+  function numberToVietnameseVndWords(amount) {
+    const n = Math.round(Number(amount) || 0);
+    if (n <= 0) return '';
+    const digits = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+    const readTriple = (num, hasHigher) => {
+      const h = Math.floor(num / 100);
+      const t = Math.floor((num % 100) / 10);
+      const u = num % 10;
+      const parts = [];
+      if (h > 0 || hasHigher) {
+        parts.push(`${digits[h]} trăm`);
+      }
+      if (t > 1) {
+        parts.push(`${digits[t]} mươi`);
+        if (u === 1) parts.push('mốt');
+        else if (u === 5) parts.push('lăm');
+        else if (u > 0) parts.push(digits[u]);
+      } else if (t === 1) {
+        parts.push('mười');
+        if (u === 5) parts.push('lăm');
+        else if (u > 0) parts.push(digits[u]);
+      } else if (u > 0) {
+        if (h > 0 || hasHigher) parts.push('lẻ');
+        parts.push(digits[u]);
+      }
+      return parts.join(' ');
+    };
+
+    const units = ['', 'ngàn', 'triệu', 'tỷ', 'ngàn tỷ', 'triệu tỷ'];
+    const groups = [];
+    let temp = n;
+    while (temp > 0) {
+      groups.push(temp % 1000);
+      temp = Math.floor(temp / 1000);
+    }
+
+    const words = [];
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const g = groups[i];
+      if (g === 0) continue;
+      const hasHigher = words.length > 0;
+      const chunk = readTriple(g, hasHigher);
+      if (chunk) {
+        words.push(units[i] ? `${chunk} ${units[i]}` : chunk);
+      }
+    }
+    if (!words.length) return '';
+    const joined = words.join(' ').replace(/\s+/g, ' ').trim();
+    const capitalized = joined.charAt(0).toUpperCase() + joined.slice(1);
+    const suffix = (n % 1000 === 0) ? ' đồng chẵn' : ' đồng';
+    return capitalized + suffix;
+  }
+
+  function buildHopDongFileBaseName(st) {
+    const s = st || hdState;
+    const raw = String(s.buyerName || '').trim();
+    const slug = raw
+      ? raw
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'D')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 60)
+      : '';
+    return slug ? `HDMB2026_${slug}` : 'HDMB2026';
+  }
+
+  function getHopDongRowAmountDisplay(row) {
+    if (row && isTthhValueFilled(row.amountOverride)) {
+      return formatHopDongDots(row.amountOverride) || String(row.amountOverride).trim();
+    }
+    const amt = computeHopDongRowAmount(row);
+    return amt !== null ? formatHopDongDots(amt) : '';
+  }
+
+  function getHopDongBuyerRepPrintText(s) {
+    const hon = String(s.buyerRepHonorific || 'Ông').trim();
+    const name = String(s.buyerRepName || '').trim();
+    const role = String(s.buyerRepRole || '').trim();
+    if (!name && !role) return '';
+    if (name && role) return `${hon} ${name} - Chức vụ : ${role}`;
+    if (name) return `${hon} ${name}`;
+    return `Chức vụ : ${role}`;
+  }
+
+  function buildHopDongStaticClausesPage2AfterDeliveryHtml() {
+    return `
+      <div class="hd-art-heading"><u>ĐIỀU 3: THANH TOÁN</u></div>
+      <p class="hd-p">3.1 &nbsp;Bên A sẽ thanh toán 100% Giá Sản Phẩm cho Bên B bằng các chuyển khoản vào tài khoản ngân hàng của Bên B sau khi Hợp Đồng được ký kết. Thông tin tài khoản ngân hàng của Bên B:</p>
+      <ul class="hd-sub-list is-bank-list">
+        <li><span class="hd-sub-bullet">-</span><span>Chủ tài khoản: ${escapeHtml(HD_SELLER_DEFAULT.sigCompany)}</span></li>
+        <li><span class="hd-sub-bullet">-</span><span>Số tài khoản: <strong>${escapeHtml(HD_SELLER_DEFAULT.account)}</strong></span></li>
+        <li><span class="hd-sub-bullet">-</span><span>Tại ngân hàng: <strong>${escapeHtml(HD_SELLER_DEFAULT.bank)}</strong></span></li>
+        <li><span class="hd-sub-bullet">-</span><span>Địa chỉ ngân hàng: <strong>${escapeHtml(HD_SELLER_DEFAULT.bankAddr)}</strong></span></li>
+      </ul>
+      <p class="hd-p">3.2 &nbsp;Xuất hóa đơn:</p>
+      <ul class="hd-sub-list">
+        <li><span class="hd-sub-bullet">a.</span><span>Giao hàng khu vực Hồ Chí Minh: Bên B trực tiếp giao hàng và xuất hóa đơn cho Bên A</span></li>
+        <li><span class="hd-sub-bullet">b.</span><span>Giao hàng ở tỉnh: Bên B ủy quyền cho Chi nhánh của Bên B tại các tỉnh giao hàng và xuất hóa đơn cho Bên A.</span></li>
+      </ul>
+
+      <div class="hd-art-heading"><u>ĐIỀU 4:</u> CHÍNH SÁCH BẢO HÀNH, ĐỔI, TRẢ SẢN PHẨM VÀ HOÀN TIỀN</div>
+      <p class="hd-p">4.1 &nbsp;Sản Phẩm do Bên B cung cấp sẽ được bảo hành theo tiêu chuẩn của nhà sản xuất hoặc nhà phân phối. Sản phẩm sẽ được kích hoạt bảo hành ngay tại thời điểm Bên B xuất hóa đơn VAT cho Bên A.</p>
+      <p class="hd-p">4.2 &nbsp;Chính sách bảo hành của nhà sản xuất hoặc nhà phân phối được đính kèm theo sản phẩm hoặc có thể tham khảo tại website của nhà sản xuất hoặc nhà phân phối;</p>
+      <p class="hd-p">4.3 &nbsp;Nếu sản phẩm có áp dụng chính sách đổi trả hoặc hoàn tiền của Bên B vui lòng xem chính sách tại website <u>https://www.dienmayxanh.com/bao-hanh-doi-tra</u> (hoặc <em><u>https://www.thegioididong.com/chinh-sach-bao-hanh-san-pham</u></em> áp dụng tùy từng loại sản phẩm). Bên B bảo lưu quyền thay đổi các chính sách này tại từng thời điểm và không cần sự chấp thuận của Bên A.</p>
+      <p class="hd-p">4.4 &nbsp;Cho mục đích bảo hành hoặc khiếu nại về Sản Phẩm Bên A liên hệ số điện thoại như được công khai tại website https://www.dienmayxanh.com/ hoặc https://www.thegioididong.com/.</p>
+
+      <div class="hd-art-heading"><u>ĐIỀU 5:</u> NGHĨA VỤ CÁC BÊN</div>
+      <p class="hd-p"><strong>5.1 &nbsp;&nbsp;&nbsp;Nghĩa vụ của Bên A:</strong></p>
+      <ul class="hd-sub-list">
+        <li><span class="hd-sub-bullet">a.</span><span>Cam kết không tiết lộ cho bên thứ ba bất kỳ thông tin nào có liên quan đến việc thực hiện Hợp đồng này.</span></li>
+        <li><span class="hd-sub-bullet">b.</span><span>Thanh toán cho Bên A Giá Sản Phẩm và chi phí vật tư đúng và đầy đủ theo quy định Hợp Đồng này.</span></li>
+        <li><span class="hd-sub-bullet">c.</span><span>Bên A đồng ý với chính sách thu thập thông tin và xử lý dữ liệu của Bên B theo các điều khoản và điều kiện đã được quy định tại website https://www.dienmayxanh.com/ hoặc https://www.thegioididong.com/</span></li>
+      </ul>
+    `;
+  }
+
+  function buildHopDongStaticClausesPage3BeforeSigHtml() {
+    return `
+      <ul class="hd-sub-list">
+        <li><span class="hd-sub-bullet">d.</span><span>Thực hiện đúng các cam kết được ghi trong Hợp Đồng này.</span></li>
+      </ul>
+      <p class="hd-p"><strong>5.2 &nbsp;&nbsp;&nbsp;Nghĩa vụ của Bên B</strong></p>
+      <ul class="hd-sub-list">
+        <li><span class="hd-sub-bullet">a.</span><span>Đảm bảo cung cấp Sản Phẩm mới 100%, đúng với quy cách, giá cả, thời gian giao hàng theo cam kết tại Điều 1 và Điều 2 Hợp Đồng này.</span></li>
+        <li><span class="hd-sub-bullet">b.</span><span>Cam kết không tiết lộ cho bên thứ ba bất kỳ thông tin nào có liên quan đến việc thực hiện Hợp đồng này.</span></li>
+        <li><span class="hd-sub-bullet">c.</span><span>Thực hiện đúng các cam kết được ghi trong Hợp Đồng này.</span></li>
+      </ul>
+
+      <div class="hd-art-heading"><u>ĐIỀU 6:</u> THỜI HẠN HỢP ĐỒNG</div>
+      <p class="hd-p">Hợp Đồng này tự động chấm dứt trong trường hợp sau:</p>
+      <p class="hd-p">6.1 &nbsp;Bên A không thực hiện nghĩa vụ thanh toán trong vòng 10 (mười) ngày làm việc kể từ Ngày Ký thì xem như Bên A không có nhu cầu mua hàng và Bên B không có nghĩa vụ giữ giá, hàng hóa cho Bên A. Khi đó, Hợp Đồng tự động chấm dứt. Trường hợp Bên A tiếp tục mua hàng thì Hai Bên phải ký lại Hợp Đồng mới; hoặc</p>
+      <p class="hd-p">6.2 &nbsp;Bên A đã thực hiện nghĩa vụ thanh toán: Hợp đồng được tự động chấm dứt sau khi Hai Bên hoàn thành các nghĩa vụ quy định tại Hợp Đồng. Riêng các điều khoản về bảo hành vẫn có hiệu lực cho đến khi hết thời hạn bảo hành theo quy định của nhà sản xuất hoặc nhà phân phối.</p>
+
+      <div class="hd-art-heading"><u>ĐIỀU 7:</u> CAM KẾT CHỐNG THAM NHŨNG</div>
+      <p class="hd-p">7.1 &nbsp;Các bên cam kết tuân thủ luật pháp chống tham nhũng, không tham gia bất kỳ hành vi hối lộ, gian lận, tặng quà hoặc gợi ý tặng quà dưới bất kỳ hình thức nào cho nhân viên của bên kia nhằm đạt được lợi ích quá trình thực hiện hợp đồng. Nếu phát hiện vi phạm, bên bị vi phạm có quyền chấm dứt hợp đồng ngay lập tức, và bên vi phạm phải bồi thường mọi thiệt hại phát sinh.</p>
+      <p class="hd-p">7.2 &nbsp;Bên Mua chỉ thanh toán số tiền đã được các bên thống nhất trong hợp đồng hoặc các văn bản thanh toán liên quan. Bên Mua chỉ thanh toán vào tài khoản của Bên Bán như trên và không được thanh toán vào bất kỳ tài khoản cá nhân/tổ chức nào khác.</p>
+
+      <div class="hd-art-heading"><u>ĐIỀU 8:</u> CAM KẾT CHUNG</div>
+      <p class="hd-p">8.1 &nbsp;Hai Bên cam kết thực hiện đúng những điều ghi trên Hợp Đồng này. Mọi sự thay đổi trong Hợp Đồng này phải lập phụ lục hợp đồng và phải có chữ ký xác nhận của cả Hai Bên. Nếu một trong Hai Bên cố ý vi phạm các điều khoản của Hợp Đồng này sẽ phải chịu trách nhiệm về các hành vi vi phạm đó.</p>
+      <p class="hd-p">8.2 &nbsp;Trong trường hợp xảy ra tranh chấp, hai bên cố gắng cùng nhau bàn bạc các biện pháp giải quyết trên tinh thần hòa giải, có thiện chí và hợp tác. Nếu vẫn không thể thống nhất cách giải quyết thì hai bên sẽ đưa vụ việc ra Tòa án có thẩm quyền giải quyết, toàn bộ chi phí xét xử do bên thua chịu.</p>
+      <p class="hd-p">8.3 &nbsp;Hợp đồng này được lập thành 02 (hai) bản, mỗi bên giữ 01 (một) bản có giá trị pháp lý như nhau.</p>
+    `;
+  }
+
+  function buildHopDongStaticClausesPage2BeforeDeliveryHtml() {
+    return `
+      <p class="hd-p">1.2 &nbsp;Tổng tiền mà Bên A phải thanh toán cho Bên B theo quy định tại Điều 1.1 (“<strong>Giá Sản Phẩm</strong>”) là chi phí cố định không thay đổi trong suốt quá trình thực hiện Hợp Đồng và chưa bao gồm phần chi phí vật tư và/hoặc các chi phí khác phát sinh khi lắp đặt (nếu có). Các chi phí phát sinh này được quy định tại <strong>website: https://www.dienmayxanh.com/kinh-nghiem-hay/chinh-sach-giao-hang-lap-dat-1261528</strong> vào thời điểm lắp đặt.</p>
+      <p class="hd-p">1.3 &nbsp;Giá Sản Phẩm được Bên A thanh toán cho Bên B theo quy định tại Điều 3 Hợp Đồng này. Chi phí vật tư và/hoặc chi phí khác phát sinh khi lắp đặt sẽ được thanh toán bằng tiền mặt/chuyển khoản ngay khi Bên B lắp đặt cho Bên A hoàn tất.</p>
+      <p class="hd-p">1.4 &nbsp;Trường hợp Sản Phẩm cần lắp đặt thì Bên A chịu trách nhiệm chuẩn bị các thiết bị sau và điểm chờ đấu nối cụ thể:</p>
+      <ul class="hd-sub-list">
+        <li><span class="hd-sub-bullet">a.</span><span><strong>Điểm lắp đặt cao trên 4m (tính từ sàn)</strong> thì <strong>Bên A tự chuẩn bị thang phù hợp hoặc dàn giáo.</strong></span></li>
+        <li><span class="hd-sub-bullet">b.</span><span>Liên quan đến thiết bị cần cấp và thoát nước, Bên A cần phải có <strong>ống âm chờ cấp vào máy</strong> và ra <strong>các thiết bị sẵn tại vị trí lắp máy</strong> (Đầu chờ nước cấp, đầu ra nóng, Bộ pha nước ra nóng lạnh, ống thoát nước, v.v.).</span></li>
+      </ul>
+
+      <div class="hd-art-heading"><u>ĐIỀU 2: THỜI GIAN VÀ ĐỊA ĐIỂM GIAO HÀNG</u></div>
+      <p class="hd-p">2.1 &nbsp;<strong>Thời gian giao hàng:</strong> Bên B thực hiện giao Hàng hóa trong vòng ba (03) kể từ ngày Bên B được Ngân hàng báo có đúng, đầy đủ Giá Sản Phẩm vào tài khoản ngân hàng của Bên B. Trường hợp ngày Ngân hàng báo có rơi vào thứ bảy, chủ nhật hoặc ngày nghỉ Lễ, Tết theo quy định pháp luật thì thời hạn bắt đầu được tính từ ngày làm việc tiếp theo hoặc theo thông báo của Bên B (tùy trường hợp).</p>
+    `;
+  }
+
+  function buildHopDongEditorHtml(st) {
+    const s = st || hdState;
+    const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createHopDongRow('01')];
+    const sum = computeHopDongSummary(s);
+    const fCls = (v) => (isTthhValueFilled(v) ? ' is-filled' : '');
+    const repFilledCls = (isTthhValueFilled(s.buyerRepName) || isTthhValueFilled(s.buyerRepRole)) ? ' is-filled' : '';
+    const wordsVal = isTthhValueFilled(s.amountWordsOverride) ? s.amountWordsOverride : sum.words;
+    const preTaxTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.preTax)} vnd` : '';
+    const vatTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.vatAmount)} vnd` : '';
+    const totalTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.totalInclVat)} vnd` : '';
+
+    const canAdd = rows.length < HD_MAX_ROWS;
+    const canDel = rows.length > HD_MIN_ROWS;
+
+    const prodRowsHtml = rows.map((r, idx) => {
+      const amtDisp = getHopDongRowAmountDisplay(r);
+      const isFirst = idx === 0;
+      const sttPh = isFirst ? '01' : '';
+      return `
+        <tr class="hd-prod-row${isFirst ? ' is-first-row' : ''}" data-hd-row-tr="${idx}">
+          <td class="hd-prod-td${fCls(r.stt)}">
+            <input type="text" class="hd-inline-input" data-hd-row="${idx}" data-hd-col="stt" value="${escapeHtml(r.stt || '')}" placeholder="${sttPh}" autocomplete="off" aria-label="STT dòng ${idx + 1}">
+          </td>
+          <td class="hd-prod-td${fCls(r.desc)}">
+            <textarea class="hd-inline-textarea" rows="1" data-hd-row="${idx}" data-hd-col="desc" placeholder="${isFirst ? 'Nhập tên sản phẩm, model...' : ''}" aria-label="Mô tả hàng hóa dòng ${idx + 1}">${escapeHtml(r.desc || '')}</textarea>
+          </td>
+          <td class="hd-prod-td${fCls(r.qty)}">
+            <input type="text" inputmode="decimal" class="hd-inline-input" data-hd-row="${idx}" data-hd-col="qty" data-hd-num="qty" value="${escapeHtml(r.qty || '')}" placeholder="${isFirst ? '1' : ''}" autocomplete="off" aria-label="Số lượng dòng ${idx + 1}">
+          </td>
+          <td class="hd-prod-td${fCls(r.unitPrice)}">
+            <input type="text" inputmode="numeric" class="hd-inline-input" data-hd-row="${idx}" data-hd-col="unitPrice" data-hd-num="money" value="${escapeHtml(r.unitPrice || '')}" placeholder="${isFirst ? 'Đơn giá' : ''}" autocomplete="off" aria-label="Đơn giá dòng ${idx + 1}">
+          </td>
+          <td class="hd-prod-td${fCls(amtDisp)}">
+            <input type="text" inputmode="numeric" class="hd-inline-input" data-hd-row="${idx}" data-hd-col="amountOverride" data-hd-num="money" value="${escapeHtml(amtDisp)}" placeholder="${isFirst ? 'Tự tính' : ''}" autocomplete="off" aria-label="Thành tiền dòng ${idx + 1}">
+            <div class="hd-prod-row-ctrls" aria-label="Thao tác dòng ${idx + 1}">
+              <button type="button" class="tthh-row-ctrl-btn is-add" data-hd-row-action="add-after" data-hd-row-idx="${idx}" title="Thêm 1 dòng bên dưới"${canAdd ? '' : ' disabled'}>+</button>
+              <button type="button" class="tthh-row-ctrl-btn is-del" data-hd-row-action="delete-row" data-hd-row-idx="${idx}" title="Xoá dòng ${idx + 1}"${canDel ? '' : ' disabled'}>&minus;</button>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+
+    const honOpts = ['Ông', 'Bà', 'Ông/Bà'].map(opt => (
+      `<option value="${opt}"${(s.buyerRepHonorific || 'Ông') === opt ? ' selected' : ''}>${opt}</option>`
+    )).join('');
+
+    const sigBuyerNameHtml = isTthhValueFilled(s.buyerName)
+      ? escapeHtml(String(s.buyerName).toUpperCase())
+      : '<span class="hd-sig-sync-placeholder">(Tự đồng bộ Tên Bên Mua)</span>';
+    const sigBuyerRepHtml = isTthhValueFilled(s.buyerRepName)
+      ? escapeHtml(String(s.buyerRepName).toUpperCase())
+      : '<span class="hd-sig-sync-placeholder">(Tự đồng bộ Tên đại diện)</span>';
+    const sigBuyerRoleHtml = isTthhValueFilled(s.buyerRepRole)
+      ? escapeHtml(String(s.buyerRepRole).toUpperCase())
+      : '<span class="hd-sig-sync-placeholder">(Tự đồng bộ Chức vụ)</span>';
+
+    const page1 = `
+      <div class="hd-page-shell" data-hd-page-shell="1">
+        <div class="hd-page-badge">Trang 1 / 3 — Thông tin Bên Mua, Bên Bán &amp; Điều 1</div>
+        <div class="hd-a4-scale-wrap">
+          <div class="hd-a4-page" data-hd-page="1">
+            <div class="hd-page-body">
+              <div class="hd-doc-title">HỢP ĐỒNG MUA BÁN</div>
+              <div class="hd-doc-no">
+                Số./No.: <input type="text" class="hd-inline-input hd-no-inp${fCls(s.contractNo)}" data-hd-doc-field="contractNo" value="${escapeHtml(s.contractNo || '')}" placeholder="____" autocomplete="off" aria-label="Số hợp đồng">-<input type="text" class="hd-inline-input hd-year-inp${fCls(s.signYear)}" data-hd-doc-field="signYear" value="${escapeHtml(s.signYear || '2026')}" placeholder="2026" maxlength="4" autocomplete="off" aria-label="Năm hợp đồng">/KD-TGDD/HĐMB
+              </div>
+              <div class="hd-doc-date-line">
+                Hôm nay, ngày <input type="text" class="hd-inline-input hd-date-inp${fCls(s.signDay)}" data-hd-doc-field="signDay" value="${escapeHtml(s.signDay || '')}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Ngày ký"> / <input type="text" class="hd-inline-input hd-date-inp${fCls(s.signMonth)}" data-hd-doc-field="signMonth" value="${escapeHtml(s.signMonth || '')}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Tháng ký"> /<span data-hd-sync="signYearText">${escapeHtml(s.signYear || '2026')}</span> (“<strong>Ngày Ký</strong>”), chúng tôi gồm có:
+              </div>
+
+              <table class="hd-parties-table">
+                <colgroup>
+                  <col style="width: 24.5%;">
+                  <col style="width: 2.5%;">
+                  <col style="width: 73%;">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td colspan="3" class="hd-party-head-cell">
+                      <div class="hd-party-head-buyer">
+                        <span>BÊN MUA (BÊN A):</span>
+                        <input type="text" class="hd-inline-input${fCls(s.buyerName)}" data-hd-doc-field="buyerName" value="${escapeHtml(s.buyerName || '')}" placeholder="NHẬP TÊN BÊN MUA..." autocomplete="off" aria-label="Tên Bên Mua">
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Trụ sở đăng ký</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val is-buyer-cell${fCls(s.buyerAddr)}">
+                      <textarea class="hd-inline-textarea" rows="1" data-hd-doc-field="buyerAddr" placeholder="Nhập địa chỉ trụ sở đăng ký Bên Mua...">${escapeHtml(s.buyerAddr || '')}</textarea>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Mã số thuế</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val is-buyer-cell${fCls(s.buyerTax)}">
+                      <input type="text" class="hd-inline-input" data-hd-doc-field="buyerTax" value="${escapeHtml(s.buyerTax || '')}" placeholder="Nhập mã số thuế..." autocomplete="off">
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Điện thoại – Fax</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val is-buyer-cell${fCls(s.buyerPhone)}">
+                      <input type="text" class="hd-inline-input" data-hd-doc-field="buyerPhone" value="${escapeHtml(s.buyerPhone || '')}" placeholder="Nhập điện thoại – Fax..." autocomplete="off">
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Số tài khoản</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val is-buyer-cell${fCls(s.buyerAccount)}">
+                      <input type="text" class="hd-inline-input" data-hd-doc-field="buyerAccount" value="${escapeHtml(s.buyerAccount || '')}" placeholder="Nhập số tài khoản..." autocomplete="off">
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Tại ngân hàng</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val is-buyer-cell${fCls(s.buyerBank)}">
+                      <input type="text" class="hd-inline-input" data-hd-doc-field="buyerBank" value="${escapeHtml(s.buyerBank || '')}" placeholder="Nhập tên ngân hàng..." autocomplete="off">
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Đại diện bởi</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val is-buyer-cell${repFilledCls}" data-hd-rep-cell="1">
+                      <div class="hd-buyer-rep-inline">
+                        <select class="hd-rep-honorific" data-hd-doc-field="buyerRepHonorific" aria-label="Danh xưng">${honOpts}</select>
+                        <input type="text" class="hd-inline-input hd-rep-name-inp" data-hd-doc-field="buyerRepName" value="${escapeHtml(s.buyerRepName || '')}" placeholder="Nhập họ tên người đại diện..." autocomplete="off">
+                        <span>- Chức vụ :</span>
+                        <input type="text" class="hd-inline-input hd-rep-role-inp" data-hd-doc-field="buyerRepRole" value="${escapeHtml(s.buyerRepRole || '')}" placeholder="Nhập chức vụ..." autocomplete="off">
+                      </div>
+                    </td>
+                  </tr>
+                  <tr class="hd-party-spacer"><td></td><td></td><td></td></tr>
+                  <tr>
+                    <td colspan="3" class="hd-party-head-cell">BÊN BÁN (BÊN B): &nbsp;${escapeHtml(HD_SELLER_DEFAULT.name)}</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Trụ sở đăng ký</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.addr)}</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Văn phòng điều hành</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.office)}</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Mã số thuế</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.tax)}</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Điện thoại – Fax</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.phone)}</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Số tài khoản</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.account)}</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Tại ngân hàng</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.bank)}</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-party-lbl">Đại diện bởi</td>
+                    <td class="hd-party-colon">:</td>
+                    <td class="hd-party-val">
+                      <div>${escapeHtml(HD_SELLER_DEFAULT.repLine1)}</div>
+                      <div>${escapeHtml(HD_SELLER_DEFAULT.repLine2)}</div>
+                      <div>${escapeHtml(HD_SELLER_DEFAULT.repLine3)}</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <p class="hd-intro-p">Sau khi bàn bạc, hai bên thống nhất ký kết Hợp Đồng Mua Bán này (“<strong>Hợp Đồng</strong>”) với các điều khoản sau:</p>
+
+              <div class="hd-art-heading"><u>ĐIỀU 1:</u> ĐỐI TƯỢNG HỢP ĐỒNG</div>
+              <p class="hd-p">1.1 &nbsp;Bên B đồng ý bán và Bên A đồng ý mua sản phẩm của Bên B với chủng loại, tính năng kỹ thuật và giá cả cụ thể như sau (Sau đây gọi tắt là “<strong>Sản Phẩm</strong>”):</p>
+
+              <table class="hd-prod-table">
+                <colgroup>
+                  <col style="width: 11%;">
+                  <col style="width: 42%;">
+                  <col style="width: 15.5%;">
+                  <col style="width: 15%;">
+                  <col style="width: 16.5%;">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>STT/NO.</th>
+                    <th>Mô tả hàng hóa</th>
+                    <th>Số lượng</th>
+                    <th>Đơn giá<br>(VND)</th>
+                    <th>Thành tiền<br>(VND)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${prodRowsHtml}
+                  <tr class="hd-sum-row">
+                    <td colspan="4">Tổng tiền (chưa thuế) : <span data-hd-sum="preTax">${escapeHtml(preTaxTxt)}</span></td>
+                    <td></td>
+                  </tr>
+                  <tr class="hd-sum-row">
+                    <td colspan="4">Thuế giá trị gia tăng : <span data-hd-sum="vatAmount">${escapeHtml(vatTxt)}</span></td>
+                    <td></td>
+                  </tr>
+                  <tr class="hd-sum-row">
+                    <td colspan="4">Tổng tiền (đã bao gồm VAT) : <span data-hd-sum="totalInclVat">${escapeHtml(totalTxt)}</span></td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="hd-page-footer">
+              <span>Pháp Chế_111124_TGDD_VN</span>
+              <span class="hd-footer-page-num">1</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const page2 = `
+      <div class="hd-page-shell" data-hd-page-shell="2">
+        <div class="hd-page-badge">Trang 2 / 3 — Điều 1.2 – 5.1 &amp; 2.2 Địa điểm giao hàng</div>
+        <div class="hd-a4-scale-wrap">
+          <div class="hd-a4-page" data-hd-page="2">
+            <div class="hd-page-body">
+              <div class="hd-words-line">
+                <span>Tổng giá bằng chữ:</span>
+                <textarea class="hd-inline-textarea${fCls(wordsVal)}" rows="1" data-hd-doc-field="amountWordsOverride" placeholder="Tự động đọc bằng chữ khi nhập đơn giá...">${escapeHtml(wordsVal)}</textarea>
+              </div>
+
+              ${buildHopDongStaticClausesPage2BeforeDeliveryHtml()}
+
+              <div class="hd-delivery-line">
+                <span class="hd-delivery-lbl">2.2 &nbsp;<strong>Địa điểm giao hàng:</strong></span>
+                <div class="hd-delivery-wrap">
+                  <textarea class="hd-inline-textarea${fCls(s.deliveryAddr)}" rows="1" data-hd-doc-field="deliveryAddr" placeholder="Nhập địa chỉ giao hàng (VD: Tại địa chỉ: 47, Bùi Thị Trường, Phường Tân Thành, Tỉnh Cà Mau, Việt Nam)">${escapeHtml(s.deliveryAddr || '')}</textarea>
+                </div>
+              </div>
+
+              ${buildHopDongStaticClausesPage2AfterDeliveryHtml()}
+            </div>
+
+            <div class="hd-page-footer">
+              <span>Pháp Chế_111124_TGDD_VN</span>
+              <span class="hd-footer-page-num">2</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const page3 = `
+      <div class="hd-page-shell" data-hd-page-shell="3">
+        <div class="hd-page-badge">Trang 3 / 3 — Điều 5.2 – 8 &amp; Ký tên hai bên</div>
+        <div class="hd-a4-scale-wrap">
+          <div class="hd-a4-page" data-hd-page="3">
+            <div class="hd-page-body">
+              ${buildHopDongStaticClausesPage3BeforeSigHtml()}
+
+              <table class="hd-sig-table">
+                <tbody>
+                  <tr>
+                    <td class="hd-sig-head-cell">Đại Diện Bên A</td>
+                    <td class="hd-sig-head-cell">Đại Diện Bên B</td>
+                  </tr>
+                  <tr>
+                    <td class="hd-sig-info-cell">
+                      <div>Bởi: <span data-hd-sync="sigBuyerName">${sigBuyerNameHtml}</span></div>
+                      <div>Tên: <span data-hd-sync="sigBuyerRepName">${sigBuyerRepHtml}</span></div>
+                      <div>Chức vụ: <span data-hd-sync="sigBuyerRepRole">${sigBuyerRoleHtml}</span></div>
+                    </td>
+                    <td class="hd-sig-info-cell">
+                      <div>Bởi: ${escapeHtml(HD_SELLER_DEFAULT.sigCompany)}</div>
+                      <div>Tên: ${escapeHtml(HD_SELLER_DEFAULT.sigName)}</div>
+                      <div>Chức vụ: ${escapeHtml(HD_SELLER_DEFAULT.sigRole)}</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="hd-page-footer">
+              <span>Pháp Chế_111124_TGDD_VN</span>
+              <span class="hd-footer-page-num">3</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    return page1 + page2 + page3;
+  }
+
+  function buildHopDongPrintPagesHtml(st) {
+    const s = st || hdState;
+    const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createHopDongRow('01')];
+    const sum = computeHopDongSummary(s);
+    const wordsVal = isTthhValueFilled(s.amountWordsOverride) ? s.amountWordsOverride : sum.words;
+    const preTaxTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.preTax)} vnd` : '';
+    const vatTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.vatAmount)} vnd` : '';
+    const totalTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.totalInclVat)} vnd` : '';
+    const yearStr = String(s.signYear || '2026').trim() || '2026';
+    const noStr = isTthhValueFilled(s.contractNo) ? escapeHtml(s.contractNo.trim()) : '____';
+    const dayStr = isTthhValueFilled(s.signDay) ? escapeHtml(s.signDay.trim()) : '___';
+    const monthStr = isTthhValueFilled(s.signMonth) ? escapeHtml(s.signMonth.trim()) : '___';
+    const repPrint = getHopDongBuyerRepPrintText(s);
+
+    const prodRowsHtml = rows.map(r => {
+      const amtDisp = getHopDongRowAmountDisplay(r);
+      const hasAny = isTthhValueFilled(r.stt) || isTthhValueFilled(r.desc) || isTthhValueFilled(r.qty) || isTthhValueFilled(r.unitPrice) || isTthhValueFilled(amtDisp);
+      return `
+        <tr class="hd-p-row${hasAny ? '' : ' is-blank'}">
+          <td>${escapeHtml(r.stt || '') || '&nbsp;'}</td>
+          <td>${escapeTthhMultiline(r.desc || '') || '&nbsp;'}</td>
+          <td>${escapeHtml(r.qty || '') || '&nbsp;'}</td>
+          <td>${escapeHtml(r.unitPrice || '') || '&nbsp;'}</td>
+          <td>${escapeHtml(amtDisp || '') || '&nbsp;'}</td>
+        </tr>`;
+    }).join('');
+
+    const page1 = `
+      <div class="hd-a4-page" data-hd-print-page="1">
+        <div class="hd-page-body">
+          <div class="hd-doc-title">HỢP ĐỒNG MUA BÁN</div>
+          <div class="hd-doc-no">Số./No.: ${noStr}-${escapeHtml(yearStr)}/KD-TGDD/HĐMB</div>
+          <div class="hd-doc-date-line">Hôm nay, ngày ${dayStr} / ${monthStr} /${escapeHtml(yearStr)} (“<strong>Ngày Ký</strong>”), chúng tôi gồm có:</div>
+
+          <table class="hd-parties-table">
+            <colgroup>
+              <col style="width: 24.5%;">
+              <col style="width: 2.5%;">
+              <col style="width: 73%;">
+            </colgroup>
+            <tbody>
+              <tr>
+                <td colspan="3" class="hd-party-head-cell"><u>BÊN MUA (BÊN A): ${escapeHtml(String(s.buyerName || '').toUpperCase())}</u></td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Trụ sở đăng ký</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeTthhMultiline(s.buyerAddr || '') || '&nbsp;'}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Mã số thuế</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(s.buyerTax || '') || '&nbsp;'}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Điện thoại – Fax</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(s.buyerPhone || '') || '&nbsp;'}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Số tài khoản</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(s.buyerAccount || '') || '&nbsp;'}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Tại ngân hàng</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(s.buyerBank || '') || '&nbsp;'}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Đại diện bởi</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(repPrint) || '&nbsp;'}</td>
+              </tr>
+              <tr class="hd-party-spacer"><td></td><td></td><td></td></tr>
+              <tr>
+                <td colspan="3" class="hd-party-head-cell">BÊN BÁN (BÊN B): &nbsp;${escapeHtml(HD_SELLER_DEFAULT.name)}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Trụ sở đăng ký</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.addr)}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Văn phòng điều hành</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.office)}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Mã số thuế</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.tax)}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Điện thoại – Fax</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.phone)}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Số tài khoản</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.account)}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Tại ngân hàng</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.bank)}</td>
+              </tr>
+              <tr>
+                <td class="hd-party-lbl">Đại diện bởi</td>
+                <td class="hd-party-colon">:</td>
+                <td class="hd-party-val">
+                  <div>${escapeHtml(HD_SELLER_DEFAULT.repLine1)}</div>
+                  <div>${escapeHtml(HD_SELLER_DEFAULT.repLine2)}</div>
+                  <div>${escapeHtml(HD_SELLER_DEFAULT.repLine3)}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p class="hd-intro-p">Sau khi bàn bạc, hai bên thống nhất ký kết Hợp Đồng Mua Bán này (“<strong>Hợp Đồng</strong>”) với các điều khoản sau:</p>
+
+          <div class="hd-art-heading"><u>ĐIỀU 1:</u> ĐỐI TƯỢNG HỢP ĐỒNG</div>
+          <p class="hd-p">1.1 &nbsp;Bên B đồng ý bán và Bên A đồng ý mua sản phẩm của Bên B với chủng loại, tính năng kỹ thuật và giá cả cụ thể như sau (Sau đây gọi tắt là “<strong>Sản Phẩm</strong>”):</p>
+
+          <table class="hd-prod-table">
+            <colgroup>
+              <col style="width: 11%;">
+              <col style="width: 42%;">
+              <col style="width: 15.5%;">
+              <col style="width: 15%;">
+              <col style="width: 16.5%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th>STT/NO.</th>
+                <th>Mô tả hàng hóa</th>
+                <th>Số lượng</th>
+                <th>Đơn giá<br>(VND)</th>
+                <th>Thành tiền<br>(VND)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${prodRowsHtml}
+              <tr class="hd-sum-row">
+                <td colspan="4">Tổng tiền (chưa thuế) : ${escapeHtml(preTaxTxt)}</td>
+                <td></td>
+              </tr>
+              <tr class="hd-sum-row">
+                <td colspan="4">Thuế giá trị gia tăng : ${escapeHtml(vatTxt)}</td>
+                <td></td>
+              </tr>
+              <tr class="hd-sum-row">
+                <td colspan="4">Tổng tiền (đã bao gồm VAT) : ${escapeHtml(totalTxt)}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="hd-page-footer">
+          <span>Pháp Chế_111124_TGDD_VN</span>
+          <span class="hd-footer-page-num">1</span>
+        </div>
+      </div>`;
+
+    const page2 = `
+      <div class="hd-a4-page" data-hd-print-page="2">
+        <div class="hd-page-body">
+          <div class="hd-p-words"><u>Tổng giá bằng chữ: ${escapeTthhMultiline(wordsVal || '')}</u></div>
+          ${buildHopDongStaticClausesPage2BeforeDeliveryHtml()}
+          <p class="hd-p">2.2 &nbsp;<strong>Địa điểm giao hàng:</strong> ${escapeTthhMultiline(s.deliveryAddr || '')}</p>
+          ${buildHopDongStaticClausesPage2AfterDeliveryHtml()}
+        </div>
+        <div class="hd-page-footer">
+          <span>Pháp Chế_111124_TGDD_VN</span>
+          <span class="hd-footer-page-num">2</span>
+        </div>
+      </div>`;
+
+    const page3 = `
+      <div class="hd-a4-page" data-hd-print-page="3">
+        <div class="hd-page-body">
+          ${buildHopDongStaticClausesPage3BeforeSigHtml()}
+          <table class="hd-sig-table">
+            <tbody>
+              <tr>
+                <td class="hd-sig-head-cell">Đại Diện Bên A</td>
+                <td class="hd-sig-head-cell">Đại Diện Bên B</td>
+              </tr>
+              <tr>
+                <td class="hd-sig-info-cell">
+                  <div>Bởi: ${escapeHtml(String(s.buyerName || '').toUpperCase())}</div>
+                  <div>Tên: ${escapeHtml(String(s.buyerRepName || '').toUpperCase())}</div>
+                  <div>Chức vụ: ${escapeHtml(String(s.buyerRepRole || '').toUpperCase())}</div>
+                </td>
+                <td class="hd-sig-info-cell">
+                  <div>Bởi: ${escapeHtml(HD_SELLER_DEFAULT.sigCompany)}</div>
+                  <div>Tên: ${escapeHtml(HD_SELLER_DEFAULT.sigName)}</div>
+                  <div>Chức vụ: ${escapeHtml(HD_SELLER_DEFAULT.sigRole)}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="hd-page-footer">
+          <span>Pháp Chế_111124_TGDD_VN</span>
+          <span class="hd-footer-page-num">3</span>
+        </div>
+      </div>`;
+
+    return page1 + page2 + page3;
+  }
+
+  function buildHopDongPrintStyleCss(forPdfCapture) {
+    return `
+    ${forPdfCapture ? '' : '@page { size: A4 portrait; margin: 0; }'}
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #000000;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .hd-a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 13mm 15mm 11mm 15mm;
+      background: #ffffff;
+      color: #000000;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      font-size: 10.6pt;
+      line-height: 1.34;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+    .hd-a4-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .hd-page-body { flex: 1 1 auto; }
+    .hd-page-footer {
+      margin-top: auto;
+      padding-top: 2mm;
+      border-top: 0.75pt solid #9ca3af;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 8.8pt;
+      color: #6b7280;
+    }
+    .hd-footer-page-num { padding-right: 28%; }
+    .hd-doc-title { text-align: center; font-size: 13.8pt; font-weight: 700; letter-spacing: 0.02em; margin: 0; line-height: 1.2; }
+    .hd-doc-no { text-align: center; font-size: 10.4pt; margin: 1mm 0 3.2mm 0; line-height: 1.25; }
+    .hd-doc-date-line { font-size: 10.5pt; margin: 0 0 1.8mm 0; line-height: 1.3; }
+    .hd-parties-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 2.8mm; font-size: 10.2pt; line-height: 1.28; }
+    .hd-parties-table th, .hd-parties-table td { border: 1pt solid #000000; padding: 0.9mm 1.5mm; vertical-align: top; word-break: break-word; }
+    .hd-party-head-cell { font-weight: 700; padding: 1mm 1.5mm !important; }
+    .hd-party-lbl { font-weight: 700; }
+    .hd-party-colon { text-align: center; font-weight: 700; padding-left: 0.4mm !important; padding-right: 0.4mm !important; }
+    .hd-party-val { font-weight: 700; }
+    .hd-party-spacer td { height: 4.5mm; padding: 0 !important; }
+    .hd-intro-p { margin: 0 0 2.4mm 0; font-size: 10.4pt; text-align: justify; }
+    .hd-art-heading { font-size: 10.6pt; font-weight: 700; margin: 2.6mm 0 1.2mm 0; line-height: 1.28; }
+    .hd-p { margin: 0 0 1.7mm 0; text-align: justify; font-size: 10.4pt; line-height: 1.33; }
+    .hd-sub-list { margin: 0 0 1.6mm 0; padding: 0; list-style: none; }
+    .hd-sub-list li { display: flex; align-items: flex-start; gap: 3mm; margin-bottom: 1.2mm; text-align: justify; font-size: 10.4pt; line-height: 1.33; }
+    .hd-sub-list.is-bank-list { padding-left: 14mm; }
+    .hd-sub-list.is-bank-list li { gap: 2.5mm; margin-bottom: 0.7mm; }
+    .hd-sub-bullet { flex: 0 0 auto; min-width: 5.5mm; }
+    .hd-sub-list.is-bank-list .hd-sub-bullet { min-width: 3.5mm; }
+    .hd-prod-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 1.6mm; margin-bottom: 1.5mm; font-size: 10.2pt; line-height: 1.26; }
+    .hd-prod-table th, .hd-prod-table td { border: 1pt solid #000000; padding: 1.1mm 1.4mm; vertical-align: top; word-break: break-word; font-weight: 700; }
+    .hd-prod-table th { text-align: left; }
+    .hd-p-row.is-blank td { height: 6.4mm; }
+    .hd-sum-row td { font-weight: 700; padding: 1mm 1.5mm !important; }
+    .hd-p-words { margin: 0 0 2.4mm 0; color: #dc2626; font-weight: 700; font-size: 10.6pt; }
+    .hd-sig-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 6mm; page-break-inside: avoid; break-inside: avoid; }
+    .hd-sig-table td { width: 50%; vertical-align: top; padding: 2mm 2.2mm; border: none; }
+    .hd-sig-head-cell { text-align: center; font-weight: 700; font-size: 10.6pt; height: 42mm; }
+    .hd-sig-info-cell { font-weight: 700; font-size: 10.3pt; line-height: 1.38; }
+    `;
+  }
+
+  function applyHopDongPreviewScale() {
+    const stageEl = document.getElementById('stHdPreviewStage');
+    const stackEl = document.getElementById('stHdPagesStack');
+    if (!stageEl || !stackEl) return;
+    const wraps = stackEl.querySelectorAll('.hd-a4-scale-wrap');
+    if (!wraps.length) return;
+    const stageWidth = stageEl.clientWidth || 0;
+    const availW = stageWidth > 60 ? (stageWidth - 40) : 794;
+    wraps.forEach(wrap => {
+      const pageEl = wrap.querySelector('.hd-a4-page');
+      if (!pageEl) return;
+      pageEl.style.transform = 'none';
+      const natW = pageEl.offsetWidth || 794;
+      const natH = pageEl.offsetHeight || 1122;
+      const scale = Math.min(1, availW / natW);
+      pageEl.style.transform = scale < 0.995 ? `scale(${scale})` : 'none';
+      wrap.style.width = `${Math.round(natW * scale)}px`;
+      wrap.style.height = `${Math.round(natH * scale)}px`;
+    });
+  }
+
+  function syncHopDongFormInputsFromState() {
+    const ws = document.getElementById('hdWorkspaceRoot');
+    if (!ws) return;
+    ws.querySelectorAll('[data-hd-form-field]').forEach(el => {
+      const key = el.dataset.hdFormField;
+      if (!key || !(key in hdState)) return;
+      const val = String(hdState[key] == null ? '' : hdState[key]);
+      if (document.activeElement !== el && el.value !== val) {
+        el.value = val;
+      }
+      if (el.classList && el.classList.contains('hd-buyer-field')) {
+        el.classList.toggle('is-filled', isTthhValueFilled(val));
+      }
+    });
+    ws.querySelectorAll('[data-hd-vat]').forEach(btn => {
+      const v = parseInt(btn.dataset.hdVat, 10);
+      btn.classList.toggle('active', v === hdState.vatRate);
+    });
+  }
+
+  function updateHopDongRowControlsUi() {
+    const count = Array.isArray(hdState.rows) ? hdState.rows.length : 0;
+    const pill = document.getElementById('stHdRowCountPill');
+    if (pill) pill.textContent = `${count} dòng`;
+    const btnAdd = document.getElementById('stHdBtnAddRow');
+    if (btnAdd) btnAdd.disabled = count >= HD_MAX_ROWS;
+    const btnDel = document.getElementById('stHdBtnDelRow');
+    if (btnDel) btnDel.disabled = count <= HD_MIN_ROWS;
+  }
+
+  function renderHopDong2026Tab() {
+    const stackEl = document.getElementById('stHdPagesStack');
+    if (!stackEl) return;
+    stackEl.innerHTML = buildHopDongEditorHtml(hdState);
+    stackEl.querySelectorAll('textarea.hd-inline-textarea').forEach(autoResizeTthhTextarea);
+    syncHopDongFormInputsFromState();
+    updateHopDongRowControlsUi();
+    applyHopDongPreviewScale();
+    if (!hdResizeBound && typeof window !== 'undefined') {
+      hdResizeBound = true;
+      window.addEventListener('resize', () => {
+        if (activeView === 'hopdong2026') applyHopDongPreviewScale();
+      });
+    }
+  }
+
+  function insertHopDongRowAt(afterIdx) {
+    if (!Array.isArray(hdState.rows)) hdState.rows = [createHopDongRow('01')];
+    if (hdState.rows.length >= HD_MAX_ROWS) {
+      if (typeof showToast === 'function') showToast(`Tối đa ${HD_MAX_ROWS} dòng hàng hóa`, 'warning');
+      return;
+    }
+    const idx = typeof afterIdx === 'number' && afterIdx >= 0 && afterIdx < hdState.rows.length
+      ? afterIdx + 1
+      : hdState.rows.length;
+    const nextNum = idx + 1;
+    const sttStr = nextNum < 10 ? `0${nextNum}` : String(nextNum);
+    hdState.rows.splice(idx, 0, createHopDongRow(sttStr));
+    saveHopDongState();
+    renderHopDong2026Tab();
+    const stackEl = document.getElementById('stHdPagesStack');
+    if (stackEl) {
+      const target = stackEl.querySelector(`[data-hd-row="${idx}"][data-hd-col="desc"]`);
+      if (target && typeof target.focus === 'function') target.focus();
+    }
+  }
+
+  function deleteHopDongRowAt(rowIdx) {
+    if (!Array.isArray(hdState.rows) || hdState.rows.length <= HD_MIN_ROWS) {
+      if (typeof showToast === 'function') showToast('Bảng hàng hóa cần tối thiểu 1 dòng', 'info');
+      return;
+    }
+    const idx = typeof rowIdx === 'number' && rowIdx >= 0 && rowIdx < hdState.rows.length
+      ? rowIdx
+      : hdState.rows.length - 1;
+    hdState.rows.splice(idx, 1);
+    saveHopDongState();
+    renderHopDong2026Tab();
+  }
+
+  function printHopDong2026A4() {
+    const pagesHtml = buildHopDongPrintPagesHtml(hdState);
+    const fileBase = buildHopDongFileBaseName(hdState);
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-10000px';
+    iframe.style.top = '0';
+    iframe.style.width = '210mm';
+    iframe.style.height = '297mm';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(fileBase)}</title>
+  <style>${buildHopDongPrintStyleCss(false)}</style>
+</head>
+<body>${pagesHtml}</body>
+</html>`);
+    doc.close();
+
+    iframe.onload = () => {
+      setTimeout(() => {
+        const prevTitle = document.title;
+        try { document.title = fileBase; } catch (e) { }
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(() => {
+          try { document.title = prevTitle; } catch (e) { }
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 2000);
+      }, 120);
+    };
+  }
+
+  async function exportHopDong2026Pdf() {
+    if (hdExportingPdf) return;
+    const jspdfLib = window.jspdf && window.jspdf.jsPDF ? window.jspdf.jsPDF : null;
+    const h2c = typeof window.html2canvas === 'function' ? window.html2canvas : null;
+    if (!jspdfLib || !h2c) {
+      if (typeof showToast === 'function') showToast('Đang mở hộp thoại Lưu PDF trình duyệt...', 'info');
+      return printHopDong2026A4();
+    }
+
+    const btnPdf = document.getElementById('stHdBtnExportPdf');
+    const prevBtnHtml = btnPdf ? btnPdf.innerHTML : '';
+    hdExportingPdf = true;
+    if (btnPdf) {
+      btnPdf.disabled = true;
+      btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xuất PDF...';
+    }
+
+    let host = null;
+    try {
+      const fileName = `${buildHopDongFileBaseName(hdState)}.pdf`;
+      const pagesHtml = buildHopDongPrintPagesHtml(hdState);
+
+      host = document.createElement('div');
+      host.setAttribute('aria-hidden', 'true');
+      host.style.position = 'fixed';
+      host.style.left = '-10000px';
+      host.style.top = '0';
+      host.style.width = '794px';
+      host.style.background = '#ffffff';
+      host.style.zIndex = '-1';
+      host.innerHTML = `<style>${buildHopDongPrintStyleCss(true)}</style>${pagesHtml}`;
+      document.body.appendChild(host);
+
+      const pageNodes = Array.from(host.querySelectorAll('.hd-a4-page'));
+      if (!pageNodes.length) throw new Error('Missing contract pages');
+
+      const pdf = new jspdfLib({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+        compress: true
+      });
+      const pageWmm = 210;
+      const pageHmm = 297;
+      let pdfPageCount = 0;
+
+      for (let i = 0; i < pageNodes.length; i++) {
+        const node = pageNodes[i];
+        node.style.width = '794px';
+        node.style.minHeight = '1122px';
+        const capW = node.offsetWidth || 794;
+        const capH = Math.max(1122, node.scrollHeight || node.offsetHeight || 1122);
+        const canvas = await h2c(node, {
+          scale: 2.2,
+          width: capW,
+          height: capH,
+          windowWidth: capW,
+          windowHeight: capH,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          allowTaint: false,
+          logging: false
+        });
+        const imgHmm = (canvas.height * pageWmm) / canvas.width;
+        if (imgHmm <= pageHmm + 4) {
+          if (pdfPageCount > 0) pdf.addPage('a4', 'portrait');
+          const fitRatio = imgHmm > pageHmm ? (pageHmm / imgHmm) : 1;
+          const drawW = pageWmm * fitRatio;
+          const drawH = imgHmm * fitRatio;
+          const drawX = (pageWmm - drawW) / 2;
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', drawX, 0, drawW, drawH, `hd2026_p${pdfPageCount + 1}`, 'FAST');
+          pdfPageCount++;
+        } else {
+          const sliceHpx = Math.floor((canvas.width * pageHmm) / pageWmm);
+          let offsetY = 0;
+          while (offsetY < canvas.height - 4) {
+            const curH = Math.min(sliceHpx, canvas.height - offsetY);
+            const sliceCanvas = document.createElement('canvas');
+            sliceCanvas.width = canvas.width;
+            sliceCanvas.height = curH;
+            const sctx = sliceCanvas.getContext('2d');
+            sctx.fillStyle = '#ffffff';
+            sctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            sctx.drawImage(canvas, 0, offsetY, canvas.width, curH, 0, 0, canvas.width, curH);
+            if (pdfPageCount > 0) pdf.addPage('a4', 'portrait');
+            const curHmm = (curH * pageWmm) / canvas.width;
+            pdf.addImage(sliceCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pageWmm, curHmm, `hd2026_p${pdfPageCount + 1}`, 'FAST');
+            offsetY += sliceHpx;
+            pdfPageCount++;
+          }
+        }
+      }
+
+      pdf.save(fileName);
+      if (typeof showToast === 'function') {
+        showToast(`Đã xuất file ${fileName}`, 'success');
+      }
+    } catch (err) {
+      if (typeof showToast === 'function') {
+        showToast('Không xuất được PDF trực tiếp, đang mở hộp thoại In/Lưu PDF...', 'warning');
+      }
+      printHopDong2026A4();
+    } finally {
+      if (host && host.parentNode) host.parentNode.removeChild(host);
+      hdExportingPdf = false;
+      if (btnPdf) {
+        btnPdf.disabled = false;
+        btnPdf.innerHTML = prevBtnHtml;
+      }
+    }
+  }
+
+  function bindHopDong2026Events() {
+    const ws = document.getElementById('hdWorkspaceRoot');
+    const stackEl = document.getElementById('stHdPagesStack');
+
+    const syncHdFilledClass = (el, val) => {
+      if (!el) return;
+      const filled = isTthhValueFilled(val);
+      const td = typeof el.closest === 'function' ? el.closest('.hd-party-val.is-buyer-cell, .hd-prod-td') : null;
+      if (td && td.classList) {
+        if (td.dataset && td.dataset.hdRepCell === '1') {
+          const repFilled = isTthhValueFilled(hdState.buyerRepName) || isTthhValueFilled(hdState.buyerRepRole);
+          td.classList.toggle('is-filled', repFilled);
+        } else {
+          td.classList.toggle('is-filled', filled);
+        }
+      }
+      if (el.classList && (el.classList.contains('hd-inline-input') || el.classList.contains('hd-inline-textarea') || el.classList.contains('hd-buyer-field'))) {
+        el.classList.toggle('is-filled', filled);
+      }
+    };
+
+    const syncHdFieldAcrossViews = (key, val, sourceEl) => {
+      if (!ws) return;
+      ws.querySelectorAll(`[data-hd-form-field="${key}"], [data-hd-doc-field="${key}"]`).forEach(el => {
+        if (el !== sourceEl && el.value !== val) {
+          el.value = val;
+          if (el.tagName === 'TEXTAREA' && el.classList.contains('hd-inline-textarea')) {
+            autoResizeTthhTextarea(el);
+          }
+        }
+        syncHdFilledClass(el, val);
+      });
+
+      if (stackEl) {
+        if (key === 'signYear') {
+          const yrSpan = stackEl.querySelector('[data-hd-sync="signYearText"]');
+          if (yrSpan) yrSpan.textContent = val || '2026';
+        } else if (key === 'buyerName') {
+          const sigEl = stackEl.querySelector('[data-hd-sync="sigBuyerName"]');
+          if (sigEl) {
+            sigEl.innerHTML = isTthhValueFilled(val)
+              ? escapeHtml(String(val).toUpperCase())
+              : '<span class="hd-sig-sync-placeholder">(Tự đồng bộ Tên Bên Mua)</span>';
+          }
+        } else if (key === 'buyerRepName') {
+          const sigEl = stackEl.querySelector('[data-hd-sync="sigBuyerRepName"]');
+          if (sigEl) {
+            sigEl.innerHTML = isTthhValueFilled(val)
+              ? escapeHtml(String(val).toUpperCase())
+              : '<span class="hd-sig-sync-placeholder">(Tự đồng bộ Tên đại diện)</span>';
+          }
+        } else if (key === 'buyerRepRole') {
+          const sigEl = stackEl.querySelector('[data-hd-sync="sigBuyerRepRole"]');
+          if (sigEl) {
+            sigEl.innerHTML = isTthhValueFilled(val)
+              ? escapeHtml(String(val).toUpperCase())
+              : '<span class="hd-sig-sync-placeholder">(Tự đồng bộ Chức vụ)</span>';
+          }
+        }
+      }
+    };
+
+    const syncHdCalculatedTotals = (changedRowIdx) => {
+      if (!stackEl) return;
+      if (typeof changedRowIdx === 'number' && hdState.rows[changedRowIdx]) {
+        const amtInput = stackEl.querySelector(`[data-hd-row="${changedRowIdx}"][data-hd-col="amountOverride"]`);
+        if (amtInput && document.activeElement !== amtInput) {
+          const disp = getHopDongRowAmountDisplay(hdState.rows[changedRowIdx]);
+          amtInput.value = disp;
+          syncHdFilledClass(amtInput, disp);
+        }
+      }
+      const sum = computeHopDongSummary(hdState);
+      const preEl = stackEl.querySelector('[data-hd-sum="preTax"]');
+      const vatEl = stackEl.querySelector('[data-hd-sum="vatAmount"]');
+      const totEl = stackEl.querySelector('[data-hd-sum="totalInclVat"]');
+      if (preEl) preEl.textContent = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.preTax)} vnd` : '';
+      if (vatEl) vatEl.textContent = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.vatAmount)} vnd` : '';
+      if (totEl) totEl.textContent = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.totalInclVat)} vnd` : '';
+
+      const wordsEl = stackEl.querySelector('[data-hd-doc-field="amountWordsOverride"]');
+      if (wordsEl && document.activeElement !== wordsEl && !isTthhValueFilled(hdState.amountWordsOverride)) {
+        wordsEl.value = sum.words;
+        syncHdFilledClass(wordsEl, sum.words);
+        autoResizeTthhTextarea(wordsEl);
+      }
+    };
+
+    const handleFieldChange = (el) => {
+      if (!el || !el.dataset) return;
+      const key = el.dataset.hdFormField || el.dataset.hdDocField;
+      if (key && (key in hdState)) {
+        const val = el.value;
+        hdState[key] = val;
+        saveHopDongState();
+        syncHdFieldAcrossViews(key, val, el);
+        if (el.tagName === 'TEXTAREA' && el.classList.contains('hd-inline-textarea')) {
+          autoResizeTthhTextarea(el);
+          applyHopDongPreviewScale();
+        }
+        return;
+      }
+
+      if (typeof el.dataset.hdRow !== 'undefined' && el.dataset.hdCol) {
+        const rowIdx = parseInt(el.dataset.hdRow, 10);
+        const colKey = el.dataset.hdCol;
+        if (isNaN(rowIdx) || !hdState.rows[rowIdx]) return;
+        let val = el.value;
+        if (el.dataset.hdNum === 'money') {
+          const prevPos = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+          const formatted = formatHopDongDots(val);
+          if (formatted !== val) {
+            el.value = formatted;
+            if (typeof el.setSelectionRange === 'function') {
+              const nextPos = computeCaretAfterDotFormat(val, formatted, prevPos);
+              try { el.setSelectionRange(nextPos, nextPos); } catch (err) { }
+            }
+          }
+          val = formatted;
+        }
+        hdState.rows[rowIdx][colKey] = val;
+        if (colKey === 'qty' || colKey === 'unitPrice') {
+          hdState.rows[rowIdx].amountOverride = '';
+          hdState.amountWordsOverride = '';
+          syncHdCalculatedTotals(rowIdx);
+        } else if (colKey === 'amountOverride') {
+          hdState.amountWordsOverride = '';
+          syncHdCalculatedTotals(rowIdx);
+        }
+        syncHdFilledClass(el, val);
+        if (el.tagName === 'TEXTAREA') {
+          autoResizeTthhTextarea(el);
+          applyHopDongPreviewScale();
+        }
+        saveHopDongState();
+      }
+    };
+
+    if (ws) {
+      ws.addEventListener('input', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!el || !el.dataset) return;
+        if (el.dataset.hdFormField || el.dataset.hdDocField || (typeof el.dataset.hdRow !== 'undefined' && el.dataset.hdCol)) {
+          handleFieldChange(el);
+        }
+      });
+
+      ws.addEventListener('change', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!el || !el.dataset) return;
+        if (el.tagName === 'SELECT' && (el.dataset.hdFormField || el.dataset.hdDocField)) {
+          handleFieldChange(el);
+        }
+      });
+    }
+
+    if (stackEl) {
+      stackEl.addEventListener('click', (e) => {
+        const target = e && e.target ? e.target : null;
+        if (!target) return;
+        const rowBtn = typeof target.closest === 'function' ? target.closest('[data-hd-row-action]') : null;
+        if (rowBtn && rowBtn.dataset) {
+          e.stopPropagation();
+          const act = rowBtn.dataset.hdRowAction;
+          const idx = parseInt(rowBtn.dataset.hdRowIdx, 10);
+          if (act === 'add-after') insertHopDongRowAt(idx);
+          else if (act === 'delete-row') deleteHopDongRowAt(idx);
+          return;
+        }
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+        const cell = typeof target.closest === 'function' ? target.closest('.hd-party-val.is-buyer-cell, .hd-prod-td') : null;
+        if (cell) {
+          const inp = cell.querySelector('input, textarea');
+          if (inp && typeof inp.focus === 'function') inp.focus();
+        }
+      });
+    }
+
+    const vatWrap = document.getElementById('hdVatPills');
+    if (vatWrap) {
+      vatWrap.addEventListener('click', (e) => {
+        const btn = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-hd-vat]') : null;
+        if (!btn) return;
+        const rate = parseInt(btn.dataset.hdVat, 10);
+        if (rate === 0 || rate === 8 || rate === 10) {
+          hdState.vatRate = rate;
+          hdState.amountWordsOverride = '';
+          saveHopDongState();
+          syncHopDongFormInputsFromState();
+          syncHdCalculatedTotals();
+        }
+      });
+    }
+
+    const btnToday = document.getElementById('hdBtnFillToday');
+    if (btnToday) {
+      btnToday.addEventListener('click', () => {
+        const now = new Date();
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = String(now.getFullYear());
+        hdState.signDay = dd;
+        hdState.signMonth = mm;
+        hdState.signYear = yyyy;
+        saveHopDongState();
+        syncHdFieldAcrossViews('signDay', dd, null);
+        syncHdFieldAcrossViews('signMonth', mm, null);
+        syncHdFieldAcrossViews('signYear', yyyy, null);
+      });
+    }
+
+    const btnCopyAddr = document.getElementById('hdBtnCopyBuyerAddr');
+    if (btnCopyAddr) {
+      btnCopyAddr.addEventListener('click', () => {
+        const raw = String(hdState.buyerAddr || '').trim();
+        if (!raw) {
+          if (typeof showToast === 'function') showToast('Hãy nhập Trụ sở đăng ký của Bên Mua trước', 'info');
+          return;
+        }
+        const prefixed = /^tại địa chỉ\s*:/i.test(raw) ? raw : `Tại địa chỉ: ${raw}`;
+        hdState.deliveryAddr = prefixed;
+        saveHopDongState();
+        syncHdFieldAcrossViews('deliveryAddr', prefixed, null);
+        applyHopDongPreviewScale();
+      });
+    }
+
+    const btnAdd = document.getElementById('stHdBtnAddRow');
+    if (btnAdd) btnAdd.addEventListener('click', () => insertHopDongRowAt());
+
+    const btnDel = document.getElementById('stHdBtnDelRow');
+    if (btnDel) btnDel.addEventListener('click', () => deleteHopDongRowAt());
+
+    const btnReset = document.getElementById('stHdBtnReset');
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        hdState = createDefaultHopDongState();
+        saveHopDongState();
+        renderHopDong2026Tab();
+      });
+    }
+
+    const btnPdf = document.getElementById('stHdBtnExportPdf');
+    if (btnPdf) btnPdf.addEventListener('click', exportHopDong2026Pdf);
+
+    const btnPrint = document.getElementById('stHdBtnPrint');
+    if (btnPrint) btnPrint.addEventListener('click', printHopDong2026A4);
+  }
+
   let gsInitialized = false;
 
   function initStickerGalleryAndGiaSoc() {
@@ -8572,17 +9997,20 @@
     loadShipState();
     loadTthhState();
     loadBaoGiaState();
+    loadHopDongState();
     applyVariantUiChrome();
     bindGalleryHubEvents();
     bindGsEvents();
     bindShipEvents();
     bindTthhEvents();
     bindBaoGiaEvents();
+    bindHopDong2026Events();
     bindHeaderActionsAutoHide();
     updateGsSummaryStats();
     renderShipTab();
     renderTthhTab();
     renderBaoGiaTab();
+    renderHopDong2026Tab();
     setHubGroupFilter('all');
     openStickerView(window.__PHANCA_INITIAL_DIRECT_TAB === 'lottery' ? 'lottery' : 'gallery');
 
@@ -8681,6 +10109,34 @@
     applyBaoGiaPreviewScale,
     printBaoGiaA4,
     exportBaoGiaPdf
+  };
+
+  window.HopDong2026Module = {
+    getState: () => JSON.parse(JSON.stringify(hdState)),
+    setState: (next) => {
+      if (next && typeof next === 'object') {
+        hdState = Object.assign(createDefaultHopDongState(), next);
+        if (!Array.isArray(hdState.rows) || !hdState.rows.length) {
+          hdState.rows = [createHopDongRow('01'), createHopDongRow(''), createHopDongRow('')];
+        }
+        saveHopDongState();
+        renderHopDong2026Tab();
+      }
+    },
+    computeHopDongRowAmount,
+    computeHopDongSummary,
+    numberToVietnameseVndWords,
+    formatHopDongDots,
+    buildHopDongEditorHtml,
+    buildHopDongPrintPagesHtml,
+    buildHopDongPrintStyleCss,
+    buildHopDongFileBaseName,
+    insertHopDongRowAt,
+    deleteHopDongRowAt,
+    renderHopDong2026Tab,
+    applyHopDongPreviewScale,
+    printHopDong2026A4,
+    exportHopDong2026Pdf
   };
 
   window.GiaSocStickerModule = {
