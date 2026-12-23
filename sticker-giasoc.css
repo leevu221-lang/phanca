@@ -4692,6 +4692,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .hd-page-badge {
+  display: none;
   align-self: flex-start;
   margin-bottom: 6px;
   font-size: 0.74rem;
