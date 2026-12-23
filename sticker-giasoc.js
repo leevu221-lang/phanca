@@ -981,7 +981,6 @@
     } else if (isHopDongView) {
       activeEditSlot = null;
       activeInlineEdit = null;
-      autoSyncHopDongFromBaoGiaIfNeeded();
       renderHopDong2026Tab();
     } else if (isLotteryView) {
       activeEditSlot = null;
@@ -5049,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v74">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v75">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6162,7 +6161,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v74">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v75">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -7629,9 +7628,6 @@
     try {
       localStorage.setItem(BG_STORAGE_KEY, JSON.stringify(baoGiaState));
     } catch (e) { }
-    if (typeof autoSyncHopDongFromBaoGiaIfNeeded === 'function') {
-      autoSyncHopDongFromBaoGiaIfNeeded();
-    }
   }
 
   function computeBaoGiaRowAmount(row) {
@@ -8694,11 +8690,8 @@
       deliveryAddr: '',
       vatRate: 8,
       amountWordsOverride: '',
-      autoSyncFromBaoGia: true,
+      autoSyncFromBaoGia: false,
       updatedDate: '',
-      syncedFromBaoGiaCount: 0,
-      syncedFromBaoGiaCompany: '',
-      lastSyncedBgSignature: '',
       rows: [
         createHopDongRow('01'),
         createHopDongRow(''),
@@ -8710,7 +8703,6 @@
   let hdState = createDefaultHopDongState();
   let hdResizeBound = false;
   let hdExportingPdf = false;
-  let hdSyncingFromBg = false;
 
   function loadHopDongState() {
     const def = createDefaultHopDongState();
@@ -8724,17 +8716,11 @@
             'buyerName', 'buyerAddr', 'buyerTax', 'buyerPhone',
             'buyerAccount', 'buyerBank', 'buyerRepHonorific',
             'buyerRepName', 'buyerRepRole', 'deliveryAddr', 'amountWordsOverride',
-            'updatedDate', 'syncedFromBaoGiaCompany', 'lastSyncedBgSignature'
+            'updatedDate'
           ];
           strKeys.forEach(k => {
             if (typeof parsed[k] === 'string') def[k] = parsed[k];
           });
-          if (typeof parsed.autoSyncFromBaoGia === 'boolean') {
-            def.autoSyncFromBaoGia = parsed.autoSyncFromBaoGia;
-          }
-          if (typeof parsed.syncedFromBaoGiaCount === 'number' && isFinite(parsed.syncedFromBaoGiaCount)) {
-            def.syncedFromBaoGiaCount = Math.max(0, Math.floor(parsed.syncedFromBaoGiaCount));
-          }
           if (parsed.vatRate === 0 || parsed.vatRate === 8 || parsed.vatRate === 10) {
             def.vatRate = parsed.vatRate;
           }
@@ -8759,53 +8745,6 @@
     } catch (e) { }
   }
 
-  function extractBaoGiaProductRowsForHopDong(bgSt) {
-    const src = bgSt && Array.isArray(bgSt.rows) ? bgSt.rows : [];
-    const out = [];
-    src.forEach(r => {
-      if (!r || typeof r !== 'object') return;
-      const desc = String(r.desc || '').trim();
-      const qtyStr = String(r.qty || '').trim();
-      const qtyNum = parseBaoGiaNumber(qtyStr, true);
-      const saleNum = parseBaoGiaNumber(r.salePrice, false);
-      const retailNum = parseBaoGiaNumber(r.retailPrice, false);
-      const chosenPrice = saleNum > 0 ? saleNum : retailNum;
-      const ovRaw = String(r.amountOverride || '').trim();
-      const ovNum = ovRaw && ovRaw !== '-' ? parseBaoGiaNumber(ovRaw, false) : 0;
-      const hasNumeric = qtyNum > 0 || chosenPrice > 0 || ovNum > 0;
-      const isProductRow = hasNumeric || (r.style === 'product' && isTthhValueFilled(desc));
-      if (!isProductRow) return;
-      const idx = out.length + 1;
-      const sttStr = idx < 10 ? `0${idx}` : String(idx);
-      const unitPriceStr = chosenPrice > 0 ? formatHopDongDots(Math.round(chosenPrice)) : '';
-      const amtOvStr = (ovNum > 0 && !(qtyNum > 0 && chosenPrice > 0))
-        ? formatHopDongDots(Math.round(ovNum))
-        : '';
-      out.push({
-        stt: sttStr,
-        desc,
-        qty: qtyStr,
-        unitPrice: unitPriceStr,
-        amountOverride: amtOvStr
-      });
-    });
-    return out;
-  }
-
-  function buildBaoGiaSyncSignature(bgSt) {
-    const s = bgSt || baoGiaState;
-    if (!s || typeof s !== 'object') return '';
-    return JSON.stringify({
-      rows: extractBaoGiaProductRowsForHopDong(s),
-      custCompany: String(s.custCompany || '').trim(),
-      custTax: String(s.custTax || '').trim(),
-      custPhone: String(s.custPhone || '').trim(),
-      custAddr: String(s.custAddr || '').trim(),
-      custName: String(s.custName || '').trim(),
-      quoteDate: String(s.quoteDate || '').trim()
-    });
-  }
-
   function formatHopDongTodayStr() {
     return formatBaoGiaDateObj(new Date());
   }
@@ -8814,22 +8753,8 @@
     const banner = document.getElementById('stHdSyncBanner');
     const headEl = document.getElementById('stHdSyncHeadline');
     const subEl = document.getElementById('stHdSyncSub');
-    const toggleBtn = document.getElementById('stHdBtnToggleAutoSync');
-    const toggleLbl = document.getElementById('stHdAutoSyncLabel');
 
-    const isAutoOn = hdState.autoSyncFromBaoGia !== false;
-    if (toggleBtn && toggleBtn.classList) {
-      toggleBtn.classList.toggle('is-auto-on', isAutoOn);
-      toggleBtn.classList.toggle('is-auto-off', !isAutoOn);
-    }
-    if (toggleLbl) {
-      toggleLbl.textContent = isAutoOn ? 'Tự đồng bộ Báo Giá: BẬT' : 'Tự đồng bộ Báo Giá: TẮT';
-    }
-
-    const companyRaw = String(
-      hdState.buyerName || hdState.syncedFromBaoGiaCompany || (baoGiaState && baoGiaState.custCompany) || ''
-    ).trim();
-    const companyUpper = companyRaw.toUpperCase();
+    const companyUpper = String(hdState.buyerName || '').trim().toUpperCase();
     const hasProducts = Array.isArray(hdState.rows) && hdState.rows.some(r => (
       r && (isTthhValueFilled(r.desc) || isTthhValueFilled(r.unitPrice) || isTthhValueFilled(r.amountOverride))
     ));
@@ -8847,90 +8772,15 @@
       }
     }
 
-    let subText = 'Nhập sản phẩm ở BÁO GIÁ để tự động cập nhật sang bảng Điều 1.1 của Hợp Đồng';
-    if (hdState.syncedFromBaoGiaCount > 0) {
-      subText = `Đã tự động cập nhật ${hdState.syncedFromBaoGiaCount} sản phẩm từ BÁO GIÁ • Tự tính VAT ${hdState.vatRate}% & Tổng giá bằng chữ`;
-    } else if (hasAnyUpdate) {
-      subText = `Dữ liệu Hợp Đồng đang được lưu tự động • VAT ${hdState.vatRate}%`;
-    }
+    const subText = hasAnyUpdate
+      ? `Dữ liệu Hợp Đồng đang được lưu độc lập • VAT ${hdState.vatRate}%`
+      : 'Nhập thông tin Bên Mua & hàng hóa để lưu và cập nhật hợp đồng';
 
     if (banner && banner.classList) {
       banner.classList.toggle('is-idle', !hasAnyUpdate);
     }
     if (headEl) headEl.textContent = headline;
     if (subEl) subEl.textContent = subText;
-  }
-
-  function syncHopDongFromBaoGia(opts) {
-    const o = opts || {};
-    if (hdSyncingFromBg) return false;
-    const extracted = extractBaoGiaProductRowsForHopDong(baoGiaState);
-    if (!extracted.length) {
-      if (!o.silent && typeof showToast === 'function') {
-        showToast('BÁO GIÁ chưa có sản phẩm nào để đồng bộ', 'info');
-      }
-      return false;
-    }
-
-    hdSyncingFromBg = true;
-    try {
-      const nextRows = extracted.slice(0, HD_MAX_ROWS);
-      while (nextRows.length < 3) {
-        nextRows.push(createHopDongRow(''));
-      }
-      hdState.rows = nextRows;
-      hdState.amountWordsOverride = '';
-
-      const bgCompany = String(baoGiaState.custCompany || '').trim();
-      const prevSyncedCompany = String(hdState.syncedFromBaoGiaCompany || '').trim();
-      const buyerIsUnsetOrPrevSynced = !isTthhValueFilled(hdState.buyerName) ||
-        (prevSyncedCompany && hdState.buyerName.trim().toLowerCase() === prevSyncedCompany.toLowerCase());
-
-      if (o.fillEmptyBuyer !== false) {
-        if (buyerIsUnsetOrPrevSynced && bgCompany) {
-          hdState.buyerName = bgCompany;
-        }
-        if (!isTthhValueFilled(hdState.buyerTax) && isTthhValueFilled(baoGiaState.custTax)) {
-          hdState.buyerTax = String(baoGiaState.custTax).trim();
-        }
-        if (!isTthhValueFilled(hdState.buyerPhone) && isTthhValueFilled(baoGiaState.custPhone)) {
-          hdState.buyerPhone = String(baoGiaState.custPhone).trim();
-        }
-        if (!isTthhValueFilled(hdState.buyerAddr) && isTthhValueFilled(baoGiaState.custAddr)) {
-          hdState.buyerAddr = String(baoGiaState.custAddr).trim();
-        }
-        if (!isTthhValueFilled(hdState.deliveryAddr) && isTthhValueFilled(baoGiaState.custAddr)) {
-          const rawAddr = String(baoGiaState.custAddr).trim();
-          hdState.deliveryAddr = /^tại địa chỉ\s*:/i.test(rawAddr) ? rawAddr : `Tại địa chỉ: ${rawAddr}`;
-        }
-        if (!isTthhValueFilled(hdState.buyerRepName) && isTthhValueFilled(baoGiaState.custName)) {
-          hdState.buyerRepName = String(baoGiaState.custName).trim();
-        }
-      }
-
-      hdState.updatedDate = formatHopDongTodayStr();
-      hdState.syncedFromBaoGiaCount = extracted.length;
-      hdState.syncedFromBaoGiaCompany = bgCompany;
-      hdState.lastSyncedBgSignature = buildBaoGiaSyncSignature(baoGiaState);
-      saveHopDongState();
-      renderHopDong2026Tab();
-
-      if (!o.silent && typeof showToast === 'function') {
-        showToast(`Đã đồng bộ ${extracted.length} sản phẩm từ BÁO GIÁ sang HỢP ĐỒNG MUA BÁN 2026`, 'success');
-      }
-      return true;
-    } finally {
-      hdSyncingFromBg = false;
-    }
-  }
-
-  function autoSyncHopDongFromBaoGiaIfNeeded() {
-    if (!hdState || hdState.autoSyncFromBaoGia === false || hdSyncingFromBg) return false;
-    const sig = buildBaoGiaSyncSignature(baoGiaState);
-    if (!sig || sig === hdState.lastSyncedBgSignature) return false;
-    const extracted = extractBaoGiaProductRowsForHopDong(baoGiaState);
-    if (!extracted.length) return false;
-    return syncHopDongFromBaoGia({ silent: true, fillEmptyBuyer: true });
   }
 
   function parseHopDongInt(raw) {
@@ -10822,36 +10672,9 @@
     const btnReset = document.getElementById('stHdBtnReset');
     if (btnReset) {
       btnReset.addEventListener('click', () => {
-        const keepAuto = hdState.autoSyncFromBaoGia !== false;
-        const curBgSig = buildBaoGiaSyncSignature(baoGiaState);
         hdState = createDefaultHopDongState();
-        hdState.autoSyncFromBaoGia = keepAuto;
-        hdState.lastSyncedBgSignature = curBgSig;
         saveHopDongState();
         renderHopDong2026Tab();
-      });
-    }
-
-    const btnToggleAuto = document.getElementById('stHdBtnToggleAutoSync');
-    if (btnToggleAuto) {
-      btnToggleAuto.addEventListener('click', () => {
-        hdState.autoSyncFromBaoGia = !(hdState.autoSyncFromBaoGia !== false);
-        saveHopDongState();
-        if (hdState.autoSyncFromBaoGia) {
-          const synced = autoSyncHopDongFromBaoGiaIfNeeded();
-          if (!synced) updateHopDongSyncBannerUi();
-          if (typeof showToast === 'function') showToast('Đã BẬT tự động cập nhật sản phẩm từ BÁO GIÁ', 'success');
-        } else {
-          updateHopDongSyncBannerUi();
-          if (typeof showToast === 'function') showToast('Đã TẮT tự động cập nhật từ BÁO GIÁ (có thể nhập riêng)', 'info');
-        }
-      });
-    }
-
-    const btnSyncNow = document.getElementById('stHdBtnSyncFromBaoGia');
-    if (btnSyncNow) {
-      btnSyncNow.addEventListener('click', () => {
-        syncHopDongFromBaoGia({ silent: false, fillEmptyBuyer: true });
       });
     }
 
@@ -10887,7 +10710,6 @@
     loadTthhState();
     loadBaoGiaState();
     loadHopDongState();
-    autoSyncHopDongFromBaoGiaIfNeeded();
     applyVariantUiChrome();
     bindGalleryHubEvents();
     bindGsEvents();
@@ -11023,8 +10845,6 @@
     buildHopDongFileBaseName,
     buildHopDongDocxFileName,
     buildHopDongDocxUint8Array,
-    extractBaoGiaProductRowsForHopDong,
-    syncHopDongFromBaoGia,
     updateHopDongSyncBannerUi,
     insertHopDongRowAt,
     deleteHopDongRowAt,
