@@ -1118,6 +1118,7 @@
     .bbtl-sub-list { margin: 0 0 2.6mm 0; padding-left: 5mm; list-style: none; }
     .bbtl-sub-list li { display: flex; align-items: baseline; gap: 5.5mm; margin-bottom: 1.2mm; font-size: 10.8pt; line-height: 1.36; }
     .bbtl-sub-num { flex: 0 0 auto; min-width: 6.5mm; }
+    .bbtl-money-val { color: #dc2626; font-weight: 700; }
     .tyctt-a4-page { padding: 15mm 16mm 16mm 16mm; font-size: 11pt; line-height: 1.4; }
     .tyctt-hdr-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8mm; }
     .tyctt-hdr-table td { border: none; padding: 0.9mm 1.5mm; vertical-align: middle; }
@@ -1805,7 +1806,7 @@
 
         <p class="bbtl-art-p"><strong>Điều 2:</strong> Giá trị thanh lý :</p>
         <ul class="bbtl-sub-list">
-          <li><span class="bbtl-sub-num">2.1</span><span>Tổng giá trị thanh lý : <strong>${totalValHtml}</strong></span></li>
+          <li><span class="bbtl-sub-num">2.1</span><span>Tổng giá trị thanh lý : <strong class="bbtl-money-val">${totalValHtml}</strong></span></li>
           <li><span class="bbtl-sub-num">2.2</span><span>Thời gian thanh toán : Trước khi bên B giao hàng</span></li>
         </ul>
 
@@ -1998,7 +1999,7 @@
       wPara(wRun('1.1       Chất lượng và Quy cách hàng hóa, sản phẩm : đảm bảo đạt yêu cầu', { sz: 22 }), { before: 0, after: 45, left: 320 }),
       wPara(wRun('1.2       Bên A đã nhận hóa đơn do bên B xuất theo quy định', { sz: 22 }), { before: 0, after: 110, left: 320 }),
       wPara([wRun('Điều 2:', { sz: 22, b: true }), wRun(' Giá trị thanh lý :', { sz: 22 })], { before: 40, after: 60 }),
-      wPara([wRun('2.1       Tổng giá trị thanh lý : ', { sz: 22 }), wRun(d.totalMoneyText || '', { sz: 22, b: true })], { before: 0, after: 45, left: 320 }),
+      wPara([wRun('2.1       Tổng giá trị thanh lý : ', { sz: 22 }), wRun(d.totalMoneyText || '', { sz: 22, b: true, color: 'DC2626' })], { before: 0, after: 45, left: 320 }),
       wPara(wRun('2.2       Thời gian thanh toán : Trước khi bên B giao hàng', { sz: 22 }), { before: 0, after: 120, left: 320 }),
       wPara(wRun('Thanh lý hợp đồng này được làm thành 2 bản, có giá trị như nhau. Mỗi bên giữ 1 bản.', { sz: 22 }), { before: 0, after: 280 }),
       sigTbl

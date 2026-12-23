@@ -5501,6 +5501,11 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   min-width: 6.5mm;
 }
 
+.bbtl-money-val {
+  color: #dc2626;
+  font-weight: 700;
+}
+
 /* ==========================================================================
    THƯ YÊU CẦU THANH TOÁN (TAB 4 — ĐỒNG BỘ TRỰC TIẾP TỪ HỢP ĐỒNG)
    ========================================================================== */
