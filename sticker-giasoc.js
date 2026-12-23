@@ -8745,6 +8745,8 @@
     } catch (e) { }
   }
 
+  const HD_UPDATE_NOTICE_TEXT = 'HỢP ĐỒNG MUA BÁN CÔNG TY ĐƯỢC A MIÊNG 12233 CẬP NHẬT NGÀY 17/12/2026.';
+
   function formatHopDongTodayStr() {
     return formatBaoGiaDateObj(new Date());
   }
@@ -8752,35 +8754,10 @@
   function updateHopDongSyncBannerUi() {
     const banner = document.getElementById('stHdSyncBanner');
     const headEl = document.getElementById('stHdSyncHeadline');
-    const subEl = document.getElementById('stHdSyncSub');
-
-    const companyUpper = String(hdState.buyerName || '').trim().toUpperCase();
-    const hasProducts = Array.isArray(hdState.rows) && hdState.rows.some(r => (
-      r && (isTthhValueFilled(r.desc) || isTthhValueFilled(r.unitPrice) || isTthhValueFilled(r.amountOverride))
-    ));
-    const hasAnyUpdate = !!(companyUpper || hasProducts || isTthhValueFilled(hdState.updatedDate));
-    const dateStr = isTthhValueFilled(hdState.updatedDate) ? hdState.updatedDate : formatHopDongTodayStr();
-
-    let headline = 'HỢP ĐỒNG MUA BÁN 2026 — CHƯA CÓ DỮ LIỆU CẬP NHẬT';
-    if (hasAnyUpdate) {
-      if (companyUpper) {
-        headline = /^HỢP ĐỒNG MUA BÁN\b/i.test(companyUpper)
-          ? `${companyUpper} CẬP NHẬT NGÀY ${dateStr}`
-          : `HỢP ĐỒNG MUA BÁN ${companyUpper} CẬP NHẬT NGÀY ${dateStr}`;
-      } else {
-        headline = `HỢP ĐỒNG MUA BÁN CẬP NHẬT NGÀY ${dateStr}`;
-      }
-    }
-
-    const subText = hasAnyUpdate
-      ? `Dữ liệu Hợp Đồng đang được lưu độc lập • VAT ${hdState.vatRate}%`
-      : 'Nhập thông tin Bên Mua & hàng hóa để lưu và cập nhật hợp đồng';
-
     if (banner && banner.classList) {
-      banner.classList.toggle('is-idle', !hasAnyUpdate);
+      banner.classList.remove('is-idle');
     }
-    if (headEl) headEl.textContent = headline;
-    if (subEl) subEl.textContent = subText;
+    if (headEl) headEl.textContent = HD_UPDATE_NOTICE_TEXT;
   }
 
   function parseHopDongInt(raw) {
