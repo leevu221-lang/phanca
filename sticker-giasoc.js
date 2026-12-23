@@ -5040,7 +5040,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v68">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v69">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6145,7 +6145,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v68">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v69">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -8099,7 +8099,7 @@
     .bg-footer-support { margin-top: 7mm; font-size: 10pt; line-height: 1.42; page-break-inside: avoid; break-inside: avoid; }
     .bg-footer-thanks { margin-top: 0.8mm; font-weight: 700; font-style: italic; color: #000000; }
     .bg-footer-sig { margin-top: 4.5mm; margin-left: auto; width: 42%; text-align: center; page-break-inside: avoid; break-inside: avoid; }
-    .bg-sig-title { font-weight: 700; font-size: 10.2pt; color: #000000; margin-bottom: 6mm; }
+    .bg-sig-title { font-weight: 700; font-size: 10.2pt; color: #000000; margin-bottom: 22mm; }
     .bg-sig-creator-txt { font-weight: 700; font-size: 9.8pt; color: #000000; }
     `;
   }
