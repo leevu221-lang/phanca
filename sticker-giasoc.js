@@ -6613,14 +6613,20 @@
           <tr class="tthh-sig-row">
             <td colspan="7" class="tthh-sig-cell">
               <div class="tthh-sig-grid">
-                <div class="tthh-sig-col is-kho"><span>NHÂN VIÊN KHO</span></div>
+                <div class="tthh-sig-col is-kho">
+                  <span>NHÂN VIÊN KHO</span>
+                  <span class="tthh-sig-name" data-tthh-sync-name="khoName">${escapeHtml(s.khoName || '')}</span>
+                </div>
                 <div></div>
                 <div class="tthh-sig-col is-qlst">
                   <span>QLST</span>
                   <span class="tthh-sig-name" data-tthh-sync-name="qlstName">${escapeHtml(s.qlstName || '')}</span>
                 </div>
                 <div></div>
-                <div class="tthh-sig-col is-sbh"><span>NHÂN VIÊN SAU BÁN HÀNG</span></div>
+                <div class="tthh-sig-col is-sbh">
+                  <span>NHÂN VIÊN SAU BÁN HÀNG</span>
+                  <span class="tthh-sig-name" data-tthh-sync-name="sbhName">${escapeHtml(s.sbhName || '')}</span>
+                </div>
               </div>
             </td>
           </tr>
@@ -6723,14 +6729,20 @@
             <tr class="tthh-sig-row">
               <td colspan="7" class="tthh-sig-cell">
                 <div class="tthh-sig-grid">
-                  <div class="tthh-sig-col is-kho"><span>NHÂN VIÊN KHO</span></div>
+                  <div class="tthh-sig-col is-kho">
+                    <span>NHÂN VIÊN KHO</span>
+                    <span class="tthh-sig-name">${escapeHtml(s.khoName || '')}</span>
+                  </div>
                   <div></div>
                   <div class="tthh-sig-col is-qlst">
                     <span>QLST</span>
                     <span class="tthh-sig-name">${escapeHtml(s.qlstName || '')}</span>
                   </div>
                   <div></div>
-                  <div class="tthh-sig-col is-sbh"><span>NHÂN VIÊN SAU BÁN HÀNG</span></div>
+                  <div class="tthh-sig-col is-sbh">
+                    <span>NHÂN VIÊN SAU BÁN HÀNG</span>
+                    <span class="tthh-sig-name">${escapeHtml(s.sbhName || '')}</span>
+                  </div>
                 </div>
               </td>
             </tr>
@@ -7110,15 +7122,18 @@
 
     const syncTthhSignatureNames = () => {
       if (!pageEl || typeof pageEl.querySelector !== 'function') return;
-      const qlstSig = pageEl.querySelector('[data-tthh-sync-name="qlstName"]');
-      if (qlstSig) qlstSig.textContent = tthhState.qlstName || '';
+      ['khoName', 'qlstName', 'sbhName'].forEach((fieldKey) => {
+        const sigEl = pageEl.querySelector(`[data-tthh-sync-name="${fieldKey}"]`);
+        if (sigEl) sigEl.textContent = tthhState[fieldKey] || '';
+      });
     };
 
     const writeTthhElToState = (el, val) => {
       if (!el || !el.dataset) return;
       if (el.dataset.tthhField) {
-        tthhState[el.dataset.tthhField] = val;
-        if (el.dataset.tthhField === 'qlstName') {
+        const key = el.dataset.tthhField;
+        tthhState[key] = val;
+        if (key === 'khoName' || key === 'qlstName' || key === 'sbhName') {
           syncTthhSignatureNames();
         }
         saveTthhState();
