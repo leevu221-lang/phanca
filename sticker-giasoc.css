@@ -5366,6 +5366,37 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 11pt;
 }
 
+.bbtl-intro-p {
+  margin: 0 0 2.4mm 0;
+  padding-left: 7mm;
+  font-size: 10.8pt;
+}
+
+.bbtl-art-p {
+  margin: 0 0 1.4mm 0;
+  font-size: 10.8pt;
+}
+
+.bbtl-sub-list {
+  margin: 0 0 2.6mm 0;
+  padding-left: 5mm;
+  list-style: none;
+}
+
+.bbtl-sub-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 5.5mm;
+  margin-bottom: 1.2mm;
+  font-size: 10.8pt;
+  line-height: 1.36;
+}
+
+.bbtl-sub-num {
+  flex: 0 0 auto;
+  min-width: 6.5mm;
+}
+
 @media print {
   .hd-action-bar,
   .hd-sync-banner,

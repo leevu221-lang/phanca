@@ -5048,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v76">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v77">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6161,7 +6161,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v76">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v77">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -9595,6 +9595,11 @@
     .bbnt-sig-head { font-weight: 700; font-size: 11pt; }
     .bbnt-sig-space { height: 30mm; }
     .bbnt-sig-name { font-weight: 700; font-size: 11pt; }
+    .bbtl-intro-p { margin: 0 0 2.4mm 0; padding-left: 7mm; font-size: 10.8pt; }
+    .bbtl-art-p { margin: 0 0 1.4mm 0; font-size: 10.8pt; }
+    .bbtl-sub-list { margin: 0 0 2.6mm 0; padding-left: 5mm; list-style: none; }
+    .bbtl-sub-list li { display: flex; align-items: baseline; gap: 5.5mm; margin-bottom: 1.2mm; font-size: 10.8pt; line-height: 1.36; }
+    .bbtl-sub-num { flex: 0 0 auto; min-width: 6.5mm; }
     `;
   }
 
@@ -10073,6 +10078,402 @@
     ]);
   }
 
+  function getBbtlDerivedValues(st) {
+    const s = st || hdState;
+    const base = getBbntDerivedValues(s);
+    const sum = computeHopDongSummary(s);
+    const dayClean = String(s.signDay || '').trim();
+    const monthClean = String(s.signMonth || '').trim();
+    const yearStr = String(s.signYear || '2026').trim() || '2026';
+    const handOverDate = (dayClean && monthClean) ? `${dayClean}/${monthClean}/${yearStr}` : '';
+    const totalMoneyText = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.totalInclVat)} vnd` : '';
+    return Object.assign({}, base, {
+      handOverDate,
+      totalMoneyText
+    });
+  }
+
+  function buildBbtlFileBaseName(st) {
+    const s = st || hdState;
+    const raw = String(s.buyerName || '').trim();
+    const slug = raw
+      ? raw
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'D')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 60)
+      : '';
+    return slug ? `BBTL_${slug}` : 'BBTL';
+  }
+
+  function buildBbtlDocxFileName(st) {
+    const s = st || hdState;
+    const cleaned = String(s.buyerName || '')
+      .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase()
+      .slice(0, 80)
+      .replace(/[. ]+$/, '');
+    return cleaned ? `BBTL_${cleaned}.docx` : 'BBTL.docx';
+  }
+
+  function buildBbtlInnerHtml(st, isPrint) {
+    const d = getBbtlDerivedValues(st);
+    const showVal = (val, ph, syncKey, multiline) => {
+      const hasVal = isTthhValueFilled(val);
+      const rendered = hasVal
+        ? (multiline ? escapeTthhMultiline(val) : escapeHtml(val))
+        : (isPrint ? '&nbsp;' : `<span class="hd-sig-sync-placeholder">${escapeHtml(ph)}</span>`);
+      return isPrint ? rendered : `<span data-bbnt-sync="${syncKey}">${rendered}</span>`;
+    };
+    const handOverSpan = isPrint
+      ? (d.handOverDate ? ` ${escapeHtml(d.handOverDate)}` : '')
+      : ` <span data-bbnt-sync="handOverDate">${d.handOverDate ? escapeHtml(d.handOverDate) : ''}</span>`;
+    const totalValHtml = showVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', 'totalMoney', false);
+
+    return `
+      <div class="hd-page-body">
+        <div class="bbnt-title">BIÊN BẢN THANH LÝ HỢP ĐỒNG</div>
+        <div class="bbnt-doc-no"${isPrint ? '' : ' data-bbnt-sync="docNo"'}>${d.docNoHtml}</div>
+
+        <ul class="bbnt-meta-list">
+          <li><span>-</span><span${isPrint ? '' : ' data-bbnt-sync="refContract"'}>${d.refContractHtml}</span></li>
+          <li><span>-</span><span>Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày:${handOverSpan}</span></li>
+          <li><span>-</span><span class="bbnt-meta-date"${isPrint ? '' : ' data-bbnt-sync="dateLine"'}>${escapeHtml(d.dateText)}</span></li>
+        </ul>
+
+        <table class="bbnt-info-table">
+          <colgroup>
+            <col style="width: 24%;">
+            <col style="width: 3%;">
+            <col style="width: 73%;">
+          </colgroup>
+          <tbody>
+            <tr>
+              <td class="bbnt-info-lbl"><u>BÊN MUA (BÊN A)</u></td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val is-bold">${showVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', 'buyerName', false)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Trụ sở đăng ký</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val">${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Mã số thuế</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val">${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Đại diện bởi</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val">${showVal(d.buyerRepName, '(Đồng bộ Đại diện bởi)', 'buyerRepName', false)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Chức Vụ</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val">${showVal(d.buyerRepRole, '(Đồng bộ Chức vụ)', 'buyerRepRole', false)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table class="bbnt-info-table">
+          <colgroup>
+            <col style="width: 24%;">
+            <col style="width: 3%;">
+            <col style="width: 73%;">
+          </colgroup>
+          <tbody>
+            <tr>
+              <td class="bbnt-info-lbl"><u>BÊN BÁN (BÊN B)</u></td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val is-bold">${escapeHtml(HD_SELLER_DEFAULT.name)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Trụ sở đăng ký</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val">${escapeHtml(HD_SELLER_DEFAULT.addr)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Siêu thị bán hàng</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val">${escapeHtml(HD_SELLER_DEFAULT.office)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Mã số thuế</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val">${escapeHtml(HD_SELLER_DEFAULT.tax)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Đại diện bởi</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val is-bold">${escapeHtml(d.sellerRepShort)}</td>
+            </tr>
+            <tr>
+              <td class="bbnt-info-lbl">Chức Vụ</td>
+              <td class="bbnt-info-colon">:</td>
+              <td class="bbnt-info-val is-bold">${escapeHtml(d.sellerRoleShort)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="bbtl-intro-p">Hai bên thống nhất thỏa thuận nội dung thanh lý hợp đồng như sau:</p>
+
+        <p class="bbtl-art-p"><strong>Điều 1:</strong> Nội dung giao dịch</p>
+        <ul class="bbtl-sub-list">
+          <li><span class="bbtl-sub-num">1.1</span><span>Chất lượng và Quy cách hàng hóa, sản phẩm : đảm bảo đạt yêu cầu</span></li>
+          <li><span class="bbtl-sub-num">1.2</span><span>Bên A đã nhận hóa đơn do bên B xuất theo quy định</span></li>
+        </ul>
+
+        <p class="bbtl-art-p"><strong>Điều 2:</strong> Giá trị thanh lý :</p>
+        <ul class="bbtl-sub-list">
+          <li><span class="bbtl-sub-num">2.1</span><span>Tổng giá trị thanh lý : ${totalValHtml}</span></li>
+          <li><span class="bbtl-sub-num">2.2</span><span>Thời gian thanh toán : Trước khi bên B giao hàng</span></li>
+        </ul>
+
+        <p class="bbnt-confirm-p">Thanh lý hợp đồng này được làm thành 2 bản, có giá trị như nhau. Mỗi bên giữ 1 bản.</p>
+
+        <table class="bbnt-sig-table">
+          <tbody>
+            <tr>
+              <td class="bbnt-sig-head">ĐẠI DIỆN BÊN A</td>
+              <td class="bbnt-sig-head">ĐẠI DIỆN BÊN B</td>
+            </tr>
+            <tr>
+              <td class="bbnt-sig-space"></td>
+              <td class="bbnt-sig-space"></td>
+            </tr>
+            <tr>
+              <td class="bbnt-sig-name">${showVal(d.buyerRepName, '(Đồng bộ Đại diện Bên A)', 'sigBuyerRep', false)}</td>
+              <td class="bbnt-sig-name">${escapeHtml(d.sellerRepShort)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function buildBbtlEditorHtml(st) {
+    return `
+      <div class="hd-page-shell" data-hd-page-shell="bbtl">
+        <div class="hd-page-badge">Biên Bản Thanh Lý Hợp Đồng (1 trang — tự đồng bộ với Hợp Đồng)</div>
+        <div class="hd-a4-scale-wrap">
+          <div class="hd-a4-page bbnt-a4-page" data-hd-page="bbtl">
+            ${buildBbtlInnerHtml(st, false)}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function buildBbtlPrintHtml(st) {
+    return `<div class="hd-a4-page bbnt-a4-page" data-hd-print-page="bbtl">${buildBbtlInnerHtml(st, true)}</div>`;
+  }
+
+  function buildBbtlDocxUint8Array(st) {
+    const d = getBbtlDerivedValues(st);
+
+    const wRun = (text, opts) => {
+      const o = opts || {};
+      const font = o.font || 'Times New Roman';
+      const sz = o.sz || 22;
+      let rPr = `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/>`;
+      if (o.b) rPr += '<w:b/><w:bCs/>';
+      if (o.i) rPr += '<w:i/><w:iCs/>';
+      if (o.color) rPr += `<w:color w:val="${o.color}"/>`;
+      rPr += `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`;
+      if (o.u) rPr += '<w:u w:val="single"/>';
+      const lines = String(text == null ? '' : text).replace(/\r\n/g, '\n').split('\n');
+      const inner = lines.map((line, idx) => (
+        `${idx > 0 ? '<w:br/>' : ''}<w:t xml:space="preserve">${escapeXmlText(line)}</w:t>`
+      )).join('');
+      return `<w:r><w:rPr>${rPr}</w:rPr>${inner}</w:r>`;
+    };
+
+    const wPara = (runs, opts) => {
+      const o = opts || {};
+      let pPr = '';
+      const before = typeof o.before === 'number' ? o.before : 0;
+      const after = typeof o.after === 'number' ? o.after : 60;
+      const line = typeof o.line === 'number' ? o.line : 276;
+      pPr += `<w:spacing w:before="${before}" w:after="${after}" w:line="${line}" w:lineRule="auto"/>`;
+      if (typeof o.left === 'number' || typeof o.hanging === 'number') {
+        const leftAttr = typeof o.left === 'number' ? ` w:left="${o.left}"` : '';
+        const hangAttr = typeof o.hanging === 'number' ? ` w:hanging="${o.hanging}"` : '';
+        pPr += `<w:ind${leftAttr}${hangAttr}/>`;
+      }
+      if (o.jc) pPr += `<w:jc w:val="${o.jc}"/>`;
+      const body = Array.isArray(runs) ? runs.join('') : (runs || '');
+      return `<w:p><w:pPr>${pPr}</w:pPr>${body}</w:p>`;
+    };
+
+    const wCell = (parasHtml, widthTwips, opts) => {
+      const o = opts || {};
+      let tcPr = `<w:tcW w:w="${widthTwips}" w:type="dxa"/>`;
+      tcPr += `<w:vAlign w:val="${o.vAlign || 'top'}"/>`;
+      return `<w:tc><w:tcPr>${tcPr}</w:tcPr>${parasHtml || wPara('', { after: 0 })}</w:tc>`;
+    };
+
+    const tblBordersNone = `
+      <w:tblBorders>
+        <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+      </w:tblBorders>`;
+
+    const infoRow = (label, value, opts) => {
+      const o = opts || {};
+      const lblP = wPara(wRun(label, { sz: 22, b: true, u: !!o.uLabel }), { before: 0, after: 0, line: 260 });
+      const colP = wPara(wRun(':', { sz: 22 }), { before: 0, after: 0, line: 260, jc: 'center' });
+      const valP = wPara(wRun(value || '', { sz: 22, b: !!o.bVal }), { before: 0, after: 0, line: 260 });
+      return `<w:tr>${wCell(lblP, 2380)}${wCell(colP, 300)}${wCell(valP, 7286)}</w:tr>`;
+    };
+
+    const buyerTbl = `
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="9966" w:type="dxa"/>
+          ${tblBordersNone}
+          <w:tblLayout w:type="fixed"/>
+          <w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="70" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="2380"/><w:gridCol w:w="300"/><w:gridCol w:w="7286"/></w:tblGrid>
+        ${infoRow('BÊN MUA (BÊN A)', d.buyerName, { uLabel: true, bVal: true })}
+        ${infoRow('Trụ sở đăng ký', d.buyerAddr)}
+        ${infoRow('Mã số thuế', d.buyerTax)}
+        ${infoRow('Đại diện bởi', d.buyerRepName)}
+        ${infoRow('Chức Vụ', d.buyerRepRole)}
+      </w:tbl>`;
+
+    const sellerTbl = `
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="9966" w:type="dxa"/>
+          ${tblBordersNone}
+          <w:tblLayout w:type="fixed"/>
+          <w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="70" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="2380"/><w:gridCol w:w="300"/><w:gridCol w:w="7286"/></w:tblGrid>
+        ${infoRow('BÊN BÁN (BÊN B)', HD_SELLER_DEFAULT.name, { uLabel: true, bVal: true })}
+        ${infoRow('Trụ sở đăng ký', HD_SELLER_DEFAULT.addr)}
+        ${infoRow('Siêu thị bán hàng', HD_SELLER_DEFAULT.office)}
+        ${infoRow('Mã số thuế', HD_SELLER_DEFAULT.tax)}
+        ${infoRow('Đại diện bởi', d.sellerRepShort, { bVal: true })}
+        ${infoRow('Chức Vụ', d.sellerRoleShort, { bVal: true })}
+      </w:tbl>`;
+
+    const sigTbl = `
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="9966" w:type="dxa"/>
+          ${tblBordersNone}
+          <w:tblLayout w:type="fixed"/>
+          <w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="4983"/><w:gridCol w:w="4983"/></w:tblGrid>
+        <w:tr>
+          ${wCell(wPara(wRun('ĐẠI DIỆN BÊN A', { sz: 22, b: true }), { before: 0, after: 0, jc: 'center' }), 4983)}
+          ${wCell(wPara(wRun('ĐẠI DIỆN BÊN B', { sz: 22, b: true }), { before: 0, after: 0, jc: 'center' }), 4983)}
+        </w:tr>
+        <w:tr>
+          <w:trPr><w:trHeight w:val="1850" w:hRule="atLeast"/></w:trPr>
+          ${wCell(wPara('', { after: 0 }), 4983)}
+          ${wCell(wPara('', { after: 0 }), 4983)}
+        </w:tr>
+        <w:tr>
+          ${wCell(wPara(wRun(d.buyerRepName || '', { sz: 22, b: true }), { before: 0, after: 0, jc: 'center' }), 4983)}
+          ${wCell(wPara(wRun(d.sellerRepShort, { sz: 22, b: true }), { before: 0, after: 0, jc: 'center' }), 4983)}
+        </w:tr>
+      </w:tbl>`;
+
+    const handOverLine = d.handOverDate
+      ? `-    Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày: ${d.handOverDate}`
+      : '-    Căn cứ Biên bản giao nhận hàng hóa, sản phẩm/dịch vụ ngày:';
+
+    const bodyParts = [
+      wPara(wRun('BIÊN BẢN THANH LÝ HỢP ĐỒNG', { sz: 27, b: true }), { before: 0, after: 45, line: 260, jc: 'center' }),
+      wPara(wRun(d.docNoText, { sz: 22 }), { before: 0, after: 220, line: 260, jc: 'center' }),
+      wPara(wRun(`-    ${d.refContractText}`, { sz: 22 }), { before: 0, after: 55, left: 420 }),
+      wPara(wRun(handOverLine, { sz: 22 }), { before: 0, after: 55, left: 420 }),
+      wPara([wRun('-    ', { sz: 22 }), wRun(d.dateText, { sz: 22, i: true })], { before: 0, after: 180, left: 420 }),
+      buyerTbl,
+      wPara('', { before: 0, after: 100, line: 120 }),
+      sellerTbl,
+      wPara(wRun('Hai bên thống nhất thỏa thuận nội dung thanh lý hợp đồng như sau:', { sz: 22 }), { before: 140, after: 90, left: 400 }),
+      wPara([wRun('Điều 1:', { sz: 22, b: true }), wRun(' Nội dung giao dịch', { sz: 22 })], { before: 40, after: 60 }),
+      wPara(wRun('1.1       Chất lượng và Quy cách hàng hóa, sản phẩm : đảm bảo đạt yêu cầu', { sz: 22 }), { before: 0, after: 45, left: 320 }),
+      wPara(wRun('1.2       Bên A đã nhận hóa đơn do bên B xuất theo quy định', { sz: 22 }), { before: 0, after: 110, left: 320 }),
+      wPara([wRun('Điều 2:', { sz: 22, b: true }), wRun(' Giá trị thanh lý :', { sz: 22 })], { before: 40, after: 60 }),
+      wPara(wRun(`2.1       Tổng giá trị thanh lý : ${d.totalMoneyText || ''}`, { sz: 22 }), { before: 0, after: 45, left: 320 }),
+      wPara(wRun('2.2       Thời gian thanh toán : Trước khi bên B giao hàng', { sz: 22 }), { before: 0, after: 120, left: 320 }),
+      wPara(wRun('Thanh lý hợp đồng này được làm thành 2 bản, có giá trị như nhau. Mỗi bên giữ 1 bản.', { sz: 22 }), { before: 0, after: 280 }),
+      sigTbl
+    ];
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${bodyParts.join('\n    ')}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="1020" w:right="970" w:bottom="900" w:left="970" w:header="425" w:footer="425" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault>
+      <w:rPr>
+        <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/>
+        <w:color w:val="000000"/>
+        <w:sz w:val="22"/>
+        <w:szCs w:val="22"/>
+      </w:rPr>
+    </w:rPrDefault>
+    <w:pPrDefault>
+      <w:pPr><w:spacing w:before="0" w:after="60" w:line="276" w:lineRule="auto"/></w:pPr>
+    </w:pPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:qFormat/>
+  </w:style>
+</w:styles>`;
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+    const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+    return buildStoreZipBytes([
+      { name: '[Content_Types].xml', data: contentTypesXml },
+      { name: '_rels/.rels', data: rootRelsXml },
+      { name: 'word/_rels/document.xml.rels', data: docRelsXml },
+      { name: 'word/styles.xml', data: stylesXml },
+      { name: 'word/document.xml', data: documentXml }
+    ]);
+  }
+
   function applyHopDongPreviewScale() {
     const stageEl = document.getElementById('stHdPreviewStage');
     const stackEl = document.getElementById('stHdPagesStack');
@@ -10123,17 +10524,6 @@
     const count = Array.isArray(hdState.rows) ? hdState.rows.length : 0;
     const pill = document.getElementById('stHdRowCountPill');
     if (pill) pill.textContent = `${count} dòng`;
-    const docTabsWrap = document.getElementById('stHdDocTabs');
-    if (docTabsWrap) {
-      docTabsWrap.addEventListener('click', (e) => {
-        const btn = e && e.target && typeof e.target.closest === 'function'
-          ? e.target.closest('[data-hd-doc-tab]')
-          : null;
-        if (!btn || !btn.dataset) return;
-        setHopDongActiveDocTab(btn.dataset.hdDocTab);
-      });
-    }
-
     const btnAdd = document.getElementById('stHdBtnAddRow');
     if (btnAdd) btnAdd.disabled = count >= HD_MAX_ROWS;
     const btnDel = document.getElementById('stHdBtnDelRow');
@@ -10151,32 +10541,32 @@
         }
       });
     }
-    const isBbnt = hdActiveDocTab === 'bbnt';
+    const isSingle = hdActiveDocTab === 'bbnt' || hdActiveDocTab === 'bbtl';
+    const docLabel = hdActiveDocTab === 'bbnt'
+      ? 'Biên Bản Nghiệm Thu'
+      : (hdActiveDocTab === 'bbtl' ? 'Biên Bản Thanh Lý' : 'Hợp Đồng Mua Bán');
+    const docPrefix = hdActiveDocTab === 'bbnt'
+      ? 'BBNT_BÊN MUA'
+      : (hdActiveDocTab === 'bbtl' ? 'BBTL_BÊN MUA' : 'HĐMB_BÊN MUA');
     const btnPrint = document.getElementById('stHdBtnPrint');
     if (btnPrint) {
-      btnPrint.innerHTML = isBbnt
+      btnPrint.innerHTML = isSingle
         ? '<i class="fa-solid fa-print"></i> In A4 (1 trang)'
         : '<i class="fa-solid fa-print"></i> In A4 (3 trang)';
-      btnPrint.title = isBbnt
-        ? 'In trực tiếp Biên Bản Nghiệm Thu (1 trang A4 đứng)'
-        : 'In trực tiếp Hợp Đồng Mua Bán (3 trang A4 đứng)';
+      btnPrint.title = `In trực tiếp ${docLabel} (${isSingle ? '1' : '3'} trang A4 đứng)`;
     }
     const btnDocx = document.getElementById('stHdBtnExportDocx');
     if (btnDocx) {
-      btnDocx.title = isBbnt
-        ? 'Xuất file Word (.docx) Biên Bản Nghiệm Thu (BBNT_BÊN MUA)'
-        : 'Xuất file Word (.docx) theo cú pháp HĐMB_BÊN MUA';
+      btnDocx.title = `Xuất file Word (.docx) ${docLabel} (${docPrefix})`;
     }
     const btnPdf = document.getElementById('stHdBtnExportPdf');
     if (btnPdf) {
-      btnPdf.title = isBbnt
-        ? 'Xuất file PDF Biên Bản Nghiệm Thu (1 trang A4 đứng)'
-        : 'Xuất file PDF Hợp Đồng Mua Bán (3 trang A4 đứng)';
+      btnPdf.title = `Xuất file PDF ${docLabel} (${isSingle ? '1' : '3'} trang A4 đứng)`;
     }
   }
 
   function setHopDongActiveDocTab(tabName) {
-    hdActiveDocTab = tabName === 'bbnt' ? 'bbnt' : 'hopdong';
+    hdActiveDocTab = (tabName === 'bbnt' || tabName === 'bbtl') ? tabName : 'hopdong';
     renderHopDong2026Tab();
   }
 
@@ -10185,7 +10575,7 @@
     if (!stackEl) return;
     stackEl.innerHTML = hdActiveDocTab === 'bbnt'
       ? buildBbntEditorHtml(hdState)
-      : buildHopDongEditorHtml(hdState);
+      : (hdActiveDocTab === 'bbtl' ? buildBbtlEditorHtml(hdState) : buildHopDongEditorHtml(hdState));
     stackEl.querySelectorAll('textarea.hd-inline-textarea').forEach(autoResizeTthhTextarea);
     syncHopDongDocTabsUi();
     syncHopDongFormInputsFromState();
@@ -10235,9 +10625,12 @@
   }
 
   function printHopDong2026A4() {
-    const isBbnt = hdActiveDocTab === 'bbnt';
-    const pagesHtml = isBbnt ? buildBbntPrintHtml(hdState) : buildHopDongPrintPagesHtml(hdState);
-    const fileBase = isBbnt ? buildBbntFileBaseName(hdState) : buildHopDongFileBaseName(hdState);
+    const pagesHtml = hdActiveDocTab === 'bbnt'
+      ? buildBbntPrintHtml(hdState)
+      : (hdActiveDocTab === 'bbtl' ? buildBbtlPrintHtml(hdState) : buildHopDongPrintPagesHtml(hdState));
+    const fileBase = hdActiveDocTab === 'bbnt'
+      ? buildBbntFileBaseName(hdState)
+      : (hdActiveDocTab === 'bbtl' ? buildBbtlFileBaseName(hdState) : buildHopDongFileBaseName(hdState));
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.left = '-10000px';
@@ -10295,9 +10688,13 @@
 
     let host = null;
     try {
-      const isBbnt = hdActiveDocTab === 'bbnt';
-      const fileName = `${isBbnt ? buildBbntFileBaseName(hdState) : buildHopDongFileBaseName(hdState)}.pdf`;
-      const pagesHtml = isBbnt ? buildBbntPrintHtml(hdState) : buildHopDongPrintPagesHtml(hdState);
+      const fileBase = hdActiveDocTab === 'bbnt'
+        ? buildBbntFileBaseName(hdState)
+        : (hdActiveDocTab === 'bbtl' ? buildBbtlFileBaseName(hdState) : buildHopDongFileBaseName(hdState));
+      const fileName = `${fileBase}.pdf`;
+      const pagesHtml = hdActiveDocTab === 'bbnt'
+        ? buildBbntPrintHtml(hdState)
+        : (hdActiveDocTab === 'bbtl' ? buildBbtlPrintHtml(hdState) : buildHopDongPrintPagesHtml(hdState));
 
       host = document.createElement('div');
       host.setAttribute('aria-hidden', 'true');
@@ -10939,9 +11336,12 @@
 
   function exportHopDong2026Docx() {
     try {
-      const isBbnt = hdActiveDocTab === 'bbnt';
-      const fileName = isBbnt ? buildBbntDocxFileName(hdState) : buildHopDongDocxFileName(hdState);
-      const bytes = isBbnt ? buildBbntDocxUint8Array(hdState) : buildHopDongDocxUint8Array(hdState);
+      const fileName = hdActiveDocTab === 'bbnt'
+        ? buildBbntDocxFileName(hdState)
+        : (hdActiveDocTab === 'bbtl' ? buildBbtlDocxFileName(hdState) : buildHopDongDocxFileName(hdState));
+      const bytes = hdActiveDocTab === 'bbnt'
+        ? buildBbntDocxUint8Array(hdState)
+        : (hdActiveDocTab === 'bbtl' ? buildBbtlDocxUint8Array(hdState) : buildHopDongDocxUint8Array(hdState));
       const blob = new Blob([bytes], {
         type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       });
@@ -11025,8 +11425,8 @@
           }
         }
 
-        if (hdActiveDocTab === 'bbnt') {
-          const d = getBbntDerivedValues(hdState);
+        if (hdActiveDocTab === 'bbnt' || hdActiveDocTab === 'bbtl') {
+          const d = getBbtlDerivedValues(hdState);
           const setBbntHtml = (k, html) => {
             const el = stackEl.querySelector(`[data-bbnt-sync="${k}"]`);
             if (el) el.innerHTML = html;
@@ -11038,6 +11438,7 @@
           );
           setBbntHtml('docNo', d.docNoHtml);
           setBbntHtml('refContract', d.refContractHtml);
+          setBbntHtml('handOverDate', d.handOverDate ? escapeHtml(d.handOverDate) : '');
           setBbntHtml('dateLine', escapeHtml(d.dateText));
           setBbntHtml('buyerName', phVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', false));
           setBbntHtml('buyerAddr', phVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', true));
@@ -11045,6 +11446,7 @@
           setBbntHtml('buyerRepName', phVal(d.buyerRepName, '(Đồng bộ Đại diện bởi)', false));
           setBbntHtml('buyerRepRole', phVal(d.buyerRepRole, '(Đồng bộ Chức vụ)', false));
           setBbntHtml('sigBuyerRep', phVal(d.buyerRepName, '(Đồng bộ Đại diện Bên A)', false));
+          setBbntHtml('totalMoney', phVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', false));
           applyHopDongPreviewScale();
         }
       }
@@ -11421,6 +11823,11 @@
     buildBbntFileBaseName,
     buildBbntDocxFileName,
     buildBbntDocxUint8Array,
+    buildBbtlEditorHtml,
+    buildBbtlPrintHtml,
+    buildBbtlFileBaseName,
+    buildBbtlDocxFileName,
+    buildBbtlDocxUint8Array,
     updateHopDongSyncBannerUi,
     insertHopDongRowAt,
     deleteHopDongRowAt,
