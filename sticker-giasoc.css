@@ -4696,6 +4696,10 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   flex: 0 0 auto;
 }
 
+.hd-action-bar .tthh-row-stepper {
+  display: none !important;
+}
+
 .hd-page-badge {
   display: none;
   align-self: flex-start;
