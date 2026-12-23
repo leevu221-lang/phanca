@@ -4618,7 +4618,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .hd-doc-tab span,
@@ -5397,6 +5397,163 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   min-width: 6.5mm;
 }
 
+/* ==========================================================================
+   THƯ YÊU CẦU THANH TOÁN (TAB 4 — ĐỒNG BỘ TRỰC TIẾP TỪ HỢP ĐỒNG)
+   ========================================================================== */
+
+.tyctt-a4-page {
+  padding: 15mm 16mm 16mm 16mm;
+  font-size: 11pt;
+  line-height: 1.4;
+}
+
+.tyctt-hdr-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 8mm;
+}
+
+.tyctt-hdr-table td {
+  border: 1px dashed #cbd5e1;
+  padding: 0.9mm 1.5mm;
+  vertical-align: middle;
+}
+
+.tyctt-logo-cell {
+  width: 36%;
+  padding: 0.5mm 1.2mm !important;
+  vertical-align: top !important;
+}
+
+.tyctt-logo-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.tyctt-co-name {
+  font-weight: 700;
+  font-size: 9.8pt;
+  color: #000000;
+  letter-spacing: 0.01em;
+}
+
+.tyctt-hdr-lbl {
+  width: 11%;
+  font-size: 10.2pt;
+  color: #000000;
+  white-space: nowrap;
+  vertical-align: top !important;
+}
+
+.tyctt-hdr-addr {
+  font-weight: 700;
+  font-size: 10.2pt;
+  text-align: center;
+  line-height: 1.32;
+}
+
+.tyctt-hdr-tel {
+  font-size: 10.2pt;
+}
+
+.tyctt-date-right {
+  text-align: right;
+  color: #c81e1e;
+  font-weight: 700;
+  font-size: 10.8pt;
+  margin: 0 0 3.2mm 0;
+}
+
+.tyctt-title {
+  text-align: center;
+  font-size: 14pt;
+  font-weight: 700;
+  color: #000000;
+  letter-spacing: 0.015em;
+  margin: 0 0 5.5mm 0;
+}
+
+.tyctt-red {
+  color: #c81e1e;
+}
+
+.tyctt-recip-p {
+  margin: 0 0 1.2mm 0;
+  font-size: 10.8pt;
+  line-height: 1.36;
+}
+
+.tyctt-amount-p {
+  margin: 5.5mm 0 2.5mm 0;
+  font-size: 11.2pt;
+  font-weight: 700;
+}
+
+.tyctt-words-p {
+  margin: 0 0 8mm 0;
+  padding-left: 2.5mm;
+  font-size: 10.8pt;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.tyctt-bank-intro {
+  margin: 0 0 3.5mm 0;
+  font-size: 10.8pt;
+}
+
+.tyctt-bank-list {
+  margin: 0 0 5.5mm 0;
+  padding-left: 5mm;
+  list-style: none;
+}
+
+.tyctt-bank-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 3mm;
+  margin-bottom: 1.8mm;
+  font-size: 10.8pt;
+}
+
+.tyctt-chk {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-size: 10.5pt;
+}
+
+.tyctt-bank-lbl {
+  display: inline-block;
+  min-width: 28mm;
+}
+
+.tyctt-deadline-p {
+  margin: 0 0 4mm 0;
+  font-size: 10.8pt;
+}
+
+.tyctt-deadline-inp {
+  width: 8mm;
+  text-align: center;
+  color: #c81e1e !important;
+  font-weight: 400;
+}
+
+.tyctt-closing-p {
+  margin: 0 0 8mm 0;
+  font-size: 10.8pt;
+}
+
+.tyctt-sig-company {
+  margin: 0;
+  padding-left: 36%;
+  font-weight: 700;
+  font-size: 10.8pt;
+  color: #000000;
+}
+
 @media print {
   .hd-action-bar,
   .hd-sync-banner,
@@ -5418,7 +5575,8 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
   .hd-sig-table td,
   .bbnt-info-table td,
-  .bbnt-sig-table td {
+  .bbnt-sig-table td,
+  .tyctt-hdr-table td {
     border: none !important;
   }
 }

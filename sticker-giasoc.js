@@ -5048,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v77">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v78">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6161,7 +6161,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v77">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v78">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -8690,6 +8690,8 @@
       deliveryAddr: '',
       vatRate: 8,
       amountWordsOverride: '',
+      payDeadlineDay: '',
+      payDeadlineMonth: '',
       autoSyncFromBaoGia: false,
       updatedDate: '',
       rows: [
@@ -8717,7 +8719,7 @@
             'buyerName', 'buyerAddr', 'buyerTax', 'buyerPhone',
             'buyerAccount', 'buyerBank', 'buyerRepHonorific',
             'buyerRepName', 'buyerRepRole', 'deliveryAddr', 'amountWordsOverride',
-            'updatedDate'
+            'payDeadlineDay', 'payDeadlineMonth', 'updatedDate'
           ];
           strKeys.forEach(k => {
             if (typeof parsed[k] === 'string') def[k] = parsed[k];
@@ -9600,6 +9602,29 @@
     .bbtl-sub-list { margin: 0 0 2.6mm 0; padding-left: 5mm; list-style: none; }
     .bbtl-sub-list li { display: flex; align-items: baseline; gap: 5.5mm; margin-bottom: 1.2mm; font-size: 10.8pt; line-height: 1.36; }
     .bbtl-sub-num { flex: 0 0 auto; min-width: 6.5mm; }
+    .tyctt-a4-page { padding: 15mm 16mm 16mm 16mm; font-size: 11pt; line-height: 1.4; }
+    .tyctt-hdr-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8mm; }
+    .tyctt-hdr-table td { border: none; padding: 0.9mm 1.5mm; vertical-align: middle; }
+    .tyctt-logo-cell { width: 36%; padding: 0.5mm 1.2mm !important; vertical-align: top !important; }
+    .tyctt-logo-img { width: 100%; height: auto; display: block; }
+    .tyctt-co-name { font-weight: 700; font-size: 9.8pt; color: #000000; letter-spacing: 0.01em; }
+    .tyctt-hdr-lbl { width: 11%; font-size: 10.2pt; color: #000000; white-space: nowrap; vertical-align: top !important; }
+    .tyctt-hdr-addr { font-weight: 700; font-size: 10.2pt; text-align: center; line-height: 1.32; }
+    .tyctt-hdr-tel { font-size: 10.2pt; }
+    .tyctt-date-right { text-align: right; color: #c81e1e; font-weight: 700; font-size: 10.8pt; margin: 0 0 3.2mm 0; }
+    .tyctt-title { text-align: center; font-size: 14pt; font-weight: 700; color: #000000; letter-spacing: 0.015em; margin: 0 0 5.5mm 0; }
+    .tyctt-red { color: #c81e1e; }
+    .tyctt-recip-p { margin: 0 0 1.2mm 0; font-size: 10.8pt; line-height: 1.36; }
+    .tyctt-amount-p { margin: 5.5mm 0 2.5mm 0; font-size: 11.2pt; font-weight: 700; }
+    .tyctt-words-p { margin: 0 0 8mm 0; padding-left: 2.5mm; font-size: 10.8pt; font-weight: 700; text-decoration: underline; }
+    .tyctt-bank-intro { margin: 0 0 3.5mm 0; font-size: 10.8pt; }
+    .tyctt-bank-list { margin: 0 0 5.5mm 0; padding-left: 5mm; list-style: none; }
+    .tyctt-bank-list li { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 1.8mm; font-size: 10.8pt; }
+    .tyctt-chk { flex: 0 0 auto; font-weight: 700; font-size: 10.5pt; }
+    .tyctt-bank-lbl { display: inline-block; min-width: 28mm; }
+    .tyctt-deadline-p { margin: 0 0 4mm 0; font-size: 10.8pt; }
+    .tyctt-closing-p { margin: 0 0 8mm 0; font-size: 10.8pt; }
+    .tyctt-sig-company { margin: 0; padding-left: 36%; font-weight: 700; font-size: 10.8pt; color: #000000; }
     `;
   }
 
@@ -10474,6 +10499,395 @@
     ]);
   }
 
+  let tgddLogoDataUrl = '';
+  let tgddLogoPngBytes = null;
+
+  async function ensureTgddLogoAssets() {
+    if (tgddLogoDataUrl && tgddLogoPngBytes) {
+      return { dataUrl: tgddLogoDataUrl, pngBytes: tgddLogoPngBytes };
+    }
+    try {
+      const resp = await fetch('assets/tgdd-logo-color.png?v=20261223_v1');
+      if (resp && resp.ok) {
+        const buf = await resp.arrayBuffer();
+        tgddLogoPngBytes = new Uint8Array(buf);
+        const blob = new Blob([tgddLogoPngBytes], { type: 'image/png' });
+        tgddLogoDataUrl = await new Promise((resolve) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(typeof fr.result === 'string' ? fr.result : 'assets/tgdd-logo-color.png');
+          fr.onerror = () => resolve('assets/tgdd-logo-color.png');
+          fr.readAsDataURL(blob);
+        });
+      }
+    } catch (e) { }
+    return {
+      dataUrl: tgddLogoDataUrl || 'assets/tgdd-logo-color.png',
+      pngBytes: tgddLogoPngBytes
+    };
+  }
+
+  function getTycttDerivedValues(st) {
+    const s = st || hdState;
+    const base = getBbtlDerivedValues(s);
+    const sum = computeHopDongSummary(s);
+    const now = new Date();
+    const dayStr = String(s.signDay || '').trim() || String(now.getDate()).padStart(2, '0');
+    const monthStr = String(s.signMonth || '').trim() || String(now.getMonth() + 1).padStart(2, '0');
+    const yearStr = String(s.signYear || '2026').trim() || '2026';
+    const rawWords = isTthhValueFilled(s.amountWordsOverride) ? String(s.amountWordsOverride).trim() : (sum.words || '');
+    const wordsWithDot = rawWords ? (rawWords.endsWith('.') ? rawWords : `${rawWords}.`) : '';
+    return Object.assign({}, base, {
+      letterDateText: `Cà Mau, ngày  ${dayStr}  tháng  ${monthStr}   năm ${yearStr}`,
+      yearStr,
+      wordsWithDot,
+      payDeadlineDay: String(s.payDeadlineDay || '').trim(),
+      payDeadlineMonth: String(s.payDeadlineMonth || '').trim()
+    });
+  }
+
+  function buildTycttFileBaseName(st) {
+    const s = st || hdState;
+    const raw = String(s.buyerName || '').trim();
+    const slug = raw
+      ? raw
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'D')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 60)
+      : '';
+    return slug ? `TYCTT_${slug}` : 'TYCTT';
+  }
+
+  function buildTycttDocxFileName(st) {
+    const s = st || hdState;
+    const cleaned = String(s.buyerName || '')
+      .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase()
+      .slice(0, 80)
+      .replace(/[. ]+$/, '');
+    return cleaned ? `TYCTT_${cleaned}.docx` : 'TYCTT.docx';
+  }
+
+  function buildTycttInnerHtml(st, isPrint, logoSrcOverride) {
+    const d = getTycttDerivedValues(st);
+    const logoSrc = logoSrcOverride || tgddLogoDataUrl || 'assets/tgdd-logo-color.png';
+    const showVal = (val, ph, syncKey, multiline) => {
+      const hasVal = isTthhValueFilled(val);
+      const rendered = hasVal
+        ? (multiline ? escapeTthhMultiline(val) : escapeHtml(val))
+        : (isPrint ? '' : `<span class="hd-sig-sync-placeholder">${escapeHtml(ph)}</span>`);
+      return isPrint ? rendered : `<span data-bbnt-sync="${syncKey}">${rendered}</span>`;
+    };
+    const fCls = (v) => (isTthhValueFilled(v) ? ' is-filled' : '');
+    const deadlineHtml = isPrint
+      ? `<span class="tyctt-red">${d.payDeadlineDay ? escapeHtml(d.payDeadlineDay) : '&nbsp;&nbsp;&nbsp;&nbsp;'} / ${d.payDeadlineMonth ? escapeHtml(d.payDeadlineMonth) : '&nbsp;&nbsp;&nbsp;&nbsp;'}/${escapeHtml(d.yearStr)}</span>`
+      : `<input type="text" class="hd-inline-input tyctt-deadline-inp${fCls(d.payDeadlineDay)}" data-hd-doc-field="payDeadlineDay" value="${escapeHtml(d.payDeadlineDay)}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Ngày hạn thanh toán"><span class="tyctt-red"> / </span><input type="text" class="hd-inline-input tyctt-deadline-inp${fCls(d.payDeadlineMonth)}" data-hd-doc-field="payDeadlineMonth" value="${escapeHtml(d.payDeadlineMonth)}" placeholder="__" maxlength="2" autocomplete="off" aria-label="Tháng hạn thanh toán"><span class="tyctt-red">/<span data-bbnt-sync="tycttYear">${escapeHtml(d.yearStr)}</span></span>`;
+
+    return `
+      <div class="hd-page-body">
+        <table class="tyctt-hdr-table">
+          <colgroup>
+            <col style="width: 36%;">
+            <col style="width: 11%;">
+            <col style="width: 53%;">
+          </colgroup>
+          <tbody>
+            <tr>
+              <td rowspan="3" class="tyctt-logo-cell">
+                <img class="tyctt-logo-img" src="${logoSrc}" alt="thegioididong.com">
+              </td>
+              <td colspan="2" class="tyctt-co-name">${escapeHtml(HD_SELLER_DEFAULT.name)}</td>
+            </tr>
+            <tr>
+              <td class="tyctt-hdr-lbl">Địa chỉ</td>
+              <td class="tyctt-hdr-addr">Số 2A, Đường Trần Hưng Đạo, Khóm 6, Phường<br>Tân Thành, Tỉnh Cà Mau, Việt Nam.</td>
+            </tr>
+            <tr>
+              <td class="tyctt-hdr-lbl">Tel</td>
+              <td class="tyctt-hdr-tel">: 18001060 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; fax : (028) 38.125961</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="tyctt-date-right"${isPrint ? '' : ' data-bbnt-sync="tycttDate"'}>${escapeHtml(d.letterDateText)}</div>
+        <div class="tyctt-title">THƯ YÊU CẦU THANH TOÁN</div>
+
+        <p class="tyctt-recip-p"><strong class="tyctt-red"><u>Kính gởi:</u></strong> &nbsp;<strong>${showVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', 'buyerName', false)}</strong></p>
+        <p class="tyctt-recip-p"><span class="tyctt-red">Địa chỉ:</span> ${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</p>
+        <p class="tyctt-recip-p"><span class="tyctt-red">Mã số thuế:</span> ${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</p>
+
+        <p class="tyctt-amount-p"><span class="tyctt-red">Quý Công ty vui lòng thanh toán số tiền:</span> ${showVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', 'totalMoney', false)}</p>
+        <p class="tyctt-words-p"><span class="tyctt-red">Bằng chữ:</span> ${showVal(d.wordsWithDot, '(Đồng bộ Tổng giá bằng chữ)', 'tycttWords', false)}</p>
+
+        <p class="tyctt-bank-intro">Bằng hình thức chuyển khoản theo thông tin sau :</p>
+        <ul class="tyctt-bank-list">
+          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Chủ tài khoản</span> : <strong>${escapeHtml(HD_SELLER_DEFAULT.sigCompany)}</strong></span></li>
+          <li><span class="tyctt-chk tyctt-red">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Số tài khoản</span> : <strong>${escapeHtml(HD_SELLER_DEFAULT.account)}</strong></span></li>
+          <li><span class="tyctt-chk tyctt-red">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Tại ngân hàng</span> : <strong>Vietcombank</strong></span></li>
+          <li><span class="tyctt-chk tyctt-red">&#10003;</span><span class="tyctt-red">Địa chỉ ngân hàng : CN Tân Bình</span></li>
+          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Swiffcode</span> : BFTVVNVX</span></li>
+        </ul>
+
+        <p class="tyctt-deadline-p">Quý công ty vui lòng thanh toán trước ngày &nbsp;${deadlineHtml} để chúng tôi giao hàng</p>
+        <p class="tyctt-closing-p">Trân trọng !</p>
+        <p class="tyctt-sig-company">${escapeHtml(HD_SELLER_DEFAULT.name)}</p>
+      </div>`;
+  }
+
+  function buildTycttEditorHtml(st) {
+    return `
+      <div class="hd-page-shell" data-hd-page-shell="tyctt">
+        <div class="hd-page-badge">Thư Yêu Cầu Thanh Toán (1 trang — tự đồng bộ với Hợp Đồng)</div>
+        <div class="hd-a4-scale-wrap">
+          <div class="hd-a4-page tyctt-a4-page" data-hd-page="tyctt">
+            ${buildTycttInnerHtml(st, false)}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function buildTycttPrintHtml(st, logoSrcOverride) {
+    return `<div class="hd-a4-page tyctt-a4-page" data-hd-print-page="tyctt">${buildTycttInnerHtml(st, true, logoSrcOverride)}</div>`;
+  }
+
+  function buildTycttDocxUint8Array(st, logoBytesOverride) {
+    const d = getTycttDerivedValues(st);
+    const pngBytes = logoBytesOverride instanceof Uint8Array ? logoBytesOverride : tgddLogoPngBytes;
+    const hasLogo = !!(pngBytes && pngBytes.length > 0);
+    const RED = 'C81E1E';
+
+    const wRun = (text, opts) => {
+      const o = opts || {};
+      const font = o.font || 'Times New Roman';
+      const sz = o.sz || 22;
+      let rPr = `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/>`;
+      if (o.b) rPr += '<w:b/><w:bCs/>';
+      if (o.i) rPr += '<w:i/><w:iCs/>';
+      if (o.color) rPr += `<w:color w:val="${o.color}"/>`;
+      rPr += `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`;
+      if (o.u) rPr += '<w:u w:val="single"/>';
+      const lines = String(text == null ? '' : text).replace(/\r\n/g, '\n').split('\n');
+      const inner = lines.map((line, idx) => (
+        `${idx > 0 ? '<w:br/>' : ''}<w:t xml:space="preserve">${escapeXmlText(line)}</w:t>`
+      )).join('');
+      return `<w:r><w:rPr>${rPr}</w:rPr>${inner}</w:r>`;
+    };
+
+    const wPara = (runs, opts) => {
+      const o = opts || {};
+      let pPr = '';
+      const before = typeof o.before === 'number' ? o.before : 0;
+      const after = typeof o.after === 'number' ? o.after : 60;
+      const line = typeof o.line === 'number' ? o.line : 276;
+      pPr += `<w:spacing w:before="${before}" w:after="${after}" w:line="${line}" w:lineRule="auto"/>`;
+      if (typeof o.left === 'number' || typeof o.hanging === 'number') {
+        const leftAttr = typeof o.left === 'number' ? ` w:left="${o.left}"` : '';
+        const hangAttr = typeof o.hanging === 'number' ? ` w:hanging="${o.hanging}"` : '';
+        pPr += `<w:ind${leftAttr}${hangAttr}/>`;
+      }
+      if (o.jc) pPr += `<w:jc w:val="${o.jc}"/>`;
+      const body = Array.isArray(runs) ? runs.join('') : (runs || '');
+      return `<w:p><w:pPr>${pPr}</w:pPr>${body}</w:p>`;
+    };
+
+    const wCell = (parasHtml, widthTwips, opts) => {
+      const o = opts || {};
+      let tcPr = `<w:tcW w:w="${widthTwips}" w:type="dxa"/>`;
+      if (o.gridSpan && o.gridSpan > 1) tcPr += `<w:gridSpan w:val="${o.gridSpan}"/>`;
+      if (o.vMerge) tcPr += o.vMerge === 'restart' ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>';
+      tcPr += `<w:vAlign w:val="${o.vAlign || 'top'}"/>`;
+      return `<w:tc><w:tcPr>${tcPr}</w:tcPr>${parasHtml || wPara('', { after: 0 })}</w:tc>`;
+    };
+
+    const tblBordersNone = `
+      <w:tblBorders>
+        <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+      </w:tblBorders>`;
+
+    const logoRunXml = hasLogo ? `
+      <w:r>
+        <w:drawing>
+          <wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
+            <wp:extent cx="2232000" cy="640800"/>
+            <wp:docPr id="1" name="TGDD Logo"/>
+            <wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>
+            <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+              <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                  <pic:nvPicPr><pic:cNvPr id="0" name="tgdd-logo-color.png"/><pic:cNvPicPr/></pic:nvPicPr>
+                  <pic:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+                  <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2232000" cy="640800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+                </pic:pic>
+              </a:graphicData>
+            </a:graphic>
+          </wp:inline>
+        </w:drawing>
+      </w:r>` : wRun('thegioididong.com', { sz: 26, b: true });
+
+    const hdrTbl = `
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="10086" w:type="dxa"/>
+          ${tblBordersNone}
+          <w:tblLayout w:type="fixed"/>
+          <w:tblCellMar><w:top w:w="30" w:type="dxa"/><w:left w:w="70" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="3620"/><w:gridCol w:w="1080"/><w:gridCol w:w="5386"/></w:tblGrid>
+        <w:tr>
+          ${wCell(wPara(logoRunXml, { before: 0, after: 0, line: 240 }), 3620, { vMerge: 'restart' })}
+          ${wCell(wPara(wRun(HD_SELLER_DEFAULT.name, { sz: 20, b: true }), { before: 0, after: 0, line: 245 }), 6466, { gridSpan: 2 })}
+        </w:tr>
+        <w:tr>
+          ${wCell(wPara('', { after: 0 }), 3620, { vMerge: 'continue' })}
+          ${wCell(wPara(wRun('Địa chỉ', { sz: 20 }), { before: 0, after: 0, line: 250 }), 1080)}
+          ${wCell(wPara(wRun('Số 2A, Đường Trần Hưng Đạo, Khóm 6, Phường\nTân Thành, Tỉnh Cà Mau, Việt Nam.', { sz: 20, b: true }), { before: 0, after: 0, line: 255, jc: 'center' }), 5386)}
+        </w:tr>
+        <w:tr>
+          ${wCell(wPara('', { after: 0 }), 3620, { vMerge: 'continue' })}
+          ${wCell(wPara(wRun('Tel', { sz: 20 }), { before: 0, after: 0, line: 250 }), 1080)}
+          ${wCell(wPara(wRun(': 18001060         fax : (028) 38.125961', { sz: 20 }), { before: 0, after: 0, line: 250 }), 5386)}
+        </w:tr>
+      </w:tbl>`;
+
+    const dlDay = d.payDeadlineDay || '     ';
+    const dlMon = d.payDeadlineMonth || '     ';
+
+    const bodyParts = [
+      hdrTbl,
+      wPara(wRun(d.letterDateText, { sz: 22, b: true, color: RED }), { before: 320, after: 120, jc: 'right' }),
+      wPara(wRun('THƯ YÊU CẦU THANH TOÁN', { sz: 28, b: true }), { before: 0, after: 220, jc: 'center' }),
+      wPara([
+        wRun('Kính gởi:', { sz: 22, b: true, u: true, color: RED }),
+        wRun(`  ${d.buyerName || ''}`, { sz: 22, b: true })
+      ], { before: 0, after: 45 }),
+      wPara([
+        wRun('Địa chỉ: ', { sz: 22, color: RED }),
+        wRun(d.buyerAddr || '', { sz: 22 })
+      ], { before: 0, after: 45 }),
+      wPara([
+        wRun('Mã số thuế: ', { sz: 22, color: RED }),
+        wRun(d.buyerTax || '', { sz: 22 })
+      ], { before: 0, after: 220 }),
+      wPara([
+        wRun('Quý Công ty vui lòng thanh toán số tiền: ', { sz: 23, b: true, color: RED }),
+        wRun(d.totalMoneyText || '', { sz: 23, b: true })
+      ], { before: 0, after: 110 }),
+      wPara([
+        wRun('Bằng chữ: ', { sz: 22, b: true, u: true, color: RED }),
+        wRun(d.wordsWithDot || '', { sz: 22, b: true, u: true })
+      ], { before: 0, after: 320, left: 160 }),
+      wPara(wRun('Bằng hình thức chuyển khoản theo thông tin sau :', { sz: 22 }), { before: 0, after: 140 }),
+      wPara([
+        wRun('✓   ', { sz: 22, b: true }),
+        wRun('Chủ tài khoản  ', { sz: 22, color: RED }),
+        wRun(': ', { sz: 22 }),
+        wRun(HD_SELLER_DEFAULT.sigCompany, { sz: 22, b: true })
+      ], { before: 0, after: 75, left: 320 }),
+      wPara([
+        wRun('✓   ', { sz: 22, b: true, color: RED }),
+        wRun('Số tài khoản    ', { sz: 22, color: RED }),
+        wRun(': ', { sz: 22 }),
+        wRun(HD_SELLER_DEFAULT.account, { sz: 22, b: true })
+      ], { before: 0, after: 75, left: 320 }),
+      wPara([
+        wRun('✓   ', { sz: 22, b: true, color: RED }),
+        wRun('Tại ngân hàng  ', { sz: 22, color: RED }),
+        wRun(': ', { sz: 22 }),
+        wRun('Vietcombank', { sz: 22, b: true })
+      ], { before: 0, after: 75, left: 320 }),
+      wPara([
+        wRun('✓   ', { sz: 22, b: true, color: RED }),
+        wRun('Địa chỉ ngân hàng : CN Tân Bình', { sz: 22, color: RED })
+      ], { before: 0, after: 75, left: 320 }),
+      wPara([
+        wRun('✓   ', { sz: 22, b: true }),
+        wRun('Swiffcode        ', { sz: 22, color: RED }),
+        wRun(': BFTVVNVX', { sz: 22 })
+      ], { before: 0, after: 220, left: 320 }),
+      wPara([
+        wRun('Quý công ty vui lòng thanh toán trước ngày  ', { sz: 22 }),
+        wRun(`${dlDay} / ${dlMon}/${d.yearStr}`, { sz: 22, color: RED }),
+        wRun(' để chúng tôi giao hàng', { sz: 22 })
+      ], { before: 0, after: 180 }),
+      wPara(wRun('Trân trọng !', { sz: 22 }), { before: 0, after: 320 }),
+      wPara(wRun(HD_SELLER_DEFAULT.name, { sz: 22, b: true }), { before: 0, after: 0, left: 3600 })
+    ];
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <w:body>
+    ${bodyParts.join('\n    ')}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="850" w:right="910" w:bottom="900" w:left="910" w:header="425" w:footer="425" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault>
+      <w:rPr>
+        <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/>
+        <w:color w:val="000000"/>
+        <w:sz w:val="22"/>
+        <w:szCs w:val="22"/>
+      </w:rPr>
+    </w:rPrDefault>
+    <w:pPrDefault>
+      <w:pPr><w:spacing w:before="0" w:after="60" w:line="276" w:lineRule="auto"/></w:pPr>
+    </w:pPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:qFormat/>
+  </w:style>
+</w:styles>`;
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  ${hasLogo ? '<Default Extension="png" ContentType="image/png"/>' : ''}
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+    const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  ${hasLogo ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>' : ''}
+</Relationships>`;
+
+    const entries = [
+      { name: '[Content_Types].xml', data: contentTypesXml },
+      { name: '_rels/.rels', data: rootRelsXml },
+      { name: 'word/_rels/document.xml.rels', data: docRelsXml },
+      { name: 'word/styles.xml', data: stylesXml },
+      { name: 'word/document.xml', data: documentXml }
+    ];
+    if (hasLogo) {
+      entries.push({ name: 'word/media/image1.png', data: pngBytes });
+    }
+    return buildStoreZipBytes(entries);
+  }
+
   function applyHopDongPreviewScale() {
     const stageEl = document.getElementById('stHdPreviewStage');
     const stackEl = document.getElementById('stHdPagesStack');
@@ -10541,13 +10955,17 @@
         }
       });
     }
-    const isSingle = hdActiveDocTab === 'bbnt' || hdActiveDocTab === 'bbtl';
+    const isSingle = hdActiveDocTab === 'bbnt' || hdActiveDocTab === 'bbtl' || hdActiveDocTab === 'tyctt';
     const docLabel = hdActiveDocTab === 'bbnt'
       ? 'Biên Bản Nghiệm Thu'
-      : (hdActiveDocTab === 'bbtl' ? 'Biên Bản Thanh Lý' : 'Hợp Đồng Mua Bán');
+      : (hdActiveDocTab === 'bbtl'
+        ? 'Biên Bản Thanh Lý'
+        : (hdActiveDocTab === 'tyctt' ? 'Thư Yêu Cầu Thanh Toán' : 'Hợp Đồng Mua Bán'));
     const docPrefix = hdActiveDocTab === 'bbnt'
       ? 'BBNT_BÊN MUA'
-      : (hdActiveDocTab === 'bbtl' ? 'BBTL_BÊN MUA' : 'HĐMB_BÊN MUA');
+      : (hdActiveDocTab === 'bbtl'
+        ? 'BBTL_BÊN MUA'
+        : (hdActiveDocTab === 'tyctt' ? 'TYCTT_BÊN MUA' : 'HĐMB_BÊN MUA'));
     const btnPrint = document.getElementById('stHdBtnPrint');
     if (btnPrint) {
       btnPrint.innerHTML = isSingle
@@ -10566,7 +10984,7 @@
   }
 
   function setHopDongActiveDocTab(tabName) {
-    hdActiveDocTab = (tabName === 'bbnt' || tabName === 'bbtl') ? tabName : 'hopdong';
+    hdActiveDocTab = (tabName === 'bbnt' || tabName === 'bbtl' || tabName === 'tyctt') ? tabName : 'hopdong';
     renderHopDong2026Tab();
   }
 
@@ -10575,7 +10993,9 @@
     if (!stackEl) return;
     stackEl.innerHTML = hdActiveDocTab === 'bbnt'
       ? buildBbntEditorHtml(hdState)
-      : (hdActiveDocTab === 'bbtl' ? buildBbtlEditorHtml(hdState) : buildHopDongEditorHtml(hdState));
+      : (hdActiveDocTab === 'bbtl'
+        ? buildBbtlEditorHtml(hdState)
+        : (hdActiveDocTab === 'tyctt' ? buildTycttEditorHtml(hdState) : buildHopDongEditorHtml(hdState)));
     stackEl.querySelectorAll('textarea.hd-inline-textarea').forEach(autoResizeTthhTextarea);
     syncHopDongDocTabsUi();
     syncHopDongFormInputsFromState();
@@ -10624,13 +11044,25 @@
     renderHopDong2026Tab();
   }
 
-  function printHopDong2026A4() {
+  async function printHopDong2026A4() {
+    let logoSrc = '';
+    if (hdActiveDocTab === 'tyctt') {
+      const assets = await ensureTgddLogoAssets();
+      logoSrc = assets.dataUrl;
+    }
     const pagesHtml = hdActiveDocTab === 'bbnt'
       ? buildBbntPrintHtml(hdState)
-      : (hdActiveDocTab === 'bbtl' ? buildBbtlPrintHtml(hdState) : buildHopDongPrintPagesHtml(hdState));
+      : (hdActiveDocTab === 'bbtl'
+        ? buildBbtlPrintHtml(hdState)
+        : (hdActiveDocTab === 'tyctt' ? buildTycttPrintHtml(hdState, logoSrc) : buildHopDongPrintPagesHtml(hdState)));
     const fileBase = hdActiveDocTab === 'bbnt'
       ? buildBbntFileBaseName(hdState)
-      : (hdActiveDocTab === 'bbtl' ? buildBbtlFileBaseName(hdState) : buildHopDongFileBaseName(hdState));
+      : (hdActiveDocTab === 'bbtl'
+        ? buildBbtlFileBaseName(hdState)
+        : (hdActiveDocTab === 'tyctt' ? buildTycttFileBaseName(hdState) : buildHopDongFileBaseName(hdState)));
+    const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : window.location.href.replace(/[^/]*$/, '');
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.left = '-10000px';
@@ -10648,6 +11080,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <base href="${escapeHtml(baseHref)}">
   <title>${escapeHtml(fileBase)}</title>
   <style>${buildHopDongPrintStyleCss(false)}</style>
 </head>
@@ -10688,13 +11121,22 @@
 
     let host = null;
     try {
+      let logoSrc = '';
+      if (hdActiveDocTab === 'tyctt') {
+        const assets = await ensureTgddLogoAssets();
+        logoSrc = assets.dataUrl;
+      }
       const fileBase = hdActiveDocTab === 'bbnt'
         ? buildBbntFileBaseName(hdState)
-        : (hdActiveDocTab === 'bbtl' ? buildBbtlFileBaseName(hdState) : buildHopDongFileBaseName(hdState));
+        : (hdActiveDocTab === 'bbtl'
+          ? buildBbtlFileBaseName(hdState)
+          : (hdActiveDocTab === 'tyctt' ? buildTycttFileBaseName(hdState) : buildHopDongFileBaseName(hdState)));
       const fileName = `${fileBase}.pdf`;
       const pagesHtml = hdActiveDocTab === 'bbnt'
         ? buildBbntPrintHtml(hdState)
-        : (hdActiveDocTab === 'bbtl' ? buildBbtlPrintHtml(hdState) : buildHopDongPrintPagesHtml(hdState));
+        : (hdActiveDocTab === 'bbtl'
+          ? buildBbtlPrintHtml(hdState)
+          : (hdActiveDocTab === 'tyctt' ? buildTycttPrintHtml(hdState, logoSrc) : buildHopDongPrintPagesHtml(hdState)));
 
       host = document.createElement('div');
       host.setAttribute('aria-hidden', 'true');
@@ -11334,14 +11776,23 @@
     ]);
   }
 
-  function exportHopDong2026Docx() {
+  async function exportHopDong2026Docx() {
     try {
+      let logoBytes = null;
+      if (hdActiveDocTab === 'tyctt') {
+        const assets = await ensureTgddLogoAssets();
+        logoBytes = assets.pngBytes;
+      }
       const fileName = hdActiveDocTab === 'bbnt'
         ? buildBbntDocxFileName(hdState)
-        : (hdActiveDocTab === 'bbtl' ? buildBbtlDocxFileName(hdState) : buildHopDongDocxFileName(hdState));
+        : (hdActiveDocTab === 'bbtl'
+          ? buildBbtlDocxFileName(hdState)
+          : (hdActiveDocTab === 'tyctt' ? buildTycttDocxFileName(hdState) : buildHopDongDocxFileName(hdState)));
       const bytes = hdActiveDocTab === 'bbnt'
         ? buildBbntDocxUint8Array(hdState)
-        : (hdActiveDocTab === 'bbtl' ? buildBbtlDocxUint8Array(hdState) : buildHopDongDocxUint8Array(hdState));
+        : (hdActiveDocTab === 'bbtl'
+          ? buildBbtlDocxUint8Array(hdState)
+          : (hdActiveDocTab === 'tyctt' ? buildTycttDocxUint8Array(hdState, logoBytes) : buildHopDongDocxUint8Array(hdState)));
       const blob = new Blob([bytes], {
         type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       });
@@ -11425,8 +11876,8 @@
           }
         }
 
-        if (hdActiveDocTab === 'bbnt' || hdActiveDocTab === 'bbtl') {
-          const d = getBbtlDerivedValues(hdState);
+        if (hdActiveDocTab === 'bbnt' || hdActiveDocTab === 'bbtl' || hdActiveDocTab === 'tyctt') {
+          const d = getTycttDerivedValues(hdState);
           const setBbntHtml = (k, html) => {
             const el = stackEl.querySelector(`[data-bbnt-sync="${k}"]`);
             if (el) el.innerHTML = html;
@@ -11440,6 +11891,8 @@
           setBbntHtml('refContract', d.refContractHtml);
           setBbntHtml('handOverDate', d.handOverDate ? escapeHtml(d.handOverDate) : '');
           setBbntHtml('dateLine', escapeHtml(d.dateText));
+          setBbntHtml('tycttDate', escapeHtml(d.letterDateText));
+          setBbntHtml('tycttYear', escapeHtml(d.yearStr));
           setBbntHtml('buyerName', phVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', false));
           setBbntHtml('buyerAddr', phVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', true));
           setBbntHtml('buyerTax', phVal(d.buyerTax, '(Đồng bộ Mã số thuế)', false));
@@ -11447,6 +11900,7 @@
           setBbntHtml('buyerRepRole', phVal(d.buyerRepRole, '(Đồng bộ Chức vụ)', false));
           setBbntHtml('sigBuyerRep', phVal(d.buyerRepName, '(Đồng bộ Đại diện Bên A)', false));
           setBbntHtml('totalMoney', phVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', false));
+          setBbntHtml('tycttWords', phVal(d.wordsWithDot, '(Đồng bộ Tổng giá bằng chữ)', false));
           applyHopDongPreviewScale();
         }
       }
@@ -11828,6 +12282,11 @@
     buildBbtlFileBaseName,
     buildBbtlDocxFileName,
     buildBbtlDocxUint8Array,
+    buildTycttEditorHtml,
+    buildTycttPrintHtml,
+    buildTycttFileBaseName,
+    buildTycttDocxFileName,
+    buildTycttDocxUint8Array,
     updateHopDongSyncBannerUi,
     insertHopDongRowAt,
     deleteHopDongRowAt,
