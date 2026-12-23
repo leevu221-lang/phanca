@@ -3121,23 +3121,24 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .tthh-input::placeholder,
 .tthh-textarea::placeholder {
-  color: rgba(100, 116, 139, 0.44);
+  color: rgba(153, 27, 27, 0.42);
   font-style: italic;
   font-weight: 400;
 }
 
 .tthh-info-input {
-  border-bottom: 1px dashed rgba(148, 163, 184, 0.55);
+  background: rgba(239, 68, 68, 0.09);
+  border-bottom: 1px dashed rgba(220, 38, 38, 0.48);
 }
 
 .tthh-info-input:hover {
-  background: rgba(14, 165, 233, 0.08);
-  border-bottom-color: rgba(2, 132, 199, 0.65);
+  background: rgba(239, 68, 68, 0.15);
+  border-bottom-color: rgba(220, 38, 38, 0.72);
 }
 
 .tthh-info-input:focus {
-  background: rgba(14, 165, 233, 0.13);
-  border-bottom: 1px solid #0284c7;
+  background: rgba(239, 68, 68, 0.19);
+  border-bottom: 1px solid #dc2626;
 }
 
 .tthh-date-input {
@@ -3199,6 +3200,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 /* Item table data rows */
 .tthh-td {
   border: 1px solid #000000;
+  background: rgba(239, 68, 68, 0.08);
   vertical-align: middle;
   padding: 1mm 1.2mm;
   height: 15mm;
@@ -3285,15 +3287,25 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   .tthh-row-controls {
     display: none !important;
   }
+
+  .tthh-info-input,
+  .tthh-td,
+  .tthh-input,
+  .tthh-textarea {
+    background: transparent !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    color: #000000 !important;
+  }
 }
 
 .tthh-td:hover {
-  background: rgba(14, 165, 233, 0.08);
+  background: rgba(239, 68, 68, 0.14);
 }
 
 .tthh-td:focus-within {
-  background: rgba(14, 165, 233, 0.13);
-  box-shadow: inset 0 0 0 1.4px rgba(2, 132, 199, 0.75);
+  background: rgba(239, 68, 68, 0.18);
+  box-shadow: inset 0 0 0 1.4px rgba(220, 38, 38, 0.78);
 }
 
 .tthh-cell-inner {
