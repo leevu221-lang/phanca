@@ -2814,3 +2814,452 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
     font-size: 0.76rem;
   }
 }
+
+/* ==========================================================================
+   BIÊN BẢN TTHH (BIÊN BẢN GHI NHẬN TÌNH TRẠNG HÀNG HÓA — NHẬP TRỰC TIẾP A4 NGANG)
+   ========================================================================== */
+
+.tthh-workspace {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px 36px 24px;
+}
+
+.tthh-editor-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 8px 26px -8px rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.tthh-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: #ffffff;
+  border-bottom: 1.5px solid #e2e8f0;
+}
+
+.tthh-bar-left,
+.tthh-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tthh-bar-right .gs-direct-btn-sub:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.tthh-preview-stage {
+  padding: 22px 18px 28px 18px;
+  background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 540px;
+}
+
+.tthh-a4-scale-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.tthh-a4-page {
+  width: 297mm;
+  min-height: 210mm;
+  background: #ffffff;
+  box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.28);
+  box-sizing: border-box;
+  padding: 14mm 11mm 14mm 11mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  color: #000000;
+}
+
+.tthh-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #000000;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 1.25;
+}
+
+/* Header row: Logo DMX + Title + Ngày lập */
+.tthh-hdr-main-cell {
+  padding: 0;
+  border: 1px solid #000000;
+  border-right: none;
+  vertical-align: middle;
+}
+
+.tthh-hdr-flex {
+  display: flex;
+  align-items: stretch;
+  height: 15.8mm;
+  width: 100%;
+}
+
+.tthh-logo-box {
+  width: 48.56%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.4mm 2.2mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #6b6b6b;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.tthh-logo-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.tthh-dmx-logo {
+  position: relative;
+  z-index: 1;
+  max-width: 96%;
+  max-height: 12.2mm;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.tthh-title-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1mm 2mm;
+  text-align: center;
+  font-size: 13.4pt;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  color: #000000;
+  white-space: nowrap;
+}
+
+.tthh-hdr-date-cell {
+  border: 1px solid #000000;
+  vertical-align: top;
+  padding: 1.4mm 1.8mm;
+  text-align: left;
+}
+
+.tthh-date-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2mm;
+  font-size: 11pt;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.tthh-static-lbl {
+  flex-shrink: 0;
+  color: #000000;
+}
+
+/* Info block: Siêu thị + QLST + NV Kho + NV Sau bán hàng + Intro */
+.tthh-info-cell {
+  border-left: 1px solid #000000;
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  padding: 1.2mm 1.4mm 0.8mm 1.4mm;
+  vertical-align: top;
+}
+
+.tthh-store-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.4mm;
+  font-size: 10.8pt;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 0.5mm;
+}
+
+.tthh-lbl-bold {
+  font-weight: 700;
+  flex-shrink: 0;
+  color: #000000;
+}
+
+.tthh-staff-grid {
+  display: grid;
+  grid-template-columns: 22.8% 6.4% 21.6% 3.2% 9.2% 24.0% 12.8%;
+  align-items: center;
+  row-gap: 0.45mm;
+  font-size: 10.5pt;
+  line-height: 1.26;
+}
+
+.tthh-staff-role {
+  font-weight: 700;
+  color: #000000;
+  padding-right: 1.5mm;
+}
+
+.tthh-staff-key {
+  font-weight: 400;
+  color: #000000;
+  white-space: nowrap;
+}
+
+.tthh-staff-spacer {
+  min-width: 0;
+}
+
+.tthh-intro-line {
+  font-size: 10.6pt;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 0.7mm;
+  color: #000000;
+}
+
+/* Editable inputs & textareas directly on the paper */
+.tthh-input,
+.tthh-textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.5pt;
+  font-weight: 400;
+  line-height: 1.25;
+  color: #000000;
+  padding: 0.4mm 0.8mm;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 2px;
+  transition: background 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.tthh-textarea {
+  resize: none;
+  overflow: hidden;
+  display: block;
+}
+
+.tthh-input::placeholder,
+.tthh-textarea::placeholder {
+  color: rgba(100, 116, 139, 0.44);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.tthh-info-input {
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.55);
+}
+
+.tthh-info-input:hover {
+  background: rgba(14, 165, 233, 0.08);
+  border-bottom-color: rgba(2, 132, 199, 0.65);
+}
+
+.tthh-info-input:focus {
+  background: rgba(14, 165, 233, 0.13);
+  border-bottom: 1px solid #0284c7;
+}
+
+.tthh-date-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 11pt;
+  text-align: left;
+  padding: 0 0.6mm;
+}
+
+.tthh-store-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.8pt;
+  font-weight: 700;
+  text-align: left;
+}
+
+.tthh-staff-val {
+  text-align: center;
+  font-size: 10.5pt;
+}
+
+/* Item table header */
+.tthh-th {
+  border: 1px solid #000000;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+  padding: 1.2mm 0.8mm;
+  font-size: 10.2pt;
+  line-height: 1.22;
+  color: #000000;
+}
+
+.tthh-th-qty {
+  white-space: nowrap;
+  padding: 1.2mm 0.4mm;
+  font-size: 10pt;
+}
+
+.tthh-th-main-row {
+  height: 14mm;
+}
+
+.tthh-th-invoice-top {
+  font-size: 9.6pt;
+  line-height: 1.18;
+  padding: 1.2mm 1.2mm;
+}
+
+.tthh-th-invoice-sub {
+  font-size: 9.8pt;
+  padding: 0.9mm 0.8mm;
+  height: 5.5mm;
+  white-space: nowrap;
+}
+
+/* Item table data rows */
+.tthh-td {
+  border: 1px solid #000000;
+  vertical-align: middle;
+  padding: 1mm 1.2mm;
+  height: 15mm;
+  cursor: text;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.tthh-td:hover {
+  background: rgba(14, 165, 233, 0.08);
+}
+
+.tthh-td:focus-within {
+  background: rgba(14, 165, 233, 0.13);
+  box-shadow: inset 0 0 0 1.4px rgba(2, 132, 199, 0.75);
+}
+
+.tthh-cell-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 12.6mm;
+}
+
+.tthh-cell-inner.is-left {
+  justify-content: flex-start;
+}
+
+.tthh-td .tthh-input,
+.tthh-td .tthh-textarea {
+  background: transparent;
+}
+
+.tthh-col-item {
+  text-align: center;
+  font-size: 10pt;
+}
+
+.tthh-col-qty {
+  text-align: center;
+  font-weight: 700;
+  font-size: 10.5pt;
+}
+
+.tthh-col-left {
+  text-align: left;
+  font-size: 10pt;
+}
+
+.tthh-col-inv {
+  text-align: center;
+  font-size: 9.8pt;
+}
+
+/* Signature footer */
+.tthh-sig-cell {
+  border: 1px solid #000000;
+  border-top: none;
+  height: 27mm;
+  vertical-align: top;
+  padding: 1.5mm 0 2mm 0;
+}
+
+.tthh-sig-grid {
+  display: grid;
+  grid-template-columns: 22.8% 25.8% 17.1% 12.3% 22.0%;
+  width: 100%;
+  align-items: start;
+}
+
+.tthh-sig-col {
+  text-align: center;
+  color: #000000;
+  white-space: nowrap;
+}
+
+.tthh-sig-col.is-kho,
+.tthh-sig-col.is-qlst {
+  font-weight: 700;
+  font-size: 10.5pt;
+}
+
+.tthh-sig-col.is-sbh {
+  font-weight: 400;
+  font-size: 9.8pt;
+  padding-right: 1.5mm;
+}
+
+@media screen and (max-width: 900px) {
+  .tthh-preview-stage {
+    justify-content: flex-start;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .tthh-workspace {
+    padding: 0 10px 28px 10px;
+  }
+
+  .tthh-action-bar {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .tthh-direct-hint {
+    font-size: 0.72rem;
+    padding: 4px 9px;
+  }
+
+  .tthh-preview-stage {
+    padding: 14px 10px 20px 10px;
+    min-height: 420px;
+  }
+}

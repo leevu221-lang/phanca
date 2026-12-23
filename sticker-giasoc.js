@@ -934,7 +934,8 @@
     const isOctVariant = !!GS_VARIANTS[viewName];
     const isShipView = viewName === 'chuyenhang';
     const isLotteryView = viewName === 'lottery';
-    const target = (viewName === 'tet' || isShipView || isLotteryView || isOctVariant) ? viewName : 'gallery';
+    const isTthhView = viewName === 'bienbantthh';
+    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
 
     const hub = document.getElementById('stGalleryHub');
@@ -942,6 +943,7 @@
     const gsWrap = document.getElementById('stDetailGiaSocWrap');
     const shipWrap = document.getElementById('stDetailShipWrap');
     const lotteryWrap = document.getElementById('stDetailLotteryWrap');
+    const tthhWrap = document.getElementById('stDetailTthhWrap');
     const secLottery = document.getElementById('sectionLottery');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
@@ -949,6 +951,7 @@
     if (gsWrap) gsWrap.classList.toggle('hidden', !isOctVariant);
     if (shipWrap) shipWrap.classList.toggle('hidden', !isShipView);
     if (lotteryWrap) lotteryWrap.classList.toggle('hidden', !isLotteryView);
+    if (tthhWrap) tthhWrap.classList.toggle('hidden', !isTthhView);
     if (secLottery && secLottery.style) secLottery.style.display = isLotteryView ? 'block' : 'none';
 
     if (target === 'tet') {
@@ -961,6 +964,10 @@
       activeEditSlot = null;
       activeInlineEdit = null;
       renderShipTab();
+    } else if (isTthhView) {
+      activeEditSlot = null;
+      activeInlineEdit = null;
+      renderTthhTab();
     } else if (isLotteryView) {
       activeEditSlot = null;
       activeInlineEdit = null;
@@ -1270,7 +1277,8 @@
       ['stCardOpenXuan', 'xuan'],
       ['stCardOpenTron', 'tron'],
       ['stCardOpenChuyenHang', 'chuyenhang'],
-      ['stCardOpenLottery', 'lottery']
+      ['stCardOpenLottery', 'lottery'],
+      ['stCardOpenBienBanTthh', 'bienbantthh']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -5024,7 +5032,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v58">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v59">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5750,6 +5758,8 @@
         } else if (activeView === 'chuyenhang') {
           const shipWrap = document.getElementById('stShipPreviewWrap');
           if (shipWrap) fitShipSingleLineTexts(shipWrap);
+        } else if (activeView === 'bienbantthh') {
+          applyTthhPreviewScale();
         }
       }, 120);
     });
@@ -6125,7 +6135,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v58">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v59">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -6354,6 +6364,752 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 8. BIÊN BẢN TTHH (BIÊN BẢN GHI NHẬN TÌNH TRẠNG HÀNG HÓA — NHẬP TRỰC TIẾP)
+  // --------------------------------------------------------------------------
+
+  const TTHH_STORAGE_KEY = 'phanca_bienbantthh_config_v1';
+  const TTHH_DEFAULT_STORE = '1841- ĐML_CMA_155A NGUYỄN TẤT THÀNH';
+  const TTHH_MIN_ROWS = 1;
+  const TTHH_MAX_ROWS = 20;
+  const TTHH_LOGO_BG_SVG = '<svg class="tthh-logo-bg" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="40" fill="#6b6b6b"/></svg>';
+
+  function createEmptyTthhRow() {
+    return {
+      item: '',
+      qty: '',
+      status: '',
+      cause: '',
+      action: '',
+      invoiceNo: '',
+      invoiceDate: ''
+    };
+  }
+
+  function createDefaultTthhState() {
+    return {
+      dateStr: formatTodayDateVi(),
+      storeName: TTHH_DEFAULT_STORE,
+      qlstMsnv: '',
+      qlstName: '',
+      khoMsnv: '',
+      khoName: '',
+      sbhMsnv: '',
+      sbhName: '',
+      rows: [createEmptyTthhRow(), createEmptyTthhRow()]
+    };
+  }
+
+  let tthhState = createDefaultTthhState();
+  let tthhDmxLogoDataUrl = null;
+
+  function loadTthhState() {
+    const def = createDefaultTthhState();
+    try {
+      const raw = localStorage.getItem(TTHH_STORAGE_KEY);
+      if (!raw) {
+        tthhState = def;
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') {
+        tthhState = def;
+        return;
+      }
+      if (typeof parsed.dateStr === 'string' && parsed.dateStr.trim()) def.dateStr = parsed.dateStr;
+      if (typeof parsed.storeName === 'string') def.storeName = parsed.storeName;
+      if (typeof parsed.qlstMsnv === 'string') def.qlstMsnv = parsed.qlstMsnv;
+      if (typeof parsed.qlstName === 'string') def.qlstName = parsed.qlstName;
+      if (typeof parsed.khoMsnv === 'string') def.khoMsnv = parsed.khoMsnv;
+      if (typeof parsed.khoName === 'string') def.khoName = parsed.khoName;
+      if (typeof parsed.sbhMsnv === 'string') def.sbhMsnv = parsed.sbhMsnv;
+      if (typeof parsed.sbhName === 'string') def.sbhName = parsed.sbhName;
+      if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+        def.rows = parsed.rows.slice(0, TTHH_MAX_ROWS).map(r => {
+          const row = createEmptyTthhRow();
+          if (r && typeof r === 'object') {
+            if (typeof r.item === 'string') row.item = r.item;
+            if (typeof r.qty === 'string') row.qty = r.qty;
+            if (typeof r.status === 'string') row.status = r.status;
+            if (typeof r.cause === 'string') row.cause = r.cause;
+            if (typeof r.action === 'string') row.action = r.action;
+            if (typeof r.invoiceNo === 'string') row.invoiceNo = r.invoiceNo;
+            if (typeof r.invoiceDate === 'string') row.invoiceDate = r.invoiceDate;
+          }
+          return row;
+        });
+      }
+    } catch (e) { }
+    tthhState = def;
+  }
+
+  function saveTthhState() {
+    try {
+      localStorage.setItem(TTHH_STORAGE_KEY, JSON.stringify(tthhState));
+    } catch (e) { }
+  }
+
+  function escapeTthhMultiline(val) {
+    return escapeHtml(String(val == null ? '' : val)).replace(/\r?\n/g, '<br>');
+  }
+
+  function buildTthhColgroupHtml() {
+    return `
+      <colgroup>
+        <col style="width: 22.5%;">
+        <col style="width: 6.2%;">
+        <col style="width: 19.9%;">
+        <col style="width: 17.1%;">
+        <col style="width: 17.9%;">
+        <col style="width: 7.5%;">
+        <col style="width: 8.9%;">
+      </colgroup>`;
+  }
+
+  function buildTthhEditorHtml(st) {
+    const s = st || tthhState;
+    const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createEmptyTthhRow(), createEmptyTthhRow()];
+    const logoSrc = tthhDmxLogoDataUrl || 'assets/dmx-logo-white.png';
+
+    const rowsHtml = rows.map((r, idx) => {
+      const phItem = idx === 0 ? 'Nhập tên, MSP, IMEI...' : '';
+      const phQty = idx === 0 ? 'SL' : '';
+      const phStatus = idx === 0 ? 'Mô tả tình trạng...' : '';
+      const phCause = idx === 0 ? 'Nguyên nhân...' : '';
+      const phAction = idx === 0 ? 'Hướng xử lý...' : '';
+      const phInvNo = idx === 0 ? 'Số HĐ' : '';
+      const phInvDate = idx === 0 ? 'DD/MM/YYYY' : '';
+
+      return `
+        <tr class="tthh-item-row" data-tthh-row-tr="${idx}">
+          <td class="tthh-td">
+            <div class="tthh-cell-inner">
+              <textarea class="tthh-textarea tthh-col-item" rows="1" data-tthh-row="${idx}" data-tthh-col="item" placeholder="${phItem}" aria-label="Tên + MSP + Imei dòng ${idx + 1}">${escapeHtml(r.item || '')}</textarea>
+            </div>
+          </td>
+          <td class="tthh-td">
+            <div class="tthh-cell-inner">
+              <input type="text" class="tthh-input tthh-col-qty" data-tthh-row="${idx}" data-tthh-col="qty" value="${escapeHtml(r.qty || '')}" placeholder="${phQty}" autocomplete="off" aria-label="Số lượng dòng ${idx + 1}">
+            </div>
+          </td>
+          <td class="tthh-td">
+            <div class="tthh-cell-inner is-left">
+              <textarea class="tthh-textarea tthh-col-left" rows="1" data-tthh-row="${idx}" data-tthh-col="status" placeholder="${phStatus}" aria-label="Mô tả tình trạng hàng hóa dòng ${idx + 1}">${escapeHtml(r.status || '')}</textarea>
+            </div>
+          </td>
+          <td class="tthh-td">
+            <div class="tthh-cell-inner is-left">
+              <textarea class="tthh-textarea tthh-col-left" rows="1" data-tthh-row="${idx}" data-tthh-col="cause" placeholder="${phCause}" aria-label="Nguyên nhân dòng ${idx + 1}">${escapeHtml(r.cause || '')}</textarea>
+            </div>
+          </td>
+          <td class="tthh-td">
+            <div class="tthh-cell-inner is-left">
+              <textarea class="tthh-textarea tthh-col-left" rows="1" data-tthh-row="${idx}" data-tthh-col="action" placeholder="${phAction}" aria-label="Hướng đề nghị xử lý dòng ${idx + 1}">${escapeHtml(r.action || '')}</textarea>
+            </div>
+          </td>
+          <td class="tthh-td">
+            <div class="tthh-cell-inner">
+              <textarea class="tthh-textarea tthh-col-inv" rows="1" data-tthh-row="${idx}" data-tthh-col="invoiceNo" placeholder="${phInvNo}" aria-label="Số hóa đơn dòng ${idx + 1}">${escapeHtml(r.invoiceNo || '')}</textarea>
+            </div>
+          </td>
+          <td class="tthh-td">
+            <div class="tthh-cell-inner">
+              <input type="text" class="tthh-input tthh-col-inv" data-tthh-row="${idx}" data-tthh-col="invoiceDate" value="${escapeHtml(r.invoiceDate || '')}" placeholder="${phInvDate}" autocomplete="off" aria-label="Ngày hóa đơn dòng ${idx + 1}">
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+
+    return `
+      <table class="tthh-table">
+        ${buildTthhColgroupHtml()}
+        <tbody>
+          <tr class="tthh-hdr-row">
+            <td colspan="5" class="tthh-hdr-main-cell">
+              <div class="tthh-hdr-flex">
+                <div class="tthh-logo-box">
+                  ${TTHH_LOGO_BG_SVG}
+                  <img class="tthh-dmx-logo" src="${logoSrc}" alt="Điện máy XANH">
+                </div>
+                <div class="tthh-title-box">BIÊN BẢN GHI NHẬN TÌNH TRẠNG HÀNG HÓA</div>
+              </div>
+            </td>
+            <td colspan="2" class="tthh-hdr-date-cell">
+              <div class="tthh-date-line">
+                <span class="tthh-static-lbl">Ngày lập:</span>
+                <input type="text" class="tthh-input tthh-info-input tthh-date-input" data-tthh-field="dateStr" value="${escapeHtml(s.dateStr || '')}" placeholder="DD/MM/YYYY" autocomplete="off" aria-label="Ngày lập">
+              </div>
+            </td>
+          </tr>
+
+          <tr class="tthh-info-row">
+            <td colspan="7" class="tthh-info-cell">
+              <div class="tthh-store-line">
+                <span class="tthh-lbl-bold">SIÊU THỊ:</span>
+                <input type="text" class="tthh-input tthh-info-input tthh-store-input" data-tthh-field="storeName" value="${escapeHtml(s.storeName || '')}" placeholder="Nhập tên siêu thị..." autocomplete="off" aria-label="Siêu thị">
+              </div>
+
+              <div class="tthh-staff-grid">
+                <div class="tthh-staff-role">QUẢN LÝ SIÊU THỊ:</div>
+                <div class="tthh-staff-key">MSNV:</div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="qlstMsnv" value="${escapeHtml(s.qlstMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Quản lý siêu thị"></div>
+                <div class="tthh-staff-spacer"></div>
+                <div class="tthh-staff-key">Họ &amp; Tên:</div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="qlstName" value="${escapeHtml(s.qlstName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Quản lý siêu thị"></div>
+                <div class="tthh-staff-spacer"></div>
+
+                <div class="tthh-staff-role">Nhân viên Kho:</div>
+                <div class="tthh-staff-key">MSNV:</div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="khoMsnv" value="${escapeHtml(s.khoMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên Kho"></div>
+                <div class="tthh-staff-spacer"></div>
+                <div class="tthh-staff-key">Họ &amp; Tên:</div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="khoName" value="${escapeHtml(s.khoName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên Kho"></div>
+                <div class="tthh-staff-spacer"></div>
+
+                <div class="tthh-staff-role">Nhân viên sau bán hàng/Nhân viên giao hàng<br>(nếu hàng giao tại nhà)</div>
+                <div class="tthh-staff-key">MSNV:</div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="sbhMsnv" value="${escapeHtml(s.sbhMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên sau bán hàng"></div>
+                <div class="tthh-staff-spacer"></div>
+                <div class="tthh-staff-key">Họ &amp; Tên:</div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="sbhName" value="${escapeHtml(s.sbhName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên sau bán hàng"></div>
+                <div class="tthh-staff-spacer"></div>
+              </div>
+
+              <div class="tthh-intro-line">Chúng tôi cùng thống nhất ghi nhận tình trạng hàng hóa như sau:</div>
+            </td>
+          </tr>
+
+          <tr class="tthh-th-main-row">
+            <th rowspan="2" class="tthh-th">Tên + MSP + Imei</th>
+            <th rowspan="2" class="tthh-th tthh-th-qty">Số lượng</th>
+            <th rowspan="2" class="tthh-th">Mô tả tình trạng hàng hóa</th>
+            <th rowspan="2" class="tthh-th">Nguyên nhân</th>
+            <th rowspan="2" class="tthh-th">Hướng đề nghị xử lý</th>
+            <th colspan="2" class="tthh-th tthh-th-invoice-top">Thông tin Hóa đơn xuất bán<br>nếu hàng đã đem giao cho<br>khách</th>
+          </tr>
+          <tr>
+            <th class="tthh-th tthh-th-invoice-sub">Số hóa đơn</th>
+            <th class="tthh-th tthh-th-invoice-sub">Ngày hóa đơn</th>
+          </tr>
+
+          ${rowsHtml}
+
+          <tr class="tthh-sig-row">
+            <td colspan="7" class="tthh-sig-cell">
+              <div class="tthh-sig-grid">
+                <div class="tthh-sig-col is-kho">NHÂN VIÊN KHO</div>
+                <div></div>
+                <div class="tthh-sig-col is-qlst">QLST</div>
+                <div></div>
+                <div class="tthh-sig-col is-sbh">NHÂN VIÊN SAU BÁN HÀNG</div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+  }
+
+  function buildTthhPrintHtml(st, logoSrcOverride) {
+    const s = st || tthhState;
+    const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createEmptyTthhRow(), createEmptyTthhRow()];
+    const logoSrc = logoSrcOverride || tthhDmxLogoDataUrl || 'assets/dmx-logo-white.png';
+
+    const rowsHtml = rows.map(r => `
+      <tr class="tthh-item-row">
+        <td class="tthh-td tthh-p-center">${escapeTthhMultiline(r.item || '')}</td>
+        <td class="tthh-td tthh-p-qty">${escapeHtml(r.qty || '')}</td>
+        <td class="tthh-td tthh-p-left">${escapeTthhMultiline(r.status || '')}</td>
+        <td class="tthh-td tthh-p-left">${escapeTthhMultiline(r.cause || '')}</td>
+        <td class="tthh-td tthh-p-left">${escapeTthhMultiline(r.action || '')}</td>
+        <td class="tthh-td tthh-p-inv">${escapeTthhMultiline(r.invoiceNo || '')}</td>
+        <td class="tthh-td tthh-p-inv">${escapeHtml(r.invoiceDate || '')}</td>
+      </tr>`).join('');
+
+    return `
+      <div class="tthh-a4-page">
+        <table class="tthh-table">
+          ${buildTthhColgroupHtml()}
+          <tbody>
+            <tr class="tthh-hdr-row">
+              <td colspan="5" class="tthh-hdr-main-cell">
+                <div class="tthh-hdr-flex">
+                  <div class="tthh-logo-box">
+                    ${TTHH_LOGO_BG_SVG}
+                    <img class="tthh-dmx-logo" src="${logoSrc}" alt="Điện máy XANH">
+                  </div>
+                  <div class="tthh-title-box">BIÊN BẢN GHI NHẬN TÌNH TRẠNG HÀNG HÓA</div>
+                </div>
+              </td>
+              <td colspan="2" class="tthh-hdr-date-cell">
+                <div class="tthh-date-line">
+                  <span class="tthh-static-lbl">Ngày lập:</span>
+                  <span>${escapeHtml(s.dateStr || '')}</span>
+                </div>
+              </td>
+            </tr>
+
+            <tr class="tthh-info-row">
+              <td colspan="7" class="tthh-info-cell">
+                <div class="tthh-store-line">
+                  <span class="tthh-lbl-bold">SIÊU THỊ:</span>
+                  <span>${escapeHtml(s.storeName || '')}</span>
+                </div>
+
+                <div class="tthh-staff-grid">
+                  <div class="tthh-staff-role">QUẢN LÝ SIÊU THỊ:</div>
+                  <div class="tthh-staff-key">MSNV:</div>
+                  <div class="tthh-p-staff-val">${escapeHtml(s.qlstMsnv || '')}</div>
+                  <div></div>
+                  <div class="tthh-staff-key">Họ &amp; Tên:</div>
+                  <div class="tthh-p-staff-val">${escapeHtml(s.qlstName || '')}</div>
+                  <div></div>
+
+                  <div class="tthh-staff-role">Nhân viên Kho:</div>
+                  <div class="tthh-staff-key">MSNV:</div>
+                  <div class="tthh-p-staff-val">${escapeHtml(s.khoMsnv || '')}</div>
+                  <div></div>
+                  <div class="tthh-staff-key">Họ &amp; Tên:</div>
+                  <div class="tthh-p-staff-val">${escapeHtml(s.khoName || '')}</div>
+                  <div></div>
+
+                  <div class="tthh-staff-role">Nhân viên sau bán hàng/Nhân viên giao hàng<br>(nếu hàng giao tại nhà)</div>
+                  <div class="tthh-staff-key">MSNV:</div>
+                  <div class="tthh-p-staff-val">${escapeHtml(s.sbhMsnv || '')}</div>
+                  <div></div>
+                  <div class="tthh-staff-key">Họ &amp; Tên:</div>
+                  <div class="tthh-p-staff-val">${escapeHtml(s.sbhName || '')}</div>
+                  <div></div>
+                </div>
+
+                <div class="tthh-intro-line">Chúng tôi cùng thống nhất ghi nhận tình trạng hàng hóa như sau:</div>
+              </td>
+            </tr>
+
+            <tr class="tthh-th-main-row">
+              <th rowspan="2" class="tthh-th">Tên + MSP + Imei</th>
+              <th rowspan="2" class="tthh-th tthh-th-qty">Số lượng</th>
+              <th rowspan="2" class="tthh-th">Mô tả tình trạng hàng hóa</th>
+              <th rowspan="2" class="tthh-th">Nguyên nhân</th>
+              <th rowspan="2" class="tthh-th">Hướng đề nghị xử lý</th>
+              <th colspan="2" class="tthh-th tthh-th-invoice-top">Thông tin Hóa đơn xuất bán<br>nếu hàng đã đem giao cho<br>khách</th>
+            </tr>
+            <tr>
+              <th class="tthh-th tthh-th-invoice-sub">Số hóa đơn</th>
+              <th class="tthh-th tthh-th-invoice-sub">Ngày hóa đơn</th>
+            </tr>
+
+            ${rowsHtml}
+
+            <tr class="tthh-sig-row">
+              <td colspan="7" class="tthh-sig-cell">
+                <div class="tthh-sig-grid">
+                  <div class="tthh-sig-col is-kho">NHÂN VIÊN KHO</div>
+                  <div></div>
+                  <div class="tthh-sig-col is-qlst">QLST</div>
+                  <div></div>
+                  <div class="tthh-sig-col is-sbh">NHÂN VIÊN SAU BÁN HÀNG</div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function autoResizeTthhTextarea(ta) {
+    if (!ta || !ta.style) return;
+    ta.style.height = 'auto';
+    const sh = ta.scrollHeight || 0;
+    if (sh > 0) {
+      ta.style.height = `${sh}px`;
+    }
+  }
+
+  function autoResizeAllTthhTextareas() {
+    const pageEl = document.getElementById('stTthhA4Page');
+    if (!pageEl || typeof pageEl.querySelectorAll !== 'function') return;
+    pageEl.querySelectorAll('textarea.tthh-textarea').forEach(autoResizeTthhTextarea);
+  }
+
+  function applyTthhPreviewScale() {
+    const stage = document.getElementById('stTthhPreviewStage');
+    const scaleWrap = document.getElementById('stTthhScaleWrap');
+    const pageEl = document.getElementById('stTthhA4Page');
+    if (!stage || !scaleWrap || !pageEl) return;
+
+    const pageW = pageEl.offsetWidth || 1122.5;
+    const pageH = pageEl.offsetHeight || 793.7;
+    const availW = Math.max(280, stage.clientWidth - 36);
+    const naturalScale = availW / pageW;
+    const isNarrow = availW < 680;
+    const scale = isNarrow ? Math.max(0.62, Math.min(1, naturalScale)) : Math.min(1, naturalScale);
+
+    const needsScroll = pageW * scale > availW + 2;
+    pageEl.style.transformOrigin = needsScroll ? 'top left' : 'top center';
+    pageEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : '';
+    scaleWrap.style.width = `${Math.ceil(pageW * scale)}px`;
+    scaleWrap.style.height = `${Math.ceil(pageH * scale)}px`;
+    stage.style.justifyContent = needsScroll ? 'flex-start' : 'center';
+  }
+
+  function syncTthhActionButtons() {
+    const delBtn = document.getElementById('stTthhBtnDelRow');
+    if (delBtn) {
+      delBtn.disabled = !tthhState.rows || tthhState.rows.length <= TTHH_MIN_ROWS;
+    }
+    const addBtn = document.getElementById('stTthhBtnAddRow');
+    if (addBtn) {
+      addBtn.disabled = !!(tthhState.rows && tthhState.rows.length >= TTHH_MAX_ROWS);
+    }
+  }
+
+  function renderTthhTab() {
+    const pageEl = document.getElementById('stTthhA4Page');
+    if (!pageEl) return;
+    pageEl.innerHTML = buildTthhEditorHtml(tthhState);
+    syncTthhActionButtons();
+    autoResizeAllTthhTextareas();
+    applyTthhPreviewScale();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        autoResizeAllTthhTextareas();
+        applyTthhPreviewScale();
+      });
+    }
+  }
+
+  async function ensureTthhLogoDataUrl() {
+    if (tthhDmxLogoDataUrl) return tthhDmxLogoDataUrl;
+    try {
+      const resp = await fetch('assets/dmx-logo-white.png');
+      if (resp && resp.ok) {
+        const blob = await resp.blob();
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(blob);
+        });
+        if (dataUrl) {
+          tthhDmxLogoDataUrl = dataUrl;
+          return dataUrl;
+        }
+      }
+    } catch (e) { }
+    return 'assets/dmx-logo-white.png';
+  }
+
+  async function printTthhA4() {
+    const logoSrc = await ensureTthhLogoDataUrl();
+    const contentHtml = buildTthhPrintHtml(tthhState, logoSrc);
+    const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : window.location.href.replace(/[^/]*$/, '');
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-10000px';
+    iframe.style.top = '0';
+    iframe.style.width = '297mm';
+    iframe.style.height = '210mm';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <base href="${escapeHtml(baseHref)}">
+  <title>Biên Bản Ghi Nhận Tình Trạng Hàng Hóa</title>
+  <style>
+    @page { size: A4 landscape; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 297mm;
+      background: #ffffff;
+      color: #000000;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .tthh-a4-page {
+      width: 297mm;
+      min-height: 209mm;
+      padding: 14mm 11mm 12mm 11mm;
+      background: #ffffff;
+    }
+    .tthh-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      font-size: 11pt;
+      line-height: 1.25;
+      color: #000000;
+    }
+    .tthh-hdr-main-cell {
+      padding: 0;
+      border: 0.75pt solid #000000;
+      border-right: none;
+      vertical-align: middle;
+    }
+    .tthh-hdr-flex {
+      display: flex;
+      align-items: stretch;
+      height: 15.8mm;
+      width: 100%;
+    }
+    .tthh-logo-box {
+      width: 48.56%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.4mm 2.2mm;
+      overflow: hidden;
+      background: #6b6b6b !important;
+      flex-shrink: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .tthh-logo-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .tthh-dmx-logo {
+      position: relative;
+      z-index: 1;
+      max-width: 96%;
+      max-height: 12.2mm;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .tthh-title-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1mm 2mm;
+      text-align: center;
+      font-size: 13.4pt;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    .tthh-hdr-date-cell {
+      border: 0.75pt solid #000000;
+      vertical-align: top;
+      padding: 1.4mm 1.8mm;
+      text-align: left;
+    }
+    .tthh-date-line {
+      display: flex;
+      align-items: baseline;
+      gap: 1.4mm;
+      font-size: 11pt;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    .tthh-info-cell {
+      border-left: 0.75pt solid #000000;
+      border-right: 0.75pt solid #000000;
+      border-bottom: 0.75pt solid #000000;
+      padding: 1.2mm 1.4mm 0.8mm 1.4mm;
+      vertical-align: top;
+    }
+    .tthh-store-line {
+      display: flex;
+      align-items: baseline;
+      gap: 1.4mm;
+      font-size: 10.8pt;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 0.5mm;
+    }
+    .tthh-lbl-bold { font-weight: 700; flex-shrink: 0; }
+    .tthh-staff-grid {
+      display: grid;
+      grid-template-columns: 22.8% 6.4% 21.6% 3.2% 9.2% 24.0% 12.8%;
+      align-items: center;
+      row-gap: 0.45mm;
+      font-size: 10.5pt;
+      line-height: 1.26;
+    }
+    .tthh-staff-role { font-weight: 700; padding-right: 1.5mm; }
+    .tthh-staff-key { font-weight: 400; white-space: nowrap; }
+    .tthh-p-staff-val { text-align: center; font-weight: 400; }
+    .tthh-intro-line {
+      font-size: 10.6pt;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-top: 0.7mm;
+    }
+    .tthh-th {
+      border: 0.75pt solid #000000;
+      font-weight: 700;
+      text-align: center;
+      vertical-align: middle;
+      padding: 1.2mm 0.8mm;
+      font-size: 10.2pt;
+      line-height: 1.22;
+    }
+    .tthh-th-qty { white-space: nowrap; padding: 1.2mm 0.4mm; font-size: 10pt; }
+    .tthh-th-main-row { height: 14mm; }
+    .tthh-th-invoice-top { font-size: 9.6pt; line-height: 1.18; padding: 1.2mm 1.2mm; }
+    .tthh-th-invoice-sub { font-size: 9.8pt; padding: 0.9mm 0.8mm; height: 5.5mm; white-space: nowrap; }
+    .tthh-item-row { page-break-inside: avoid; break-inside: avoid; }
+    .tthh-td {
+      border: 0.75pt solid #000000;
+      vertical-align: middle;
+      padding: 1.2mm 1.3mm;
+      height: 15mm;
+      font-size: 10pt;
+      line-height: 1.25;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    .tthh-p-center { text-align: center; }
+    .tthh-p-qty { text-align: center; font-weight: 700; font-size: 10.5pt; }
+    .tthh-p-left { text-align: left; }
+    .tthh-p-inv { text-align: center; font-size: 9.8pt; }
+    .tthh-sig-row { page-break-inside: avoid; break-inside: avoid; }
+    .tthh-sig-cell {
+      border: 0.75pt solid #000000;
+      border-top: none;
+      height: 27mm;
+      vertical-align: top;
+      padding: 1.5mm 0 2mm 0;
+    }
+    .tthh-sig-grid {
+      display: grid;
+      grid-template-columns: 22.8% 25.8% 17.1% 12.3% 22.0%;
+      width: 100%;
+      align-items: start;
+    }
+    .tthh-sig-col { text-align: center; white-space: nowrap; }
+    .tthh-sig-col.is-kho, .tthh-sig-col.is-qlst { font-weight: 700; font-size: 10.5pt; }
+    .tthh-sig-col.is-sbh { font-weight: 400; font-size: 9.8pt; padding-right: 1.5mm; }
+  </style>
+</head>
+<body>${contentHtml}</body>
+</html>`);
+    doc.close();
+
+    iframe.onload = () => {
+      const doPrint = () => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 2000);
+      };
+      const img = iframe.contentWindow && iframe.contentWindow.document
+        ? iframe.contentWindow.document.querySelector('img.tthh-dmx-logo')
+        : null;
+      if (img && !img.complete) {
+        let done = false;
+        const once = () => {
+          if (done) return;
+          done = true;
+          setTimeout(doPrint, 80);
+        };
+        img.addEventListener('load', once, { once: true });
+        img.addEventListener('error', once, { once: true });
+        setTimeout(once, 900);
+      } else {
+        setTimeout(doPrint, 120);
+      }
+    };
+  }
+
+  function bindTthhEvents() {
+    const pageEl = document.getElementById('stTthhA4Page');
+    if (pageEl) {
+      pageEl.addEventListener('input', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!el || !el.dataset) return;
+        if (el.dataset.tthhField) {
+          const key = el.dataset.tthhField;
+          tthhState[key] = el.value;
+          saveTthhState();
+        } else if (typeof el.dataset.tthhRow !== 'undefined' && el.dataset.tthhCol) {
+          const rowIdx = parseInt(el.dataset.tthhRow, 10);
+          const colKey = el.dataset.tthhCol;
+          if (!isNaN(rowIdx) && tthhState.rows[rowIdx]) {
+            tthhState.rows[rowIdx][colKey] = el.value;
+            saveTthhState();
+          }
+          if (el.tagName === 'TEXTAREA') {
+            autoResizeTthhTextarea(el);
+            applyTthhPreviewScale();
+          }
+        }
+      });
+
+      pageEl.addEventListener('click', (e) => {
+        const target = e && e.target ? e.target : null;
+        if (!target || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+        const td = typeof target.closest === 'function' ? target.closest('.tthh-td, .tthh-hdr-date-cell') : null;
+        if (td) {
+          const field = td.querySelector('input, textarea');
+          if (field && typeof field.focus === 'function') field.focus();
+        }
+      });
+    }
+
+    const btnAdd = document.getElementById('stTthhBtnAddRow');
+    if (btnAdd) {
+      btnAdd.addEventListener('click', () => {
+        if (!tthhState.rows) tthhState.rows = [];
+        if (tthhState.rows.length >= TTHH_MAX_ROWS) return;
+        tthhState.rows.push(createEmptyTthhRow());
+        saveTthhState();
+        renderTthhTab();
+        const newIdx = tthhState.rows.length - 1;
+        const firstField = document.querySelector(`#stTthhA4Page [data-tthh-row="${newIdx}"][data-tthh-col="item"]`);
+        if (firstField && typeof firstField.focus === 'function') firstField.focus();
+      });
+    }
+
+    const btnDel = document.getElementById('stTthhBtnDelRow');
+    if (btnDel) {
+      btnDel.addEventListener('click', () => {
+        if (!tthhState.rows || tthhState.rows.length <= TTHH_MIN_ROWS) return;
+        tthhState.rows.pop();
+        saveTthhState();
+        renderTthhTab();
+      });
+    }
+
+    const btnReset = document.getElementById('stTthhBtnReset');
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        tthhState = createDefaultTthhState();
+        saveTthhState();
+        renderTthhTab();
+      });
+    }
+
+    const btnPrint = document.getElementById('stTthhBtnPrint');
+    if (btnPrint) {
+      btnPrint.addEventListener('click', printTthhA4);
+    }
+  }
+
   let gsInitialized = false;
 
   function initStickerGalleryAndGiaSoc() {
@@ -6362,13 +7118,16 @@
     cleanupLegacyStickerStorage();
     loadGsState('giasoc');
     loadShipState();
+    loadTthhState();
     applyVariantUiChrome();
     bindGalleryHubEvents();
     bindGsEvents();
     bindShipEvents();
+    bindTthhEvents();
     bindHeaderActionsAutoHide();
     updateGsSummaryStats();
     renderShipTab();
+    renderTthhTab();
     setHubGroupFilter('all');
     openStickerView(window.__PHANCA_INITIAL_DIRECT_TAB === 'lottery' ? 'lottery' : 'gallery');
 
@@ -6418,6 +7177,25 @@
     fitShipSingleLineTexts,
     renderShipTab,
     printShipLabelsA4
+  };
+
+  window.BienBanTthhModule = {
+    getState: () => JSON.parse(JSON.stringify(tthhState)),
+    setState: (next) => {
+      if (next && typeof next === 'object') {
+        tthhState = Object.assign(createDefaultTthhState(), next);
+        if (!Array.isArray(tthhState.rows) || !tthhState.rows.length) {
+          tthhState.rows = [createEmptyTthhRow(), createEmptyTthhRow()];
+        }
+        saveTthhState();
+        renderTthhTab();
+      }
+    },
+    buildTthhEditorHtml,
+    buildTthhPrintHtml,
+    renderTthhTab,
+    applyTthhPreviewScale,
+    printTthhA4
   };
 
   window.GiaSocStickerModule = {

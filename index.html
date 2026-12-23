@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261222_v58">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v59">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261222_v71';
+        window.__PHANCA_APP_VERSION = '20261223_v72';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -1997,10 +1997,10 @@
           <h2>CHỌN MẪU STICKER</h2>
         </div>
         <div class="st-hub-filter-bar" id="stHubGroupFilter" role="tablist" aria-label="Lọc nhóm mẫu Sticker">
-          <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (22)</button>
+          <button type="button" class="st-hub-filter-pill active" data-hub-group="all" role="tab" aria-selected="true">Tất cả (24)</button>
           <button type="button" class="st-hub-filter-pill is-decor" data-hub-group="trangtri" role="tab" aria-selected="false"><i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí (4)</button>
-          <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (15)</button>
-          <button type="button" class="st-hub-filter-pill is-admin" data-hub-group="hanhchinh" role="tab" aria-selected="false"><i class="fa-solid fa-folder-open"></i> Hành chính (3)</button>
+          <button type="button" class="st-hub-filter-pill is-work" data-hub-group="congviec" role="tab" aria-selected="false"><i class="fa-solid fa-briefcase"></i> Công việc (16)</button>
+          <button type="button" class="st-hub-filter-pill is-admin" data-hub-group="hanhchinh" role="tab" aria-selected="false"><i class="fa-solid fa-folder-open"></i> Hành chính (4)</button>
         </div>
       </div>
 
@@ -2315,13 +2315,13 @@
         </div>
       </div>
 
-      <!-- NHÓM 3: HÀNH CHÍNH (BẢNG TÊN, TEM CHUYỂN HÀNG, PHIẾU BỐC THĂM) -->
+      <!-- NHÓM 3: HÀNH CHÍNH (BẢNG TÊN, TEM CHUYỂN HÀNG, PHIẾU BỐC THĂM, BIÊN BẢN TTHH) -->
       <div class="st-hub-group is-admin-group" id="stHubGroupHanhChinh" data-hub-group="hanhchinh">
         <div class="st-hub-group-head">
           <div class="st-hub-group-title">
             <span class="st-hub-group-dot is-admin" aria-hidden="true"></span>
             <h3>HÀNH CHÍNH</h3>
-            <span class="st-hub-group-count">3 mẫu</span>
+            <span class="st-hub-group-count">4 mẫu</span>
           </div>
           <div class="st-hub-group-line" aria-hidden="true"></div>
         </div>
@@ -2364,6 +2364,20 @@
               <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
               <div class="st-hub-ribbon-main">
                 <span class="st-hub-ribbon-text">PHIẾU BỐC THĂM</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 24: Biên Bản Ghi Nhận Tình Trạng Hàng Hóa (nhập trực tiếp trên mẫu A4 ngang) -->
+          <button type="button" class="st-hub-card card-blue" id="stCardOpenBienBanTthh" aria-label="Biên Bản TTHH">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-bienbantthh-preview.png?v=20261223_v1" alt="Biên Bản TTHH">
+            </div>
+            <div class="st-hub-ribbon-wrap is-blue">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">BIÊN BẢN TTHH</span>
               </div>
               <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
             </div>
@@ -3418,6 +3432,44 @@ RẺ HƠN</textarea>
             <div class="lt-preview-stage" id="ltPreviewStage"></div>
           </section>
         </div>
+      </div>
+    </div>
+
+    <!-- 6. CHI TIẾT MẪU BIÊN BẢN TTHH (BIÊN BẢN GHI NHẬN TÌNH TRẠNG HÀNG HÓA — NHẬP TRỰC TIẾP TRÊN MẪU A4 NGANG) -->
+    <div class="st-detail-wrap hidden" id="stDetailTthhWrap">
+      <div class="tthh-workspace" id="tthhWorkspaceRoot">
+        <section class="tthh-editor-card" aria-label="Biên bản ghi nhận tình trạng hàng hóa">
+          <div class="tthh-action-bar">
+            <div class="tthh-bar-left">
+              <button type="button" class="gs-direct-btn-back st-btn-back-hub" id="stBtnBackFromTthh">
+                <i class="fa-solid fa-arrow-left"></i> Quay lại
+              </button>
+              <span class="gs-direct-hint tthh-direct-hint">
+                <i class="fa-solid fa-i-cursor"></i> Bấm trực tiếp vào từng ô trên biên bản để nhập
+              </span>
+            </div>
+            <div class="tthh-bar-right">
+              <button type="button" class="gs-direct-btn-sub" id="stTthhBtnAddRow" title="Thêm 1 dòng hàng hóa">
+                <i class="fa-solid fa-plus"></i> Thêm dòng
+              </button>
+              <button type="button" class="gs-direct-btn-sub" id="stTthhBtnDelRow" title="Bớt dòng hàng hóa cuối">
+                <i class="fa-solid fa-minus"></i> Bớt dòng
+              </button>
+              <button type="button" class="gs-direct-btn-sub" id="stTthhBtnReset" title="Xoá trắng nội dung để lập biên bản mới">
+                <i class="fa-solid fa-rotate-left"></i> Xoá trắng
+              </button>
+              <button type="button" class="gs-direct-btn-print tthh-btn-print" id="stTthhBtnPrint">
+                <i class="fa-solid fa-print"></i> IN NGAY
+              </button>
+            </div>
+          </div>
+
+          <div class="tthh-preview-stage" id="stTthhPreviewStage">
+            <div class="tthh-a4-scale-wrap" id="stTthhScaleWrap">
+              <div class="tthh-a4-page" id="stTthhA4Page"></div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </main>
@@ -4614,6 +4666,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261222_v67"></script>
+  <script src="sticker-giasoc.js?v=20261223_v68"></script>
 </body>
 </html>
