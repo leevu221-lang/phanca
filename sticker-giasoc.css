@@ -5065,6 +5065,8 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   cursor: pointer;
   padding: 0;
   outline: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .hd-buyer-rep-inline .hd-rep-name-inp {

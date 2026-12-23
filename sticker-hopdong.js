@@ -164,7 +164,7 @@
       buyerPhone: '',
       buyerAccount: '',
       buyerBank: '',
-      buyerRepHonorific: 'Ông',
+      buyerRepHonorific: 'Ông/Bà',
       buyerRepName: '',
       buyerRepRole: '',
       sellerName: HD_SELLER_DEFAULT.name,
@@ -395,12 +395,12 @@
   }
 
   function getHopDongBuyerRepPrintText(s) {
-    const hon = String(s.buyerRepHonorific || 'Ông').trim();
+    const hon = String(s.buyerRepHonorific || 'Ông/Bà').trim();
     const name = String(s.buyerRepName || '').trim();
     const role = String(s.buyerRepRole || '').trim();
     if (!name && !role) return '';
-    if (name && role) return `${hon} ${name} - Chức vụ : ${role}`;
-    if (name) return `${hon} ${name}`;
+    if (name && role) return `${hon} : ${name} - Chức vụ : ${role}`;
+    if (name) return `${hon} : ${name}`;
     return `Chức vụ : ${role}`;
   }
 
@@ -523,8 +523,8 @@
         </tr>`;
     }).join('');
 
-    const honOpts = ['Ông', 'Bà', 'Ông/Bà'].map(opt => (
-      `<option value="${opt}"${(s.buyerRepHonorific || 'Ông') === opt ? ' selected' : ''}>${opt}</option>`
+    const honOpts = ['Ông/Bà', 'Ông', 'Bà'].map(opt => (
+      `<option value="${opt}"${(s.buyerRepHonorific || 'Ông/Bà') === opt ? ' selected' : ''}>${opt}</option>`
     )).join('');
 
     const sigBuyerNameHtml = isTthhValueFilled(s.buyerName)
@@ -607,6 +607,7 @@
                     <td class="hd-party-val is-buyer-cell${repFilledCls}" data-hd-rep-cell="1">
                       <div class="hd-buyer-rep-inline">
                         <select class="hd-rep-honorific" data-hd-doc-field="buyerRepHonorific" aria-label="Danh xưng">${honOpts}</select>
+                        <span>:</span>
                         <input type="text" class="hd-inline-input hd-rep-name-inp" data-hd-doc-field="buyerRepName" value="${escapeHtml(s.buyerRepName || '')}" placeholder="Nhập họ tên người đại diện..." autocomplete="off">
                         <span>- Chức vụ :</span>
                         <input type="text" class="hd-inline-input hd-rep-role-inp" data-hd-doc-field="buyerRepRole" value="${escapeHtml(s.buyerRepRole || '')}" placeholder="Nhập chức vụ..." autocomplete="off">
