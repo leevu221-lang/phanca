@@ -3478,6 +3478,24 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   flex-direction: column;
 }
 
+.bg-btn-export-pdf {
+  border-color: #dc2626 !important;
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -4px rgba(220, 38, 38, 0.45);
+}
+
+.bg-btn-export-pdf:hover {
+  border-color: #b91c1c !important;
+  background: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+.bg-btn-export-pdf:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .bg-preview-stage {
   padding: 22px 18px 28px 18px;
   background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);

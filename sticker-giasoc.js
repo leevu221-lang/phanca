@@ -5040,7 +5040,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v67">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v68">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6145,7 +6145,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v67">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v68">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -7435,6 +7435,21 @@
 
   let baoGiaState = createDefaultBaoGiaState();
   let baoGiaBrandDataUrl = null;
+  let baoGiaExportingPdf = false;
+
+  function buildBaoGiaFileBaseName(st) {
+    const s = st || baoGiaState;
+    const rawName = String(s.custCompany || '').trim() || String(s.custName || '').trim();
+    const cleaned = rawName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'D')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 80);
+    return cleaned ? `BAOGIA_${cleaned}` : 'BAOGIA_KHACHHANG';
+  }
 
   function loadBaoGiaState() {
     const def = createDefaultBaoGiaState();
@@ -7947,9 +7962,81 @@
     return 'assets/baogia-brandbar-color.png';
   }
 
+  function buildBaoGiaPrintStyleCss(forHtml2Canvas) {
+    return `
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 210mm;
+      background: #ffffff;
+      color: #000000;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      font-size: 10pt;
+      line-height: 1.32;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .bg-a4-page {
+      width: 210mm;
+      min-height: 296mm;
+      padding: 12mm 9.5mm 12mm 9.5mm;
+      background: #ffffff;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      color: #000000;
+      font-size: 10pt;
+      line-height: 1.32;
+    }
+    .bg-header-grid { display: flex; align-items: flex-start; justify-content: space-between; gap: 3mm; }
+    .bg-header-left { flex: 1; min-width: 0; }
+    .bg-header-right { width: 85mm; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; }
+    .bg-brand-img { width: 85mm; height: auto; display: block; }
+    .bg-doc-title { margin-top: 5mm; font-size: 21.5pt; font-weight: 700; color: #000000; letter-spacing: 0.02em; line-height: 1.1; text-align: right; white-space: nowrap; }
+    .bg-company-txt { font-size: 9.5pt; font-weight: 700; color: #000000; white-space: nowrap; }
+    .bg-field-line { display: flex; align-items: baseline; gap: 1.4mm; margin-top: 0.6mm; font-size: 9.6pt; line-height: 1.35; }
+    .bg-field-line.is-gap-top { margin-top: 3.5mm; }
+    .bg-lbl { flex-shrink: 0; white-space: nowrap; }
+    .bg-red { color: #a01d1d; }
+    .bg-meta-grid { display: flex; align-items: flex-start; justify-content: space-between; gap: 4mm; margin-top: 2mm; }
+    .bg-meta-left { width: 66%; min-width: 0; }
+    .bg-meta-left .bg-black-bar { width: 85%; }
+    .bg-meta-right { width: 32%; display: flex; flex-direction: column; align-items: flex-end; padding-top: 8.5mm; }
+    .bg-black-bar { position: relative; background: #000000 !important; color: #ffffff !important; font-weight: 700; font-size: 10pt; line-height: 1.3; padding: 0.9mm 1.8mm; overflow: hidden; }
+    .bg-bar-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: ${forHtml2Canvas ? 'none' : 'block'}; }
+    .bg-bar-text { position: relative; z-index: 1; }
+    .bg-cust-rows { margin-top: 2.5mm; display: flex; flex-direction: column; gap: 0.7mm; }
+    .bg-dates-grid { display: grid; grid-template-columns: auto 25mm; align-items: baseline; column-gap: 3mm; row-gap: 1.2mm; font-size: 9.8pt; }
+    .bg-date-lbl { color: #000000; text-align: right; white-space: nowrap; }
+    .bg-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 4.5mm; font-size: 9.8pt; }
+    .bg-th { position: relative; background: #000000 !important; color: #ffffff !important; font-weight: 700; font-size: 10.2pt; text-align: center; vertical-align: middle; padding: 1.4mm 1mm; border: 0.75pt solid #000000; white-space: nowrap; }
+    .bg-item-row { page-break-inside: avoid; break-inside: avoid; }
+    .bg-td { border: 0.75pt solid #000000; vertical-align: middle; padding: 1.3mm 1.5mm; min-height: 9mm; font-size: 9.8pt; line-height: 1.3; word-wrap: break-word; overflow-wrap: break-word; background: #ffffff; }
+    .bg-p-stt { text-align: right; color: #a01d1d; }
+    .bg-p-desc { text-align: left; font-weight: 700; color: #000000; }
+    .bg-item-row.style-note .bg-p-desc { font-weight: 700; font-style: italic; color: #000000; }
+    .bg-item-row.style-alert .bg-p-desc { font-weight: 700; font-style: normal; color: #a01d1d; }
+    .bg-p-sl { text-align: right; font-weight: 700; color: #a01d1d; }
+    .bg-p-price { text-align: right; font-weight: 700; color: #a01d1d; }
+    .bg-p-amount { text-align: right; font-weight: 700; color: #a01d1d; }
+    .bg-total-wrap { display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; }
+    .bg-total-label { font-weight: 700; font-size: 10.2pt; color: #000000; padding: 0 2.5mm 1.5mm 0; white-space: nowrap; }
+    .bg-total-box { position: relative; width: 14.5%; min-height: 11.5mm; background: #e5e7f3 !important; display: flex; align-items: flex-end; justify-content: flex-end; padding: 1.5mm 1.6mm; font-weight: 700; font-size: 10.2pt; color: #000000; overflow: hidden; }
+    .bg-terms-section { width: 100%; page-break-inside: avoid; break-inside: avoid; }
+    .bg-terms-box { width: 68.5%; border: 1pt solid #000000; border-top: none; padding: 1.5mm 2mm 3mm 1.8mm; display: flex; flex-direction: column; gap: 0.8mm; }
+    .bg-term-line { font-size: 9.8pt; line-height: 1.32; }
+    .bg-footer-support { margin-top: 7mm; font-size: 10pt; line-height: 1.42; page-break-inside: avoid; break-inside: avoid; }
+    .bg-footer-thanks { margin-top: 0.8mm; font-weight: 700; font-style: italic; color: #000000; }
+    .bg-footer-sig { margin-top: 4.5mm; margin-left: auto; width: 42%; text-align: center; page-break-inside: avoid; break-inside: avoid; }
+    .bg-sig-title { font-weight: 700; font-size: 10.2pt; color: #000000; margin-bottom: 6mm; }
+    .bg-sig-creator-txt { font-weight: 700; font-size: 9.8pt; color: #000000; }
+    `;
+  }
+
   async function printBaoGiaA4() {
     const brandSrc = await ensureBaoGiaBrandDataUrl();
     const contentHtml = buildBaoGiaPrintHtml(baoGiaState, brandSrc);
+    const fileBase = buildBaoGiaFileBaseName(baoGiaState);
     const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
       ? window.__PHANCA_APP_ROOT_HREF
       : window.location.href.replace(/[^/]*$/, '');
@@ -7972,71 +8059,8 @@
 <head>
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
-  <title>Bảng Báo Giá</title>
-  <style>
-    @page { size: A4 portrait; margin: 0; }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 210mm;
-      background: #ffffff;
-      color: #000000;
-      font-family: 'Times New Roman', Times, Georgia, serif;
-      font-size: 10pt;
-      line-height: 1.32;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    .bg-a4-page {
-      width: 210mm;
-      min-height: 296mm;
-      padding: 12mm 9.5mm 12mm 9.5mm;
-      background: #ffffff;
-    }
-    .bg-header-grid { display: flex; align-items: flex-start; justify-content: space-between; gap: 3mm; }
-    .bg-header-left { flex: 1; min-width: 0; }
-    .bg-header-right { width: 85mm; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; }
-    .bg-brand-img { width: 85mm; height: auto; display: block; }
-    .bg-doc-title { margin-top: 5mm; font-size: 21.5pt; font-weight: 700; color: #000000; letter-spacing: 0.02em; line-height: 1.1; text-align: right; white-space: nowrap; }
-    .bg-company-txt { font-size: 9.5pt; font-weight: 700; color: #000000; white-space: nowrap; }
-    .bg-field-line { display: flex; align-items: baseline; gap: 1.4mm; margin-top: 0.6mm; font-size: 9.6pt; line-height: 1.35; }
-    .bg-field-line.is-gap-top { margin-top: 3.5mm; }
-    .bg-lbl { flex-shrink: 0; white-space: nowrap; }
-    .bg-red { color: #a01d1d; }
-    .bg-meta-grid { display: flex; align-items: flex-start; justify-content: space-between; gap: 4mm; margin-top: 2mm; }
-    .bg-meta-left { width: 66%; min-width: 0; }
-    .bg-meta-left .bg-black-bar { width: 85%; }
-    .bg-meta-right { width: 32%; display: flex; flex-direction: column; align-items: flex-end; padding-top: 8.5mm; }
-    .bg-black-bar { position: relative; background: #000000 !important; color: #ffffff !important; font-weight: 700; font-size: 10pt; line-height: 1.3; padding: 0.9mm 1.8mm; overflow: hidden; }
-    .bg-bar-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-    .bg-bar-text { position: relative; z-index: 1; }
-    .bg-cust-rows { margin-top: 2.5mm; display: flex; flex-direction: column; gap: 0.7mm; }
-    .bg-dates-grid { display: grid; grid-template-columns: auto 25mm; align-items: baseline; column-gap: 3mm; row-gap: 1.2mm; font-size: 9.8pt; }
-    .bg-date-lbl { color: #000000; text-align: right; white-space: nowrap; }
-    .bg-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 4.5mm; font-size: 9.8pt; }
-    .bg-th { position: relative; background: #000000 !important; color: #ffffff !important; font-weight: 700; font-size: 10.2pt; text-align: center; vertical-align: middle; padding: 1.4mm 1mm; border: 0.75pt solid #000000; white-space: nowrap; }
-    .bg-item-row { page-break-inside: avoid; break-inside: avoid; }
-    .bg-td { border: 0.75pt solid #000000; vertical-align: middle; padding: 1.3mm 1.5mm; min-height: 9mm; font-size: 9.8pt; line-height: 1.3; word-wrap: break-word; overflow-wrap: break-word; }
-    .bg-p-stt { text-align: right; color: #a01d1d; }
-    .bg-p-desc { text-align: left; font-weight: 700; color: #000000; }
-    .bg-item-row.style-note .bg-p-desc { font-weight: 700; font-style: italic; color: #000000; }
-    .bg-item-row.style-alert .bg-p-desc { font-weight: 700; font-style: normal; color: #a01d1d; }
-    .bg-p-sl { text-align: right; font-weight: 700; color: #a01d1d; }
-    .bg-p-price { text-align: right; font-weight: 700; color: #a01d1d; }
-    .bg-p-amount { text-align: right; font-weight: 700; color: #a01d1d; }
-    .bg-total-wrap { display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; }
-    .bg-total-label { font-weight: 700; font-size: 10.2pt; color: #000000; padding: 0 2.5mm 1.5mm 0; white-space: nowrap; }
-    .bg-total-box { position: relative; width: 14.5%; min-height: 11.5mm; background: #e5e7f3 !important; display: flex; align-items: flex-end; justify-content: flex-end; padding: 1.5mm 1.6mm; font-weight: 700; font-size: 10.2pt; color: #000000; overflow: hidden; }
-    .bg-terms-section { width: 100%; page-break-inside: avoid; break-inside: avoid; }
-    .bg-terms-box { width: 68.5%; border: 1pt solid #000000; border-top: none; padding: 1.5mm 2mm 3mm 1.8mm; display: flex; flex-direction: column; gap: 0.8mm; }
-    .bg-term-line { font-size: 9.8pt; line-height: 1.32; }
-    .bg-footer-support { margin-top: 7mm; font-size: 10pt; line-height: 1.42; page-break-inside: avoid; break-inside: avoid; }
-    .bg-footer-thanks { margin-top: 0.8mm; font-weight: 700; font-style: italic; color: #000000; }
-    .bg-footer-sig { margin-top: 4.5mm; margin-left: auto; width: 42%; text-align: center; page-break-inside: avoid; break-inside: avoid; }
-    .bg-sig-title { font-weight: 700; font-size: 10.2pt; color: #000000; margin-bottom: 6mm; }
-    .bg-sig-creator-txt { font-weight: 700; font-size: 9.8pt; color: #000000; }
-  </style>
+  <title>${escapeHtml(fileBase)}</title>
+  <style>${buildBaoGiaPrintStyleCss(false)}</style>
 </head>
 <body>${contentHtml}</body>
 </html>`);
@@ -8044,9 +8068,12 @@
 
     iframe.onload = () => {
       const doPrint = () => {
+        const prevDocTitle = document.title;
+        try { document.title = fileBase; } catch (e) { }
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
         setTimeout(() => {
+          try { document.title = prevDocTitle; } catch (e) { }
           if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
         }, 2000);
       };
@@ -8067,6 +8094,127 @@
         setTimeout(doPrint, 120);
       }
     };
+  }
+
+  async function exportBaoGiaPdf() {
+    if (baoGiaExportingPdf) return;
+    const jspdfLib = window.jspdf && window.jspdf.jsPDF ? window.jspdf.jsPDF : null;
+    const h2c = typeof window.html2canvas === 'function' ? window.html2canvas : null;
+    if (!jspdfLib || !h2c) {
+      if (typeof showToast === 'function') showToast('Đang mở hộp thoại Lưu PDF trình duyệt...', 'info');
+      return printBaoGiaA4();
+    }
+
+    const btnPdf = document.getElementById('stBgBtnExportPdf');
+    const prevBtnHtml = btnPdf ? btnPdf.innerHTML : '';
+    baoGiaExportingPdf = true;
+    if (btnPdf) {
+      btnPdf.disabled = true;
+      btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xuất PDF...';
+    }
+
+    let host = null;
+    try {
+      const brandSrc = await ensureBaoGiaBrandDataUrl();
+      const fileName = `${buildBaoGiaFileBaseName(baoGiaState)}.pdf`;
+      const contentHtml = buildBaoGiaPrintHtml(baoGiaState, brandSrc);
+
+      host = document.createElement('div');
+      host.setAttribute('aria-hidden', 'true');
+      host.style.position = 'fixed';
+      host.style.left = '-10000px';
+      host.style.top = '0';
+      host.style.width = '794px';
+      host.style.background = '#ffffff';
+      host.style.zIndex = '-1';
+      host.innerHTML = `<style>${buildBaoGiaPrintStyleCss(true)}</style>${contentHtml}`;
+      document.body.appendChild(host);
+
+      const pageEl = host.querySelector('.bg-a4-page');
+      if (!pageEl) throw new Error('Missing capture node');
+      pageEl.style.width = '794px';
+      pageEl.style.minHeight = '1122px';
+
+      const imgs = Array.from(pageEl.querySelectorAll('img'));
+      await Promise.all(imgs.map((img) => (
+        img.complete
+          ? Promise.resolve()
+          : new Promise((res) => {
+            img.addEventListener('load', res, { once: true });
+            img.addEventListener('error', res, { once: true });
+            setTimeout(res, 1000);
+          })
+      )));
+
+      const captureW = pageEl.offsetWidth || 794;
+      const captureH = Math.max(1122, pageEl.scrollHeight || pageEl.offsetHeight || 1122);
+      const canvas = await h2c(pageEl, {
+        scale: 2.5,
+        width: captureW,
+        height: captureH,
+        windowWidth: captureW,
+        windowHeight: captureH,
+        backgroundColor: '#ffffff',
+        useCORS: true,
+        allowTaint: false,
+        logging: false
+      });
+
+      const pdf = new jspdfLib({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+        compress: true
+      });
+
+      const pageWmm = 210;
+      const pageHmm = 297;
+      const imgHmm = (canvas.height * pageWmm) / canvas.width;
+
+      if (imgHmm <= pageHmm + 4) {
+        const fitRatio = imgHmm > pageHmm ? (pageHmm / imgHmm) : 1;
+        const drawW = pageWmm * fitRatio;
+        const drawH = imgHmm * fitRatio;
+        const drawX = (pageWmm - drawW) / 2;
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', drawX, 0, drawW, drawH, 'baogia_p1', 'FAST');
+      } else {
+        const sliceHpx = Math.floor((canvas.width * pageHmm) / pageWmm);
+        let offsetY = 0;
+        let pageIdx = 0;
+        while (offsetY < canvas.height - 4) {
+          const curH = Math.min(sliceHpx, canvas.height - offsetY);
+          const sliceCanvas = document.createElement('canvas');
+          sliceCanvas.width = canvas.width;
+          sliceCanvas.height = curH;
+          const sctx = sliceCanvas.getContext('2d');
+          sctx.fillStyle = '#ffffff';
+          sctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+          sctx.drawImage(canvas, 0, offsetY, canvas.width, curH, 0, 0, canvas.width, curH);
+          if (pageIdx > 0) pdf.addPage('a4', 'portrait');
+          const curHmm = (curH * pageWmm) / canvas.width;
+          pdf.addImage(sliceCanvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, pageWmm, curHmm, `baogia_p${pageIdx + 1}`, 'FAST');
+          offsetY += sliceHpx;
+          pageIdx++;
+        }
+      }
+
+      pdf.save(fileName);
+      if (typeof showToast === 'function') {
+        showToast(`Đã xuất file ${fileName}`, 'success');
+      }
+    } catch (err) {
+      if (typeof showToast === 'function') {
+        showToast('Không xuất được PDF trực tiếp, đang mở hộp thoại In/Lưu PDF...', 'warning');
+      }
+      printBaoGiaA4();
+    } finally {
+      if (host && host.parentNode) host.parentNode.removeChild(host);
+      baoGiaExportingPdf = false;
+      if (btnPdf) {
+        btnPdf.disabled = false;
+        btnPdf.innerHTML = prevBtnHtml;
+      }
+    }
   }
 
   function bindBaoGiaEvents() {
@@ -8325,6 +8473,9 @@
       });
     }
 
+    const btnPdf = document.getElementById('stBgBtnExportPdf');
+    if (btnPdf) btnPdf.addEventListener('click', exportBaoGiaPdf);
+
     const btnPrint = document.getElementById('stBgBtnPrint');
     if (btnPrint) btnPrint.addEventListener('click', printBaoGiaA4);
   }
@@ -8440,12 +8591,14 @@
     formatBaoGiaCommas,
     buildBaoGiaEditorHtml,
     buildBaoGiaPrintHtml,
+    buildBaoGiaFileBaseName,
     insertBaoGiaRowAt,
     deleteBaoGiaRowAt,
     cycleBaoGiaRowStyle,
     renderBaoGiaTab,
     applyBaoGiaPreviewScale,
-    printBaoGiaA4
+    printBaoGiaA4,
+    exportBaoGiaPdf
   };
 
   window.GiaSocStickerModule = {

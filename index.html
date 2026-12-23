@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v67">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v68">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261223_v83';
+        window.__PHANCA_APP_VERSION = '20261223_v84';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -3519,8 +3519,11 @@ RẺ HƠN</textarea>
               <button type="button" class="gs-direct-btn-sub" id="stBgBtnReset" title="Đặt lại mẫu báo giá trắng">
                 <i class="fa-solid fa-rotate-left"></i> Xoá trắng
               </button>
-              <button type="button" class="gs-direct-btn-print tthh-btn-print" id="stBgBtnPrint">
-                <i class="fa-solid fa-print"></i> IN NGAY
+              <button type="button" class="gs-direct-btn-sub bg-btn-export-pdf" id="stBgBtnExportPdf" title="Xuất file PDF A4 đứng (BAOGIA_TENCONGTY.pdf)">
+                <i class="fa-solid fa-file-pdf"></i> Xuất PDF
+              </button>
+              <button type="button" class="gs-direct-btn-print tthh-btn-print" id="stBgBtnPrint" title="In trực tiếp khổ giấy A4 đứng">
+                <i class="fa-solid fa-print"></i> In A4 đứng
               </button>
             </div>
           </div>
@@ -4727,6 +4730,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261223_v77"></script>
+  <script src="sticker-giasoc.js?v=20261223_v78"></script>
 </body>
 </html>
