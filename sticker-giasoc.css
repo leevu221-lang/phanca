@@ -3149,6 +3149,21 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   border-bottom: 1px solid #dc2626;
 }
 
+.tthh-info-input.is-filled {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+.tthh-info-input.is-filled:hover {
+  background: rgba(239, 68, 68, 0.06);
+  border-bottom-color: rgba(220, 38, 38, 0.4);
+}
+
+.tthh-info-input.is-filled:focus {
+  background: #ffffff;
+  border-bottom: 1px solid #dc2626;
+}
+
 .tthh-date-input {
   flex: 1;
   min-width: 0;
@@ -3314,6 +3329,19 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .tthh-td:focus-within {
   background: rgba(239, 68, 68, 0.18);
   box-shadow: inset 0 0 0 1.4px rgba(220, 38, 38, 0.78);
+}
+
+.tthh-td.is-filled {
+  background: #ffffff;
+}
+
+.tthh-td.is-filled:hover {
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.tthh-td.is-filled:focus-within {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.4px rgba(220, 38, 38, 0.55);
 }
 
 .tthh-cell-inner {

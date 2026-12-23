@@ -5032,7 +5032,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v63">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v64">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6135,7 +6135,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v63">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v64">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -6476,10 +6476,15 @@
       </colgroup>`;
   }
 
+  function isTthhValueFilled(val) {
+    return String(val == null ? '' : val).trim() !== '';
+  }
+
   function buildTthhEditorHtml(st) {
     const s = st || tthhState;
     const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createEmptyTthhRow(), createEmptyTthhRow()];
     const logoSrc = tthhDmxLogoDataUrl || 'assets/dmx-logo-white.png';
+    const filledCls = (v) => (isTthhValueFilled(v) ? ' is-filled' : '');
 
     const rowsHtml = rows.map((r, idx) => {
       const phItem = idx === 0 ? 'Nhập tên, MSP, IMEI...' : '';
@@ -6494,37 +6499,37 @@
 
       return `
         <tr class="tthh-item-row" data-tthh-row-tr="${idx}">
-          <td class="tthh-td">
+          <td class="tthh-td${filledCls(r.item)}">
             <div class="tthh-cell-inner">
               <textarea class="tthh-textarea tthh-col-item tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="item" data-tthh-cap="1" placeholder="${phItem}" aria-label="Tên + MSP + Imei dòng ${idx + 1}">${escapeHtml(r.item || '')}</textarea>
             </div>
           </td>
-          <td class="tthh-td">
+          <td class="tthh-td${filledCls(r.qty)}">
             <div class="tthh-cell-inner">
               <input type="text" class="tthh-input tthh-col-qty" data-tthh-row="${idx}" data-tthh-col="qty" value="${escapeHtml(r.qty || '')}" placeholder="${phQty}" autocomplete="off" aria-label="Số lượng dòng ${idx + 1}">
             </div>
           </td>
-          <td class="tthh-td">
+          <td class="tthh-td${filledCls(r.status)}">
             <div class="tthh-cell-inner is-left">
               <textarea class="tthh-textarea tthh-col-left tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="status" data-tthh-cap="1" placeholder="${phStatus}" aria-label="Mô tả tình trạng hàng hóa dòng ${idx + 1}">${escapeHtml(r.status || '')}</textarea>
             </div>
           </td>
-          <td class="tthh-td">
+          <td class="tthh-td${filledCls(r.cause)}">
             <div class="tthh-cell-inner is-left">
               <textarea class="tthh-textarea tthh-col-left tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="cause" data-tthh-cap="1" placeholder="${phCause}" aria-label="Nguyên nhân dòng ${idx + 1}">${escapeHtml(r.cause || '')}</textarea>
             </div>
           </td>
-          <td class="tthh-td">
+          <td class="tthh-td${filledCls(r.action)}">
             <div class="tthh-cell-inner is-left">
               <textarea class="tthh-textarea tthh-col-left tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="action" data-tthh-cap="1" placeholder="${phAction}" aria-label="Hướng đề nghị xử lý dòng ${idx + 1}">${escapeHtml(r.action || '')}</textarea>
             </div>
           </td>
-          <td class="tthh-td">
+          <td class="tthh-td${filledCls(r.invoiceNo)}">
             <div class="tthh-cell-inner">
               <textarea class="tthh-textarea tthh-col-inv" rows="1" data-tthh-row="${idx}" data-tthh-col="invoiceNo" placeholder="${phInvNo}" aria-label="Số hóa đơn dòng ${idx + 1}">${escapeHtml(r.invoiceNo || '')}</textarea>
             </div>
           </td>
-          <td class="tthh-td tthh-td-last">
+          <td class="tthh-td tthh-td-last${filledCls(r.invoiceDate)}">
             <div class="tthh-cell-inner">
               <input type="text" class="tthh-input tthh-col-inv" data-tthh-row="${idx}" data-tthh-col="invoiceDate" value="${escapeHtml(r.invoiceDate || '')}" placeholder="${phInvDate}" autocomplete="off" aria-label="Ngày hóa đơn dòng ${idx + 1}">
             </div>
@@ -6553,7 +6558,7 @@
             <td colspan="2" class="tthh-hdr-date-cell">
               <div class="tthh-date-line">
                 <span class="tthh-static-lbl">Ngày lập:</span>
-                <input type="text" class="tthh-input tthh-info-input tthh-date-input" data-tthh-field="dateStr" value="${escapeHtml(s.dateStr || '')}" placeholder="DD/MM/YYYY" autocomplete="off" aria-label="Ngày lập">
+                <input type="text" class="tthh-input tthh-info-input tthh-date-input${filledCls(s.dateStr)}" data-tthh-field="dateStr" value="${escapeHtml(s.dateStr || '')}" placeholder="DD/MM/YYYY" autocomplete="off" aria-label="Ngày lập">
               </div>
             </td>
           </tr>
@@ -6562,32 +6567,32 @@
             <td colspan="7" class="tthh-info-cell">
               <div class="tthh-store-line">
                 <span class="tthh-lbl-bold">SIÊU THỊ:</span>
-                <input type="text" class="tthh-input tthh-info-input tthh-store-input tthh-auto-cap" data-tthh-field="storeName" data-tthh-cap="1" value="${escapeHtml(s.storeName || '')}" placeholder="Nhập tên siêu thị..." autocomplete="off" aria-label="Siêu thị">
+                <input type="text" class="tthh-input tthh-info-input tthh-store-input tthh-auto-cap${filledCls(s.storeName)}" data-tthh-field="storeName" data-tthh-cap="1" value="${escapeHtml(s.storeName || '')}" placeholder="Nhập tên siêu thị..." autocomplete="off" aria-label="Siêu thị">
               </div>
 
               <div class="tthh-staff-grid">
                 <div class="tthh-staff-role">QUẢN LÝ SIÊU THỊ:</div>
                 <div class="tthh-staff-key">MSNV:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="qlstMsnv" value="${escapeHtml(s.qlstMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Quản lý siêu thị"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val${filledCls(s.qlstMsnv)}" data-tthh-field="qlstMsnv" value="${escapeHtml(s.qlstMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Quản lý siêu thị"></div>
                 <div class="tthh-staff-spacer"></div>
                 <div class="tthh-staff-key">Họ &amp; Tên:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap" data-tthh-field="qlstName" data-tthh-cap="1" value="${escapeHtml(s.qlstName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Quản lý siêu thị"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap${filledCls(s.qlstName)}" data-tthh-field="qlstName" data-tthh-cap="1" value="${escapeHtml(s.qlstName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Quản lý siêu thị"></div>
                 <div class="tthh-staff-spacer"></div>
 
                 <div class="tthh-staff-role">Nhân viên Kho:</div>
                 <div class="tthh-staff-key">MSNV:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="khoMsnv" value="${escapeHtml(s.khoMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên Kho"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val${filledCls(s.khoMsnv)}" data-tthh-field="khoMsnv" value="${escapeHtml(s.khoMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên Kho"></div>
                 <div class="tthh-staff-spacer"></div>
                 <div class="tthh-staff-key">Họ &amp; Tên:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap" data-tthh-field="khoName" data-tthh-cap="1" value="${escapeHtml(s.khoName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên Kho"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap${filledCls(s.khoName)}" data-tthh-field="khoName" data-tthh-cap="1" value="${escapeHtml(s.khoName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên Kho"></div>
                 <div class="tthh-staff-spacer"></div>
 
                 <div class="tthh-staff-role">Nhân viên sau bán hàng/Nhân viên giao hàng<br>(nếu hàng giao tại nhà)</div>
                 <div class="tthh-staff-key">MSNV:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="sbhMsnv" value="${escapeHtml(s.sbhMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên sau bán hàng"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val${filledCls(s.sbhMsnv)}" data-tthh-field="sbhMsnv" value="${escapeHtml(s.sbhMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên sau bán hàng"></div>
                 <div class="tthh-staff-spacer"></div>
                 <div class="tthh-staff-key">Họ &amp; Tên:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap" data-tthh-field="sbhName" data-tthh-cap="1" value="${escapeHtml(s.sbhName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên sau bán hàng"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap${filledCls(s.sbhName)}" data-tthh-field="sbhName" data-tthh-cap="1" value="${escapeHtml(s.sbhName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên sau bán hàng"></div>
                 <div class="tthh-staff-spacer"></div>
               </div>
 
@@ -7120,6 +7125,19 @@
       (el.dataset.tthhField || (typeof el.dataset.tthhRow !== 'undefined' && el.dataset.tthhCol))
     );
 
+    const syncTthhFilledClass = (el, valOverride) => {
+      if (!el) return;
+      const val = typeof valOverride === 'string' ? valOverride : el.value;
+      const filled = isTthhValueFilled(val);
+      if (el.classList && el.classList.contains('tthh-info-input')) {
+        el.classList.toggle('is-filled', filled);
+      }
+      const td = typeof el.closest === 'function' ? el.closest('.tthh-td') : null;
+      if (td && td.classList) {
+        td.classList.toggle('is-filled', filled);
+      }
+    };
+
     const syncTthhSignatureNames = () => {
       if (!pageEl || typeof pageEl.querySelector !== 'function') return;
       ['khoName', 'qlstName', 'sbhName'].forEach((fieldKey) => {
@@ -7145,6 +7163,7 @@
           saveTthhState();
         }
       }
+      syncTthhFilledClass(el, val);
     };
 
     const shouldAutoCapTthhEl = (el) => !!(el && el.dataset && el.dataset.tthhCap === '1');
@@ -7196,6 +7215,7 @@
           el.placeholder = el.value;
           el.value = '';
         }
+        syncTthhFilledClass(el, '');
       });
 
       pageEl.addEventListener('keydown', (e) => {
@@ -7253,6 +7273,7 @@
           const val = applyAutoCapToInputEl(el);
           writeTthhElToState(el, val);
         }
+        syncTthhFilledClass(el, el.value);
         if (typeof el.dataset.prevPlaceholder === 'string') {
           el.placeholder = el.dataset.prevPlaceholder;
         }
