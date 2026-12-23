@@ -5032,7 +5032,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v61">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v62">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6135,7 +6135,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v61">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v62">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -6603,11 +6603,14 @@
           <tr class="tthh-sig-row">
             <td colspan="7" class="tthh-sig-cell">
               <div class="tthh-sig-grid">
-                <div class="tthh-sig-col is-kho">NHÂN VIÊN KHO</div>
+                <div class="tthh-sig-col is-kho"><span>NHÂN VIÊN KHO</span></div>
                 <div></div>
-                <div class="tthh-sig-col is-qlst">QLST</div>
+                <div class="tthh-sig-col is-qlst">
+                  <span>QLST</span>
+                  <span class="tthh-sig-name" data-tthh-sync-name="qlstName">${escapeHtml(s.qlstName || '')}</span>
+                </div>
                 <div></div>
-                <div class="tthh-sig-col is-sbh">NHÂN VIÊN SAU BÁN HÀNG</div>
+                <div class="tthh-sig-col is-sbh"><span>NHÂN VIÊN SAU BÁN HÀNG</span></div>
               </div>
             </td>
           </tr>
@@ -6710,11 +6713,14 @@
             <tr class="tthh-sig-row">
               <td colspan="7" class="tthh-sig-cell">
                 <div class="tthh-sig-grid">
-                  <div class="tthh-sig-col is-kho">NHÂN VIÊN KHO</div>
+                  <div class="tthh-sig-col is-kho"><span>NHÂN VIÊN KHO</span></div>
                   <div></div>
-                  <div class="tthh-sig-col is-qlst">QLST</div>
+                  <div class="tthh-sig-col is-qlst">
+                    <span>QLST</span>
+                    <span class="tthh-sig-name">${escapeHtml(s.qlstName || '')}</span>
+                  </div>
                   <div></div>
-                  <div class="tthh-sig-col is-sbh">NHÂN VIÊN SAU BÁN HÀNG</div>
+                  <div class="tthh-sig-col is-sbh"><span>NHÂN VIÊN SAU BÁN HÀNG</span></div>
                 </div>
               </td>
             </tr>
@@ -7027,19 +7033,29 @@
     .tthh-sig-cell {
       border: 0.75pt solid #000000;
       border-top: none;
-      height: 27mm;
+      height: 30mm;
       vertical-align: top;
       padding: 1.5mm 0 2mm 0;
     }
     .tthh-sig-grid {
       display: grid;
-      grid-template-columns: 22.8% 25.8% 17.1% 12.3% 22.0%;
+      grid-template-columns: 22.8% 21.3% 26.1% 7.8% 22.0%;
       width: 100%;
-      align-items: start;
+      height: 100%;
+      min-height: 26.5mm;
+      align-items: stretch;
     }
-    .tthh-sig-col { text-align: center; white-space: nowrap; }
+    .tthh-sig-col {
+      text-align: center;
+      white-space: nowrap;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
     .tthh-sig-col.is-kho, .tthh-sig-col.is-qlst { font-weight: 700; font-size: 10.5pt; }
     .tthh-sig-col.is-sbh { font-weight: 400; font-size: 9.8pt; padding-right: 1.5mm; }
+    .tthh-sig-name { font-weight: 700; font-size: 10.5pt; line-height: 1.2; min-height: 4.5mm; white-space: nowrap; }
   </style>
 </head>
 <body>${contentHtml}</body>
@@ -7082,10 +7098,19 @@
       (el.dataset.tthhField || (typeof el.dataset.tthhRow !== 'undefined' && el.dataset.tthhCol))
     );
 
+    const syncTthhSignatureNames = () => {
+      if (!pageEl || typeof pageEl.querySelector !== 'function') return;
+      const qlstSig = pageEl.querySelector('[data-tthh-sync-name="qlstName"]');
+      if (qlstSig) qlstSig.textContent = tthhState.qlstName || '';
+    };
+
     const writeTthhElToState = (el, val) => {
       if (!el || !el.dataset) return;
       if (el.dataset.tthhField) {
         tthhState[el.dataset.tthhField] = val;
+        if (el.dataset.tthhField === 'qlstName') {
+          syncTthhSignatureNames();
+        }
         saveTthhState();
       } else if (typeof el.dataset.tthhRow !== 'undefined' && el.dataset.tthhCol) {
         const rowIdx = parseInt(el.dataset.tthhRow, 10);

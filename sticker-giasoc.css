@@ -3350,22 +3350,28 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 .tthh-sig-cell {
   border: 1px solid #000000;
   border-top: none;
-  height: 27mm;
+  height: 30mm;
   vertical-align: top;
   padding: 1.5mm 0 2mm 0;
 }
 
 .tthh-sig-grid {
   display: grid;
-  grid-template-columns: 22.8% 25.8% 17.1% 12.3% 22.0%;
+  grid-template-columns: 22.8% 21.3% 26.1% 7.8% 22.0%;
   width: 100%;
-  align-items: start;
+  height: 100%;
+  min-height: 26.5mm;
+  align-items: stretch;
 }
 
 .tthh-sig-col {
   text-align: center;
   color: #000000;
   white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .tthh-sig-col.is-kho,
@@ -3378,6 +3384,15 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-weight: 400;
   font-size: 9.8pt;
   padding-right: 1.5mm;
+}
+
+.tthh-sig-name {
+  font-weight: 700;
+  font-size: 10.5pt;
+  line-height: 1.2;
+  color: #000000;
+  min-height: 4.5mm;
+  white-space: nowrap;
 }
 
 @media screen and (max-width: 900px) {
