@@ -9648,6 +9648,17 @@
     return filled;
   }
 
+  function formatHopDongTitleCase(val) {
+    const str = String(val == null ? '' : val).trim().replace(/\s+/g, ' ');
+    if (!str) return '';
+    const lower = str.normalize('NFC').toLocaleLowerCase('vi-VN');
+    try {
+      return lower.replace(/(^|[\s\-\/(\[])(\p{L})/gu, (m, sep, ch) => sep + ch.toLocaleUpperCase('vi-VN'));
+    } catch (e) {
+      return lower.replace(/(^|[\s\-\/(\[])([^\s\-\/(\[])/g, (m, sep, ch) => sep + ch.toLocaleUpperCase('vi-VN'));
+    }
+  }
+
   function getBbntDerivedValues(st) {
     const s = st || hdState;
     const yearStr = String(s.signYear || '2026').trim() || '2026';
@@ -9676,7 +9687,7 @@
       buyerName: String(s.buyerName || '').trim().toUpperCase(),
       buyerAddr: String(s.buyerAddr || '').trim(),
       buyerTax: String(s.buyerTax || '').trim(),
-      buyerRepName: String(s.buyerRepName || '').trim(),
+      buyerRepName: formatHopDongTitleCase(s.buyerRepName),
       buyerRepRole: String(s.buyerRepRole || '').trim(),
       sellerRepShort: 'Đỗ Thị Thái Thanh',
       sellerRoleShort: 'Giám Đốc Bán Hàng',
