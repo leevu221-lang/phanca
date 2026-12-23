@@ -668,9 +668,9 @@
                     <td class="hd-party-lbl">Đại diện bởi</td>
                     <td class="hd-party-colon">:</td>
                     <td class="hd-party-val is-seller-cell">
-                      <input type="text" class="hd-seller-input hd-rep-normal" data-hd-doc-field="sellerRepLine1" value="${escapeHtml(sel.repLine1)}" placeholder="Ông/Bà: ..." autocomplete="off" aria-label="Người đại diện Bên Bán">
+                      <input type="text" class="hd-seller-input hd-rep-bold" data-hd-doc-field="sellerRepLine1" value="${escapeHtml(sel.repLine1)}" placeholder="Ông/Bà: ..." autocomplete="off" aria-label="Người đại diện Bên Bán">
                       <input type="text" class="hd-seller-input hd-rep-bold" data-hd-doc-field="sellerRepLine2" value="${escapeHtml(sel.repLine2)}" placeholder="Chức vụ: ..." autocomplete="off" aria-label="Chức vụ đại diện Bên Bán">
-                      <textarea class="hd-seller-textarea hd-rep-normal" rows="1" data-hd-doc-field="sellerRepLine3" placeholder="(Theo giấy Uỷ Quyền...)" aria-label="Giấy ủy quyền Bên Bán">${escapeHtml(sel.repLine3)}</textarea>
+                      <textarea class="hd-seller-textarea hd-rep-bold" rows="1" data-hd-doc-field="sellerRepLine3" placeholder="(Theo giấy Uỷ Quyền...)" aria-label="Giấy ủy quyền Bên Bán">${escapeHtml(sel.repLine3)}</textarea>
                     </td>
                   </tr>
                 </tbody>
@@ -909,9 +909,9 @@
                 <td class="hd-party-lbl">Đại diện bởi</td>
                 <td class="hd-party-colon">:</td>
                 <td class="hd-party-val">
-                  <div class="hd-rep-normal">${escapeHtml(sel.repLine1)}</div>
+                  <div class="hd-rep-bold">${escapeHtml(sel.repLine1)}</div>
                   <div class="hd-rep-bold">${escapeHtml(sel.repLine2)}</div>
-                  <div class="hd-rep-normal">${escapeTthhMultiline(sel.repLine3)}</div>
+                  <div class="hd-rep-bold">${escapeTthhMultiline(sel.repLine3)}</div>
                 </td>
               </tr>
             </tbody>
@@ -1064,7 +1064,7 @@
     .hd-party-colon { text-align: center; font-weight: 700; padding-left: 0.4mm !important; padding-right: 0.4mm !important; }
     .hd-party-val { font-weight: 700; }
     .hd-seller-rep-row td { vertical-align: middle; }
-    .hd-rep-normal { font-weight: 400; }
+    .hd-rep-normal { font-weight: 700; }
     .hd-rep-bold { font-weight: 700; }
     .hd-party-spacer td { height: 4.5mm; padding: 0 !important; }
     .hd-intro-p { margin: 0 0 2.4mm 0; font-size: 10.4pt; text-align: justify; }
@@ -3072,7 +3072,7 @@
         ${partyRow('Điện thoại – Fax', sel.phone, false)}
         ${partyRow('Số tài khoản', sel.account, false)}
         ${partyRow('Tại ngân hàng', sel.bank, false)}
-        <w:tr>${wCell(cellPara('Đại diện bởi'), 2500, { vAlign: 'center' })}${wCell(wPara(wRun(':', { sz: 20, b: true }), { before: 0, after: 0, line: 245, jc: 'center' }), 260, { vAlign: 'center' })}${wCell(cellPara(sel.repLine1, { b: false }) + cellPara(sel.repLine2, { b: true }) + cellPara(sel.repLine3, { b: false }), 7446, { vAlign: 'center' })}</w:tr>
+        <w:tr>${wCell(cellPara('Đại diện bởi'), 2500, { vAlign: 'center' })}${wCell(wPara(wRun(':', { sz: 20, b: true }), { before: 0, after: 0, line: 245, jc: 'center' }), 260, { vAlign: 'center' })}${wCell(cellPara(sel.repLine1, { b: true }) + cellPara(sel.repLine2, { b: true }) + cellPara(sel.repLine3, { b: true }), 7446, { vAlign: 'center' })}</w:tr>
       </w:tbl>`;
 
     const prodDataRowsXml = rows.map(r => {
