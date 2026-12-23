@@ -3412,14 +3412,13 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .tthh-sig-col.is-kho,
-.tthh-sig-col.is-qlst {
+.tthh-sig-col.is-qlst,
+.tthh-sig-col.is-sbh {
   font-weight: 700;
   font-size: 10.5pt;
 }
 
 .tthh-sig-col.is-sbh {
-  font-weight: 400;
-  font-size: 9.8pt;
   padding-right: 1.5mm;
 }
 

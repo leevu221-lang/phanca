@@ -5032,7 +5032,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v65">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v66">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6135,7 +6135,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v65">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v66">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -7080,8 +7080,8 @@
       align-items: center;
       justify-content: space-between;
     }
-    .tthh-sig-col.is-kho, .tthh-sig-col.is-qlst { font-weight: 700; font-size: 10.5pt; }
-    .tthh-sig-col.is-sbh { font-weight: 400; font-size: 9.8pt; padding-right: 1.5mm; }
+    .tthh-sig-col.is-kho, .tthh-sig-col.is-qlst, .tthh-sig-col.is-sbh { font-weight: 700; font-size: 10.5pt; }
+    .tthh-sig-col.is-sbh { padding-right: 1.5mm; }
     .tthh-sig-name { font-weight: 700; font-size: 10.5pt; line-height: 1.2; min-height: 4.5mm; white-space: nowrap; }
   </style>
 </head>
