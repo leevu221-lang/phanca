@@ -3119,6 +3119,14 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   display: block;
 }
 
+.tthh-auto-cap {
+  text-transform: capitalize;
+}
+
+.tthh-auto-cap::placeholder {
+  text-transform: none;
+}
+
 .tthh-input::placeholder,
 .tthh-textarea::placeholder {
   color: rgba(153, 27, 27, 0.42);

@@ -5032,7 +5032,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v62">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v63">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6135,7 +6135,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v62">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v63">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -6453,6 +6453,16 @@
     return escapeHtml(String(val == null ? '' : val)).replace(/\r?\n/g, '<br>');
   }
 
+  function capitalizeTthhText(val) {
+    const str = String(val == null ? '' : val);
+    if (!str) return '';
+    try {
+      return str.replace(/(^|[\s/(\[_])(\p{L})/gu, (m, sep, ch) => sep + ch.toLocaleUpperCase('vi-VN'));
+    } catch (e) {
+      return str.replace(/(^|[\s/(\[_])([^\s/(\[_])/g, (m, sep, ch) => sep + ch.toLocaleUpperCase('vi-VN'));
+    }
+  }
+
   function buildTthhColgroupHtml() {
     return `
       <colgroup>
@@ -6486,7 +6496,7 @@
         <tr class="tthh-item-row" data-tthh-row-tr="${idx}">
           <td class="tthh-td">
             <div class="tthh-cell-inner">
-              <textarea class="tthh-textarea tthh-col-item" rows="1" data-tthh-row="${idx}" data-tthh-col="item" placeholder="${phItem}" aria-label="Tên + MSP + Imei dòng ${idx + 1}">${escapeHtml(r.item || '')}</textarea>
+              <textarea class="tthh-textarea tthh-col-item tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="item" data-tthh-cap="1" placeholder="${phItem}" aria-label="Tên + MSP + Imei dòng ${idx + 1}">${escapeHtml(r.item || '')}</textarea>
             </div>
           </td>
           <td class="tthh-td">
@@ -6496,17 +6506,17 @@
           </td>
           <td class="tthh-td">
             <div class="tthh-cell-inner is-left">
-              <textarea class="tthh-textarea tthh-col-left" rows="1" data-tthh-row="${idx}" data-tthh-col="status" placeholder="${phStatus}" aria-label="Mô tả tình trạng hàng hóa dòng ${idx + 1}">${escapeHtml(r.status || '')}</textarea>
+              <textarea class="tthh-textarea tthh-col-left tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="status" data-tthh-cap="1" placeholder="${phStatus}" aria-label="Mô tả tình trạng hàng hóa dòng ${idx + 1}">${escapeHtml(r.status || '')}</textarea>
             </div>
           </td>
           <td class="tthh-td">
             <div class="tthh-cell-inner is-left">
-              <textarea class="tthh-textarea tthh-col-left" rows="1" data-tthh-row="${idx}" data-tthh-col="cause" placeholder="${phCause}" aria-label="Nguyên nhân dòng ${idx + 1}">${escapeHtml(r.cause || '')}</textarea>
+              <textarea class="tthh-textarea tthh-col-left tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="cause" data-tthh-cap="1" placeholder="${phCause}" aria-label="Nguyên nhân dòng ${idx + 1}">${escapeHtml(r.cause || '')}</textarea>
             </div>
           </td>
           <td class="tthh-td">
             <div class="tthh-cell-inner is-left">
-              <textarea class="tthh-textarea tthh-col-left" rows="1" data-tthh-row="${idx}" data-tthh-col="action" placeholder="${phAction}" aria-label="Hướng đề nghị xử lý dòng ${idx + 1}">${escapeHtml(r.action || '')}</textarea>
+              <textarea class="tthh-textarea tthh-col-left tthh-auto-cap" rows="1" data-tthh-row="${idx}" data-tthh-col="action" data-tthh-cap="1" placeholder="${phAction}" aria-label="Hướng đề nghị xử lý dòng ${idx + 1}">${escapeHtml(r.action || '')}</textarea>
             </div>
           </td>
           <td class="tthh-td">
@@ -6552,7 +6562,7 @@
             <td colspan="7" class="tthh-info-cell">
               <div class="tthh-store-line">
                 <span class="tthh-lbl-bold">SIÊU THỊ:</span>
-                <input type="text" class="tthh-input tthh-info-input tthh-store-input" data-tthh-field="storeName" value="${escapeHtml(s.storeName || '')}" placeholder="Nhập tên siêu thị..." autocomplete="off" aria-label="Siêu thị">
+                <input type="text" class="tthh-input tthh-info-input tthh-store-input tthh-auto-cap" data-tthh-field="storeName" data-tthh-cap="1" value="${escapeHtml(s.storeName || '')}" placeholder="Nhập tên siêu thị..." autocomplete="off" aria-label="Siêu thị">
               </div>
 
               <div class="tthh-staff-grid">
@@ -6561,7 +6571,7 @@
                 <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="qlstMsnv" value="${escapeHtml(s.qlstMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Quản lý siêu thị"></div>
                 <div class="tthh-staff-spacer"></div>
                 <div class="tthh-staff-key">Họ &amp; Tên:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="qlstName" value="${escapeHtml(s.qlstName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Quản lý siêu thị"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap" data-tthh-field="qlstName" data-tthh-cap="1" value="${escapeHtml(s.qlstName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Quản lý siêu thị"></div>
                 <div class="tthh-staff-spacer"></div>
 
                 <div class="tthh-staff-role">Nhân viên Kho:</div>
@@ -6569,7 +6579,7 @@
                 <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="khoMsnv" value="${escapeHtml(s.khoMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên Kho"></div>
                 <div class="tthh-staff-spacer"></div>
                 <div class="tthh-staff-key">Họ &amp; Tên:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="khoName" value="${escapeHtml(s.khoName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên Kho"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap" data-tthh-field="khoName" data-tthh-cap="1" value="${escapeHtml(s.khoName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên Kho"></div>
                 <div class="tthh-staff-spacer"></div>
 
                 <div class="tthh-staff-role">Nhân viên sau bán hàng/Nhân viên giao hàng<br>(nếu hàng giao tại nhà)</div>
@@ -6577,7 +6587,7 @@
                 <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="sbhMsnv" value="${escapeHtml(s.sbhMsnv || '')}" placeholder="Nhập MSNV" autocomplete="off" aria-label="MSNV Nhân viên sau bán hàng"></div>
                 <div class="tthh-staff-spacer"></div>
                 <div class="tthh-staff-key">Họ &amp; Tên:</div>
-                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val" data-tthh-field="sbhName" value="${escapeHtml(s.sbhName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên sau bán hàng"></div>
+                <div><input type="text" class="tthh-input tthh-info-input tthh-staff-val tthh-auto-cap" data-tthh-field="sbhName" data-tthh-cap="1" value="${escapeHtml(s.sbhName || '')}" placeholder="Nhập họ &amp; tên" autocomplete="off" aria-label="Họ và tên Nhân viên sau bán hàng"></div>
                 <div class="tthh-staff-spacer"></div>
               </div>
 
@@ -7122,10 +7132,48 @@
       }
     };
 
+    const shouldAutoCapTthhEl = (el) => !!(el && el.dataset && el.dataset.tthhCap === '1');
+
+    const applyAutoCapToInputEl = (el) => {
+      if (!shouldAutoCapTthhEl(el)) return el ? el.value : '';
+      const formatted = capitalizeTthhText(el.value);
+      if (formatted !== el.value) {
+        const start = typeof el.selectionStart === 'number' ? el.selectionStart : null;
+        const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : null;
+        el.value = formatted;
+        if (start !== null && end !== null && typeof el.setSelectionRange === 'function') {
+          try {
+            el.setSelectionRange(start, end);
+          } catch (err) { }
+        }
+      }
+      return formatted;
+    };
+
     if (pageEl) {
+      pageEl.addEventListener('compositionstart', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isTthhEditableEl(el)) return;
+        el.dataset.composing = '1';
+      });
+
+      pageEl.addEventListener('compositionend', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isTthhEditableEl(el)) return;
+        el.dataset.composing = '0';
+        el.dataset.userEdited = '1';
+        const val = applyAutoCapToInputEl(el);
+        writeTthhElToState(el, val);
+        if (el.tagName === 'TEXTAREA') {
+          autoResizeTthhTextarea(el);
+          applyTthhPreviewScale();
+        }
+      });
+
       pageEl.addEventListener('focusin', (e) => {
         const el = e && e.target ? e.target : null;
         if (!isTthhEditableEl(el)) return;
+        el.dataset.composing = '0';
         el.dataset.prevValue = el.value;
         el.dataset.prevPlaceholder = el.placeholder || '';
         el.dataset.userEdited = '0';
@@ -7169,7 +7217,11 @@
         const el = e && e.target ? e.target : null;
         if (!isTthhEditableEl(el)) return;
         el.dataset.userEdited = '1';
-        writeTthhElToState(el, el.value);
+        const isComposing = !!(e && e.isComposing) || el.dataset.composing === '1';
+        const val = isComposing
+          ? (shouldAutoCapTthhEl(el) ? capitalizeTthhText(el.value) : el.value)
+          : applyAutoCapToInputEl(el);
+        writeTthhElToState(el, val);
         if (el.tagName === 'TEXTAREA') {
           autoResizeTthhTextarea(el);
           applyTthhPreviewScale();
@@ -7179,8 +7231,12 @@
       pageEl.addEventListener('focusout', (e) => {
         const el = e && e.target ? e.target : null;
         if (!isTthhEditableEl(el)) return;
+        el.dataset.composing = '0';
         if (el.dataset.userEdited !== '1' && el.value === '' && el.dataset.prevValue) {
           el.value = el.dataset.prevValue;
+        } else if (el.dataset.userEdited === '1' && el.value !== '') {
+          const val = applyAutoCapToInputEl(el);
+          writeTthhElToState(el, val);
         }
         if (typeof el.dataset.prevPlaceholder === 'string') {
           el.placeholder = el.dataset.prevPlaceholder;
@@ -7327,6 +7383,7 @@
     },
     buildTthhEditorHtml,
     buildTthhPrintHtml,
+    capitalizeTthhText,
     insertTthhRowAt,
     deleteTthhRowAt,
     renderTthhTab,
