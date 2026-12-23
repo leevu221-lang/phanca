@@ -1128,9 +1128,9 @@
     .tyctt-hdr-lbl { width: 11%; font-size: 10.2pt; color: #000000; white-space: nowrap; vertical-align: top !important; }
     .tyctt-hdr-addr { font-weight: 700; font-size: 10.2pt; text-align: center; line-height: 1.32; }
     .tyctt-hdr-tel { font-size: 10.2pt; }
-    .tyctt-date-right { text-align: right; color: #c81e1e; font-weight: 700; font-size: 10.8pt; margin: 0 0 3.2mm 0; }
+    .tyctt-date-right { text-align: right; color: #000000; font-weight: 700; font-size: 10.8pt; margin: 0 0 3.2mm 0; }
     .tyctt-title { text-align: center; font-size: 14pt; font-weight: 700; color: #000000; letter-spacing: 0.015em; margin: 0 0 5.5mm 0; }
-    .tyctt-red { color: #c81e1e; }
+    .tyctt-red { color: #dc2626; }
     .tyctt-recip-p { margin: 0 0 1.2mm 0; font-size: 10.8pt; line-height: 1.36; }
     .tyctt-amount-p { margin: 5.5mm 0 2.5mm 0; font-size: 11.2pt; font-weight: 700; }
     .tyctt-words-p { margin: 0 0 8mm 0; padding-left: 2.5mm; font-size: 10.8pt; font-weight: 700; text-decoration: underline; }
@@ -2102,6 +2102,9 @@
     const rawWords = isTthhValueFilled(s.amountWordsOverride) ? String(s.amountWordsOverride).trim() : (sum.words || '');
     const wordsWithDot = rawWords ? (rawWords.endsWith('.') ? rawWords : `${rawWords}.`) : '';
     return Object.assign({}, base, {
+      dayStr,
+      monthStr,
+      letterDateHtml: `Cà Mau, ngày &nbsp;<span class="tyctt-red">${escapeHtml(dayStr)}</span> &nbsp;tháng &nbsp;<span class="tyctt-red">${escapeHtml(monthStr)}</span> &nbsp;&nbsp;năm <span class="tyctt-red">${escapeHtml(yearStr)}</span>`,
       letterDateText: `Cà Mau, ngày  ${dayStr}  tháng  ${monthStr}   năm ${yearStr}`,
       yearStr,
       wordsWithDot,
@@ -2179,23 +2182,23 @@
           </tbody>
         </table>
 
-        <div class="tyctt-date-right"${isPrint ? '' : ' data-bbnt-sync="tycttDate"'}>${escapeHtml(d.letterDateText)}</div>
+        <div class="tyctt-date-right"${isPrint ? '' : ' data-bbnt-sync="tycttDate"'}>${d.letterDateHtml}</div>
         <div class="tyctt-title">THƯ YÊU CẦU THANH TOÁN</div>
 
-        <p class="tyctt-recip-p"><strong class="tyctt-red"><u>Kính gởi:</u></strong> &nbsp;<strong>${showVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', 'buyerName', false)}</strong></p>
-        <p class="tyctt-recip-p"><span class="tyctt-red">Địa chỉ:</span> <strong>${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</strong></p>
-        <p class="tyctt-recip-p"><span class="tyctt-red">Mã số thuế:</span> <strong>${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</strong></p>
+        <p class="tyctt-recip-p"><strong><u>Kính gởi:</u></strong> &nbsp;<strong class="tyctt-red">${showVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', 'buyerName', false)}</strong></p>
+        <p class="tyctt-recip-p">Địa chỉ: <strong class="tyctt-red">${showVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', 'buyerAddr', true)}</strong></p>
+        <p class="tyctt-recip-p">Mã số thuế: <strong class="tyctt-red">${showVal(d.buyerTax, '(Đồng bộ Mã số thuế)', 'buyerTax', false)}</strong></p>
 
-        <p class="tyctt-amount-p"><span class="tyctt-red">Quý Công ty vui lòng thanh toán số tiền:</span> ${showVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', 'totalMoney', false)}</p>
-        <p class="tyctt-words-p"><span class="tyctt-red">Bằng chữ:</span> ${showVal(d.wordsWithDot, '(Đồng bộ Tổng giá bằng chữ)', 'tycttWords', false)}</p>
+        <p class="tyctt-amount-p">Quý Công ty vui lòng thanh toán số tiền: <span class="tyctt-red">${showVal(d.totalMoneyText, '(Đồng bộ Tổng tiền từ Hợp Đồng)', 'totalMoney', false)}</span></p>
+        <p class="tyctt-words-p">Bằng chữ: <span class="tyctt-red">${showVal(d.wordsWithDot, '(Đồng bộ Tổng giá bằng chữ)', 'tycttWords', false)}</span></p>
 
         <p class="tyctt-bank-intro">Bằng hình thức chuyển khoản theo thông tin sau :</p>
         <ul class="tyctt-bank-list">
-          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Chủ tài khoản</span> : <strong>${escapeHtml(d.seller.sigCompany)}</strong></span></li>
-          <li><span class="tyctt-chk tyctt-red">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Số tài khoản</span> : <strong>${escapeHtml(d.seller.account)}</strong></span></li>
-          <li><span class="tyctt-chk tyctt-red">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Tại ngân hàng</span> : <strong>${escapeHtml(d.seller.bankShort)}</strong></span></li>
-          <li><span class="tyctt-chk tyctt-red">&#10003;</span><span class="tyctt-red">Địa chỉ ngân hàng : ${escapeHtml(d.seller.bankAddr)}</span></li>
-          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-red tyctt-bank-lbl">Swiffcode</span> : BFTVVNVX</span></li>
+          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-bank-lbl">Chủ tài khoản</span> : <strong>${escapeHtml(d.seller.sigCompany)}</strong></span></li>
+          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-bank-lbl">Số tài khoản</span> : <strong>${escapeHtml(d.seller.account)}</strong></span></li>
+          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-bank-lbl">Tại ngân hàng</span> : <strong>${escapeHtml(d.seller.bankShort)}</strong></span></li>
+          <li><span class="tyctt-chk">&#10003;</span><span>Địa chỉ ngân hàng : ${escapeHtml(d.seller.bankAddr)}</span></li>
+          <li><span class="tyctt-chk">&#10003;</span><span><span class="tyctt-bank-lbl">Swiffcode</span> : BFTVVNVX</span></li>
         </ul>
 
         <p class="tyctt-deadline-p">Quý công ty vui lòng thanh toán trước ngày &nbsp;${deadlineHtml} để chúng tôi giao hàng</p>
@@ -2224,7 +2227,7 @@
     const d = getTycttDerivedValues(st);
     const pngBytes = logoBytesOverride instanceof Uint8Array ? logoBytesOverride : tgddLogoPngBytes;
     const hasLogo = !!(pngBytes && pngBytes.length > 0);
-    const RED = 'C81E1E';
+    const RED = 'DC2626';
 
     const wRun = (text, opts) => {
       const o = opts || {};
@@ -2329,55 +2332,58 @@
 
     const bodyParts = [
       hdrTbl,
-      wPara(wRun(d.letterDateText, { sz: 22, b: true, color: RED }), { before: 320, after: 120, jc: 'right' }),
+      wPara([
+        wRun('Cà Mau, ngày  ', { sz: 22, b: true }),
+        wRun(d.dayStr, { sz: 22, b: true, color: RED }),
+        wRun('  tháng  ', { sz: 22, b: true }),
+        wRun(d.monthStr, { sz: 22, b: true, color: RED }),
+        wRun('   năm ', { sz: 22, b: true }),
+        wRun(d.yearStr, { sz: 22, b: true, color: RED })
+      ], { before: 320, after: 120, jc: 'right' }),
       wPara(wRun('THƯ YÊU CẦU THANH TOÁN', { sz: 28, b: true }), { before: 0, after: 220, jc: 'center' }),
       wPara([
-        wRun('Kính gởi:', { sz: 22, b: true, u: true, color: RED }),
-        wRun(`  ${d.buyerName || ''}`, { sz: 22, b: true })
+        wRun('Kính gởi:', { sz: 22, b: true, u: true }),
+        wRun(`  ${d.buyerName || ''}`, { sz: 22, b: true, color: RED })
       ], { before: 0, after: 45 }),
       wPara([
-        wRun('Địa chỉ: ', { sz: 22, color: RED }),
-        wRun(d.buyerAddr || '', { sz: 22, b: true })
+        wRun('Địa chỉ: ', { sz: 22 }),
+        wRun(d.buyerAddr || '', { sz: 22, b: true, color: RED })
       ], { before: 0, after: 45 }),
       wPara([
-        wRun('Mã số thuế: ', { sz: 22, color: RED }),
-        wRun(d.buyerTax || '', { sz: 22, b: true })
+        wRun('Mã số thuế: ', { sz: 22 }),
+        wRun(d.buyerTax || '', { sz: 22, b: true, color: RED })
       ], { before: 0, after: 220 }),
       wPara([
-        wRun('Quý Công ty vui lòng thanh toán số tiền: ', { sz: 23, b: true, color: RED }),
-        wRun(d.totalMoneyText || '', { sz: 23, b: true })
+        wRun('Quý Công ty vui lòng thanh toán số tiền: ', { sz: 23, b: true }),
+        wRun(d.totalMoneyText || '', { sz: 23, b: true, color: RED })
       ], { before: 0, after: 110 }),
       wPara([
-        wRun('Bằng chữ: ', { sz: 22, b: true, u: true, color: RED }),
-        wRun(d.wordsWithDot || '', { sz: 22, b: true, u: true })
+        wRun('Bằng chữ: ', { sz: 22, b: true, u: true }),
+        wRun(d.wordsWithDot || '', { sz: 22, b: true, u: true, color: RED })
       ], { before: 0, after: 320, left: 160 }),
       wPara(wRun('Bằng hình thức chuyển khoản theo thông tin sau :', { sz: 22 }), { before: 0, after: 140 }),
       wPara([
         wRun('✓   ', { sz: 22, b: true }),
-        wRun('Chủ tài khoản  ', { sz: 22, color: RED }),
-        wRun(': ', { sz: 22 }),
+        wRun('Chủ tài khoản  : ', { sz: 22 }),
         wRun(d.seller.sigCompany, { sz: 22, b: true })
       ], { before: 0, after: 75, left: 320 }),
       wPara([
-        wRun('✓   ', { sz: 22, b: true, color: RED }),
-        wRun('Số tài khoản    ', { sz: 22, color: RED }),
-        wRun(': ', { sz: 22 }),
+        wRun('✓   ', { sz: 22, b: true }),
+        wRun('Số tài khoản    : ', { sz: 22 }),
         wRun(d.seller.account, { sz: 22, b: true })
       ], { before: 0, after: 75, left: 320 }),
       wPara([
-        wRun('✓   ', { sz: 22, b: true, color: RED }),
-        wRun('Tại ngân hàng  ', { sz: 22, color: RED }),
-        wRun(': ', { sz: 22 }),
+        wRun('✓   ', { sz: 22, b: true }),
+        wRun('Tại ngân hàng  : ', { sz: 22 }),
         wRun(d.seller.bankShort, { sz: 22, b: true })
       ], { before: 0, after: 75, left: 320 }),
       wPara([
-        wRun('✓   ', { sz: 22, b: true, color: RED }),
-        wRun(`Địa chỉ ngân hàng : ${d.seller.bankAddr}`, { sz: 22, color: RED })
+        wRun('✓   ', { sz: 22, b: true }),
+        wRun(`Địa chỉ ngân hàng : ${d.seller.bankAddr}`, { sz: 22 })
       ], { before: 0, after: 75, left: 320 }),
       wPara([
         wRun('✓   ', { sz: 22, b: true }),
-        wRun('Swiffcode        ', { sz: 22, color: RED }),
-        wRun(': BFTVVNVX', { sz: 22 })
+        wRun('Swiffcode        : BFTVVNVX', { sz: 22 })
       ], { before: 0, after: 220, left: 320 }),
       wPara([
         wRun('Quý công ty vui lòng thanh toán trước ngày  ', { sz: 22 }),
@@ -3481,7 +3487,7 @@
           setBbntHtml('refContract', d.refContractHtml);
           setBbntHtml('handOverDate', d.handOverDate ? escapeHtml(d.handOverDate) : '');
           setBbntHtml('dateLine', d.dateHtml);
-          setBbntHtml('tycttDate', escapeHtml(d.letterDateText));
+          setBbntHtml('tycttDate', d.letterDateHtml);
           setBbntHtml('tycttYear', escapeHtml(d.yearStr));
           setBbntHtml('buyerName', phVal(d.buyerName, '(Đồng bộ Tên Bên Mua từ Hợp Đồng)', false));
           setBbntHtml('buyerAddr', phVal(d.buyerAddr, '(Đồng bộ Trụ sở đăng ký)', true));
