@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v59">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v60">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261223_v72';
+        window.__PHANCA_APP_VERSION = '20261223_v73';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -3449,12 +3449,15 @@ RẺ HƠN</textarea>
               </span>
             </div>
             <div class="tthh-bar-right">
-              <button type="button" class="gs-direct-btn-sub" id="stTthhBtnAddRow" title="Thêm 1 dòng hàng hóa">
-                <i class="fa-solid fa-plus"></i> Thêm dòng
-              </button>
-              <button type="button" class="gs-direct-btn-sub" id="stTthhBtnDelRow" title="Bớt dòng hàng hóa cuối">
-                <i class="fa-solid fa-minus"></i> Bớt dòng
-              </button>
+              <div class="tthh-row-stepper" aria-label="Thêm hoặc bớt dòng hàng hóa">
+                <button type="button" class="gs-direct-btn-sub tthh-btn-row-del" id="stTthhBtnDelRow" title="Bớt dòng hàng hóa cuối">
+                  <i class="fa-solid fa-minus"></i> Bớt dòng
+                </button>
+                <span class="tthh-row-count-pill" id="stTthhRowCountPill">2 dòng</span>
+                <button type="button" class="gs-direct-btn-sub tthh-btn-row-add" id="stTthhBtnAddRow" title="Thêm 1 dòng hàng hóa mới">
+                  <i class="fa-solid fa-plus"></i> Thêm dòng
+                </button>
+              </div>
               <button type="button" class="gs-direct-btn-sub" id="stTthhBtnReset" title="Xoá trắng nội dung để lập biên bản mới">
                 <i class="fa-solid fa-rotate-left"></i> Xoá trắng
               </button>
@@ -4666,6 +4669,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261223_v68"></script>
+  <script src="sticker-giasoc.js?v=20261223_v69"></script>
 </body>
 </html>

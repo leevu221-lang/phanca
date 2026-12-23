@@ -5032,7 +5032,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v59">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v60">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6135,7 +6135,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v59">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v60">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -6371,7 +6371,7 @@
   const TTHH_STORAGE_KEY = 'phanca_bienbantthh_config_v1';
   const TTHH_DEFAULT_STORE = '1841- ĐML_CMA_155A NGUYỄN TẤT THÀNH';
   const TTHH_MIN_ROWS = 1;
-  const TTHH_MAX_ROWS = 20;
+  const TTHH_MAX_ROWS = 30;
   const TTHH_LOGO_BG_SVG = '<svg class="tthh-logo-bg" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="40" fill="#6b6b6b"/></svg>';
 
   function createEmptyTthhRow() {
@@ -6479,6 +6479,8 @@
       const phAction = idx === 0 ? 'Hướng xử lý...' : '';
       const phInvNo = idx === 0 ? 'Số HĐ' : '';
       const phInvDate = idx === 0 ? 'DD/MM/YYYY' : '';
+      const canAdd = rows.length < TTHH_MAX_ROWS;
+      const canDel = rows.length > TTHH_MIN_ROWS;
 
       return `
         <tr class="tthh-item-row" data-tthh-row-tr="${idx}">
@@ -6512,9 +6514,13 @@
               <textarea class="tthh-textarea tthh-col-inv" rows="1" data-tthh-row="${idx}" data-tthh-col="invoiceNo" placeholder="${phInvNo}" aria-label="Số hóa đơn dòng ${idx + 1}">${escapeHtml(r.invoiceNo || '')}</textarea>
             </div>
           </td>
-          <td class="tthh-td">
+          <td class="tthh-td tthh-td-last">
             <div class="tthh-cell-inner">
               <input type="text" class="tthh-input tthh-col-inv" data-tthh-row="${idx}" data-tthh-col="invoiceDate" value="${escapeHtml(r.invoiceDate || '')}" placeholder="${phInvDate}" autocomplete="off" aria-label="Ngày hóa đơn dòng ${idx + 1}">
+            </div>
+            <div class="tthh-row-controls" aria-label="Thao tác dòng ${idx + 1}">
+              <button type="button" class="tthh-row-ctrl-btn is-add" data-tthh-row-action="add-after" data-tthh-row-idx="${idx}" title="Thêm 1 dòng bên dưới dòng ${idx + 1}" aria-label="Thêm dòng bên dưới"${canAdd ? '' : ' disabled'}>+</button>
+              <button type="button" class="tthh-row-ctrl-btn is-del" data-tthh-row-action="delete-row" data-tthh-row-idx="${idx}" title="Xoá dòng ${idx + 1}" aria-label="Xoá dòng ${idx + 1}"${canDel ? '' : ' disabled'}>&minus;</button>
             </div>
           </td>
         </tr>`;
@@ -6755,14 +6761,45 @@
   }
 
   function syncTthhActionButtons() {
+    const count = tthhState.rows ? tthhState.rows.length : 0;
     const delBtn = document.getElementById('stTthhBtnDelRow');
     if (delBtn) {
-      delBtn.disabled = !tthhState.rows || tthhState.rows.length <= TTHH_MIN_ROWS;
+      delBtn.disabled = count <= TTHH_MIN_ROWS;
     }
     const addBtn = document.getElementById('stTthhBtnAddRow');
     if (addBtn) {
-      addBtn.disabled = !!(tthhState.rows && tthhState.rows.length >= TTHH_MAX_ROWS);
+      addBtn.disabled = count >= TTHH_MAX_ROWS;
     }
+    const countPill = document.getElementById('stTthhRowCountPill');
+    if (countPill) {
+      countPill.textContent = `${count} dòng`;
+    }
+  }
+
+  function insertTthhRowAt(afterIdx) {
+    if (!tthhState.rows) tthhState.rows = [];
+    if (tthhState.rows.length >= TTHH_MAX_ROWS) return;
+    const insertIdx = typeof afterIdx === 'number' && !isNaN(afterIdx)
+      ? Math.max(0, Math.min(tthhState.rows.length, afterIdx + 1))
+      : tthhState.rows.length;
+    tthhState.rows.splice(insertIdx, 0, createEmptyTthhRow());
+    saveTthhState();
+    renderTthhTab();
+    const firstField = document.querySelector(`#stTthhA4Page [data-tthh-row="${insertIdx}"][data-tthh-col="item"]`);
+    if (firstField && typeof firstField.focus === 'function') firstField.focus();
+  }
+
+  function deleteTthhRowAt(rowIdx) {
+    if (!tthhState.rows || tthhState.rows.length <= TTHH_MIN_ROWS) return;
+    const idx = typeof rowIdx === 'number' && !isNaN(rowIdx)
+      ? Math.max(0, Math.min(tthhState.rows.length - 1, rowIdx))
+      : tthhState.rows.length - 1;
+    tthhState.rows.splice(idx, 1);
+    saveTthhState();
+    renderTthhTab();
+    const focusIdx = Math.min(idx, tthhState.rows.length - 1);
+    const firstField = document.querySelector(`#stTthhA4Page [data-tthh-row="${focusIdx}"][data-tthh-col="item"]`);
+    if (firstField && typeof firstField.focus === 'function') firstField.focus();
   }
 
   function renderTthhTab() {
@@ -7062,7 +7099,20 @@
 
       pageEl.addEventListener('click', (e) => {
         const target = e && e.target ? e.target : null;
-        if (!target || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+        if (!target) return;
+        const rowCtrlBtn = typeof target.closest === 'function' ? target.closest('[data-tthh-row-action]') : null;
+        if (rowCtrlBtn && rowCtrlBtn.dataset) {
+          e.stopPropagation();
+          const action = rowCtrlBtn.dataset.tthhRowAction;
+          const idx = parseInt(rowCtrlBtn.dataset.tthhRowIdx, 10);
+          if (action === 'add-after') {
+            insertTthhRowAt(idx);
+          } else if (action === 'delete-row') {
+            deleteTthhRowAt(idx);
+          }
+          return;
+        }
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
         const td = typeof target.closest === 'function' ? target.closest('.tthh-td, .tthh-hdr-date-cell') : null;
         if (td) {
           const field = td.querySelector('input, textarea');
@@ -7074,24 +7124,14 @@
     const btnAdd = document.getElementById('stTthhBtnAddRow');
     if (btnAdd) {
       btnAdd.addEventListener('click', () => {
-        if (!tthhState.rows) tthhState.rows = [];
-        if (tthhState.rows.length >= TTHH_MAX_ROWS) return;
-        tthhState.rows.push(createEmptyTthhRow());
-        saveTthhState();
-        renderTthhTab();
-        const newIdx = tthhState.rows.length - 1;
-        const firstField = document.querySelector(`#stTthhA4Page [data-tthh-row="${newIdx}"][data-tthh-col="item"]`);
-        if (firstField && typeof firstField.focus === 'function') firstField.focus();
+        insertTthhRowAt();
       });
     }
 
     const btnDel = document.getElementById('stTthhBtnDelRow');
     if (btnDel) {
       btnDel.addEventListener('click', () => {
-        if (!tthhState.rows || tthhState.rows.length <= TTHH_MIN_ROWS) return;
-        tthhState.rows.pop();
-        saveTthhState();
-        renderTthhTab();
+        deleteTthhRowAt();
       });
     }
 
@@ -7193,6 +7233,8 @@
     },
     buildTthhEditorHtml,
     buildTthhPrintHtml,
+    insertTthhRowAt,
+    deleteTthhRowAt,
     renderTthhTab,
     applyTthhPreviewScale,
     printTthhA4
