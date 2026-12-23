@@ -3320,6 +3320,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 @media print {
+
   .tthh-action-bar,
   .tthh-row-controls {
     display: none !important;
@@ -4084,6 +4085,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 @media print {
+
   .bg-action-bar,
   .bg-row-controls,
   .bg-row-style-ctrl {
@@ -4696,7 +4698,9 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   flex: 0 0 auto;
 }
 
-.hd-action-bar .tthh-row-stepper {
+.hd-action-bar .tthh-row-stepper,
+.bg-action-bar .tthh-row-stepper,
+#stBgBtnAddNote {
   display: none !important;
 }
 
@@ -4960,7 +4964,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-weight: 700;
 }
 
-.hd-party-head-seller > span {
+.hd-party-head-seller>span {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -5241,7 +5245,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   text-decoration: underline;
 }
 
-.hd-words-line > span {
+.hd-words-line>span {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -5668,6 +5672,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 @media print {
+
   .hd-action-bar,
   .hd-sync-banner,
   .hd-doc-tabs,
