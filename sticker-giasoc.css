@@ -3457,3 +3457,598 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
     min-height: 420px;
   }
 }
+
+/* ==========================================================================
+   BÁO GIÁ (BẢNG BÁO GIÁ — NHẬP TRỰC TIẾP A4 ĐỨNG, TỰ TÍNH THÀNH TIỀN)
+   ========================================================================== */
+
+.bg-workspace {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px 36px 24px;
+}
+
+.bg-editor-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 8px 26px -8px rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.bg-preview-stage {
+  padding: 22px 18px 28px 18px;
+  background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 600px;
+}
+
+.bg-a4-scale-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.bg-a4-page {
+  width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.28);
+  box-sizing: border-box;
+  padding: 12mm 9.5mm 12mm 9.5mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  color: #000000;
+  font-size: 10pt;
+  line-height: 1.32;
+}
+
+/* Header block */
+.bg-header-grid {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 3mm;
+}
+
+.bg-header-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.bg-header-right {
+  width: 85mm;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.bg-brand-img {
+  width: 85mm;
+  height: auto;
+  display: block;
+}
+
+.bg-doc-title {
+  margin-top: 5mm;
+  font-size: 21.5pt;
+  font-weight: 700;
+  color: #000000;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bg-company-input {
+  width: 100%;
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: #000000;
+  text-align: left;
+  padding: 0.2mm 0.4mm;
+}
+
+.bg-field-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2mm;
+  margin-top: 0.5mm;
+  font-size: 9.6pt;
+  line-height: 1.35;
+}
+
+.bg-field-line.is-gap-top {
+  margin-top: 3.5mm;
+}
+
+.bg-lbl {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.bg-red {
+  color: #a01d1d !important;
+}
+
+/* Customer & Dates */
+.bg-meta-grid {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-top: 2mm;
+}
+
+.bg-meta-left {
+  width: 66%;
+  min-width: 0;
+}
+
+.bg-meta-left .bg-black-bar {
+  width: 85%;
+}
+
+.bg-meta-right {
+  width: 32%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-top: 8.5mm;
+}
+
+.bg-black-bar {
+  position: relative;
+  background: #000000;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 10pt;
+  line-height: 1.3;
+  padding: 0.9mm 1.8mm;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bg-bar-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.bg-bar-text {
+  position: relative;
+  z-index: 1;
+}
+
+.bg-cust-rows {
+  margin-top: 2.5mm;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6mm;
+}
+
+.bg-dates-grid {
+  display: grid;
+  grid-template-columns: auto 25mm;
+  align-items: baseline;
+  column-gap: 3mm;
+  row-gap: 1mm;
+  font-size: 9.8pt;
+}
+
+.bg-date-lbl {
+  color: #000000;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Editable inputs & textareas on Báo Giá */
+.bg-input,
+.bg-textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: rgba(239, 68, 68, 0.09);
+  border-bottom: 1px dashed rgba(220, 38, 38, 0.48);
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 9.6pt;
+  font-weight: 400;
+  line-height: 1.28;
+  color: #000000;
+  padding: 0.25mm 0.7mm;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 2px;
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bg-textarea {
+  resize: none;
+  overflow: hidden;
+  display: block;
+}
+
+.bg-input::placeholder,
+.bg-textarea::placeholder {
+  color: rgba(153, 27, 27, 0.42);
+  font-style: italic;
+  font-weight: 400;
+  text-transform: none;
+}
+
+.bg-input:hover,
+.bg-textarea:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-bottom-color: rgba(220, 38, 38, 0.72);
+}
+
+.bg-input:focus,
+.bg-textarea:focus {
+  background: rgba(239, 68, 68, 0.19);
+  border-bottom: 1px solid #dc2626;
+}
+
+.bg-input.is-filled,
+.bg-textarea.is-filled {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+.bg-input.is-filled:hover,
+.bg-textarea.is-filled:hover {
+  background: rgba(239, 68, 68, 0.06);
+  border-bottom-color: rgba(220, 38, 38, 0.4);
+}
+
+.bg-input.is-filled:focus,
+.bg-textarea.is-filled:focus {
+  background: #ffffff;
+  border-bottom: 1px solid #dc2626;
+}
+
+.bg-input.bg-company-input {
+  font-size: 9.5pt;
+  font-weight: 700;
+}
+
+/* Main Quotation Table */
+.bg-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: 4.5mm;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10pt;
+}
+
+.bg-th {
+  position: relative;
+  background: #000000;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 10.2pt;
+  text-align: center;
+  vertical-align: middle;
+  padding: 1.4mm 1mm;
+  border: 1px solid #000000;
+  white-space: nowrap;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bg-td {
+  border: 1px solid #000000;
+  background: rgba(239, 68, 68, 0.08);
+  vertical-align: middle;
+  padding: 1mm 1.2mm;
+  min-height: 9mm;
+  cursor: text;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bg-td:hover {
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.bg-td:focus-within {
+  background: rgba(239, 68, 68, 0.18);
+  box-shadow: inset 0 0 0 1.4px rgba(220, 38, 38, 0.78);
+}
+
+.bg-td.is-filled,
+.bg-td.is-note-unused {
+  background: #ffffff;
+}
+
+.bg-td.is-filled:hover,
+.bg-td.is-note-unused:hover {
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.bg-td.is-filled:focus-within,
+.bg-td.is-note-unused:focus-within {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.4px rgba(220, 38, 38, 0.55);
+}
+
+.bg-td-first,
+.bg-td-last {
+  position: relative;
+  overflow: visible;
+}
+
+.bg-cell-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 7.5mm;
+}
+
+.bg-td .bg-input,
+.bg-td .bg-textarea {
+  background: transparent !important;
+  border-bottom: none !important;
+  padding: 0.25mm 0.5mm;
+  font-size: 9.8pt;
+  line-height: 1.28;
+}
+
+.bg-col-stt {
+  text-align: right;
+  color: #a01d1d;
+  padding-right: 1mm !important;
+}
+
+.bg-col-desc {
+  text-align: left;
+  font-weight: 700;
+  color: #000000;
+}
+
+.bg-item-row.style-note .bg-col-desc {
+  font-weight: 700;
+  font-style: italic;
+  color: #000000;
+}
+
+.bg-item-row.style-alert .bg-col-desc {
+  font-weight: 700;
+  font-style: normal;
+  color: #a01d1d;
+}
+
+.bg-col-sl {
+  text-align: right;
+  font-weight: 700;
+  color: #a01d1d;
+}
+
+.bg-col-price {
+  text-align: right;
+  font-weight: 700;
+  color: #a01d1d;
+}
+
+.bg-col-amount {
+  text-align: right;
+  font-weight: 700;
+  color: #a01d1d;
+}
+
+.bg-td.is-amount-tinted {
+  background: #e5e7f3;
+}
+
+/* Per-row controls in left & right A4 margins (never printed) */
+.bg-row-style-ctrl {
+  position: absolute;
+  right: calc(100% + 1.5mm);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  opacity: 0.55;
+  transition: opacity 0.14s ease;
+}
+
+.bg-item-row:hover .bg-row-style-ctrl,
+.bg-item-row:focus-within .bg-row-style-ctrl,
+.bg-row-style-ctrl:hover {
+  opacity: 1;
+}
+
+.bg-row-style-btn {
+  width: 5.2mm;
+  height: 5.2mm;
+  padding: 0;
+  border-radius: 50%;
+  border: 0.35mm solid #94a3b8;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: 'Times New Roman', serif;
+  font-size: 3.1mm;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0.4mm 1mm rgba(15, 23, 42, 0.1);
+  transition: all 0.14s ease;
+}
+
+.bg-row-style-btn.is-note {
+  font-style: italic;
+  border-color: #0284c7;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.bg-row-style-btn.is-alert {
+  border-color: #dc2626;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.bg-row-style-btn:hover {
+  transform: scale(1.12);
+}
+
+.bg-row-controls {
+  position: absolute;
+  left: calc(100% + 1.5mm);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9mm;
+  z-index: 10;
+  opacity: 0.78;
+  transition: opacity 0.15s ease;
+}
+
+.bg-item-row:hover .bg-row-controls,
+.bg-item-row:focus-within .bg-row-controls,
+.bg-row-controls:hover {
+  opacity: 1;
+}
+
+.bg-row-controls .tthh-row-ctrl-btn {
+  width: 4.8mm;
+  height: 4.8mm;
+  font-size: 3.3mm;
+}
+
+/* Total row */
+.bg-total-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.bg-total-label {
+  font-weight: 700;
+  font-size: 10.2pt;
+  color: #000000;
+  padding: 0 2.5mm 1.5mm 0;
+  white-space: nowrap;
+}
+
+.bg-total-box {
+  position: relative;
+  width: 14.5%;
+  min-height: 11.5mm;
+  background: #e5e7f3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 1.5mm 1.6mm;
+  box-sizing: border-box;
+  font-weight: 700;
+  font-size: 10.2pt;
+  color: #000000;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Terms section */
+.bg-terms-section {
+  width: 100%;
+}
+
+.bg-terms-box {
+  width: 68.5%;
+  border: 1.3px solid #000000;
+  border-top: none;
+  padding: 1.5mm 2mm 3mm 1.8mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8mm;
+}
+
+.bg-term-line {
+  font-size: 9.8pt;
+  line-height: 1.32;
+}
+
+/* Footer support & signature */
+.bg-footer-support {
+  margin-top: 7mm;
+  font-size: 10pt;
+  line-height: 1.42;
+}
+
+.bg-footer-thanks {
+  margin-top: 0.8mm;
+  font-weight: 700;
+  font-style: italic;
+  color: #000000;
+}
+
+.bg-footer-sig {
+  margin-top: 4.5mm;
+  margin-left: auto;
+  width: 42%;
+  text-align: center;
+}
+
+.bg-sig-title {
+  font-weight: 700;
+  font-size: 10.2pt;
+  color: #000000;
+  margin-bottom: 6mm;
+}
+
+.bg-sig-creator-input {
+  text-align: center;
+  font-weight: 700;
+  font-size: 9.8pt;
+  color: #000000;
+}
+
+@media print {
+  .bg-action-bar,
+  .bg-row-controls,
+  .bg-row-style-ctrl {
+    display: none !important;
+  }
+
+  .bg-input,
+  .bg-textarea,
+  .bg-td {
+    background: transparent !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+  }
+}
+
+@media screen and (max-width: 900px) {
+  .bg-preview-stage {
+    justify-content: flex-start;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .bg-workspace {
+    padding: 0 10px 28px 10px;
+  }
+
+  .bg-preview-stage {
+    padding: 14px 10px 20px 10px;
+    min-height: 420px;
+  }
+}

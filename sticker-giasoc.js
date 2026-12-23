@@ -935,7 +935,8 @@
     const isShipView = viewName === 'chuyenhang';
     const isLotteryView = viewName === 'lottery';
     const isTthhView = viewName === 'bienbantthh';
-    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isOctVariant) ? viewName : 'gallery';
+    const isBaoGiaView = viewName === 'baogia';
+    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
 
     const hub = document.getElementById('stGalleryHub');
@@ -944,6 +945,7 @@
     const shipWrap = document.getElementById('stDetailShipWrap');
     const lotteryWrap = document.getElementById('stDetailLotteryWrap');
     const tthhWrap = document.getElementById('stDetailTthhWrap');
+    const baoGiaWrap = document.getElementById('stDetailBaoGiaWrap');
     const secLottery = document.getElementById('sectionLottery');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
@@ -952,6 +954,7 @@
     if (shipWrap) shipWrap.classList.toggle('hidden', !isShipView);
     if (lotteryWrap) lotteryWrap.classList.toggle('hidden', !isLotteryView);
     if (tthhWrap) tthhWrap.classList.toggle('hidden', !isTthhView);
+    if (baoGiaWrap) baoGiaWrap.classList.toggle('hidden', !isBaoGiaView);
     if (secLottery && secLottery.style) secLottery.style.display = isLotteryView ? 'block' : 'none';
 
     if (target === 'tet') {
@@ -968,6 +971,10 @@
       activeEditSlot = null;
       activeInlineEdit = null;
       renderTthhTab();
+    } else if (isBaoGiaView) {
+      activeEditSlot = null;
+      activeInlineEdit = null;
+      renderBaoGiaTab();
     } else if (isLotteryView) {
       activeEditSlot = null;
       activeInlineEdit = null;
@@ -1278,7 +1285,8 @@
       ['stCardOpenTron', 'tron'],
       ['stCardOpenChuyenHang', 'chuyenhang'],
       ['stCardOpenLottery', 'lottery'],
-      ['stCardOpenBienBanTthh', 'bienbantthh']
+      ['stCardOpenBienBanTthh', 'bienbantthh'],
+      ['stCardOpenBaoGia', 'baogia']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -5032,7 +5040,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v66">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v67">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5760,6 +5768,8 @@
           if (shipWrap) fitShipSingleLineTexts(shipWrap);
         } else if (activeView === 'bienbantthh') {
           applyTthhPreviewScale();
+        } else if (activeView === 'baogia') {
+          applyBaoGiaPreviewScale();
         }
       }, 120);
     });
@@ -6135,7 +6145,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v66">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v67">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -7336,6 +7346,989 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 9. BÁO GIÁ (BẢNG BÁO GIÁ — NHẬP TRỰC TIẾP A4 ĐỨNG, TỰ TÍNH THÀNH TIỀN)
+  // --------------------------------------------------------------------------
+
+  const BG_STORAGE_KEY = 'phanca_baogia_config_v1';
+  const BG_MIN_ROWS = 1;
+  const BG_MAX_ROWS = 30;
+  const BG_SVG_BLACK_BG = '<svg class="bg-bar-svg" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="20" fill="#000000"/></svg>';
+  const BG_SVG_TOTAL_BG = '<svg class="bg-bar-svg" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="20" fill="#e5e7f3"/></svg>';
+  const BG_STYLE_ORDER = ['product', 'note', 'alert'];
+
+  function formatBaoGiaDateObj(d) {
+    const dt = d instanceof Date && !isNaN(d.getTime()) ? d : new Date();
+    return `${dt.getDate()}/${dt.getMonth() + 1}/${dt.getFullYear()}`;
+  }
+
+  function addDaysBaoGiaDate(dateStr, addDays) {
+    const m = String(dateStr || '').trim().match(/^(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{2,4})$/);
+    if (!m) {
+      const d = new Date();
+      d.setDate(d.getDate() + (addDays || 6));
+      return formatBaoGiaDateObj(d);
+    }
+    const day = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    let year = parseInt(m[3], 10);
+    if (year < 100) year += 2000;
+    const d = new Date(year, month - 1, day);
+    if (isNaN(d.getTime())) return '';
+    d.setDate(d.getDate() + (addDays || 6));
+    return formatBaoGiaDateObj(d);
+  }
+
+  function parseBaoGiaDigits(raw) {
+    const digits = String(raw == null ? '' : raw).replace(/[^\d]/g, '');
+    if (!digits) return 0;
+    const num = parseInt(digits, 10);
+    return isFinite(num) && num >= 0 ? num : 0;
+  }
+
+  function formatBaoGiaCommas(val) {
+    const digits = String(val == null ? '' : val).replace(/[^\d]/g, '');
+    if (!digits) return '';
+    const trimmed = digits.replace(/^0+(?=\d)/, '');
+    return trimmed.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function createBaoGiaRow(style, stt) {
+    return {
+      stt: typeof stt === 'string' ? stt : '',
+      desc: '',
+      qty: '',
+      retailPrice: '',
+      salePrice: '',
+      amountOverride: '',
+      style: BG_STYLE_ORDER.includes(style) ? style : 'product'
+    };
+  }
+
+  function createDefaultBaoGiaState() {
+    const todayStr = formatBaoGiaDateObj(new Date());
+    return {
+      companyName: 'CHI NHÁNH CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN MÁY XANH',
+      companyAddr: '155A, Nguyễn Tất Thành, P. Lý Văn Lâm, Tỉnh Cà Mau.',
+      companyPhone: '1900232460',
+      companyTax: '',
+      custName: '',
+      custPhone: '',
+      custCompany: '',
+      custTax: '',
+      custAddr: '',
+      quoteDate: todayStr,
+      validUntil: addDaysBaoGiaDate(todayStr, 6),
+      rows: [
+        createBaoGiaRow('product', '1'),
+        createBaoGiaRow('note', '')
+      ],
+      term1: '1. Giá trên đã bao gồm 10% VAT,',
+      term2: '2. Thanh toán bằng chuyển khoản hoặc tiền mặt trước khi nhận hàng',
+      term3: '3. Hàng hoá được bảo hành theo tiêu chuẩn nhà sản xuất và phân phối',
+      term4: '4. Hàng hóa được giao tại 63 tỉnh thành',
+      footerStore: 'ĐIỆN MÁY XANH - 155A NGUYỄN TẤT THÀNH',
+      footerAddr: '155A, NGUYỄN TẤT THÀNH, P. LÝ VĂN LÂM, CÀ MAU',
+      creator: ''
+    };
+  }
+
+  let baoGiaState = createDefaultBaoGiaState();
+  let baoGiaBrandDataUrl = null;
+
+  function loadBaoGiaState() {
+    const def = createDefaultBaoGiaState();
+    try {
+      const raw = localStorage.getItem(BG_STORAGE_KEY);
+      if (!raw) {
+        baoGiaState = def;
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') {
+        baoGiaState = def;
+        return;
+      }
+      [
+        'companyName', 'companyAddr', 'companyPhone', 'companyTax',
+        'custName', 'custPhone', 'custCompany', 'custTax', 'custAddr',
+        'quoteDate', 'validUntil',
+        'term1', 'term2', 'term3', 'term4',
+        'footerStore', 'footerAddr', 'creator'
+      ].forEach(k => {
+        if (typeof parsed[k] === 'string') def[k] = parsed[k];
+      });
+      if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+        def.rows = parsed.rows.slice(0, BG_MAX_ROWS).map(r => {
+          const row = createBaoGiaRow(r && r.style, '');
+          if (r && typeof r === 'object') {
+            if (typeof r.stt === 'string') row.stt = r.stt;
+            if (typeof r.desc === 'string') row.desc = r.desc;
+            if (typeof r.qty === 'string') row.qty = r.qty;
+            if (typeof r.retailPrice === 'string') row.retailPrice = r.retailPrice;
+            if (typeof r.salePrice === 'string') row.salePrice = r.salePrice;
+            if (typeof r.amountOverride === 'string') row.amountOverride = r.amountOverride;
+          }
+          return row;
+        });
+      }
+    } catch (e) { }
+    baoGiaState = def;
+  }
+
+  function saveBaoGiaState() {
+    try {
+      localStorage.setItem(BG_STORAGE_KEY, JSON.stringify(baoGiaState));
+    } catch (e) { }
+  }
+
+  function computeBaoGiaRowAmount(row) {
+    if (!row || typeof row !== 'object') return null;
+    if (isTthhValueFilled(row.amountOverride)) {
+      const ov = parseBaoGiaDigits(row.amountOverride);
+      return ov > 0 ? ov : null;
+    }
+    const qty = parseBaoGiaDigits(row.qty);
+    const sale = parseBaoGiaDigits(row.salePrice);
+    const retail = parseBaoGiaDigits(row.retailPrice);
+    const unit = sale > 0 ? sale : retail;
+    if (qty > 0 && unit > 0) {
+      return qty * unit;
+    }
+    return null;
+  }
+
+  function computeBaoGiaTotal(rows) {
+    if (!Array.isArray(rows)) return 0;
+    let sum = 0;
+    rows.forEach(r => {
+      const amt = computeBaoGiaRowAmount(r);
+      if (amt !== null && amt > 0) sum += amt;
+    });
+    return sum;
+  }
+
+  function getBaoGiaRowAmountDisplay(row) {
+    if (row && isTthhValueFilled(row.amountOverride)) {
+      const raw = String(row.amountOverride).trim();
+      return raw === '-' ? '-' : (formatBaoGiaCommas(raw) || raw);
+    }
+    const amt = computeBaoGiaRowAmount(row);
+    if (amt !== null) return formatBaoGiaCommas(amt);
+    if (row && row.style === 'note' && isTthhValueFilled(row.desc)) return '-';
+    return '';
+  }
+
+  function buildBaoGiaColgroupHtml() {
+    return `
+      <colgroup>
+        <col style="width: 5.8%;">
+        <col style="width: 46.2%;">
+        <col style="width: 5.8%;">
+        <col style="width: 13.5%;">
+        <col style="width: 14.2%;">
+        <col style="width: 14.5%;">
+      </colgroup>`;
+  }
+
+  function buildBaoGiaEditorHtml(st) {
+    const s = st || baoGiaState;
+    const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createBaoGiaRow('product', '1')];
+    const brandSrc = baoGiaBrandDataUrl || 'assets/baogia-brandbar-color.png';
+    const fCls = (v) => (isTthhValueFilled(v) ? ' is-filled' : '');
+    const totalNum = computeBaoGiaTotal(rows);
+    const totalStr = totalNum > 0 ? formatBaoGiaCommas(totalNum) : '0';
+
+    const rowsHtml = rows.map((r, idx) => {
+      const styleKey = BG_STYLE_ORDER.includes(r.style) ? r.style : 'product';
+      const isNoteLike = styleKey !== 'product';
+      const numCellCls = (val) => {
+        if (isTthhValueFilled(val)) return ' is-filled';
+        return isNoteLike ? ' is-note-unused' : '';
+      };
+      const amtDisplay = getBaoGiaRowAmountDisplay(r);
+      const amtCellCls = isTthhValueFilled(amtDisplay)
+        ? ' is-filled'
+        : (isNoteLike ? ' is-note-unused' : '');
+      const styleBtnLbl = styleKey === 'note' ? 'I' : (styleKey === 'alert' ? 'Đ' : 'B');
+      const styleBtnCls = styleKey === 'note' ? ' is-note' : (styleKey === 'alert' ? ' is-alert' : '');
+      const styleTip = styleKey === 'product'
+        ? 'Kiểu dòng: Sản phẩm (bấm để chuyển sang Ghi chú nghiêng)'
+        : (styleKey === 'note'
+          ? 'Kiểu dòng: Ghi chú nghiêng (bấm để chuyển sang Lưu ý đỏ)'
+          : 'Kiểu dòng: Lưu ý đỏ (bấm để chuyển về Sản phẩm)');
+      const phDesc = styleKey === 'note'
+        ? '* Ghi chú bảo hành / vật tư kèm theo...'
+        : (styleKey === 'alert'
+          ? '* Lưu ý quan trọng cho khách...'
+          : (idx === 0 ? 'Nhập tên sản phẩm, model...' : ''));
+      const canAdd = rows.length < BG_MAX_ROWS;
+      const canDel = rows.length > BG_MIN_ROWS;
+
+      return `
+        <tr class="bg-item-row style-${styleKey}" data-bg-row-tr="${idx}">
+          <td class="bg-td bg-td-first${numCellCls(r.stt)}">
+            <div class="bg-row-style-ctrl" aria-label="Đổi kiểu dòng ${idx + 1}">
+              <button type="button" class="bg-row-style-btn${styleBtnCls}" data-bg-row-action="cycle-style" data-bg-row-idx="${idx}" title="${styleTip}">${styleBtnLbl}</button>
+            </div>
+            <div class="bg-cell-inner">
+              <input type="text" class="bg-input bg-col-stt" data-bg-row="${idx}" data-bg-col="stt" value="${escapeHtml(r.stt || '')}" placeholder="${isNoteLike ? '' : String(idx + 1)}" autocomplete="off" aria-label="STT dòng ${idx + 1}">
+            </div>
+          </td>
+          <td class="bg-td${fCls(r.desc)}">
+            <div class="bg-cell-inner">
+              <textarea class="bg-textarea bg-col-desc" rows="1" data-bg-row="${idx}" data-bg-col="desc" placeholder="${phDesc}" aria-label="Mô tả hàng hoá dòng ${idx + 1}">${escapeHtml(r.desc || '')}</textarea>
+            </div>
+          </td>
+          <td class="bg-td${numCellCls(r.qty)}">
+            <div class="bg-cell-inner">
+              <input type="text" class="bg-input bg-col-sl" data-bg-row="${idx}" data-bg-col="qty" data-bg-num="int" value="${escapeHtml(r.qty || '')}" placeholder="${isNoteLike ? '' : 'SL'}" autocomplete="off" aria-label="Số lượng dòng ${idx + 1}">
+            </div>
+          </td>
+          <td class="bg-td${numCellCls(r.retailPrice)}">
+            <div class="bg-cell-inner">
+              <input type="text" class="bg-input bg-col-price" data-bg-row="${idx}" data-bg-col="retailPrice" data-bg-num="money" value="${escapeHtml(r.retailPrice || '')}" placeholder="${isNoteLike ? '' : 'Giá lẻ'}" autocomplete="off" aria-label="Giá bán lẻ dòng ${idx + 1}">
+            </div>
+          </td>
+          <td class="bg-td${numCellCls(r.salePrice)}">
+            <div class="bg-cell-inner">
+              <input type="text" class="bg-input bg-col-price" data-bg-row="${idx}" data-bg-col="salePrice" data-bg-num="money" value="${escapeHtml(r.salePrice || '')}" placeholder="${isNoteLike ? '' : 'Giá giảm'}" autocomplete="off" aria-label="Giá đã giảm dòng ${idx + 1}">
+            </div>
+          </td>
+          <td class="bg-td bg-td-last${amtCellCls}">
+            <div class="bg-cell-inner">
+              <input type="text" class="bg-input bg-col-amount" data-bg-row="${idx}" data-bg-col="amountOverride" data-bg-num="money" value="${escapeHtml(amtDisplay)}" placeholder="${isNoteLike ? '' : 'Tự tính'}" autocomplete="off" aria-label="Thành tiền dòng ${idx + 1}">
+            </div>
+            <div class="bg-row-controls" aria-label="Thao tác dòng ${idx + 1}">
+              <button type="button" class="tthh-row-ctrl-btn is-add" data-bg-row-action="add-after" data-bg-row-idx="${idx}" title="Thêm 1 dòng bên dưới dòng ${idx + 1}" aria-label="Thêm dòng bên dưới"${canAdd ? '' : ' disabled'}>+</button>
+              <button type="button" class="tthh-row-ctrl-btn is-del" data-bg-row-action="delete-row" data-bg-row-idx="${idx}" title="Xoá dòng ${idx + 1}" aria-label="Xoá dòng ${idx + 1}"${canDel ? '' : ' disabled'}>&minus;</button>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+
+    return `
+      <div class="bg-header-grid">
+        <div class="bg-header-left">
+          <input type="text" class="bg-input bg-company-input${fCls(s.companyName)}" data-bg-field="companyName" value="${escapeHtml(s.companyName || '')}" placeholder="Nhập tên công ty..." autocomplete="off" aria-label="Tên công ty">
+          <div class="bg-field-line bg-red">
+            <span class="bg-lbl">Địa chỉ:</span>
+            <input type="text" class="bg-input bg-red${fCls(s.companyAddr)}" data-bg-field="companyAddr" value="${escapeHtml(s.companyAddr || '')}" placeholder="Nhập địa chỉ..." autocomplete="off" aria-label="Địa chỉ công ty">
+          </div>
+          <div class="bg-field-line bg-red is-gap-top">
+            <span class="bg-lbl">Điện thoại:</span>
+            <input type="text" class="bg-input bg-red${fCls(s.companyPhone)}" data-bg-field="companyPhone" value="${escapeHtml(s.companyPhone || '')}" placeholder="Nhập số điện thoại..." autocomplete="off" aria-label="Điện thoại công ty">
+          </div>
+          <div class="bg-field-line bg-red">
+            <span class="bg-lbl">Mã số thuế:</span>
+            <input type="text" class="bg-input bg-red${fCls(s.companyTax)}" data-bg-field="companyTax" value="${escapeHtml(s.companyTax || '')}" placeholder="Nhập mã số thuế..." autocomplete="off" aria-label="Mã số thuế công ty">
+          </div>
+        </div>
+        <div class="bg-header-right">
+          <img class="bg-brand-img" src="${brandSrc}" alt="thegioididong.com | Điện máy XANH">
+          <div class="bg-doc-title">BẢNG BÁO GIÁ</div>
+        </div>
+      </div>
+
+      <div class="bg-meta-grid">
+        <div class="bg-meta-left">
+          <div class="bg-black-bar">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Kính gửi Quý khách:</span></div>
+          <div class="bg-cust-rows">
+            <div class="bg-field-line bg-red">
+              <span class="bg-lbl">Anh/ Chị:</span>
+              <input type="text" class="bg-input bg-red tthh-auto-cap${fCls(s.custName)}" data-bg-field="custName" data-bg-cap="1" value="${escapeHtml(s.custName || '')}" placeholder="Nhập tên khách hàng..." autocomplete="off" aria-label="Tên khách hàng">
+            </div>
+            <div class="bg-field-line bg-red">
+              <span class="bg-lbl">Điện thoại:</span>
+              <input type="text" class="bg-input bg-red${fCls(s.custPhone)}" data-bg-field="custPhone" value="${escapeHtml(s.custPhone || '')}" placeholder="Nhập số điện thoại..." autocomplete="off" aria-label="Điện thoại khách hàng">
+            </div>
+            <div class="bg-field-line bg-red">
+              <span class="bg-lbl">Tên công ty:</span>
+              <textarea class="bg-textarea bg-red tthh-auto-cap${fCls(s.custCompany)}" rows="1" data-bg-field="custCompany" data-bg-cap="1" placeholder="Nhập tên công ty..." aria-label="Tên công ty khách hàng">${escapeHtml(s.custCompany || '')}</textarea>
+            </div>
+            <div class="bg-field-line bg-red">
+              <span class="bg-lbl">MST :</span>
+              <input type="text" class="bg-input bg-red${fCls(s.custTax)}" data-bg-field="custTax" value="${escapeHtml(s.custTax || '')}" placeholder="Nhập mã số thuế..." autocomplete="off" aria-label="Mã số thuế khách hàng">
+            </div>
+            <div class="bg-field-line bg-red">
+              <span class="bg-lbl">Địa chỉ:</span>
+              <textarea class="bg-textarea bg-red tthh-auto-cap${fCls(s.custAddr)}" rows="1" data-bg-field="custAddr" data-bg-cap="1" placeholder="Nhập địa chỉ..." aria-label="Địa chỉ khách hàng">${escapeHtml(s.custAddr || '')}</textarea>
+            </div>
+          </div>
+        </div>
+        <div class="bg-meta-right">
+          <div class="bg-dates-grid">
+            <span class="bg-date-lbl">Ngày báo giá:</span>
+            <input type="text" class="bg-input bg-red${fCls(s.quoteDate)}" data-bg-field="quoteDate" value="${escapeHtml(s.quoteDate || '')}" placeholder="D/M/YYYY" autocomplete="off" aria-label="Ngày báo giá">
+            <span class="bg-date-lbl">Hiệu lực đến:</span>
+            <input type="text" class="bg-input${fCls(s.validUntil)}" data-bg-field="validUntil" value="${escapeHtml(s.validUntil || '')}" placeholder="D/M/YYYY" autocomplete="off" aria-label="Hiệu lực đến">
+          </div>
+        </div>
+      </div>
+
+      <table class="bg-table">
+        ${buildBaoGiaColgroupHtml()}
+        <thead>
+          <tr>
+            <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">STT</span></th>
+            <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Mô tả hàng hoá</span></th>
+            <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">SL</span></th>
+            <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Giá bán lẻ</span></th>
+            <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Giá đã giảm</span></th>
+            <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Thành tiền</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+
+      <div class="bg-total-wrap">
+        <div class="bg-total-label">Tổng cộng (VND)</div>
+        <div class="bg-total-box">${BG_SVG_TOTAL_BG}<span class="bg-bar-text" data-bg-total-val="1">${escapeHtml(totalStr)}</span></div>
+      </div>
+
+      <div class="bg-terms-section">
+        <div class="bg-black-bar">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Các điều khoản lưu ý</span></div>
+        <div class="bg-terms-box">
+          <textarea class="bg-textarea bg-term-line${fCls(s.term1)}" rows="1" data-bg-field="term1" placeholder="Điều khoản 1..." aria-label="Điều khoản 1">${escapeHtml(s.term1 || '')}</textarea>
+          <textarea class="bg-textarea bg-term-line bg-red${fCls(s.term2)}" rows="1" data-bg-field="term2" placeholder="Điều khoản 2..." aria-label="Điều khoản 2">${escapeHtml(s.term2 || '')}</textarea>
+          <textarea class="bg-textarea bg-term-line${fCls(s.term3)}" rows="1" data-bg-field="term3" placeholder="Điều khoản 3..." aria-label="Điều khoản 3">${escapeHtml(s.term3 || '')}</textarea>
+          <textarea class="bg-textarea bg-term-line bg-red${fCls(s.term4)}" rows="1" data-bg-field="term4" placeholder="Điều khoản 4..." aria-label="Điều khoản 4">${escapeHtml(s.term4 || '')}</textarea>
+        </div>
+      </div>
+
+      <div class="bg-footer-support">
+        <div>Nếu quý khách cần hỗ trợ thêm thông tin, vui lòng liên hệ với:</div>
+        <div class="bg-field-line bg-red">
+          <span class="bg-lbl">Siêu thị :</span>
+          <input type="text" class="bg-input bg-red${fCls(s.footerStore)}" data-bg-field="footerStore" value="${escapeHtml(s.footerStore || '')}" placeholder="Nhập tên siêu thị..." autocomplete="off" aria-label="Tên siêu thị liên hệ">
+        </div>
+        <div class="bg-field-line">
+          <span class="bg-lbl">Địa chỉ:</span>
+          <input type="text" class="bg-input${fCls(s.footerAddr)}" data-bg-field="footerAddr" value="${escapeHtml(s.footerAddr || '')}" placeholder="Nhập địa chỉ siêu thị..." autocomplete="off" aria-label="Địa chỉ siêu thị liên hệ">
+        </div>
+        <div class="bg-footer-thanks">Cảm ơn Quý khách đã cộng tác với Điện máy xanh!</div>
+      </div>
+
+      <div class="bg-footer-sig">
+        <div class="bg-sig-title">Người lập báo giá</div>
+        <input type="text" class="bg-input bg-sig-creator-input tthh-auto-cap${fCls(s.creator)}" data-bg-field="creator" data-bg-cap="1" value="${escapeHtml(s.creator || '')}" placeholder="Nhập họ tên - SĐT (VD: Võ Vũ Linh - 0943099221)" autocomplete="off" aria-label="Người lập báo giá">
+      </div>
+    `;
+  }
+
+  function buildBaoGiaPrintHtml(st, brandSrcOverride) {
+    const s = st || baoGiaState;
+    const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createBaoGiaRow('product', '1')];
+    const brandSrc = brandSrcOverride || baoGiaBrandDataUrl || 'assets/baogia-brandbar-color.png';
+    const totalNum = computeBaoGiaTotal(rows);
+    const totalStr = totalNum > 0 ? formatBaoGiaCommas(totalNum) : '0';
+
+    const rowsHtml = rows.map(r => {
+      const styleKey = BG_STYLE_ORDER.includes(r.style) ? r.style : 'product';
+      const amtDisplay = getBaoGiaRowAmountDisplay(r);
+      return `
+        <tr class="bg-item-row style-${styleKey}">
+          <td class="bg-td bg-p-stt">${escapeHtml(r.stt || '')}</td>
+          <td class="bg-td bg-p-desc">${escapeTthhMultiline(r.desc || '')}</td>
+          <td class="bg-td bg-p-sl">${escapeHtml(r.qty || '')}</td>
+          <td class="bg-td bg-p-price">${escapeHtml(r.retailPrice || '')}</td>
+          <td class="bg-td bg-p-price">${escapeHtml(r.salePrice || '')}</td>
+          <td class="bg-td bg-p-amount">${escapeHtml(amtDisplay)}</td>
+        </tr>`;
+    }).join('');
+
+    const termLines = [
+      { txt: s.term1, cls: '' },
+      { txt: s.term2, cls: ' bg-red' },
+      { txt: s.term3, cls: '' },
+      { txt: s.term4, cls: ' bg-red' }
+    ].filter(t => isTthhValueFilled(t.txt))
+      .map(t => `<div class="bg-term-line${t.cls}">${escapeTthhMultiline(t.txt)}</div>`)
+      .join('');
+
+    return `
+      <div class="bg-a4-page">
+        <div class="bg-header-grid">
+          <div class="bg-header-left">
+            <div class="bg-company-txt">${escapeHtml(s.companyName || '')}</div>
+            <div class="bg-field-line bg-red"><span class="bg-lbl">Địa chỉ:</span><span>${escapeHtml(s.companyAddr || '')}</span></div>
+            <div class="bg-field-line bg-red is-gap-top"><span class="bg-lbl">Điện thoại:</span><span>${escapeHtml(s.companyPhone || '')}</span></div>
+            <div class="bg-field-line bg-red"><span class="bg-lbl">Mã số thuế:</span><span>${escapeHtml(s.companyTax || '')}</span></div>
+          </div>
+          <div class="bg-header-right">
+            <img class="bg-brand-img" src="${brandSrc}" alt="thegioididong.com | Điện máy XANH">
+            <div class="bg-doc-title">BẢNG BÁO GIÁ</div>
+          </div>
+        </div>
+
+        <div class="bg-meta-grid">
+          <div class="bg-meta-left">
+            <div class="bg-black-bar">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Kính gửi Quý khách:</span></div>
+            <div class="bg-cust-rows">
+              <div class="bg-field-line bg-red"><span class="bg-lbl">Anh/ Chị:</span><span>${escapeHtml(s.custName || '')}</span></div>
+              <div class="bg-field-line bg-red"><span class="bg-lbl">Điện thoại:</span><span>${escapeHtml(s.custPhone || '')}</span></div>
+              <div class="bg-field-line bg-red"><span class="bg-lbl">Tên công ty:</span><span>${escapeHtml(s.custCompany || '')}</span></div>
+              <div class="bg-field-line bg-red"><span class="bg-lbl">MST :</span><span>${escapeHtml(s.custTax || '')}</span></div>
+              <div class="bg-field-line bg-red"><span class="bg-lbl">Địa chỉ:</span><span>${escapeHtml(s.custAddr || '')}</span></div>
+            </div>
+          </div>
+          <div class="bg-meta-right">
+            <div class="bg-dates-grid">
+              <span class="bg-date-lbl">Ngày báo giá:</span>
+              <span class="bg-red">${escapeHtml(s.quoteDate || '')}</span>
+              <span class="bg-date-lbl">Hiệu lực đến:</span>
+              <span>${escapeHtml(s.validUntil || '')}</span>
+            </div>
+          </div>
+        </div>
+
+        <table class="bg-table">
+          ${buildBaoGiaColgroupHtml()}
+          <thead>
+            <tr>
+              <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">STT</span></th>
+              <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Mô tả hàng hoá</span></th>
+              <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">SL</span></th>
+              <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Giá bán lẻ</span></th>
+              <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Giá đã giảm</span></th>
+              <th class="bg-th">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Thành tiền</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <div class="bg-total-wrap">
+          <div class="bg-total-label">Tổng cộng (VND)</div>
+          <div class="bg-total-box">${BG_SVG_TOTAL_BG}<span class="bg-bar-text">${escapeHtml(totalStr)}</span></div>
+        </div>
+
+        <div class="bg-terms-section">
+          <div class="bg-black-bar">${BG_SVG_BLACK_BG}<span class="bg-bar-text">Các điều khoản lưu ý</span></div>
+          <div class="bg-terms-box">${termLines}</div>
+        </div>
+
+        <div class="bg-footer-support">
+          <div>Nếu quý khách cần hỗ trợ thêm thông tin, vui lòng liên hệ với:</div>
+          <div class="bg-field-line bg-red"><span class="bg-lbl">Siêu thị :</span><span>${escapeHtml(s.footerStore || '')}</span></div>
+          <div class="bg-field-line"><span class="bg-lbl">Địa chỉ:</span><span>${escapeHtml(s.footerAddr || '')}</span></div>
+          <div class="bg-footer-thanks">Cảm ơn Quý khách đã cộng tác với Điện máy xanh!</div>
+        </div>
+
+        <div class="bg-footer-sig">
+          <div class="bg-sig-title">Người lập báo giá</div>
+          <div class="bg-sig-creator-txt">${escapeHtml(s.creator || '')}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function autoResizeAllBaoGiaTextareas() {
+    const pageEl = document.getElementById('stBgA4Page');
+    if (!pageEl || typeof pageEl.querySelectorAll !== 'function') return;
+    pageEl.querySelectorAll('textarea.bg-textarea').forEach(autoResizeTthhTextarea);
+  }
+
+  function applyBaoGiaPreviewScale() {
+    const stage = document.getElementById('stBgPreviewStage');
+    const scaleWrap = document.getElementById('stBgScaleWrap');
+    const pageEl = document.getElementById('stBgA4Page');
+    if (!stage || !scaleWrap || !pageEl) return;
+
+    const pageW = pageEl.offsetWidth || 793.7;
+    const pageH = pageEl.offsetHeight || 1122.5;
+    const availW = Math.max(280, stage.clientWidth - 36);
+    const naturalScale = availW / pageW;
+    const isNarrow = availW < 620;
+    const scale = isNarrow ? Math.max(0.64, Math.min(1, naturalScale)) : Math.min(1, naturalScale);
+
+    const needsScroll = pageW * scale > availW + 2;
+    pageEl.style.transformOrigin = needsScroll ? 'top left' : 'top center';
+    pageEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : '';
+    scaleWrap.style.width = `${Math.ceil(pageW * scale)}px`;
+    scaleWrap.style.height = `${Math.ceil(pageH * scale)}px`;
+    stage.style.justifyContent = needsScroll ? 'flex-start' : 'center';
+  }
+
+  function syncBaoGiaActionButtons() {
+    const count = baoGiaState.rows ? baoGiaState.rows.length : 0;
+    const delBtn = document.getElementById('stBgBtnDelRow');
+    if (delBtn) delBtn.disabled = count <= BG_MIN_ROWS;
+    const addBtn = document.getElementById('stBgBtnAddRow');
+    if (addBtn) addBtn.disabled = count >= BG_MAX_ROWS;
+    const noteBtn = document.getElementById('stBgBtnAddNote');
+    if (noteBtn) noteBtn.disabled = count >= BG_MAX_ROWS;
+    const countPill = document.getElementById('stBgRowCountPill');
+    if (countPill) countPill.textContent = `${count} dòng`;
+  }
+
+  function getNextBaoGiaStt() {
+    let maxStt = 0;
+    (baoGiaState.rows || []).forEach(r => {
+      const n = parseInt(String(r && r.stt || '').trim(), 10);
+      if (!isNaN(n) && n > maxStt) maxStt = n;
+    });
+    return String(maxStt + 1);
+  }
+
+  function insertBaoGiaRowAt(afterIdx, style) {
+    if (!baoGiaState.rows) baoGiaState.rows = [];
+    if (baoGiaState.rows.length >= BG_MAX_ROWS) return;
+    const rowStyle = BG_STYLE_ORDER.includes(style) ? style : 'product';
+    const nextStt = rowStyle === 'product' ? getNextBaoGiaStt() : '';
+    const insertIdx = typeof afterIdx === 'number' && !isNaN(afterIdx)
+      ? Math.max(0, Math.min(baoGiaState.rows.length, afterIdx + 1))
+      : baoGiaState.rows.length;
+    baoGiaState.rows.splice(insertIdx, 0, createBaoGiaRow(rowStyle, nextStt));
+    saveBaoGiaState();
+    renderBaoGiaTab();
+    const firstField = document.querySelector(`#stBgA4Page [data-bg-row="${insertIdx}"][data-bg-col="desc"]`);
+    if (firstField && typeof firstField.focus === 'function') firstField.focus();
+  }
+
+  function deleteBaoGiaRowAt(rowIdx) {
+    if (!baoGiaState.rows || baoGiaState.rows.length <= BG_MIN_ROWS) return;
+    const idx = typeof rowIdx === 'number' && !isNaN(rowIdx)
+      ? Math.max(0, Math.min(baoGiaState.rows.length - 1, rowIdx))
+      : baoGiaState.rows.length - 1;
+    baoGiaState.rows.splice(idx, 1);
+    saveBaoGiaState();
+    renderBaoGiaTab();
+    const focusIdx = Math.min(idx, baoGiaState.rows.length - 1);
+    const firstField = document.querySelector(`#stBgA4Page [data-bg-row="${focusIdx}"][data-bg-col="desc"]`);
+    if (firstField && typeof firstField.focus === 'function') firstField.focus();
+  }
+
+  function cycleBaoGiaRowStyle(rowIdx) {
+    if (!baoGiaState.rows || !baoGiaState.rows[rowIdx]) return;
+    const cur = baoGiaState.rows[rowIdx].style || 'product';
+    const curPos = BG_STYLE_ORDER.indexOf(cur);
+    baoGiaState.rows[rowIdx].style = BG_STYLE_ORDER[(curPos + 1) % BG_STYLE_ORDER.length];
+    saveBaoGiaState();
+    renderBaoGiaTab();
+  }
+
+  function renderBaoGiaTab() {
+    const pageEl = document.getElementById('stBgA4Page');
+    if (!pageEl) return;
+    pageEl.innerHTML = buildBaoGiaEditorHtml(baoGiaState);
+    syncBaoGiaActionButtons();
+    autoResizeAllBaoGiaTextareas();
+    applyBaoGiaPreviewScale();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        autoResizeAllBaoGiaTextareas();
+        applyBaoGiaPreviewScale();
+      });
+    }
+  }
+
+  async function ensureBaoGiaBrandDataUrl() {
+    if (baoGiaBrandDataUrl) return baoGiaBrandDataUrl;
+    try {
+      const resp = await fetch('assets/baogia-brandbar-color.png');
+      if (resp && resp.ok) {
+        const blob = await resp.blob();
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(blob);
+        });
+        if (dataUrl) {
+          baoGiaBrandDataUrl = dataUrl;
+          return dataUrl;
+        }
+      }
+    } catch (e) { }
+    return 'assets/baogia-brandbar-color.png';
+  }
+
+  async function printBaoGiaA4() {
+    const brandSrc = await ensureBaoGiaBrandDataUrl();
+    const contentHtml = buildBaoGiaPrintHtml(baoGiaState, brandSrc);
+    const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : window.location.href.replace(/[^/]*$/, '');
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-10000px';
+    iframe.style.top = '0';
+    iframe.style.width = '210mm';
+    iframe.style.height = '297mm';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <base href="${escapeHtml(baseHref)}">
+  <title>Bảng Báo Giá</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 210mm;
+      background: #ffffff;
+      color: #000000;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      font-size: 10pt;
+      line-height: 1.32;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .bg-a4-page {
+      width: 210mm;
+      min-height: 296mm;
+      padding: 12mm 9.5mm 12mm 9.5mm;
+      background: #ffffff;
+    }
+    .bg-header-grid { display: flex; align-items: flex-start; justify-content: space-between; gap: 3mm; }
+    .bg-header-left { flex: 1; min-width: 0; }
+    .bg-header-right { width: 85mm; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; }
+    .bg-brand-img { width: 85mm; height: auto; display: block; }
+    .bg-doc-title { margin-top: 5mm; font-size: 21.5pt; font-weight: 700; color: #000000; letter-spacing: 0.02em; line-height: 1.1; text-align: right; white-space: nowrap; }
+    .bg-company-txt { font-size: 9.5pt; font-weight: 700; color: #000000; white-space: nowrap; }
+    .bg-field-line { display: flex; align-items: baseline; gap: 1.4mm; margin-top: 0.6mm; font-size: 9.6pt; line-height: 1.35; }
+    .bg-field-line.is-gap-top { margin-top: 3.5mm; }
+    .bg-lbl { flex-shrink: 0; white-space: nowrap; }
+    .bg-red { color: #a01d1d; }
+    .bg-meta-grid { display: flex; align-items: flex-start; justify-content: space-between; gap: 4mm; margin-top: 2mm; }
+    .bg-meta-left { width: 66%; min-width: 0; }
+    .bg-meta-left .bg-black-bar { width: 85%; }
+    .bg-meta-right { width: 32%; display: flex; flex-direction: column; align-items: flex-end; padding-top: 8.5mm; }
+    .bg-black-bar { position: relative; background: #000000 !important; color: #ffffff !important; font-weight: 700; font-size: 10pt; line-height: 1.3; padding: 0.9mm 1.8mm; overflow: hidden; }
+    .bg-bar-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .bg-bar-text { position: relative; z-index: 1; }
+    .bg-cust-rows { margin-top: 2.5mm; display: flex; flex-direction: column; gap: 0.7mm; }
+    .bg-dates-grid { display: grid; grid-template-columns: auto 25mm; align-items: baseline; column-gap: 3mm; row-gap: 1.2mm; font-size: 9.8pt; }
+    .bg-date-lbl { color: #000000; text-align: right; white-space: nowrap; }
+    .bg-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 4.5mm; font-size: 9.8pt; }
+    .bg-th { position: relative; background: #000000 !important; color: #ffffff !important; font-weight: 700; font-size: 10.2pt; text-align: center; vertical-align: middle; padding: 1.4mm 1mm; border: 0.75pt solid #000000; white-space: nowrap; }
+    .bg-item-row { page-break-inside: avoid; break-inside: avoid; }
+    .bg-td { border: 0.75pt solid #000000; vertical-align: middle; padding: 1.3mm 1.5mm; min-height: 9mm; font-size: 9.8pt; line-height: 1.3; word-wrap: break-word; overflow-wrap: break-word; }
+    .bg-p-stt { text-align: right; color: #a01d1d; }
+    .bg-p-desc { text-align: left; font-weight: 700; color: #000000; }
+    .bg-item-row.style-note .bg-p-desc { font-weight: 700; font-style: italic; color: #000000; }
+    .bg-item-row.style-alert .bg-p-desc { font-weight: 700; font-style: normal; color: #a01d1d; }
+    .bg-p-sl { text-align: right; font-weight: 700; color: #a01d1d; }
+    .bg-p-price { text-align: right; font-weight: 700; color: #a01d1d; }
+    .bg-p-amount { text-align: right; font-weight: 700; color: #a01d1d; }
+    .bg-total-wrap { display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; }
+    .bg-total-label { font-weight: 700; font-size: 10.2pt; color: #000000; padding: 0 2.5mm 1.5mm 0; white-space: nowrap; }
+    .bg-total-box { position: relative; width: 14.5%; min-height: 11.5mm; background: #e5e7f3 !important; display: flex; align-items: flex-end; justify-content: flex-end; padding: 1.5mm 1.6mm; font-weight: 700; font-size: 10.2pt; color: #000000; overflow: hidden; }
+    .bg-terms-section { width: 100%; page-break-inside: avoid; break-inside: avoid; }
+    .bg-terms-box { width: 68.5%; border: 1pt solid #000000; border-top: none; padding: 1.5mm 2mm 3mm 1.8mm; display: flex; flex-direction: column; gap: 0.8mm; }
+    .bg-term-line { font-size: 9.8pt; line-height: 1.32; }
+    .bg-footer-support { margin-top: 7mm; font-size: 10pt; line-height: 1.42; page-break-inside: avoid; break-inside: avoid; }
+    .bg-footer-thanks { margin-top: 0.8mm; font-weight: 700; font-style: italic; color: #000000; }
+    .bg-footer-sig { margin-top: 4.5mm; margin-left: auto; width: 42%; text-align: center; page-break-inside: avoid; break-inside: avoid; }
+    .bg-sig-title { font-weight: 700; font-size: 10.2pt; color: #000000; margin-bottom: 6mm; }
+    .bg-sig-creator-txt { font-weight: 700; font-size: 9.8pt; color: #000000; }
+  </style>
+</head>
+<body>${contentHtml}</body>
+</html>`);
+    doc.close();
+
+    iframe.onload = () => {
+      const doPrint = () => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 2000);
+      };
+      const img = iframe.contentWindow && iframe.contentWindow.document
+        ? iframe.contentWindow.document.querySelector('img.bg-brand-img')
+        : null;
+      if (img && !img.complete) {
+        let done = false;
+        const once = () => {
+          if (done) return;
+          done = true;
+          setTimeout(doPrint, 80);
+        };
+        img.addEventListener('load', once, { once: true });
+        img.addEventListener('error', once, { once: true });
+        setTimeout(once, 900);
+      } else {
+        setTimeout(doPrint, 120);
+      }
+    };
+  }
+
+  function bindBaoGiaEvents() {
+    const pageEl = document.getElementById('stBgA4Page');
+    const isBgEditableEl = (el) => !!(
+      el &&
+      (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') &&
+      el.dataset &&
+      (el.dataset.bgField || (typeof el.dataset.bgRow !== 'undefined' && el.dataset.bgCol))
+    );
+
+    const shouldAutoCapBgEl = (el) => !!(el && el.dataset && el.dataset.bgCap === '1');
+
+    const syncBgFilledClass = (el, valOverride) => {
+      if (!el) return;
+      const val = typeof valOverride === 'string' ? valOverride : el.value;
+      const filled = isTthhValueFilled(val);
+      const td = typeof el.closest === 'function' ? el.closest('.bg-td') : null;
+      if (td && td.classList) {
+        td.classList.toggle('is-filled', filled);
+      } else if (el.classList) {
+        el.classList.toggle('is-filled', filled);
+      }
+    };
+
+    const syncBgCalculatedAmounts = (changedRowIdx) => {
+      if (!pageEl || typeof pageEl.querySelector !== 'function') return;
+      if (typeof changedRowIdx === 'number' && baoGiaState.rows[changedRowIdx]) {
+        const row = baoGiaState.rows[changedRowIdx];
+        const amtInput = pageEl.querySelector(`[data-bg-row="${changedRowIdx}"][data-bg-col="amountOverride"]`);
+        if (amtInput && document.activeElement !== amtInput) {
+          const disp = getBaoGiaRowAmountDisplay(row);
+          amtInput.value = disp;
+          syncBgFilledClass(amtInput, disp);
+        }
+      }
+      const totalEl = pageEl.querySelector('[data-bg-total-val="1"]');
+      if (totalEl) {
+        const totalNum = computeBaoGiaTotal(baoGiaState.rows);
+        totalEl.textContent = totalNum > 0 ? formatBaoGiaCommas(totalNum) : '0';
+      }
+    };
+
+    const formatBgElValue = (el) => {
+      if (!el) return '';
+      let val = el.value;
+      if (el.dataset && el.dataset.bgNum === 'money') {
+        const trimmed = val.trim();
+        if (trimmed !== '-') {
+          const caret = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+          const digitsBefore = countDigitsBeforeCaret(val, caret);
+          const formatted = formatBaoGiaCommas(val);
+          if (formatted !== val) {
+            el.value = formatted;
+            if (typeof el.setSelectionRange === 'function') {
+              const nextCaret = findCaretPosByDigitCount(formatted, digitsBefore);
+              try { el.setSelectionRange(nextCaret, nextCaret); } catch (err) { }
+            }
+          }
+          val = formatted;
+        }
+      } else if (shouldAutoCapBgEl(el)) {
+        const formatted = capitalizeTthhText(val);
+        if (formatted !== val) {
+          const start = typeof el.selectionStart === 'number' ? el.selectionStart : null;
+          const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : null;
+          el.value = formatted;
+          if (start !== null && end !== null && typeof el.setSelectionRange === 'function') {
+            try { el.setSelectionRange(start, end); } catch (err) { }
+          }
+        }
+        val = formatted;
+      }
+      return val;
+    };
+
+    const writeBgElToState = (el, val) => {
+      if (!el || !el.dataset) return;
+      if (el.dataset.bgField) {
+        const key = el.dataset.bgField;
+        baoGiaState[key] = val;
+        if (key === 'quoteDate') {
+          const nextValid = addDaysBaoGiaDate(val, 6);
+          if (nextValid && /^\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{2,4}$/.test(String(val).trim())) {
+            baoGiaState.validUntil = nextValid;
+            const validEl = pageEl ? pageEl.querySelector('[data-bg-field="validUntil"]') : null;
+            if (validEl && document.activeElement !== validEl) {
+              validEl.value = nextValid;
+              syncBgFilledClass(validEl, nextValid);
+            }
+          }
+        }
+        saveBaoGiaState();
+      } else if (typeof el.dataset.bgRow !== 'undefined' && el.dataset.bgCol) {
+        const rowIdx = parseInt(el.dataset.bgRow, 10);
+        const colKey = el.dataset.bgCol;
+        if (!isNaN(rowIdx) && baoGiaState.rows[rowIdx]) {
+          baoGiaState.rows[rowIdx][colKey] = val;
+          if (colKey === 'qty' || colKey === 'retailPrice' || colKey === 'salePrice') {
+            baoGiaState.rows[rowIdx].amountOverride = '';
+            syncBgCalculatedAmounts(rowIdx);
+          } else if (colKey === 'amountOverride' || colKey === 'desc') {
+            syncBgCalculatedAmounts(rowIdx);
+          }
+          saveBaoGiaState();
+        }
+      }
+      syncBgFilledClass(el, val);
+    };
+
+    if (pageEl) {
+      pageEl.addEventListener('compositionstart', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isBgEditableEl(el)) return;
+        el.dataset.composing = '1';
+      });
+
+      pageEl.addEventListener('compositionend', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isBgEditableEl(el)) return;
+        el.dataset.composing = '0';
+        el.dataset.userEdited = '1';
+        const val = formatBgElValue(el);
+        writeBgElToState(el, val);
+        if (el.tagName === 'TEXTAREA') {
+          autoResizeTthhTextarea(el);
+          applyBaoGiaPreviewScale();
+        }
+      });
+
+      pageEl.addEventListener('focusin', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isBgEditableEl(el)) return;
+        el.dataset.composing = '0';
+        el.dataset.prevValue = el.value;
+        el.dataset.prevPlaceholder = el.placeholder || '';
+        el.dataset.userEdited = '0';
+        if (el.value !== '') {
+          el.placeholder = el.value;
+          el.value = '';
+        }
+        syncBgFilledClass(el, '');
+      });
+
+      pageEl.addEventListener('keydown', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isBgEditableEl(el)) return;
+        if (e && (e.key === 'Backspace' || e.key === 'Delete')) {
+          el.dataset.userEdited = '1';
+          if (el.value === '') {
+            el.placeholder = el.dataset.prevPlaceholder || '';
+            writeBgElToState(el, '');
+            if (el.tagName === 'TEXTAREA') {
+              autoResizeTthhTextarea(el);
+              applyBaoGiaPreviewScale();
+            }
+          }
+        } else if (e && e.key === 'Escape') {
+          if (typeof el.dataset.prevValue === 'string') {
+            el.value = el.dataset.prevValue;
+            el.dataset.userEdited = '0';
+            writeBgElToState(el, el.dataset.prevValue);
+          }
+          if (typeof el.dataset.prevPlaceholder === 'string') {
+            el.placeholder = el.dataset.prevPlaceholder;
+          }
+          if (el.tagName === 'TEXTAREA') {
+            autoResizeTthhTextarea(el);
+            applyBaoGiaPreviewScale();
+          }
+          if (typeof el.blur === 'function') el.blur();
+        }
+      });
+
+      pageEl.addEventListener('input', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isBgEditableEl(el)) return;
+        el.dataset.userEdited = '1';
+        const isComposing = !!(e && e.isComposing) || el.dataset.composing === '1';
+        const val = isComposing
+          ? (shouldAutoCapBgEl(el) ? capitalizeTthhText(el.value) : el.value)
+          : formatBgElValue(el);
+        writeBgElToState(el, val);
+        if (el.tagName === 'TEXTAREA') {
+          autoResizeTthhTextarea(el);
+          applyBaoGiaPreviewScale();
+        }
+      });
+
+      pageEl.addEventListener('focusout', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isBgEditableEl(el)) return;
+        el.dataset.composing = '0';
+        if (el.dataset.userEdited !== '1' && el.value === '' && el.dataset.prevValue) {
+          el.value = el.dataset.prevValue;
+        } else if (el.dataset.userEdited === '1' && el.value !== '') {
+          const val = formatBgElValue(el);
+          writeBgElToState(el, val);
+        } else if (el.dataset.bgCol === 'amountOverride' && el.value === '') {
+          const rowIdx = parseInt(el.dataset.bgRow, 10);
+          if (!isNaN(rowIdx) && baoGiaState.rows[rowIdx]) {
+            el.value = getBaoGiaRowAmountDisplay(baoGiaState.rows[rowIdx]);
+          }
+        }
+        syncBgFilledClass(el, el.value);
+        if (typeof el.dataset.prevPlaceholder === 'string') {
+          el.placeholder = el.dataset.prevPlaceholder;
+        }
+        if (el.tagName === 'TEXTAREA') {
+          autoResizeTthhTextarea(el);
+          applyBaoGiaPreviewScale();
+        }
+      });
+
+      pageEl.addEventListener('click', (e) => {
+        const target = e && e.target ? e.target : null;
+        if (!target) return;
+        const rowCtrlBtn = typeof target.closest === 'function' ? target.closest('[data-bg-row-action]') : null;
+        if (rowCtrlBtn && rowCtrlBtn.dataset) {
+          e.stopPropagation();
+          const action = rowCtrlBtn.dataset.bgRowAction;
+          const idx = parseInt(rowCtrlBtn.dataset.bgRowIdx, 10);
+          if (action === 'add-after') {
+            insertBaoGiaRowAt(idx, 'product');
+          } else if (action === 'delete-row') {
+            deleteBaoGiaRowAt(idx);
+          } else if (action === 'cycle-style') {
+            cycleBaoGiaRowStyle(idx);
+          }
+          return;
+        }
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+        const td = typeof target.closest === 'function' ? target.closest('.bg-td') : null;
+        if (td) {
+          const field = td.querySelector('input, textarea');
+          if (field && typeof field.focus === 'function') field.focus();
+        }
+      });
+    }
+
+    const btnAdd = document.getElementById('stBgBtnAddRow');
+    if (btnAdd) btnAdd.addEventListener('click', () => insertBaoGiaRowAt(undefined, 'product'));
+
+    const btnAddNote = document.getElementById('stBgBtnAddNote');
+    if (btnAddNote) btnAddNote.addEventListener('click', () => insertBaoGiaRowAt(undefined, 'note'));
+
+    const btnDel = document.getElementById('stBgBtnDelRow');
+    if (btnDel) btnDel.addEventListener('click', () => deleteBaoGiaRowAt());
+
+    const btnReset = document.getElementById('stBgBtnReset');
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        baoGiaState = createDefaultBaoGiaState();
+        saveBaoGiaState();
+        renderBaoGiaTab();
+      });
+    }
+
+    const btnPrint = document.getElementById('stBgBtnPrint');
+    if (btnPrint) btnPrint.addEventListener('click', printBaoGiaA4);
+  }
+
   let gsInitialized = false;
 
   function initStickerGalleryAndGiaSoc() {
@@ -7345,15 +8338,18 @@
     loadGsState('giasoc');
     loadShipState();
     loadTthhState();
+    loadBaoGiaState();
     applyVariantUiChrome();
     bindGalleryHubEvents();
     bindGsEvents();
     bindShipEvents();
     bindTthhEvents();
+    bindBaoGiaEvents();
     bindHeaderActionsAutoHide();
     updateGsSummaryStats();
     renderShipTab();
     renderTthhTab();
+    renderBaoGiaTab();
     setHubGroupFilter('all');
     openStickerView(window.__PHANCA_INITIAL_DIRECT_TAB === 'lottery' ? 'lottery' : 'gallery');
 
@@ -7425,6 +8421,31 @@
     renderTthhTab,
     applyTthhPreviewScale,
     printTthhA4
+  };
+
+  window.BaoGiaModule = {
+    getState: () => JSON.parse(JSON.stringify(baoGiaState)),
+    setState: (next) => {
+      if (next && typeof next === 'object') {
+        baoGiaState = Object.assign(createDefaultBaoGiaState(), next);
+        if (!Array.isArray(baoGiaState.rows) || !baoGiaState.rows.length) {
+          baoGiaState.rows = [createBaoGiaRow('product', '1')];
+        }
+        saveBaoGiaState();
+        renderBaoGiaTab();
+      }
+    },
+    computeBaoGiaRowAmount,
+    computeBaoGiaTotal,
+    formatBaoGiaCommas,
+    buildBaoGiaEditorHtml,
+    buildBaoGiaPrintHtml,
+    insertBaoGiaRowAt,
+    deleteBaoGiaRowAt,
+    cycleBaoGiaRowStyle,
+    renderBaoGiaTab,
+    applyBaoGiaPreviewScale,
+    printBaoGiaA4
   };
 
   window.GiaSocStickerModule = {
