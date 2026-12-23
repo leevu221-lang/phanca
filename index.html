@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v75">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v76">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261223_v95';
+        window.__PHANCA_APP_VERSION = '20261223_v96';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -3727,9 +3727,23 @@ RẺ HƠN</textarea>
             </div>
           </aside>
 
-          <section class="hd-preview-stage" id="stHdPreviewStage" aria-label="Xem trước 3 trang Hợp Đồng Mua Bán 2026">
-            <div class="hd-pages-stack" id="stHdPagesStack"></div>
-          </section>
+          <div class="hd-preview-col">
+            <div class="hd-doc-tabs" id="stHdDocTabs" role="tablist" aria-label="Các biểu mẫu trong bộ Hợp Đồng Mua Bán 2026">
+              <button type="button" class="hd-doc-tab active" data-hd-doc-tab="hopdong" role="tab" aria-selected="true">
+                <i class="fa-solid fa-file-contract"></i>
+                <span>1. Hợp Đồng Mua Bán</span>
+                <span class="hd-doc-tab-badge">3 trang</span>
+              </button>
+              <button type="button" class="hd-doc-tab" data-hd-doc-tab="bbnt" role="tab" aria-selected="false">
+                <i class="fa-solid fa-clipboard-check"></i>
+                <span>2. Biên Bản Nghiệm Thu, Giao Nhận</span>
+                <span class="hd-doc-tab-badge">1 trang</span>
+              </button>
+            </div>
+            <section class="hd-preview-stage" id="stHdPreviewStage" aria-label="Xem trước bộ hồ sơ Hợp Đồng Mua Bán 2026">
+              <div class="hd-pages-stack" id="stHdPagesStack"></div>
+            </section>
+          </div>
         </div>
       </div>
     </div>
@@ -4927,6 +4941,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261223_v89"></script>
+  <script src="sticker-giasoc.js?v=20261223_v90"></script>
 </body>
 </html>

@@ -4584,6 +4584,80 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   flex-shrink: 0;
 }
 
+/* Preview column with sub-tabs for bundled contract documents */
+.hd-preview-col {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hd-doc-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 7px 10px;
+  box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+}
+
+.hd-doc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b !important;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hd-doc-tab span,
+.hd-doc-tab i {
+  color: inherit;
+}
+
+.hd-doc-tab:hover {
+  border-color: #60a5fa;
+  background: #eff6ff;
+  color: #1d4ed8 !important;
+}
+
+.hd-doc-tab.active {
+  border-color: #1d4ed8;
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.55);
+}
+
+.hd-doc-tab.active span,
+.hd-doc-tab.active i {
+  color: #ffffff !important;
+}
+
+.hd-doc-tab-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+}
+
+.hd-doc-tab.active .hd-doc-tab-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff !important;
+}
+
 /* Preview stage for 3 stacked A4 portrait pages */
 .hd-preview-stage {
   background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
@@ -5139,9 +5213,163 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   border-radius: 2px;
 }
 
+/* ==========================================================================
+   BIÊN BẢN NGHIỆM THU, GIAO NHẬN HÀNG HÓA (ĐỒNG BỘ TRỰC TIẾP TỪ HỢP ĐỒNG)
+   ========================================================================== */
+
+.bbnt-a4-page {
+  padding: 18mm 17mm 16mm 17mm;
+  font-size: 11pt;
+  line-height: 1.38;
+}
+
+.bbnt-title {
+  text-align: center;
+  font-size: 13.6pt;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.bbnt-doc-no {
+  text-align: center;
+  font-size: 11pt;
+  margin: 1.4mm 0 5.5mm 0;
+  line-height: 1.3;
+}
+
+.bbnt-meta-list {
+  margin: 0 0 4.5mm 0;
+  padding-left: 7mm;
+  list-style: none;
+}
+
+.bbnt-meta-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 4.5mm;
+  margin-bottom: 1.2mm;
+  font-size: 10.8pt;
+}
+
+.bbnt-meta-date {
+  font-style: italic;
+}
+
+.bbnt-info-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 4.2mm;
+  font-size: 10.8pt;
+  line-height: 1.34;
+}
+
+.bbnt-info-table td {
+  border: 1px dashed #cbd5e1;
+  padding: 1.1mm 1.5mm;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.bbnt-info-lbl {
+  font-weight: 700;
+}
+
+.bbnt-info-colon {
+  text-align: center;
+  padding-left: 0.4mm !important;
+  padding-right: 0.4mm !important;
+}
+
+.bbnt-info-val {
+  font-weight: 400;
+}
+
+.bbnt-info-val.is-bold {
+  font-weight: 700;
+}
+
+.bbnt-intro-p {
+  margin: 0 0 3.2mm 0;
+  font-size: 10.8pt;
+}
+
+.bbnt-prod-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 4.5mm;
+  font-size: 10.8pt;
+  line-height: 1.32;
+}
+
+.bbnt-prod-table th,
+.bbnt-prod-table td {
+  border: 1.1pt solid #000000;
+  padding: 1.5mm 2mm;
+  vertical-align: middle;
+  word-break: break-word;
+}
+
+.bbnt-prod-table th {
+  font-weight: 700;
+  text-align: center;
+}
+
+.bbnt-col-stt {
+  text-align: center;
+}
+
+.bbnt-col-desc {
+  text-align: left;
+}
+
+.bbnt-col-qty {
+  text-align: center;
+}
+
+.bbnt-confirm-p {
+  margin: 0 0 2.5mm 0;
+  font-size: 10.8pt;
+  text-align: justify;
+  line-height: 1.38;
+}
+
+.bbnt-sig-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: 7mm;
+}
+
+.bbnt-sig-table td {
+  width: 50%;
+  text-align: center;
+  vertical-align: top;
+  padding: 1.5mm 2mm;
+  border: 1px dashed #cbd5e1;
+}
+
+.bbnt-sig-head {
+  font-weight: 700;
+  font-size: 11pt;
+}
+
+.bbnt-sig-space {
+  height: 30mm;
+}
+
+.bbnt-sig-name {
+  font-weight: 700;
+  font-size: 11pt;
+}
+
 @media print {
   .hd-action-bar,
   .hd-sync-banner,
+  .hd-doc-tabs,
   .hd-panel,
   .hd-page-badge,
   .hd-prod-row-ctrls {
@@ -5157,7 +5385,9 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
     box-shadow: none !important;
   }
 
-  .hd-sig-table td {
+  .hd-sig-table td,
+  .bbnt-info-table td,
+  .bbnt-sig-table td {
     border: none !important;
   }
 }
@@ -5198,6 +5428,18 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   .hd-sync-pill-btn {
     padding: 5px 8px;
     font-size: 0.72rem;
+  }
+
+  .hd-doc-tabs {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .hd-doc-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 9px;
+    font-size: 0.76rem;
   }
 
   .hd-preview-stage {
