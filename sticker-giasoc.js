@@ -7379,18 +7379,80 @@
     return formatBaoGiaDateObj(d);
   }
 
-  function parseBaoGiaDigits(raw) {
-    const digits = String(raw == null ? '' : raw).replace(/[^\d]/g, '');
-    if (!digits) return 0;
-    const num = parseInt(digits, 10);
+  function parseBaoGiaNumber(raw, isQty) {
+    if (typeof raw === 'number') return isFinite(raw) && raw >= 0 ? raw : 0;
+    let s = String(raw == null ? '' : raw).trim();
+    if (!s) return 0;
+    if (isQty) {
+      s = s.replace(/,/g, '.').replace(/[^\d.]/g, '');
+      const parts = s.split('.');
+      if (parts.length > 2) s = parts[0] + '.' + parts.slice(1).join('');
+      const num = parseFloat(s);
+      return isFinite(num) && num >= 0 ? num : 0;
+    }
+    // Money: comma is thousands separator, single dot is decimal point; multiple dots = VN thousands separators
+    const dotCount = (s.match(/\./g) || []).length;
+    if (dotCount >= 2) {
+      s = s.replace(/\./g, '');
+    }
+    s = s.replace(/,/g, '').replace(/[^\d.]/g, '');
+    const parts = s.split('.');
+    if (parts.length > 2) s = parts[0] + '.' + parts.slice(1).join('');
+    const num = parseFloat(s);
     return isFinite(num) && num >= 0 ? num : 0;
   }
 
   function formatBaoGiaCommas(val) {
-    const digits = String(val == null ? '' : val).replace(/[^\d]/g, '');
-    if (!digits) return '';
-    const trimmed = digits.replace(/^0+(?=\d)/, '');
-    return trimmed.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (typeof val === 'number') {
+      if (!isFinite(val) || val < 0) return '';
+      const rounded = Math.round(val * 100) / 100;
+      const parts = String(rounded).split('.');
+      const intFmt = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return parts.length > 1 ? `${intFmt}.${parts[1]}` : intFmt;
+    }
+    let s = String(val == null ? '' : val);
+    if (!s.trim()) return '';
+    // Multiple dots (e.g. pasted "12.990.000") -> treat as integer thousands separators
+    const dotCount = (s.match(/\./g) || []).length;
+    if (dotCount >= 2) {
+      s = s.replace(/\./g, '');
+    }
+    // Strip everything except digits and decimal dot
+    const clean = s.replace(/,/g, '').replace(/[^\d.]/g, '');
+    if (!clean) return '';
+    const dotIdx = clean.indexOf('.');
+    let intPart = dotIdx >= 0 ? clean.slice(0, dotIdx) : clean;
+    const decPart = dotIdx >= 0 ? clean.slice(dotIdx + 1).replace(/\./g, '').slice(0, 2) : null;
+    if (intPart === '' && decPart !== null) intPart = '0';
+    intPart = intPart.replace(/^0+(?=\d)/, '');
+    const intFmt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return decPart !== null ? `${intFmt}.${decPart}` : intFmt;
+  }
+
+  function formatBaoGiaQty(val) {
+    const clean = String(val == null ? '' : val).replace(/,/g, '.').replace(/[^\d.]/g, '');
+    if (!clean) return '';
+    const dotIdx = clean.indexOf('.');
+    if (dotIdx < 0) return clean.replace(/^0+(?=\d)/, '');
+    let intPart = clean.slice(0, dotIdx).replace(/^0+(?=\d)/, '');
+    if (intPart === '') intPart = '0';
+    const decPart = clean.slice(dotIdx + 1).replace(/\./g, '').slice(0, 2);
+    return `${intPart}.${decPart}`;
+  }
+
+  function computeBgMoneyCaret(rawVal, formattedVal, rawCaret) {
+    if (typeof rawCaret !== 'number' || rawCaret < 0) return formattedVal.length;
+    const before = String(rawVal || '').slice(0, rawCaret);
+    const sigCount = before.replace(/[^\d.]/g, '').length;
+    if (sigCount <= 0) return 0;
+    let seen = 0;
+    for (let i = 0; i < formattedVal.length; i++) {
+      if (/[\d.]/.test(formattedVal.charAt(i))) {
+        seen++;
+        if (seen >= sigCount) return i + 1;
+      }
+    }
+    return formattedVal.length;
   }
 
   function createBaoGiaRow(style, stt) {
@@ -7479,10 +7541,12 @@
           if (r && typeof r === 'object') {
             if (typeof r.stt === 'string') row.stt = r.stt;
             if (typeof r.desc === 'string') row.desc = r.desc;
-            if (typeof r.qty === 'string') row.qty = r.qty;
-            if (typeof r.retailPrice === 'string') row.retailPrice = r.retailPrice;
-            if (typeof r.salePrice === 'string') row.salePrice = r.salePrice;
-            if (typeof r.amountOverride === 'string') row.amountOverride = r.amountOverride;
+            if (typeof r.qty === 'string') row.qty = formatBaoGiaQty(r.qty);
+            if (typeof r.retailPrice === 'string') row.retailPrice = formatBaoGiaCommas(r.retailPrice);
+            if (typeof r.salePrice === 'string') row.salePrice = formatBaoGiaCommas(r.salePrice);
+            if (typeof r.amountOverride === 'string') {
+              row.amountOverride = r.amountOverride.trim() === '-' ? '-' : formatBaoGiaCommas(r.amountOverride);
+            }
           }
           return row;
         });
@@ -7500,15 +7564,15 @@
   function computeBaoGiaRowAmount(row) {
     if (!row || typeof row !== 'object') return null;
     if (isTthhValueFilled(row.amountOverride)) {
-      const ov = parseBaoGiaDigits(row.amountOverride);
-      return ov > 0 ? ov : null;
+      const ov = parseBaoGiaNumber(row.amountOverride, false);
+      return ov > 0 ? Math.round(ov * 100) / 100 : null;
     }
-    const qty = parseBaoGiaDigits(row.qty);
-    const sale = parseBaoGiaDigits(row.salePrice);
-    const retail = parseBaoGiaDigits(row.retailPrice);
+    const qty = parseBaoGiaNumber(row.qty, true);
+    const sale = parseBaoGiaNumber(row.salePrice, false);
+    const retail = parseBaoGiaNumber(row.retailPrice, false);
     const unit = sale > 0 ? sale : retail;
     if (qty > 0 && unit > 0) {
-      return qty * unit;
+      return Math.round(qty * unit * 100) / 100;
     }
     return null;
   }
@@ -7520,7 +7584,7 @@
       const amt = computeBaoGiaRowAmount(r);
       if (amt !== null && amt > 0) sum += amt;
     });
-    return sum;
+    return Math.round(sum * 100) / 100;
   }
 
   function getBaoGiaRowAmountDisplay(row) {
@@ -7597,22 +7661,22 @@
           </td>
           <td class="bg-td${numCellCls(r.qty)}">
             <div class="bg-cell-inner">
-              <input type="text" class="bg-input bg-col-sl" data-bg-row="${idx}" data-bg-col="qty" data-bg-num="int" value="${escapeHtml(r.qty || '')}" placeholder="${isNoteLike ? '' : 'SL'}" autocomplete="off" aria-label="Số lượng dòng ${idx + 1}">
+              <input type="text" inputmode="decimal" class="bg-input bg-col-sl" data-bg-row="${idx}" data-bg-col="qty" data-bg-num="qty" value="${escapeHtml(r.qty || '')}" placeholder="${isNoteLike ? '' : 'SL'}" autocomplete="off" aria-label="Số lượng dòng ${idx + 1}">
             </div>
           </td>
           <td class="bg-td${numCellCls(r.retailPrice)}">
             <div class="bg-cell-inner">
-              <input type="text" class="bg-input bg-col-price" data-bg-row="${idx}" data-bg-col="retailPrice" data-bg-num="money" value="${escapeHtml(r.retailPrice || '')}" placeholder="${isNoteLike ? '' : 'Giá lẻ'}" autocomplete="off" aria-label="Giá bán lẻ dòng ${idx + 1}">
+              <input type="text" inputmode="decimal" class="bg-input bg-col-price" data-bg-row="${idx}" data-bg-col="retailPrice" data-bg-num="money" value="${escapeHtml(r.retailPrice || '')}" placeholder="${isNoteLike ? '' : 'Giá lẻ'}" autocomplete="off" aria-label="Giá bán lẻ dòng ${idx + 1}">
             </div>
           </td>
           <td class="bg-td${numCellCls(r.salePrice)}">
             <div class="bg-cell-inner">
-              <input type="text" class="bg-input bg-col-price" data-bg-row="${idx}" data-bg-col="salePrice" data-bg-num="money" value="${escapeHtml(r.salePrice || '')}" placeholder="${isNoteLike ? '' : 'Giá giảm'}" autocomplete="off" aria-label="Giá đã giảm dòng ${idx + 1}">
+              <input type="text" inputmode="decimal" class="bg-input bg-col-price" data-bg-row="${idx}" data-bg-col="salePrice" data-bg-num="money" value="${escapeHtml(r.salePrice || '')}" placeholder="${isNoteLike ? '' : 'Giá giảm'}" autocomplete="off" aria-label="Giá đã giảm dòng ${idx + 1}">
             </div>
           </td>
           <td class="bg-td bg-td-last${amtCellCls}">
             <div class="bg-cell-inner">
-              <input type="text" class="bg-input bg-col-amount" data-bg-row="${idx}" data-bg-col="amountOverride" data-bg-num="money" value="${escapeHtml(amtDisplay)}" placeholder="${isNoteLike ? '' : 'Tự tính'}" autocomplete="off" aria-label="Thành tiền dòng ${idx + 1}">
+              <input type="text" inputmode="decimal" class="bg-input bg-col-amount" data-bg-row="${idx}" data-bg-col="amountOverride" data-bg-num="money" value="${escapeHtml(amtDisplay)}" placeholder="${isNoteLike ? '' : 'Tự tính'}" autocomplete="off" aria-label="Thành tiền dòng ${idx + 1}">
             </div>
             <div class="bg-row-controls" aria-label="Thao tác dòng ${idx + 1}">
               <button type="button" class="tthh-row-ctrl-btn is-add" data-bg-row-action="add-after" data-bg-row-idx="${idx}" title="Thêm 1 dòng bên dưới dòng ${idx + 1}" aria-label="Thêm dòng bên dưới"${canAdd ? '' : ' disabled'}>+</button>
@@ -8265,17 +8329,27 @@
         const trimmed = val.trim();
         if (trimmed !== '-') {
           const caret = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
-          const digitsBefore = countDigitsBeforeCaret(val, caret);
           const formatted = formatBaoGiaCommas(val);
           if (formatted !== val) {
+            const nextCaret = computeBgMoneyCaret(val, formatted, caret);
             el.value = formatted;
             if (typeof el.setSelectionRange === 'function') {
-              const nextCaret = findCaretPosByDigitCount(formatted, digitsBefore);
               try { el.setSelectionRange(nextCaret, nextCaret); } catch (err) { }
             }
           }
           val = formatted;
         }
+      } else if (el.dataset && el.dataset.bgNum === 'qty') {
+        const caret = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+        const formatted = formatBaoGiaQty(val);
+        if (formatted !== val) {
+          const nextCaret = computeBgMoneyCaret(val, formatted, caret);
+          el.value = formatted;
+          if (typeof el.setSelectionRange === 'function') {
+            try { el.setSelectionRange(nextCaret, nextCaret); } catch (err) { }
+          }
+        }
+        val = formatted;
       } else if (shouldAutoCapBgEl(el)) {
         const formatted = capitalizeTthhText(val);
         if (formatted !== val) {
@@ -8393,7 +8467,8 @@
         const el = e && e.target ? e.target : null;
         if (!isBgEditableEl(el)) return;
         el.dataset.userEdited = '1';
-        const isComposing = !!(e && e.isComposing) || el.dataset.composing === '1';
+        const isNumeric = !!(el.dataset && el.dataset.bgNum);
+        const isComposing = !isNumeric && (!!(e && e.isComposing) || el.dataset.composing === '1');
         const val = isComposing
           ? (shouldAutoCapBgEl(el) ? capitalizeTthhText(el.value) : el.value)
           : formatBgElValue(el);
