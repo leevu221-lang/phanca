@@ -7075,25 +7075,94 @@
 
   function bindTthhEvents() {
     const pageEl = document.getElementById('stTthhA4Page');
-    if (pageEl) {
-      pageEl.addEventListener('input', (e) => {
-        const el = e && e.target ? e.target : null;
-        if (!el || !el.dataset) return;
-        if (el.dataset.tthhField) {
-          const key = el.dataset.tthhField;
-          tthhState[key] = el.value;
+    const isTthhEditableEl = (el) => !!(
+      el &&
+      (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') &&
+      el.dataset &&
+      (el.dataset.tthhField || (typeof el.dataset.tthhRow !== 'undefined' && el.dataset.tthhCol))
+    );
+
+    const writeTthhElToState = (el, val) => {
+      if (!el || !el.dataset) return;
+      if (el.dataset.tthhField) {
+        tthhState[el.dataset.tthhField] = val;
+        saveTthhState();
+      } else if (typeof el.dataset.tthhRow !== 'undefined' && el.dataset.tthhCol) {
+        const rowIdx = parseInt(el.dataset.tthhRow, 10);
+        const colKey = el.dataset.tthhCol;
+        if (!isNaN(rowIdx) && tthhState.rows[rowIdx]) {
+          tthhState.rows[rowIdx][colKey] = val;
           saveTthhState();
-        } else if (typeof el.dataset.tthhRow !== 'undefined' && el.dataset.tthhCol) {
-          const rowIdx = parseInt(el.dataset.tthhRow, 10);
-          const colKey = el.dataset.tthhCol;
-          if (!isNaN(rowIdx) && tthhState.rows[rowIdx]) {
-            tthhState.rows[rowIdx][colKey] = el.value;
-            saveTthhState();
+        }
+      }
+    };
+
+    if (pageEl) {
+      pageEl.addEventListener('focusin', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isTthhEditableEl(el)) return;
+        el.dataset.prevValue = el.value;
+        el.dataset.prevPlaceholder = el.placeholder || '';
+        el.dataset.userEdited = '0';
+        if (el.value !== '') {
+          el.placeholder = el.value;
+          el.value = '';
+        }
+      });
+
+      pageEl.addEventListener('keydown', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isTthhEditableEl(el)) return;
+        if (e && (e.key === 'Backspace' || e.key === 'Delete')) {
+          el.dataset.userEdited = '1';
+          if (el.value === '') {
+            el.placeholder = el.dataset.prevPlaceholder || '';
+            writeTthhElToState(el, '');
+            if (el.tagName === 'TEXTAREA') {
+              autoResizeTthhTextarea(el);
+              applyTthhPreviewScale();
+            }
+          }
+        } else if (e && e.key === 'Escape') {
+          if (typeof el.dataset.prevValue === 'string') {
+            el.value = el.dataset.prevValue;
+            el.dataset.userEdited = '0';
+            writeTthhElToState(el, el.dataset.prevValue);
+          }
+          if (typeof el.dataset.prevPlaceholder === 'string') {
+            el.placeholder = el.dataset.prevPlaceholder;
           }
           if (el.tagName === 'TEXTAREA') {
             autoResizeTthhTextarea(el);
             applyTthhPreviewScale();
           }
+          if (typeof el.blur === 'function') el.blur();
+        }
+      });
+
+      pageEl.addEventListener('input', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isTthhEditableEl(el)) return;
+        el.dataset.userEdited = '1';
+        writeTthhElToState(el, el.value);
+        if (el.tagName === 'TEXTAREA') {
+          autoResizeTthhTextarea(el);
+          applyTthhPreviewScale();
+        }
+      });
+
+      pageEl.addEventListener('focusout', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!isTthhEditableEl(el)) return;
+        if (el.dataset.userEdited !== '1' && el.value === '' && el.dataset.prevValue) {
+          el.value = el.dataset.prevValue;
+        }
+        if (typeof el.dataset.prevPlaceholder === 'string') {
+          el.placeholder = el.dataset.prevPlaceholder;
+        }
+        if (el.tagName === 'TEXTAREA') {
+          autoResizeTthhTextarea(el);
+          applyTthhPreviewScale();
         }
       });
 
