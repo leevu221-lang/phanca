@@ -4619,6 +4619,18 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-weight: 700;
 }
 
+.hd-seller-rep-row td {
+  vertical-align: middle;
+}
+
+.hd-rep-normal {
+  font-weight: 400;
+}
+
+.hd-rep-bold {
+  font-weight: 700;
+}
+
 .hd-party-val.is-buyer-cell {
   padding: 0.5mm 1mm !important;
   background: #fef08a;

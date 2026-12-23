@@ -5048,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v71">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v72">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6153,7 +6153,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v71">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v72">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -8588,9 +8588,9 @@
     account: '1243 666 888',
     bank: 'Vietcombank - CN Tân Bình',
     bankAddr: 'CN Tân Bình',
-    repLine1: 'Ông/Bà: ĐỖ THỊ THÁI THANH',
-    repLine2: 'Chức vụ: Giám Đốc Bán Hàng Vùng Tây Nam Bộ',
-    repLine3: '(Theo giấy ủy quyền số 50/2025/ĐMX/UQ ký ngày 4/12/2025)',
+    repLine1: 'Ông/Bà: Đỗ Thị Thái Thanh',
+    repLine2: 'Chức vụ: Giám Đốc Bán Hàng',
+    repLine3: '(Theo giấy Uỷ Quyền số 12/2026/ĐMX/UQ ký ngày 24/03/2026)',
     sigName: 'ĐỖ THỊ THÁI THANH',
     sigRole: 'GIÁM ĐỐC BÁN HÀNG'
   };
@@ -9063,13 +9063,13 @@
                     <td class="hd-party-colon">:</td>
                     <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.bank)}</td>
                   </tr>
-                  <tr>
+                  <tr class="hd-seller-rep-row">
                     <td class="hd-party-lbl">Đại diện bởi</td>
                     <td class="hd-party-colon">:</td>
                     <td class="hd-party-val">
-                      <div>${escapeHtml(HD_SELLER_DEFAULT.repLine1)}</div>
-                      <div>${escapeHtml(HD_SELLER_DEFAULT.repLine2)}</div>
-                      <div>${escapeHtml(HD_SELLER_DEFAULT.repLine3)}</div>
+                      <div class="hd-rep-normal">${escapeHtml(HD_SELLER_DEFAULT.repLine1)}</div>
+                      <div class="hd-rep-bold">${escapeHtml(HD_SELLER_DEFAULT.repLine2)}</div>
+                      <div class="hd-rep-normal">${escapeHtml(HD_SELLER_DEFAULT.repLine3)}</div>
                     </td>
                   </tr>
                 </tbody>
@@ -9303,13 +9303,13 @@
                 <td class="hd-party-colon">:</td>
                 <td class="hd-party-val">${escapeHtml(HD_SELLER_DEFAULT.bank)}</td>
               </tr>
-              <tr>
+              <tr class="hd-seller-rep-row">
                 <td class="hd-party-lbl">Đại diện bởi</td>
                 <td class="hd-party-colon">:</td>
                 <td class="hd-party-val">
-                  <div>${escapeHtml(HD_SELLER_DEFAULT.repLine1)}</div>
-                  <div>${escapeHtml(HD_SELLER_DEFAULT.repLine2)}</div>
-                  <div>${escapeHtml(HD_SELLER_DEFAULT.repLine3)}</div>
+                  <div class="hd-rep-normal">${escapeHtml(HD_SELLER_DEFAULT.repLine1)}</div>
+                  <div class="hd-rep-bold">${escapeHtml(HD_SELLER_DEFAULT.repLine2)}</div>
+                  <div class="hd-rep-normal">${escapeHtml(HD_SELLER_DEFAULT.repLine3)}</div>
                 </td>
               </tr>
             </tbody>
@@ -9461,6 +9461,9 @@
     .hd-party-lbl { font-weight: 700; }
     .hd-party-colon { text-align: center; font-weight: 700; padding-left: 0.4mm !important; padding-right: 0.4mm !important; }
     .hd-party-val { font-weight: 700; }
+    .hd-seller-rep-row td { vertical-align: middle; }
+    .hd-rep-normal { font-weight: 400; }
+    .hd-rep-bold { font-weight: 700; }
     .hd-party-spacer td { height: 4.5mm; padding: 0 !important; }
     .hd-intro-p { margin: 0 0 2.4mm 0; font-size: 10.4pt; text-align: justify; }
     .hd-art-heading { font-size: 10.6pt; font-weight: 700; margin: 2.6mm 0 1.2mm 0; line-height: 1.28; }
@@ -10010,7 +10013,7 @@
         ${partyRow('Điện thoại – Fax', HD_SELLER_DEFAULT.phone, false)}
         ${partyRow('Số tài khoản', HD_SELLER_DEFAULT.account, false)}
         ${partyRow('Tại ngân hàng', HD_SELLER_DEFAULT.bank, false)}
-        ${partyRow('Đại diện bởi', `${HD_SELLER_DEFAULT.repLine1}\n${HD_SELLER_DEFAULT.repLine2}\n${HD_SELLER_DEFAULT.repLine3}`, true)}
+        <w:tr>${wCell(cellPara('Đại diện bởi'), 2500, { vAlign: 'center' })}${wCell(wPara(wRun(':', { sz: 20, b: true }), { before: 0, after: 0, line: 245, jc: 'center' }), 260, { vAlign: 'center' })}${wCell(cellPara(HD_SELLER_DEFAULT.repLine1, { b: false }) + cellPara(HD_SELLER_DEFAULT.repLine2, { b: true }) + cellPara(HD_SELLER_DEFAULT.repLine3, { b: false }), 7446, { vAlign: 'center' })}</w:tr>
       </w:tbl>`;
 
     const prodDataRowsXml = rows.map(r => {
