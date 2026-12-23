@@ -5048,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v72">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v73">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5766,7 +5766,7 @@
     const btnPng = document.getElementById('gsBtnDownloadPng');
     if (btnPng) btnPng.addEventListener('click', downloadGiaSocPng);
 
-    window.addEventListener('resize', () => {
+    const scheduleActiveViewRescale = (delayMs) => {
       if (gsResizeTimer) clearTimeout(gsResizeTimer);
       gsResizeTimer = setTimeout(() => {
         if (GS_VARIANTS[activeView] && gsState.viewMode === 'a4') {
@@ -5778,8 +5778,16 @@
           applyTthhPreviewScale();
         } else if (activeView === 'baogia') {
           applyBaoGiaPreviewScale();
+        } else if (activeView === 'hopdong2026') {
+          applyHopDongPreviewScale();
         }
-      }, 120);
+      }, delayMs);
+    };
+
+    window.addEventListener('resize', () => scheduleActiveViewRescale(100));
+    window.addEventListener('orientationchange', () => {
+      scheduleActiveViewRescale(120);
+      setTimeout(() => scheduleActiveViewRescale(60), 320);
     });
   }
 
@@ -6153,7 +6161,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v72">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v73">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -6790,6 +6798,39 @@
     pageEl.querySelectorAll('textarea.tthh-textarea').forEach(autoResizeTthhTextarea);
   }
 
+  let tthhMobileZoom = false;
+  let bgMobileZoom = false;
+  let hdMobileZoom = false;
+
+  function getDocStageInnerWidth(stageEl) {
+    if (!stageEl) return 794;
+    const cw = stageEl.clientWidth || 0;
+    if (cw > 40) {
+      let padX = 24;
+      try {
+        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+          const cs = window.getComputedStyle(stageEl);
+          padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        }
+      } catch (e) { }
+      return Math.max(240, cw - padX);
+    }
+    const vw = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 794;
+    return Math.max(240, vw - 24);
+  }
+
+  function syncDocZoomBtnUi(btnId, isZoomed) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    if (btn.classList) btn.classList.toggle('is-zoomed', !!isZoomed);
+    btn.innerHTML = isZoomed
+      ? '<i class="fa-solid fa-compress"></i> <span>Vừa màn hình</span>'
+      : '<i class="fa-solid fa-magnifying-glass-plus"></i> <span>Phóng to</span>';
+    btn.title = isZoomed
+      ? 'Thu gọn toàn bộ trang vừa khít chiều ngang màn hình'
+      : 'Phóng to để dễ nhập liệu trên điện thoại';
+  }
+
   function applyTthhPreviewScale() {
     const stage = document.getElementById('stTthhPreviewStage');
     const scaleWrap = document.getElementById('stTthhScaleWrap');
@@ -6798,16 +6839,18 @@
 
     const pageW = pageEl.offsetWidth || 1122.5;
     const pageH = pageEl.offsetHeight || 793.7;
-    const availW = Math.max(280, stage.clientWidth - 36);
-    const naturalScale = availW / pageW;
-    const isNarrow = availW < 680;
-    const scale = isNarrow ? Math.max(0.62, Math.min(1, naturalScale)) : Math.min(1, naturalScale);
+    const availW = getDocStageInnerWidth(stage);
+    const fitScale = Math.min(1, availW / pageW);
+    const scale = (tthhMobileZoom && fitScale < 0.78) ? Math.min(1, 0.78) : fitScale;
 
-    const needsScroll = pageW * scale > availW + 2;
-    pageEl.style.transformOrigin = needsScroll ? 'top left' : 'top center';
-    pageEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : '';
-    scaleWrap.style.width = `${Math.ceil(pageW * scale)}px`;
-    scaleWrap.style.height = `${Math.ceil(pageH * scale)}px`;
+    const scaledW = Math.ceil(pageW * scale);
+    const scaledH = Math.ceil(pageH * scale);
+    const needsScroll = scaledW > availW + 2;
+
+    pageEl.style.transformOrigin = 'top left';
+    pageEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : 'none';
+    scaleWrap.style.width = `${scaledW}px`;
+    scaleWrap.style.height = `${scaledH}px`;
     stage.style.justifyContent = needsScroll ? 'flex-start' : 'center';
   }
 
@@ -7345,6 +7388,17 @@
         tthhState = createDefaultTthhState();
         saveTthhState();
         renderTthhTab();
+      });
+    }
+
+    const btnZoom = document.getElementById('stTthhBtnZoom');
+    if (btnZoom) {
+      btnZoom.addEventListener('click', () => {
+        tthhMobileZoom = !tthhMobileZoom;
+        syncDocZoomBtnUi('stTthhBtnZoom', tthhMobileZoom);
+        applyTthhPreviewScale();
+        const stg = document.getElementById('stTthhPreviewStage');
+        if (stg) stg.scrollLeft = 0;
       });
     }
 
@@ -7934,16 +7988,18 @@
 
     const pageW = pageEl.offsetWidth || 793.7;
     const pageH = pageEl.offsetHeight || 1122.5;
-    const availW = Math.max(280, stage.clientWidth - 36);
-    const naturalScale = availW / pageW;
-    const isNarrow = availW < 620;
-    const scale = isNarrow ? Math.max(0.64, Math.min(1, naturalScale)) : Math.min(1, naturalScale);
+    const availW = getDocStageInnerWidth(stage);
+    const fitScale = Math.min(1, availW / pageW);
+    const scale = (bgMobileZoom && fitScale < 0.88) ? Math.min(1, 0.88) : fitScale;
 
-    const needsScroll = pageW * scale > availW + 2;
-    pageEl.style.transformOrigin = needsScroll ? 'top left' : 'top center';
-    pageEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : '';
-    scaleWrap.style.width = `${Math.ceil(pageW * scale)}px`;
-    scaleWrap.style.height = `${Math.ceil(pageH * scale)}px`;
+    const scaledW = Math.ceil(pageW * scale);
+    const scaledH = Math.ceil(pageH * scale);
+    const needsScroll = scaledW > availW + 2;
+
+    pageEl.style.transformOrigin = 'top left';
+    pageEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : 'none';
+    scaleWrap.style.width = `${scaledW}px`;
+    scaleWrap.style.height = `${scaledH}px`;
     stage.style.justifyContent = needsScroll ? 'flex-start' : 'center';
   }
 
@@ -8560,6 +8616,17 @@
         baoGiaState = createDefaultBaoGiaState();
         saveBaoGiaState();
         renderBaoGiaTab();
+      });
+    }
+
+    const btnZoom = document.getElementById('stBgBtnZoom');
+    if (btnZoom) {
+      btnZoom.addEventListener('click', () => {
+        bgMobileZoom = !bgMobileZoom;
+        syncDocZoomBtnUi('stBgBtnZoom', bgMobileZoom);
+        applyBaoGiaPreviewScale();
+        const stg = document.getElementById('stBgPreviewStage');
+        if (stg) stg.scrollLeft = 0;
       });
     }
 
@@ -9493,19 +9560,24 @@
     if (!stageEl || !stackEl) return;
     const wraps = stackEl.querySelectorAll('.hd-a4-scale-wrap');
     if (!wraps.length) return;
-    const stageWidth = stageEl.clientWidth || 0;
-    const availW = stageWidth > 60 ? (stageWidth - 40) : 794;
+    const availW = getDocStageInnerWidth(stageEl);
+    let anyNeedsScroll = false;
     wraps.forEach(wrap => {
       const pageEl = wrap.querySelector('.hd-a4-page');
       if (!pageEl) return;
-      pageEl.style.transform = 'none';
       const natW = pageEl.offsetWidth || 794;
       const natH = pageEl.offsetHeight || 1122;
-      const scale = Math.min(1, availW / natW);
-      pageEl.style.transform = scale < 0.995 ? `scale(${scale})` : 'none';
-      wrap.style.width = `${Math.round(natW * scale)}px`;
-      wrap.style.height = `${Math.round(natH * scale)}px`;
+      const fitScale = Math.min(1, availW / natW);
+      const scale = (hdMobileZoom && fitScale < 0.88) ? Math.min(1, 0.88) : fitScale;
+      const scaledW = Math.ceil(natW * scale);
+      const scaledH = Math.ceil(natH * scale);
+      if (scaledW > availW + 2) anyNeedsScroll = true;
+      pageEl.style.transformOrigin = 'top left';
+      pageEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : 'none';
+      wrap.style.width = `${scaledW}px`;
+      wrap.style.height = `${scaledH}px`;
     });
+    stageEl.style.justifyContent = anyNeedsScroll ? 'flex-start' : 'center';
   }
 
   function syncHopDongFormInputsFromState() {
@@ -9546,10 +9618,10 @@
     syncHopDongFormInputsFromState();
     updateHopDongRowControlsUi();
     applyHopDongPreviewScale();
-    if (!hdResizeBound && typeof window !== 'undefined') {
-      hdResizeBound = true;
-      window.addEventListener('resize', () => {
-        if (activeView === 'hopdong2026') applyHopDongPreviewScale();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        stackEl.querySelectorAll('textarea.hd-inline-textarea').forEach(autoResizeTthhTextarea);
+        applyHopDongPreviewScale();
       });
     }
   }
@@ -10555,6 +10627,17 @@
         hdState = createDefaultHopDongState();
         saveHopDongState();
         renderHopDong2026Tab();
+      });
+    }
+
+    const btnZoom = document.getElementById('stHdBtnZoom');
+    if (btnZoom) {
+      btnZoom.addEventListener('click', () => {
+        hdMobileZoom = !hdMobileZoom;
+        syncDocZoomBtnUi('stHdBtnZoom', hdMobileZoom);
+        applyHopDongPreviewScale();
+        const stg = document.getElementById('stHdPreviewStage');
+        if (stg) stg.scrollLeft = 0;
       });
     }
 
