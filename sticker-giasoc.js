@@ -5048,7 +5048,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v70">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v71">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6153,7 +6153,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v70">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v71">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -9738,6 +9738,581 @@
     }
   }
 
+  function buildHopDongDocxFileName(st) {
+    const s = st || hdState;
+    const cleaned = String(s.buyerName || '')
+      .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase()
+      .slice(0, 80)
+      .replace(/[. ]+$/, '');
+    return cleaned ? `HĐMB_${cleaned}.docx` : 'HĐMB.docx';
+  }
+
+  function encodeUtf8Bytes(str) {
+    const text = String(str == null ? '' : str);
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(text);
+    }
+    const out = [];
+    for (let i = 0; i < text.length; i++) {
+      let c = text.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) {
+        const next = text.charCodeAt(++i);
+        c = ((c - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+      }
+      if (c < 0x80) {
+        out.push(c);
+      } else if (c < 0x800) {
+        out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      } else if (c < 0x10000) {
+        out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+      } else {
+        out.push(
+          0xf0 | (c >> 18),
+          0x80 | ((c >> 12) & 0x3f),
+          0x80 | ((c >> 6) & 0x3f),
+          0x80 | (c & 0x3f)
+        );
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  let hdCrc32Table = null;
+  function computeCrc32(bytes) {
+    if (!hdCrc32Table) {
+      hdCrc32Table = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        hdCrc32Table[i] = c >>> 0;
+      }
+    }
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = hdCrc32Table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function buildStoreZipBytes(entries) {
+    const now = new Date();
+    const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    entries.forEach(entry => {
+      const nameBytes = encodeUtf8Bytes(entry.name);
+      const dataBytes = entry.data instanceof Uint8Array ? entry.data : encodeUtf8Bytes(entry.data);
+      const crc = computeCrc32(dataBytes);
+      const size = dataBytes.length;
+
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lhv = new DataView(lh.buffer);
+      lhv.setUint32(0, 0x04034b50, true);
+      lhv.setUint16(4, 20, true);
+      lhv.setUint16(6, 0x0800, true);
+      lhv.setUint16(8, 0, true);
+      lhv.setUint16(10, dosTime, true);
+      lhv.setUint16(12, dosDate, true);
+      lhv.setUint32(14, crc, true);
+      lhv.setUint32(18, size, true);
+      lhv.setUint32(22, size, true);
+      lhv.setUint16(26, nameBytes.length, true);
+      lhv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+
+      localParts.push(lh, dataBytes);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const chv = new DataView(ch.buffer);
+      chv.setUint32(0, 0x02014b50, true);
+      chv.setUint16(4, 20, true);
+      chv.setUint16(6, 20, true);
+      chv.setUint16(8, 0x0800, true);
+      chv.setUint16(10, 0, true);
+      chv.setUint16(12, dosTime, true);
+      chv.setUint16(14, dosDate, true);
+      chv.setUint32(16, crc, true);
+      chv.setUint32(20, size, true);
+      chv.setUint32(24, size, true);
+      chv.setUint16(28, nameBytes.length, true);
+      chv.setUint16(30, 0, true);
+      chv.setUint16(32, 0, true);
+      chv.setUint16(34, 0, true);
+      chv.setUint16(36, 0, true);
+      chv.setUint32(38, 0, true);
+      chv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+
+      centralParts.push(ch);
+      offset += lh.length + dataBytes.length;
+    });
+
+    const centralOffset = offset;
+    let centralSize = 0;
+    centralParts.forEach(p => { centralSize += p.length; });
+
+    const eocd = new Uint8Array(22);
+    const eocdv = new DataView(eocd.buffer);
+    eocdv.setUint32(0, 0x06054b50, true);
+    eocdv.setUint16(4, 0, true);
+    eocdv.setUint16(6, 0, true);
+    eocdv.setUint16(8, entries.length, true);
+    eocdv.setUint16(10, entries.length, true);
+    eocdv.setUint32(12, centralSize, true);
+    eocdv.setUint32(16, centralOffset, true);
+    eocdv.setUint16(20, 0, true);
+
+    const totalLen = centralOffset + centralSize + eocd.length;
+    const out = new Uint8Array(totalLen);
+    let pos = 0;
+    localParts.forEach(p => { out.set(p, pos); pos += p.length; });
+    centralParts.forEach(p => { out.set(p, pos); pos += p.length; });
+    out.set(eocd, pos);
+    return out;
+  }
+
+  function escapeXmlText(val) {
+    return String(val == null ? '' : val)
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function buildHopDongDocxUint8Array(st) {
+    const s = st || hdState;
+    const rows = Array.isArray(s.rows) && s.rows.length ? s.rows : [createHopDongRow('01')];
+    const sum = computeHopDongSummary(s);
+    const wordsVal = isTthhValueFilled(s.amountWordsOverride) ? s.amountWordsOverride : sum.words;
+    const preTaxTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.preTax)} vnd` : '';
+    const vatTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.vatAmount)} vnd` : '';
+    const totalTxt = sum.totalInclVat > 0 ? `${formatHopDongDots(sum.totalInclVat)} vnd` : '';
+    const yearStr = String(s.signYear || '2026').trim() || '2026';
+    const noStr = isTthhValueFilled(s.contractNo) ? s.contractNo.trim() : '____';
+    const dayStr = isTthhValueFilled(s.signDay) ? s.signDay.trim() : '___';
+    const monthStr = isTthhValueFilled(s.signMonth) ? s.signMonth.trim() : '___';
+    const repPrint = getHopDongBuyerRepPrintText(s);
+    const buyerNameUpper = String(s.buyerName || '').trim().toUpperCase();
+    const buyerRepUpper = String(s.buyerRepName || '').trim().toUpperCase();
+    const buyerRoleUpper = String(s.buyerRepRole || '').trim().toUpperCase();
+
+    const wRun = (text, opts) => {
+      const o = opts || {};
+      const font = o.font || 'Times New Roman';
+      const sz = o.sz || 21;
+      let rPr = `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/>`;
+      if (o.b) rPr += '<w:b/><w:bCs/>';
+      if (o.i) rPr += '<w:i/><w:iCs/>';
+      if (o.color) rPr += `<w:color w:val="${o.color}"/>`;
+      rPr += `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`;
+      if (o.u) rPr += '<w:u w:val="single"/>';
+      const lines = String(text == null ? '' : text).replace(/\r\n/g, '\n').split('\n');
+      const inner = lines.map((line, idx) => (
+        `${idx > 0 ? '<w:br/>' : ''}<w:t xml:space="preserve">${escapeXmlText(line)}</w:t>`
+      )).join('');
+      return `<w:r><w:rPr>${rPr}</w:rPr>${inner}</w:r>`;
+    };
+
+    const wPara = (runs, opts) => {
+      const o = opts || {};
+      let pPr = '';
+      if (o.keepNext) pPr += '<w:keepNext/>';
+      if (o.pageBreakBefore) pPr += '<w:pageBreakBefore/>';
+      if (o.spacing !== false) {
+        const before = typeof o.before === 'number' ? o.before : 0;
+        const after = typeof o.after === 'number' ? o.after : 45;
+        const line = typeof o.line === 'number' ? o.line : 262;
+        pPr += `<w:spacing w:before="${before}" w:after="${after}" w:line="${line}" w:lineRule="auto"/>`;
+      }
+      if (typeof o.left === 'number' || typeof o.hanging === 'number') {
+        const leftAttr = typeof o.left === 'number' ? ` w:left="${o.left}"` : '';
+        const hangAttr = typeof o.hanging === 'number' ? ` w:hanging="${o.hanging}"` : '';
+        pPr += `<w:ind${leftAttr}${hangAttr}/>`;
+      }
+      if (o.jc) pPr += `<w:jc w:val="${o.jc}"/>`;
+      const pPrXml = pPr ? `<w:pPr>${pPr}</w:pPr>` : '';
+      const body = Array.isArray(runs) ? runs.join('') : (runs || '');
+      return `<w:p>${pPrXml}${body}</w:p>`;
+    };
+
+    const wCell = (parasHtml, widthTwips, opts) => {
+      const o = opts || {};
+      let tcPr = `<w:tcW w:w="${widthTwips}" w:type="dxa"/>`;
+      if (o.gridSpan && o.gridSpan > 1) tcPr += `<w:gridSpan w:val="${o.gridSpan}"/>`;
+      tcPr += `<w:vAlign w:val="${o.vAlign || 'top'}"/>`;
+      return `<w:tc><w:tcPr>${tcPr}</w:tcPr>${parasHtml || wPara('')}</w:tc>`;
+    };
+
+    const tblBordersSolid = `
+      <w:tblBorders>
+        <w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+        <w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+        <w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+        <w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+        <w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+        <w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+      </w:tblBorders>`;
+
+    const tblBordersNone = `
+      <w:tblBorders>
+        <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+        <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+      </w:tblBorders>`;
+
+    const cellPara = (text, opts) => wPara(wRun(text, Object.assign({ sz: 20, b: true }, opts)), { before: 0, after: 0, line: 245 });
+
+    const partyRow = (label, value, isMultiline) => {
+      const valParas = isMultiline
+        ? String(value || '').replace(/\r\n/g, '\n').split('\n').map(ln => cellPara(ln)).join('')
+        : cellPara(value || '');
+      return `<w:tr>${wCell(cellPara(label), 2500)}${wCell(wPara(wRun(':', { sz: 20, b: true }), { before: 0, after: 0, line: 245, jc: 'center' }), 260)}${wCell(valParas, 7446)}</w:tr>`;
+    };
+
+    const partiesTable = `
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="10206" w:type="dxa"/>
+          ${tblBordersSolid}
+          <w:tblLayout w:type="fixed"/>
+          <w:tblCellMar>
+            <w:top w:w="45" w:type="dxa"/><w:left w:w="85" w:type="dxa"/>
+            <w:bottom w:w="45" w:type="dxa"/><w:right w:w="85" w:type="dxa"/>
+          </w:tblCellMar>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="2500"/><w:gridCol w:w="260"/><w:gridCol w:w="7446"/></w:tblGrid>
+        <w:tr>${wCell(wPara(wRun(`BÊN MUA (BÊN A): ${buyerNameUpper}`, { sz: 20, b: true, u: true }), { before: 0, after: 0, line: 245 }), 10206, { gridSpan: 3 })}</w:tr>
+        ${partyRow('Trụ sở đăng ký', s.buyerAddr || '', true)}
+        ${partyRow('Mã số thuế', s.buyerTax || '', false)}
+        ${partyRow('Điện thoại – Fax', s.buyerPhone || '', false)}
+        ${partyRow('Số tài khoản', s.buyerAccount || '', false)}
+        ${partyRow('Tại ngân hàng', s.buyerBank || '', false)}
+        ${partyRow('Đại diện bởi', repPrint || '', false)}
+        <w:tr><w:trPr><w:trHeight w:val="220" w:hRule="atLeast"/></w:trPr>${wCell(cellPara(''), 2500)}${wCell(cellPara(''), 260)}${wCell(cellPara(''), 7446)}</w:tr>
+        <w:tr>${wCell(wPara(wRun(`BÊN BÁN (BÊN B):  ${HD_SELLER_DEFAULT.name}`, { sz: 20, b: true }), { before: 0, after: 0, line: 245 }), 10206, { gridSpan: 3 })}</w:tr>
+        ${partyRow('Trụ sở đăng ký', HD_SELLER_DEFAULT.addr, false)}
+        ${partyRow('Văn phòng điều hành', HD_SELLER_DEFAULT.office, false)}
+        ${partyRow('Mã số thuế', HD_SELLER_DEFAULT.tax, false)}
+        ${partyRow('Điện thoại – Fax', HD_SELLER_DEFAULT.phone, false)}
+        ${partyRow('Số tài khoản', HD_SELLER_DEFAULT.account, false)}
+        ${partyRow('Tại ngân hàng', HD_SELLER_DEFAULT.bank, false)}
+        ${partyRow('Đại diện bởi', `${HD_SELLER_DEFAULT.repLine1}\n${HD_SELLER_DEFAULT.repLine2}\n${HD_SELLER_DEFAULT.repLine3}`, true)}
+      </w:tbl>`;
+
+    const prodDataRowsXml = rows.map(r => {
+      const amtDisp = getHopDongRowAmountDisplay(r);
+      return `<w:tr><w:trPr><w:trHeight w:val="340" w:hRule="atLeast"/></w:trPr>` +
+        wCell(cellPara(r.stt || ''), 1120) +
+        wCell(cellPara(r.desc || ''), 4286) +
+        wCell(cellPara(r.qty || ''), 1580) +
+        wCell(cellPara(r.unitPrice || ''), 1540) +
+        wCell(cellPara(amtDisp || ''), 1680) +
+        '</w:tr>';
+    }).join('');
+
+    const prodTable = `
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="10206" w:type="dxa"/>
+          ${tblBordersSolid}
+          <w:tblLayout w:type="fixed"/>
+          <w:tblCellMar>
+            <w:top w:w="55" w:type="dxa"/><w:left w:w="80" w:type="dxa"/>
+            <w:bottom w:w="55" w:type="dxa"/><w:right w:w="80" w:type="dxa"/>
+          </w:tblCellMar>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="1120"/><w:gridCol w:w="4286"/><w:gridCol w:w="1580"/><w:gridCol w:w="1540"/><w:gridCol w:w="1680"/></w:tblGrid>
+        <w:tr>
+          ${wCell(cellPara('STT/NO.'), 1120)}
+          ${wCell(cellPara('Mô tả hàng hóa'), 4286)}
+          ${wCell(cellPara('Số lượng'), 1580)}
+          ${wCell(cellPara('Đơn giá\n(VND)'), 1540)}
+          ${wCell(cellPara('Thành tiền\n(VND)'), 1680)}
+        </w:tr>
+        ${prodDataRowsXml}
+        <w:tr>${wCell(cellPara(`Tổng tiền (chưa thuế) : ${preTaxTxt}`), 8526, { gridSpan: 4 })}${wCell(cellPara(''), 1680)}</w:tr>
+        <w:tr>${wCell(cellPara(`Thuế giá trị gia tăng : ${vatTxt}`), 8526, { gridSpan: 4 })}${wCell(cellPara(''), 1680)}</w:tr>
+        <w:tr>${wCell(cellPara(`Tổng tiền (đã bao gồm VAT) : ${totalTxt}`), 8526, { gridSpan: 4 })}${wCell(cellPara(''), 1680)}</w:tr>
+      </w:tbl>`;
+
+    const sigTable = `
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="10206" w:type="dxa"/>
+          ${tblBordersNone}
+          <w:tblLayout w:type="fixed"/>
+          <w:tblCellMar>
+            <w:top w:w="80" w:type="dxa"/><w:left w:w="120" w:type="dxa"/>
+            <w:bottom w:w="80" w:type="dxa"/><w:right w:w="120" w:type="dxa"/>
+          </w:tblCellMar>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="5103"/><w:gridCol w:w="5103"/></w:tblGrid>
+        <w:tr>
+          <w:trPr><w:trHeight w:val="2200" w:hRule="atLeast"/></w:trPr>
+          ${wCell(wPara(wRun('Đại Diện Bên A', { sz: 21, b: true }), { before: 0, after: 0, jc: 'center' }), 5103)}
+          ${wCell(wPara(wRun('Đại Diện Bên B', { sz: 21, b: true }), { before: 0, after: 0, jc: 'center' }), 5103)}
+        </w:tr>
+        <w:tr>
+          ${wCell(
+            wPara(wRun(`Bởi: ${buyerNameUpper}`, { sz: 21, b: true }), { before: 0, after: 20, line: 260 }) +
+            wPara(wRun(`Tên: ${buyerRepUpper}`, { sz: 21, b: true }), { before: 0, after: 20, line: 260 }) +
+            wPara(wRun(`Chức vụ: ${buyerRoleUpper}`, { sz: 21, b: true }), { before: 0, after: 0, line: 260 }),
+            5103
+          )}
+          ${wCell(
+            wPara(wRun(`Bởi: ${HD_SELLER_DEFAULT.sigCompany}`, { sz: 21, b: true }), { before: 0, after: 20, line: 260 }) +
+            wPara(wRun(`Tên: ${HD_SELLER_DEFAULT.sigName}`, { sz: 21, b: true }), { before: 0, after: 20, line: 260 }) +
+            wPara(wRun(`Chức vụ: ${HD_SELLER_DEFAULT.sigRole}`, { sz: 21, b: true }), { before: 0, after: 0, line: 260 }),
+            5103
+          )}
+        </w:tr>
+      </w:tbl>`;
+
+    const bodyParts = [
+      // Trang 1
+      wPara(wRun('HỢP ĐỒNG MUA BÁN', { sz: 28, b: true }), { before: 0, after: 25, line: 250, jc: 'center' }),
+      wPara(wRun(`Số./No.: ${noStr}-${yearStr}/KD-TGDD/HĐMB`, { sz: 21 }), { before: 0, after: 110, line: 250, jc: 'center' }),
+      wPara([
+        wRun(`Hôm nay, ngày ${dayStr} / ${monthStr} /${yearStr} (“`, { sz: 21 }),
+        wRun('Ngày Ký', { sz: 21, b: true }),
+        wRun('”), chúng tôi gồm có:', { sz: 21 })
+      ], { before: 0, after: 70, line: 255 }),
+      partiesTable,
+      wPara([
+        wRun('Sau khi bàn bạc, hai bên thống nhất ký kết Hợp Đồng Mua Bán này (“', { sz: 21 }),
+        wRun('Hợp Đồng', { sz: 21, b: true }),
+        wRun('”) với các điều khoản sau:', { sz: 21 })
+      ], { before: 100, after: 80, line: 255, jc: 'both' }),
+      wPara([
+        wRun('ĐIỀU 1:', { sz: 21, b: true, u: true }),
+        wRun(' ĐỐI TƯỢNG HỢP ĐỒNG', { sz: 21, b: true })
+      ], { before: 40, after: 50, line: 255, keepNext: true }),
+      wPara([
+        wRun('1.1  Bên B đồng ý bán và Bên A đồng ý mua sản phẩm của Bên B với chủng loại, tính năng kỹ thuật và giá cả cụ thể như sau (Sau đây gọi tắt là “', { sz: 21 }),
+        wRun('Sản Phẩm', { sz: 21, b: true }),
+        wRun('”):', { sz: 21 })
+      ], { before: 0, after: 70, line: 255, jc: 'both' }),
+      prodTable,
+
+      // Trang 2
+      wPara(wRun(`Tổng giá bằng chữ: ${wordsVal || ''}`, { sz: 21, b: true, u: true, color: 'DC2626' }), { before: 0, after: 90, line: 260, pageBreakBefore: true }),
+      wPara([
+        wRun('1.2  Tổng tiền mà Bên A phải thanh toán cho Bên B theo quy định tại Điều 1.1 (“', { sz: 21 }),
+        wRun('Giá Sản Phẩm', { sz: 21, b: true }),
+        wRun('”) là chi phí cố định không thay đổi trong suốt quá trình thực hiện Hợp Đồng và chưa bao gồm phần chi phí vật tư và/hoặc các chi phí khác phát sinh khi lắp đặt (nếu có). Các chi phí phát sinh này được quy định tại ', { sz: 21 }),
+        wRun('website: https://www.dienmayxanh.com/kinh-nghiem-hay/chinh-sach-giao-hang-lap-dat-1261528', { sz: 21, b: true }),
+        wRun(' vào thời điểm lắp đặt.', { sz: 21 })
+      ], { before: 0, after: 65, line: 262, jc: 'both' }),
+      wPara(wRun('1.3  Giá Sản Phẩm được Bên A thanh toán cho Bên B theo quy định tại Điều 3 Hợp Đồng này. Chi phí vật tư và/hoặc chi phí khác phát sinh khi lắp đặt sẽ được thanh toán bằng tiền mặt/chuyển khoản ngay khi Bên B lắp đặt cho Bên A hoàn tất.', { sz: 21 }), { before: 0, after: 65, line: 262, jc: 'both' }),
+      wPara(wRun('1.4  Trường hợp Sản Phẩm cần lắp đặt thì Bên A chịu trách nhiệm chuẩn bị các thiết bị sau và điểm chờ đấu nối cụ thể:', { sz: 21 }), { before: 0, after: 50, line: 262, jc: 'both' }),
+      wPara([
+        wRun('a.    ', { sz: 21 }),
+        wRun('Điểm lắp đặt cao trên 4m (tính từ sàn)', { sz: 21, b: true }),
+        wRun(' thì ', { sz: 21 }),
+        wRun('Bên A tự chuẩn bị thang phù hợp hoặc dàn giáo.', { sz: 21, b: true })
+      ], { before: 0, after: 45, line: 262, left: 360, hanging: 360, jc: 'both' }),
+      wPara([
+        wRun('b.    Liên quan đến thiết bị cần cấp và thoát nước, Bên A cần phải có ', { sz: 21 }),
+        wRun('ống âm chờ cấp vào máy', { sz: 21, b: true }),
+        wRun(' và ra ', { sz: 21 }),
+        wRun('các thiết bị sẵn tại vị trí lắp máy', { sz: 21, b: true }),
+        wRun(' (Đầu chờ nước cấp, đầu ra nóng, Bộ pha nước ra nóng lạnh, ống thoát nước, v.v.).', { sz: 21 })
+      ], { before: 0, after: 80, line: 262, left: 360, hanging: 360, jc: 'both' }),
+
+      wPara(wRun('ĐIỀU 2: THỜI GIAN VÀ ĐỊA ĐIỂM GIAO HÀNG', { sz: 21, b: true, u: true }), { before: 40, after: 55, line: 260, keepNext: true }),
+      wPara([
+        wRun('2.1  ', { sz: 21 }),
+        wRun('Thời gian giao hàng:', { sz: 21, b: true }),
+        wRun(' Bên B thực hiện giao Hàng hóa trong vòng ba (03) kể từ ngày Bên B được Ngân hàng báo có đúng, đầy đủ Giá Sản Phẩm vào tài khoản ngân hàng của Bên B. Trường hợp ngày Ngân hàng báo có rơi vào thứ bảy, chủ nhật hoặc ngày nghỉ Lễ, Tết theo quy định pháp luật thì thời hạn bắt đầu được tính từ ngày làm việc tiếp theo hoặc theo thông báo của Bên B (tùy trường hợp).', { sz: 21 })
+      ], { before: 0, after: 65, line: 262, jc: 'both' }),
+      wPara([
+        wRun('2.2  ', { sz: 21 }),
+        wRun('Địa điểm giao hàng: ', { sz: 21, b: true }),
+        wRun(s.deliveryAddr || '', { sz: 21 })
+      ], { before: 0, after: 95, line: 262, jc: 'both' }),
+
+      wPara(wRun('ĐIỀU 3: THANH TOÁN', { sz: 21, b: true, u: true }), { before: 40, after: 55, line: 260, keepNext: true }),
+      wPara(wRun('3.1  Bên A sẽ thanh toán 100% Giá Sản Phẩm cho Bên B bằng các chuyển khoản vào tài khoản ngân hàng của Bên B sau khi Hợp Đồng được ký kết. Thông tin tài khoản ngân hàng của Bên B:', { sz: 21 }), { before: 0, after: 45, line: 262, jc: 'both' }),
+      wPara(wRun(`-   Chủ tài khoản: ${HD_SELLER_DEFAULT.sigCompany}`, { sz: 21 }), { before: 0, after: 30, line: 258, left: 820, hanging: 240 }),
+      wPara([wRun('-   Số tài khoản: ', { sz: 21 }), wRun(HD_SELLER_DEFAULT.account, { sz: 21, b: true })], { before: 0, after: 30, line: 258, left: 820, hanging: 240 }),
+      wPara([wRun('-   Tại ngân hàng: ', { sz: 21 }), wRun(HD_SELLER_DEFAULT.bank, { sz: 21, b: true })], { before: 0, after: 30, line: 258, left: 820, hanging: 240 }),
+      wPara([wRun('-   Địa chỉ ngân hàng: ', { sz: 21 }), wRun(HD_SELLER_DEFAULT.bankAddr, { sz: 21, b: true })], { before: 0, after: 55, line: 258, left: 820, hanging: 240 }),
+      wPara(wRun('3.2  Xuất hóa đơn:', { sz: 21 }), { before: 0, after: 40, line: 262 }),
+      wPara(wRun('a.    Giao hàng khu vực Hồ Chí Minh: Bên B trực tiếp giao hàng và xuất hóa đơn cho Bên A', { sz: 21 }), { before: 0, after: 35, line: 262, left: 360, hanging: 360, jc: 'both' }),
+      wPara(wRun('b.    Giao hàng ở tỉnh: Bên B ủy quyền cho Chi nhánh của Bên B tại các tỉnh giao hàng và xuất hóa đơn cho Bên A.', { sz: 21 }), { before: 0, after: 90, line: 262, left: 360, hanging: 360, jc: 'both' }),
+
+      wPara([wRun('ĐIỀU 4:', { sz: 21, b: true, u: true }), wRun(' CHÍNH SÁCH BẢO HÀNH, ĐỔI, TRẢ SẢN PHẨM VÀ HOÀN TIỀN', { sz: 21, b: true })], { before: 40, after: 55, line: 260, keepNext: true }),
+      wPara(wRun('4.1  Sản Phẩm do Bên B cung cấp sẽ được bảo hành theo tiêu chuẩn của nhà sản xuất hoặc nhà phân phối. Sản phẩm sẽ được kích hoạt bảo hành ngay tại thời điểm Bên B xuất hóa đơn VAT cho Bên A.', { sz: 21 }), { before: 0, after: 55, line: 262, jc: 'both' }),
+      wPara(wRun('4.2  Chính sách bảo hành của nhà sản xuất hoặc nhà phân phối được đính kèm theo sản phẩm hoặc có thể tham khảo tại website của nhà sản xuất hoặc nhà phân phối;', { sz: 21 }), { before: 0, after: 55, line: 262, jc: 'both' }),
+      wPara([
+        wRun('4.3  Nếu sản phẩm có áp dụng chính sách đổi trả hoặc hoàn tiền của Bên B vui lòng xem chính sách tại website ', { sz: 21 }),
+        wRun('https://www.dienmayxanh.com/bao-hanh-doi-tra', { sz: 21, u: true }),
+        wRun(' (hoặc ', { sz: 21 }),
+        wRun('https://www.thegioididong.com/chinh-sach-bao-hanh-san-pham', { sz: 21, i: true, u: true }),
+        wRun(' áp dụng tùy từng loại sản phẩm). Bên B bảo lưu quyền thay đổi các chính sách này tại từng thời điểm và không cần sự chấp thuận của Bên A.', { sz: 21 })
+      ], { before: 0, after: 55, line: 262, jc: 'both' }),
+      wPara(wRun('4.4  Cho mục đích bảo hành hoặc khiếu nại về Sản Phẩm Bên A liên hệ số điện thoại như được công khai tại website https://www.dienmayxanh.com/ hoặc https://www.thegioididong.com/.', { sz: 21 }), { before: 0, after: 75, line: 262, jc: 'both' }),
+
+      wPara([wRun('ĐIỀU 5:', { sz: 21, b: true, u: true }), wRun(' NGHĨA VỤ CÁC BÊN', { sz: 21, b: true })], { before: 30, after: 45, line: 260, keepNext: true }),
+      wPara(wRun('5.1    Nghĩa vụ của Bên A:', { sz: 21, b: true }), { before: 0, after: 40, line: 260, keepNext: true }),
+      wPara(wRun('a.    Cam kết không tiết lộ cho bên thứ ba bất kỳ thông tin nào có liên quan đến việc thực hiện Hợp đồng này.', { sz: 21 }), { before: 0, after: 35, line: 262, left: 360, hanging: 360, jc: 'both' }),
+      wPara(wRun('b.    Thanh toán cho Bên A Giá Sản Phẩm và chi phí vật tư đúng và đầy đủ theo quy định Hợp Đồng này.', { sz: 21 }), { before: 0, after: 35, line: 262, left: 360, hanging: 360, jc: 'both' }),
+      wPara(wRun('c.    Bên A đồng ý với chính sách thu thập thông tin và xử lý dữ liệu của Bên B theo các điều khoản và điều kiện đã được quy định tại website https://www.dienmayxanh.com/ hoặc https://www.thegioididong.com/', { sz: 21 }), { before: 0, after: 35, line: 262, left: 360, hanging: 360, jc: 'both' }),
+
+      // Trang 3
+      wPara(wRun('d.    Thực hiện đúng các cam kết được ghi trong Hợp Đồng này.', { sz: 21 }), { before: 0, after: 55, line: 262, left: 360, hanging: 360, jc: 'both', pageBreakBefore: true }),
+      wPara(wRun('5.2    Nghĩa vụ của Bên B', { sz: 21, b: true }), { before: 0, after: 45, line: 260, keepNext: true }),
+      wPara(wRun('a.    Đảm bảo cung cấp Sản Phẩm mới 100%, đúng với quy cách, giá cả, thời gian giao hàng theo cam kết tại Điều 1 và Điều 2 Hợp Đồng này.', { sz: 21 }), { before: 0, after: 40, line: 262, left: 360, hanging: 360, jc: 'both' }),
+      wPara(wRun('b.    Cam kết không tiết lộ cho bên thứ ba bất kỳ thông tin nào có liên quan đến việc thực hiện Hợp đồng này.', { sz: 21 }), { before: 0, after: 40, line: 262, left: 360, hanging: 360, jc: 'both' }),
+      wPara(wRun('c.    Thực hiện đúng các cam kết được ghi trong Hợp Đồng này.', { sz: 21 }), { before: 0, after: 95, line: 262, left: 360, hanging: 360, jc: 'both' }),
+
+      wPara([wRun('ĐIỀU 6:', { sz: 21, b: true, u: true }), wRun(' THỜI HẠN HỢP ĐỒNG', { sz: 21, b: true })], { before: 40, after: 50, line: 260, keepNext: true }),
+      wPara(wRun('Hợp Đồng này tự động chấm dứt trong trường hợp sau:', { sz: 21 }), { before: 0, after: 45, line: 262, jc: 'both' }),
+      wPara(wRun('6.1  Bên A không thực hiện nghĩa vụ thanh toán trong vòng 10 (mười) ngày làm việc kể từ Ngày Ký thì xem như Bên A không có nhu cầu mua hàng và Bên B không có nghĩa vụ giữ giá, hàng hóa cho Bên A. Khi đó, Hợp Đồng tự động chấm dứt. Trường hợp Bên A tiếp tục mua hàng thì Hai Bên phải ký lại Hợp Đồng mới; hoặc', { sz: 21 }), { before: 0, after: 55, line: 262, jc: 'both' }),
+      wPara(wRun('6.2  Bên A đã thực hiện nghĩa vụ thanh toán: Hợp đồng được tự động chấm dứt sau khi Hai Bên hoàn thành các nghĩa vụ quy định tại Hợp Đồng. Riêng các điều khoản về bảo hành vẫn có hiệu lực cho đến khi hết thời hạn bảo hành theo quy định của nhà sản xuất hoặc nhà phân phối.', { sz: 21 }), { before: 0, after: 95, line: 262, jc: 'both' }),
+
+      wPara([wRun('ĐIỀU 7:', { sz: 21, b: true, u: true }), wRun(' CAM KẾT CHỐNG THAM NHŨNG', { sz: 21, b: true })], { before: 40, after: 50, line: 260, keepNext: true }),
+      wPara(wRun('7.1  Các bên cam kết tuân thủ luật pháp chống tham nhũng, không tham gia bất kỳ hành vi hối lộ, gian lận, tặng quà hoặc gợi ý tặng quà dưới bất kỳ hình thức nào cho nhân viên của bên kia nhằm đạt được lợi ích quá trình thực hiện hợp đồng. Nếu phát hiện vi phạm, bên bị vi phạm có quyền chấm dứt hợp đồng ngay lập tức, và bên vi phạm phải bồi thường mọi thiệt hại phát sinh.', { sz: 21 }), { before: 0, after: 55, line: 262, jc: 'both' }),
+      wPara(wRun('7.2  Bên Mua chỉ thanh toán số tiền đã được các bên thống nhất trong hợp đồng hoặc các văn bản thanh toán liên quan. Bên Mua chỉ thanh toán vào tài khoản của Bên Bán như trên và không được thanh toán vào bất kỳ tài khoản cá nhân/tổ chức nào khác.', { sz: 21 }), { before: 0, after: 95, line: 262, jc: 'both' }),
+
+      wPara([wRun('ĐIỀU 8:', { sz: 21, b: true, u: true }), wRun(' CAM KẾT CHUNG', { sz: 21, b: true })], { before: 40, after: 50, line: 260, keepNext: true }),
+      wPara(wRun('8.1  Hai Bên cam kết thực hiện đúng những điều ghi trên Hợp Đồng này. Mọi sự thay đổi trong Hợp Đồng này phải lập phụ lục hợp đồng và phải có chữ ký xác nhận của cả Hai Bên. Nếu một trong Hai Bên cố ý vi phạm các điều khoản của Hợp Đồng này sẽ phải chịu trách nhiệm về các hành vi vi phạm đó.', { sz: 21 }), { before: 0, after: 55, line: 262, jc: 'both' }),
+      wPara(wRun('8.2  Trong trường hợp xảy ra tranh chấp, hai bên cố gắng cùng nhau bàn bạc các biện pháp giải quyết trên tinh thần hòa giải, có thiện chí và hợp tác. Nếu vẫn không thể thống nhất cách giải quyết thì hai bên sẽ đưa vụ việc ra Tòa án có thẩm quyền giải quyết, toàn bộ chi phí xét xử do bên thua chịu.', { sz: 21 }), { before: 0, after: 55, line: 262, jc: 'both' }),
+      wPara(wRun('8.3  Hợp đồng này được lập thành 02 (hai) bản, mỗi bên giữ 01 (một) bản có giá trị pháp lý như nhau.', { sz: 21 }), { before: 0, after: 180, line: 262, jc: 'both' }),
+      sigTable
+    ];
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <w:body>
+    ${bodyParts.join('\n    ')}
+    <w:sectPr>
+      <w:footerReference w:type="default" r:id="rId2"/>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="720" w:right="850" w:bottom="720" w:left="850" w:header="425" w:footer="450" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+    const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:p>
+    <w:pPr>
+      <w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="9CA3AF"/></w:pBdr>
+      <w:tabs><w:tab w:val="left" w:pos="6900"/></w:tabs>
+      <w:spacing w:before="0" w:after="0"/>
+    </w:pPr>
+    <w:r>
+      <w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="6B7280"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>
+      <w:t xml:space="preserve">Pháp Chế_111124_TGDD_VN</w:t>
+    </w:r>
+    <w:r>
+      <w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="6B7280"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>
+      <w:tab/>
+    </w:r>
+    <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+    <w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
+    <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+    <w:r>
+      <w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="6B7280"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>
+      <w:t>1</w:t>
+    </w:r>
+    <w:r><w:fldChar w:fldCharType="end"/></w:r>
+  </w:p>
+</w:ftr>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault>
+      <w:rPr>
+        <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/>
+        <w:color w:val="000000"/>
+        <w:sz w:val="21"/>
+        <w:szCs w:val="21"/>
+      </w:rPr>
+    </w:rPrDefault>
+    <w:pPrDefault>
+      <w:pPr><w:spacing w:before="0" w:after="45" w:line="260" w:lineRule="auto"/></w:pPr>
+    </w:pPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:qFormat/>
+  </w:style>
+</w:styles>`;
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+    const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+</Relationships>`;
+
+    return buildStoreZipBytes([
+      { name: '[Content_Types].xml', data: contentTypesXml },
+      { name: '_rels/.rels', data: rootRelsXml },
+      { name: 'word/_rels/document.xml.rels', data: docRelsXml },
+      { name: 'word/styles.xml', data: stylesXml },
+      { name: 'word/footer1.xml', data: footerXml },
+      { name: 'word/document.xml', data: documentXml }
+    ]);
+  }
+
+  function exportHopDong2026Docx() {
+    try {
+      const fileName = buildHopDongDocxFileName(hdState);
+      const bytes = buildHopDongDocxUint8Array(hdState);
+      const blob = new Blob([bytes], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => {
+        if (link.parentNode) link.parentNode.removeChild(link);
+        try { URL.revokeObjectURL(url); } catch (e) { }
+      }, 1500);
+      if (typeof showToast === 'function') {
+        showToast(`Đã xuất file ${fileName}`, 'success');
+      }
+    } catch (err) {
+      if (typeof showToast === 'function') {
+        showToast('Không thể xuất file Word (.docx): ' + (err && err.message ? err.message : err), 'error');
+      }
+    }
+  }
+
   function bindHopDong2026Events() {
     const ws = document.getElementById('hdWorkspaceRoot');
     const stackEl = document.getElementById('stHdPagesStack');
@@ -9980,6 +10555,9 @@
       });
     }
 
+    const btnDocx = document.getElementById('stHdBtnExportDocx');
+    if (btnDocx) btnDocx.addEventListener('click', exportHopDong2026Docx);
+
     const btnPdf = document.getElementById('stHdBtnExportPdf');
     if (btnPdf) btnPdf.addEventListener('click', exportHopDong2026Pdf);
 
@@ -10131,12 +10709,15 @@
     buildHopDongPrintPagesHtml,
     buildHopDongPrintStyleCss,
     buildHopDongFileBaseName,
+    buildHopDongDocxFileName,
+    buildHopDongDocxUint8Array,
     insertHopDongRowAt,
     deleteHopDongRowAt,
     renderHopDong2026Tab,
     applyHopDongPreviewScale,
     printHopDong2026A4,
-    exportHopDong2026Pdf
+    exportHopDong2026Pdf,
+    exportHopDong2026Docx
   };
 
   window.GiaSocStickerModule = {

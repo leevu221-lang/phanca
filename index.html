@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v70">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v71">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261223_v89';
+        window.__PHANCA_APP_VERSION = '20261223_v90';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -3560,7 +3560,7 @@ RẺ HƠN</textarea>
               <i class="fa-solid fa-arrow-left"></i> Quay lại
             </button>
             <span class="gs-direct-hint tthh-direct-hint">
-              <i class="fa-solid fa-highlighter" style="color: #ca8a04;"></i> Nhập Bên Mua &amp; 2.2 Địa điểm giao hàng ở bảng bên trái hoặc trực tiếp vào các ô tô vàng
+              <i class="fa-solid fa-highlighter" style="color: #ca8a04;"></i> Nhập ở bảng bên trái hoặc bấm trực tiếp ô tô vàng
             </span>
           </div>
           <div class="tthh-bar-right">
@@ -3575,6 +3575,9 @@ RẺ HƠN</textarea>
             </div>
             <button type="button" class="gs-direct-btn-sub" id="stHdBtnReset" title="Xoá trắng dữ liệu Bên Mua &amp; hàng hóa">
               <i class="fa-solid fa-rotate-left"></i> Xoá trắng
+            </button>
+            <button type="button" class="gs-direct-btn-sub hd-btn-export-docx" id="stHdBtnExportDocx" title="Xuất file Word (.docx) theo cú pháp HĐMB_BÊN MUA">
+              <i class="fa-solid fa-file-word"></i> Xuất DOCX
             </button>
             <button type="button" class="gs-direct-btn-sub bg-btn-export-pdf" id="stHdBtnExportPdf" title="Xuất file PDF 3 trang A4 đứng">
               <i class="fa-solid fa-file-pdf"></i> Xuất PDF
@@ -4906,6 +4909,6 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261223_v83"></script>
+  <script src="sticker-giasoc.js?v=20261223_v84"></script>
 </body>
 </html>
