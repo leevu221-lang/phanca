@@ -7363,10 +7363,11 @@
   }
 
   function addDaysBaoGiaDate(dateStr, addDays) {
+    const delta = typeof addDays === 'number' ? addDays : 7;
     const m = String(dateStr || '').trim().match(/^(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{2,4})$/);
     if (!m) {
       const d = new Date();
-      d.setDate(d.getDate() + (addDays || 6));
+      d.setDate(d.getDate() + delta);
       return formatBaoGiaDateObj(d);
     }
     const day = parseInt(m[1], 10);
@@ -7375,7 +7376,7 @@
     if (year < 100) year += 2000;
     const d = new Date(year, month - 1, day);
     if (isNaN(d.getTime())) return '';
-    d.setDate(d.getDate() + (addDays || 6));
+    d.setDate(d.getDate() + delta);
     return formatBaoGiaDateObj(d);
   }
 
@@ -7480,7 +7481,7 @@
       custTax: '',
       custAddr: '',
       quoteDate: todayStr,
-      validUntil: addDaysBaoGiaDate(todayStr, 6),
+      validUntil: addDaysBaoGiaDate(todayStr, 7),
       rows: [
         createBaoGiaRow('product', '1'),
         createBaoGiaRow('note', '')
@@ -7529,12 +7530,15 @@
       [
         'companyName', 'companyAddr', 'companyPhone', 'companyTax',
         'custName', 'custPhone', 'custCompany', 'custTax', 'custAddr',
-        'quoteDate', 'validUntil',
         'term1', 'term2', 'term3', 'term4',
         'footerStore', 'footerAddr', 'creator'
       ].forEach(k => {
         if (typeof parsed[k] === 'string') def[k] = parsed[k];
       });
+      // Ngày báo giá luôn lấy theo ngày hiện tại, Hiệu lực đến = Ngày báo giá + 7 ngày
+      const todayNow = formatBaoGiaDateObj(new Date());
+      def.quoteDate = todayNow;
+      def.validUntil = addDaysBaoGiaDate(todayNow, 7);
       if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
         def.rows = parsed.rows.slice(0, BG_MAX_ROWS).map(r => {
           const row = createBaoGiaRow(r && r.style, '');
@@ -8371,7 +8375,7 @@
         const key = el.dataset.bgField;
         baoGiaState[key] = val;
         if (key === 'quoteDate') {
-          const nextValid = addDaysBaoGiaDate(val, 6);
+          const nextValid = addDaysBaoGiaDate(val, 7);
           if (nextValid && /^\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{2,4}$/.test(String(val).trim())) {
             baoGiaState.validUntil = nextValid;
             const validEl = pageEl ? pageEl.querySelector('[data-bg-field="validUntil"]') : null;
