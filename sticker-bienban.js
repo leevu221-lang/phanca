@@ -96,6 +96,7 @@
   const BB_TUONG_TRINH_LINES = 24;
   const BB_KY_LUAT_LINES = 19;
   const BB_CAM_KET_LINES = 25;
+  const BB_THOI_VIEC_LINES = 3;
   const BB_KL_PENALTIES = [
     { key: 'optKhienTrachMieng', label: 'Khiển trách miệng' },
     { key: 'optKhienTrachVanBan', label: 'Khiển trách bằng văn bản' },
@@ -1248,6 +1249,423 @@
           </div>
         `;
       }
+    },
+    {
+      id: 'don_xin_thoi_viec',
+      name: 'Đơn xin thôi việc',
+      code: 'Đơn xin thôi việc • A4 đứng',
+      printTitle: 'ĐƠN XIN THÔI VIỆC',
+      orientation: 'portrait',
+      createDefaultState(isBlankReset) {
+        const t = getTodayParts();
+        const todayStr = `${t.day}/${t.month}/${t.year}`;
+        return {
+          docDay: isBlankReset ? '' : t.day,
+          docMonth: isBlankReset ? '' : t.month,
+          docYear: isBlankReset ? '' : t.year,
+          empName: '',
+          msnv: '',
+          department: '',
+          position: '',
+          region: '',
+          workplace: '',
+          phone: '',
+          email: '',
+          resignDay: '',
+          resignMonth: '',
+          resignYear: '',
+          reason: '',
+          creatorSignDate: isBlankReset ? '' : todayStr,
+          managerSignDate: '',
+          kt1Content: '', kt1Signer: '', kt1Date: '',
+          kt2Content: '', kt2Signer: '', kt2Date: '',
+          kt3Content: '', kt3Signer: '', kt3Date: '',
+          ns1Content: '', ns1Signer: '', ns1Date: '',
+          ns2Content: '', ns2Signer: '', ns2Date: ''
+        };
+      },
+      buildEditorHtml(s) {
+        const reasonVal = String(s.reason || '');
+        const reasonFilled = filledCls(reasonVal);
+        const renderDebtCells = (prefix, label) => `
+          <td class="bb-tv-debt-td">
+            <input type="text" class="bb-tv-cell-input${filledCls(s[prefix + 'Content'])}" data-bb-field="${prefix}Content" value="${escapeHtml(s[prefix + 'Content'] || '')}" autocomplete="off" aria-label="Nội dung ${label}">
+          </td>
+          <td class="bb-tv-debt-td">
+            <input type="text" class="bb-tv-cell-input is-center bb-auto-cap${filledCls(s[prefix + 'Signer'])}" data-bb-field="${prefix}Signer" data-bb-cap="1" value="${escapeHtml(s[prefix + 'Signer'] || '')}" autocomplete="off" aria-label="Người xác nhận ${label}">
+          </td>
+          <td class="bb-tv-debt-td">
+            <input type="text" class="bb-tv-cell-input is-center${filledCls(s[prefix + 'Date'])}" data-bb-field="${prefix}Date" value="${escapeHtml(s[prefix + 'Date'] || '')}" autocomplete="off" aria-label="Ngày xác nhận ${label}">
+          </td>`;
+
+        return `
+          <div class="bb-tpl-thoiviec">
+            <div class="bb-tv-motto-wrap">
+              <div class="bb-tv-country">CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+              <div class="bb-tv-motto">Độc lập – Tự do – Hạnh phúc</div>
+              <div class="bb-tv-motto-rule"></div>
+            </div>
+
+            <h1 class="bb-tv-main-title">ĐƠN XIN THÔI VIỆC</h1>
+
+            <div class="bb-tv-top-date">
+              <span>Ngày</span>
+              ${renderInlineInput('docDay', s.docDay, { extraClass: 'bb-tv-d-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'ngày', ariaLabel: 'Ngày lập đơn' })}
+              <span>Tháng</span>
+              ${renderInlineInput('docMonth', s.docMonth, { extraClass: 'bb-tv-d-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'tháng', ariaLabel: 'Tháng lập đơn' })}
+              <span>Năm</span>
+              ${renderInlineInput('docYear', s.docYear, { extraClass: 'bb-tv-y-input is-center', inputMode: 'numeric', maxLength: 4, placeholder: 'năm', ariaLabel: 'Năm lập đơn' })}
+            </div>
+
+            <table class="bb-tv-main-table">
+              <colgroup>
+                <col class="bb-tv-mc1">
+                <col class="bb-tv-mc2">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">Họ và Tên:</span>
+                      ${renderInlineInput('empName', s.empName, { extraClass: 'bb-tv-line-input is-grow is-bold-val', autoCap: true, syncKey: 'tvEmpName', placeholder: 'Nhập họ và tên...', ariaLabel: 'Họ và Tên' })}
+                    </div>
+                  </td>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">MSNV:</span>
+                      ${renderInlineInput('msnv', s.msnv, { extraClass: 'bb-tv-line-input is-grow', placeholder: 'Nhập MSNV...', ariaLabel: 'MSNV' })}
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">Phòng ban:</span>
+                      ${renderInlineInput('department', s.department, { extraClass: 'bb-tv-line-input is-grow', placeholder: 'Nhập phòng ban...', ariaLabel: 'Phòng ban' })}
+                    </div>
+                  </td>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">Chức vụ:</span>
+                      ${renderInlineInput('position', s.position, { extraClass: 'bb-tv-line-input is-grow', placeholder: 'Nhập chức vụ...', ariaLabel: 'Chức vụ' })}
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">Khu vực:</span>
+                      ${renderInlineInput('region', s.region, { extraClass: 'bb-tv-line-input is-grow', placeholder: 'Nhập khu vực...', ariaLabel: 'Khu vực' })}
+                    </div>
+                  </td>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">Nơi làm việc:</span>
+                      ${renderInlineInput('workplace', s.workplace, { extraClass: 'bb-tv-line-input is-grow', placeholder: 'Nhập nơi làm việc...', ariaLabel: 'Nơi làm việc' })}
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">Số ĐT liên hệ:</span>
+                      ${renderInlineInput('phone', s.phone, { extraClass: 'bb-tv-line-input is-grow', inputMode: 'tel', placeholder: 'Nhập số điện thoại...', ariaLabel: 'Số ĐT liên hệ' })}
+                    </div>
+                  </td>
+                  <td class="bb-tv-info-td">
+                    <div class="bb-tv-field-row">
+                      <span class="bb-tv-lbl">Email:</span>
+                      ${renderInlineInput('email', s.email, { extraClass: 'bb-tv-line-input is-grow', inputMode: 'email', placeholder: 'Nhập địa chỉ email...', ariaLabel: 'Email' })}
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" class="bb-tv-reason-td">
+                    <div class="bb-tv-resign-date-line">
+                      <span>Ngày nghỉ việc chính thức:</span>
+                      ${renderInlineInput('resignDay', s.resignDay, { extraClass: 'bb-tv-d-input is-center is-bold-val', inputMode: 'numeric', maxLength: 2, placeholder: 'ngày', ariaLabel: 'Ngày nghỉ việc chính thức' })}
+                      <span>/</span>
+                      ${renderInlineInput('resignMonth', s.resignMonth, { extraClass: 'bb-tv-d-input is-center is-bold-val', inputMode: 'numeric', maxLength: 2, placeholder: 'tháng', ariaLabel: 'Tháng nghỉ việc chính thức' })}
+                      <span>/</span>
+                      ${renderInlineInput('resignYear', s.resignYear, { extraClass: 'bb-tv-y-input is-center is-bold-val', inputMode: 'numeric', maxLength: 4, placeholder: 'năm', ariaLabel: 'Năm nghỉ việc chính thức' })}
+                    </div>
+                    <div class="bb-tv-reason-lbl">Lý do thôi việc:</div>
+                    <div class="bb-tv-ruled-box">
+                      <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(BB_THOI_VIEC_LINES, 'bb-tv-ruled-row')}</div>
+                      <textarea class="bb-tv-ruled-ta${reasonFilled}" data-bb-field="reason" data-bb-keep-on-focus="1" placeholder="Bấm vào đây để nhập lý do thôi việc..." aria-label="Lý do thôi việc">${escapeHtml(reasonVal)}</textarea>
+                    </div>
+                    <div class="bb-tv-closing">
+                      Nay tôi xin viết đơn này, đề nghị công ty cho tôi xin chấm dứt Hợp đồng lao động với công ty, từ ngày nêu trên.
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="bb-tv-sig-table">
+              <colgroup>
+                <col class="bb-tv-mc1">
+                <col class="bb-tv-mc2">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-tv-sig-td">
+                    <div class="bb-tv-sig-inner">
+                      <div class="bb-tv-sig-head">
+                        <div class="bb-tv-sig-role">Người tạo đơn</div>
+                        <div class="bb-tv-sig-sub">(Ký ghi rõ họ tên)</div>
+                      </div>
+                      <div class="bb-tv-sig-mid">
+                        <div class="bb-tv-sig-sync-name" data-bb-sync-target="tvEmpName">${escapeHtml(s.empName || '')}</div>
+                      </div>
+                      <div class="bb-tv-sig-date-row">
+                        <span class="bb-tv-lbl">Ngày:</span>
+                        ${renderInlineInput('creatorSignDate', s.creatorSignDate, { extraClass: 'bb-tv-sig-date-input', placeholder: 'DD/MM/YYYY', ariaLabel: 'Ngày người tạo đơn ký' })}
+                      </div>
+                    </div>
+                  </td>
+                  <td class="bb-tv-sig-td">
+                    <div class="bb-tv-sig-inner">
+                      <div class="bb-tv-sig-head">
+                        <div class="bb-tv-sig-role">Quản lý trực tiếp</div>
+                        <div class="bb-tv-sig-sub">(Ký ghi rõ họ tên)</div>
+                      </div>
+                      <div class="bb-tv-sig-mid"></div>
+                      <div class="bb-tv-sig-date-row">
+                        <span class="bb-tv-lbl">Ngày:</span>
+                        ${renderInlineInput('managerSignDate', s.managerSignDate, { extraClass: 'bb-tv-sig-date-input', placeholder: 'DD/MM/YYYY', ariaLabel: 'Ngày quản lý trực tiếp ký' })}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="bb-tv-debt-heading">
+              <strong><u>Xác nhận công nợ:</u></strong> <em>(Các khoản nợ tiền, nợ công cụ, dụng cụ, tài liệu…)</em>
+            </div>
+
+            <table class="bb-tv-debt-table">
+              <colgroup>
+                <col class="bb-tv-dc1">
+                <col class="bb-tv-dc2">
+                <col class="bb-tv-dc3">
+                <col class="bb-tv-dc4">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="bb-tv-debt-th"><u>Đơn vị</u></th>
+                  <th class="bb-tv-debt-th"><u>Nội dung</u> <em>(Ghi rõ không nợ gì / hoặc nợ cụ thể khoản gì?)</em></th>
+                  <th class="bb-tv-debt-th"><u>Người xác nhận</u><br><em>(Ký, ghi rõ họ tên)</em></th>
+                  <th class="bb-tv-debt-th"><u>Ngày xác nhận</u></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td rowspan="3" class="bb-tv-debt-unit">Kế toán</td>
+                  ${renderDebtCells('kt1', 'Kế toán dòng 1')}
+                </tr>
+                <tr>${renderDebtCells('kt2', 'Kế toán dòng 2')}</tr>
+                <tr>${renderDebtCells('kt3', 'Kế toán dòng 3')}</tr>
+                <tr>
+                  <td rowspan="2" class="bb-tv-debt-unit">Nhân sự</td>
+                  ${renderDebtCells('ns1', 'Nhân sự dòng 1')}
+                </tr>
+                <tr>${renderDebtCells('ns2', 'Nhân sự dòng 2')}</tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      },
+      buildPrintHtml(s) {
+        const reasonVal = String(s.reason || '');
+        const lineCount = Math.max(BB_THOI_VIEC_LINES, reasonVal ? reasonVal.split(/\r?\n/).length : BB_THOI_VIEC_LINES);
+        const renderDebtPrintCells = (prefix) => `
+          <td class="bb-tv-debt-td bb-tv-p-debt">${escapeHtml(s[prefix + 'Content'] || '') || '&nbsp;'}</td>
+          <td class="bb-tv-debt-td bb-tv-p-debt is-center">${escapeHtml(s[prefix + 'Signer'] || '') || '&nbsp;'}</td>
+          <td class="bb-tv-debt-td bb-tv-p-debt is-center">${escapeHtml(s[prefix + 'Date'] || '') || '&nbsp;'}</td>`;
+
+        return `
+          <div class="bb-a4-print-page bb-a4-print-tv">
+            <div class="bb-tpl-thoiviec">
+              <div class="bb-tv-motto-wrap">
+                <div class="bb-tv-country">CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+                <div class="bb-tv-motto">Độc lập – Tự do – Hạnh phúc</div>
+                <div class="bb-tv-motto-rule"></div>
+              </div>
+
+              <h1 class="bb-tv-main-title">ĐƠN XIN THÔI VIỆC</h1>
+
+              <div class="bb-tv-top-date">
+                <span>Ngày</span>
+                ${renderPrintField(s.docDay, 'bb-tv-p-d is-center')}
+                <span>Tháng</span>
+                ${renderPrintField(s.docMonth, 'bb-tv-p-d is-center')}
+                <span>Năm</span>
+                ${renderPrintField(s.docYear, 'bb-tv-p-y is-center')}
+              </div>
+
+              <table class="bb-tv-main-table">
+                <colgroup>
+                  <col class="bb-tv-mc1">
+                  <col class="bb-tv-mc2">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">Họ và Tên:</span>
+                        ${renderPrintField(s.empName, 'is-grow is-bold-val')}
+                      </div>
+                    </td>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">MSNV:</span>
+                        ${renderPrintField(s.msnv, 'is-grow')}
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">Phòng ban:</span>
+                        ${renderPrintField(s.department, 'is-grow')}
+                      </div>
+                    </td>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">Chức vụ:</span>
+                        ${renderPrintField(s.position, 'is-grow')}
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">Khu vực:</span>
+                        ${renderPrintField(s.region, 'is-grow')}
+                      </div>
+                    </td>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">Nơi làm việc:</span>
+                        ${renderPrintField(s.workplace, 'is-grow')}
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">Số ĐT liên hệ:</span>
+                        ${renderPrintField(s.phone, 'is-grow')}
+                      </div>
+                    </td>
+                    <td class="bb-tv-info-td">
+                      <div class="bb-tv-field-row">
+                        <span class="bb-tv-lbl">Email:</span>
+                        ${renderPrintField(s.email, 'is-grow')}
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td colspan="2" class="bb-tv-reason-td">
+                      <div class="bb-tv-resign-date-line">
+                        <span>Ngày nghỉ việc chính thức:</span>
+                        ${renderPrintField(s.resignDay, 'bb-tv-p-d is-center is-bold-val')}
+                        <span>/</span>
+                        ${renderPrintField(s.resignMonth, 'bb-tv-p-d is-center is-bold-val')}
+                        <span>/</span>
+                        ${renderPrintField(s.resignYear, 'bb-tv-p-y is-center is-bold-val')}
+                      </div>
+                      <div class="bb-tv-reason-lbl">Lý do thôi việc:</div>
+                      <div class="bb-tv-ruled-box">
+                        <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(lineCount, 'bb-tv-ruled-row')}</div>
+                        <div class="bb-tv-ruled-print-text">${escapeHtml(reasonVal)}</div>
+                      </div>
+                      <div class="bb-tv-closing">
+                        Nay tôi xin viết đơn này, đề nghị công ty cho tôi xin chấm dứt Hợp đồng lao động với công ty, từ ngày nêu trên.
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="bb-tv-sig-table">
+                <colgroup>
+                  <col class="bb-tv-mc1">
+                  <col class="bb-tv-mc2">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-tv-sig-td">
+                      <div class="bb-tv-sig-inner">
+                        <div class="bb-tv-sig-head">
+                          <div class="bb-tv-sig-role">Người tạo đơn</div>
+                          <div class="bb-tv-sig-sub">(Ký ghi rõ họ tên)</div>
+                        </div>
+                        <div class="bb-tv-sig-mid">
+                          <div class="bb-tv-sig-sync-name">${escapeHtml(s.empName || '')}</div>
+                        </div>
+                        <div class="bb-tv-sig-date-row">
+                          <span class="bb-tv-lbl">Ngày:</span>
+                          <span class="bb-tv-p-sig-date">${escapeHtml(s.creatorSignDate || '')}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="bb-tv-sig-td">
+                      <div class="bb-tv-sig-inner">
+                        <div class="bb-tv-sig-head">
+                          <div class="bb-tv-sig-role">Quản lý trực tiếp</div>
+                          <div class="bb-tv-sig-sub">(Ký ghi rõ họ tên)</div>
+                        </div>
+                        <div class="bb-tv-sig-mid"></div>
+                        <div class="bb-tv-sig-date-row">
+                          <span class="bb-tv-lbl">Ngày:</span>
+                          <span class="bb-tv-p-sig-date">${escapeHtml(s.managerSignDate || '')}</span>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="bb-tv-debt-heading">
+                <strong><u>Xác nhận công nợ:</u></strong> <em>(Các khoản nợ tiền, nợ công cụ, dụng cụ, tài liệu…)</em>
+              </div>
+
+              <table class="bb-tv-debt-table">
+                <colgroup>
+                  <col class="bb-tv-dc1">
+                  <col class="bb-tv-dc2">
+                  <col class="bb-tv-dc3">
+                  <col class="bb-tv-dc4">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="bb-tv-debt-th"><u>Đơn vị</u></th>
+                    <th class="bb-tv-debt-th"><u>Nội dung</u> <em>(Ghi rõ không nợ gì / hoặc nợ cụ thể khoản gì?)</em></th>
+                    <th class="bb-tv-debt-th"><u>Người xác nhận</u><br><em>(Ký, ghi rõ họ tên)</em></th>
+                    <th class="bb-tv-debt-th"><u>Ngày xác nhận</u></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td rowspan="3" class="bb-tv-debt-unit">Kế toán</td>
+                    ${renderDebtPrintCells('kt1')}
+                  </tr>
+                  <tr>${renderDebtPrintCells('kt2')}</tr>
+                  <tr>${renderDebtPrintCells('kt3')}</tr>
+                  <tr>
+                    <td rowspan="2" class="bb-tv-debt-unit">Nhân sự</td>
+                    ${renderDebtPrintCells('ns1')}
+                  </tr>
+                  <tr>${renderDebtPrintCells('ns2')}</tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
     }
   ];
 
@@ -2174,6 +2592,225 @@
         font-size: 11.2pt;
         font-weight: 700;
         min-height: 5.5mm;
+      }
+
+      /* --- Mẫu 5: Đơn xin thôi việc --- */
+      .bb-a4-print-tv {
+        padding: 13mm 16mm 13mm 16mm;
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+      }
+      .bb-tpl-thoiviec {
+        width: 100%;
+        color: #000000;
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+        font-size: 10.4pt;
+        line-height: 1.4;
+      }
+      .bb-tv-motto-wrap {
+        text-align: center;
+        color: #6b7280;
+        margin-bottom: 3.5mm;
+      }
+      .bb-tv-country {
+        font-size: 10.6pt;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+      .bb-tv-motto {
+        font-size: 10.2pt;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+      .bb-tv-motto-rule {
+        width: 36mm;
+        margin: 1.5mm auto 0 auto;
+        border-bottom: 1.2pt dashed #737373;
+      }
+      .bb-tv-main-title {
+        margin: 2.5mm 0 3.5mm 0;
+        text-align: center;
+        font-size: 18pt;
+        font-weight: 700;
+        color: #6b7280;
+        letter-spacing: 0.02em;
+        line-height: 1.2;
+      }
+      .bb-tv-top-date {
+        display: flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 1.2mm;
+        margin-bottom: 3.5mm;
+        font-size: 10.4pt;
+        color: #000000;
+      }
+      .bb-tv-p-d { width: 10mm; flex-shrink: 0; }
+      .bb-tv-p-y { width: 13.5mm; flex-shrink: 0; }
+      .bb-tv-main-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 4.5mm;
+      }
+      .bb-tv-mc1 { width: 50%; }
+      .bb-tv-mc2 { width: 50%; }
+      .bb-tv-info-td {
+        border: 1pt solid #000000;
+        padding: 1.8mm 2.2mm;
+        vertical-align: middle;
+      }
+      .bb-tv-field-row {
+        display: flex;
+        align-items: baseline;
+        gap: 1.5mm;
+      }
+      .bb-tv-lbl {
+        flex-shrink: 0;
+        white-space: nowrap;
+        color: #000000;
+      }
+      .bb-tv-reason-td {
+        border: 1pt solid #000000;
+        padding: 2mm 2.4mm 2.6mm 2.4mm;
+        vertical-align: top;
+      }
+      .bb-tv-resign-date-line {
+        display: flex;
+        align-items: baseline;
+        gap: 1.2mm;
+        margin-bottom: 1.2mm;
+      }
+      .bb-tv-reason-lbl {
+        margin-bottom: 0.8mm;
+      }
+      .bb-tv-ruled-box {
+        position: relative;
+        width: 100%;
+        min-height: 20.4mm;
+        margin-bottom: 2.2mm;
+      }
+      .bb-tv-ruled-row {
+        height: 6.8mm;
+        border-bottom: 0.85pt dotted #000000;
+        box-sizing: border-box;
+      }
+      .bb-tv-ruled-print-text {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        min-height: 20.4mm;
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+        font-size: 10.4pt;
+        line-height: 6.8mm;
+        padding-top: 1mm;
+        color: #000000;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .bb-tv-closing {
+        font-size: 10.4pt;
+        line-height: 1.48;
+        color: #000000;
+      }
+      .bb-tv-sig-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 5.5mm;
+        page-break-inside: avoid;
+      }
+      .bb-tv-sig-td {
+        border: 1pt solid #000000;
+        padding: 2mm 2.4mm;
+        vertical-align: top;
+        height: 38mm;
+      }
+      .bb-tv-sig-inner {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 34mm;
+      }
+      .bb-tv-sig-head {
+        text-align: center;
+      }
+      .bb-tv-sig-role {
+        font-size: 10.6pt;
+        text-decoration: underline;
+        line-height: 1.35;
+      }
+      .bb-tv-sig-sub {
+        font-size: 10pt;
+        font-style: italic;
+        line-height: 1.35;
+      }
+      .bb-tv-sig-mid {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding-bottom: 1.5mm;
+      }
+      .bb-tv-sig-sync-name {
+        font-size: 10.5pt;
+        font-weight: 700;
+        color: #000000;
+      }
+      .bb-tv-sig-date-row {
+        display: flex;
+        align-items: baseline;
+        gap: 1.5mm;
+        font-size: 10.2pt;
+      }
+      .bb-tv-p-sig-date {
+        font-size: 10.2pt;
+        color: #000000;
+      }
+      .bb-tv-debt-heading {
+        font-size: 10.4pt;
+        margin-bottom: 1.8mm;
+        color: #000000;
+      }
+      .bb-tv-debt-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        page-break-inside: avoid;
+      }
+      .bb-tv-dc1 { width: 19%; }
+      .bb-tv-dc2 { width: 37%; }
+      .bb-tv-dc3 { width: 26.5%; }
+      .bb-tv-dc4 { width: 17.5%; }
+      .bb-tv-debt-th {
+        border: 1pt solid #000000;
+        padding: 1.4mm 1.6mm;
+        text-align: center;
+        vertical-align: middle;
+        font-size: 10pt;
+        font-weight: 400;
+        line-height: 1.32;
+        color: #000000;
+      }
+      .bb-tv-debt-unit {
+        border: 1pt solid #000000;
+        text-align: center;
+        vertical-align: middle;
+        font-size: 10.4pt;
+        color: #000000;
+      }
+      .bb-tv-debt-td {
+        border: 1pt solid #000000;
+        padding: 1.5mm 2mm;
+        height: 11.2mm;
+        vertical-align: middle;
+      }
+      .bb-tv-p-debt {
+        font-size: 10pt;
+        color: #000000;
+        word-break: break-word;
+      }
+      .bb-tv-p-debt.is-center {
+        text-align: center;
       }
     `;
   }

@@ -7684,6 +7684,320 @@ body.gvgs-modal-open {
   color: #000000;
 }
 
+/* --- Mẫu 5: Đơn xin thôi việc --- */
+.bb-tpl-thoiviec {
+  width: 100%;
+  color: #000000;
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10.4pt;
+  line-height: 1.4;
+}
+
+.bb-tv-motto-wrap {
+  text-align: center;
+  color: #6b7280;
+  margin-bottom: 3.5mm;
+}
+
+.bb-tv-country {
+  font-size: 10.6pt;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.bb-tv-motto {
+  font-size: 10.2pt;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.bb-tv-motto-rule {
+  width: 36mm;
+  margin: 1.5mm auto 0 auto;
+  border-bottom: 1.4px dashed #737373;
+}
+
+.bb-tv-main-title {
+  margin: 2.5mm 0 3.5mm 0;
+  text-align: center;
+  font-size: 18pt;
+  font-weight: 700;
+  color: #6b7280;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.bb-tv-top-date {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 1.2mm;
+  margin-bottom: 3.5mm;
+  font-size: 10.4pt;
+  color: #000000;
+}
+
+.bb-tv-d-input {
+  width: 10.5mm;
+  flex-shrink: 0;
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10.4pt;
+  padding: 0 0.6mm;
+}
+
+.bb-tv-y-input {
+  width: 14mm;
+  flex-shrink: 0;
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10.4pt;
+  padding: 0 0.6mm;
+}
+
+.bb-tv-main-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 4.5mm;
+}
+
+.bb-tv-mc1 { width: 50%; }
+.bb-tv-mc2 { width: 50%; }
+
+.bb-tv-info-td {
+  border: 1.3px solid #000000;
+  padding: 1.6mm 2.2mm;
+  vertical-align: middle;
+}
+
+.bb-tv-field-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5mm;
+}
+
+.bb-tv-lbl {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: #000000;
+}
+
+.bb-tv-line-input {
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10.4pt;
+  line-height: 1.38;
+  padding: 0.3mm 1.2mm 0.1mm 1.2mm;
+}
+
+.bb-tv-reason-td {
+  border: 1.3px solid #000000;
+  padding: 2mm 2.4mm 2.6mm 2.4mm;
+  vertical-align: top;
+}
+
+.bb-tv-resign-date-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2mm;
+  margin-bottom: 1.2mm;
+}
+
+.bb-tv-reason-lbl {
+  margin-bottom: 0.8mm;
+}
+
+.bb-tv-ruled-box {
+  position: relative;
+  width: 100%;
+  min-height: 20.4mm;
+  margin-bottom: 2.2mm;
+}
+
+.bb-tv-ruled-row {
+  height: 6.8mm;
+  border-bottom: 1.15px dotted #111827;
+  box-sizing: border-box;
+}
+
+.bb-tv-ruled-ta {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: 20.4mm;
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10.4pt;
+  line-height: 6.8mm;
+  padding: 1mm 1.2mm 0 1.2mm;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #000000;
+  background: rgba(239, 68, 68, 0.08);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bb-tv-ruled-ta::placeholder {
+  color: rgba(185, 28, 28, 0.48);
+  font-size: 9.6pt;
+}
+
+.bb-tv-ruled-ta.is-filled {
+  background: transparent;
+}
+
+.bb-tv-ruled-ta:focus {
+  background: rgba(255, 251, 235, 0.72);
+  box-shadow: inset 0 0 0 1.5px #2563eb;
+}
+
+.bb-tv-closing {
+  font-size: 10.4pt;
+  line-height: 1.48;
+  color: #000000;
+}
+
+.bb-tv-sig-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 5.5mm;
+}
+
+.bb-tv-sig-td {
+  border: 1.3px solid #000000;
+  padding: 2mm 2.4mm;
+  vertical-align: top;
+  height: 38mm;
+}
+
+.bb-tv-sig-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 34mm;
+}
+
+.bb-tv-sig-head {
+  text-align: center;
+}
+
+.bb-tv-sig-role {
+  font-size: 10.6pt;
+  text-decoration: underline;
+  line-height: 1.35;
+  color: #000000;
+}
+
+.bb-tv-sig-sub {
+  font-size: 10pt;
+  font-style: italic;
+  line-height: 1.35;
+  color: #000000;
+}
+
+.bb-tv-sig-mid {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 1.5mm;
+}
+
+.bb-tv-sig-sync-name {
+  font-size: 10.5pt;
+  font-weight: 700;
+  color: #000000;
+}
+
+.bb-tv-sig-date-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5mm;
+  font-size: 10.2pt;
+}
+
+.bb-tv-sig-date-input {
+  width: 30mm;
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10.2pt;
+  padding: 0 1mm;
+}
+
+.bb-tv-debt-heading {
+  font-size: 10.4pt;
+  margin-bottom: 1.8mm;
+  color: #000000;
+}
+
+.bb-tv-debt-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.bb-tv-dc1 { width: 19%; }
+.bb-tv-dc2 { width: 37%; }
+.bb-tv-dc3 { width: 26.5%; }
+.bb-tv-dc4 { width: 17.5%; }
+
+.bb-tv-debt-th {
+  border: 1.3px solid #000000;
+  padding: 1.4mm 1.6mm;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 10pt;
+  font-weight: 400;
+  line-height: 1.32;
+  color: #000000;
+}
+
+.bb-tv-debt-unit {
+  border: 1.3px solid #000000;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 10.4pt;
+  color: #000000;
+}
+
+.bb-tv-debt-td {
+  border: 1.3px solid #000000;
+  padding: 0;
+  height: 11.2mm;
+  vertical-align: middle;
+}
+
+.bb-tv-cell-input {
+  width: 100%;
+  height: 100%;
+  min-height: 10.4mm;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 1mm 1.8mm;
+  box-sizing: border-box;
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10pt;
+  color: #000000;
+  transition: background 0.14s ease;
+}
+
+.bb-tv-cell-input.is-center {
+  text-align: center;
+}
+
+.bb-tv-cell-input:hover {
+  background: rgba(239, 68, 68, 0.06);
+}
+
+.bb-tv-cell-input:focus {
+  background: #fffbeb;
+  box-shadow: inset 0 0 0 1.4px #2563eb;
+}
+
 @media screen and (max-width: 768px) {
   .bb-workspace {
     padding: 0 6px 24px 6px;
