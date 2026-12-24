@@ -2048,6 +2048,435 @@
           </div>
         `;
       }
+    },
+    {
+      id: 'xac_nhan_tinh_trang_apple',
+      name: 'Biên bản xác nhận tình trạng hàng hóa (Khui seal Apple)',
+      code: 'TGDĐ-ĐMX/2019/CS05 • Ban hành lần: 02',
+      printTitle: 'BIÊN BẢN XÁC NHẬN TÌNH TRẠNG HÀNG HÓA',
+      orientation: 'portrait',
+      createDefaultState(isBlankReset) {
+        const t = getTodayParts();
+        const todayStr = `${t.day}/${t.month}/${t.year}`;
+        return {
+          hour: isBlankReset ? '' : t.hour,
+          minute: isBlankReset ? '' : t.minute,
+          day: isBlankReset ? '' : t.day,
+          month: isBlankReset ? '' : t.month,
+          year: isBlankReset ? '' : t.year,
+          storeName: isBlankReset ? '' : '976 - TGD_BLI_GRA - Hộ Phòng.',
+          storeAddress: isBlankReset ? '' : '148B, Khóm 2, Phường Hộ Phòng, TX. Giá Rai, Bạc Liêu',
+          repName: '',
+          repMsnv: '',
+          repRole: isBlankReset ? '' : 'Trưởng ca siêu thị.',
+          custName: '',
+          custCompany: '',
+          custTax: '',
+          custIdCard: '',
+          custAddress: '',
+          custPhone: '',
+          productName1: '',
+          productImei1: '',
+          productName2: '',
+          productImei2: '',
+          invoiceNo: '',
+          invoiceDate: isBlankReset ? '' : todayStr,
+          itemStatus: '',
+          accessoryStatus: '',
+          otherIssues: '',
+          decision: ''
+        };
+      },
+      buildEditorHtml(s, ctx) {
+        const logoSrc = (ctx && ctx.tgddLogoSrc) || BB_TGDD_LOGO_PATH;
+        return `
+          <div class="bb-tpl-xnapple">
+            <table class="bb-xna-hdr-table">
+              <colgroup>
+                <col class="bb-xna-hc1">
+                <col class="bb-xna-hc2">
+                <col class="bb-xna-hc3">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-xna-hdr-td bb-xna-logo-td">
+                    <div class="bb-xna-logo-box">
+                      ${BB_SVG_BLACK_BG}
+                      <img class="bb-tgdd-logo-img" src="${logoSrc}" alt="thegioididong.com">
+                    </div>
+                  </td>
+                  <td class="bb-xna-hdr-td bb-xna-mid-td">
+                    <div class="bb-xna-hdr-sub">BIÊN BẢN XÁC NHẬN<br>TÌNH TRẠNG HÀNG HÓA</div>
+                  </td>
+                  <td class="bb-xna-hdr-td bb-xna-right-td">
+                    <div class="bb-xna-hdr-code">TGDĐ-ĐMX/2019/CS05</div>
+                    <div class="bb-xna-hdr-meta">Ban hành lần: 02</div>
+                    <div class="bb-xna-hdr-meta">Trang: &nbsp; 1/1</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <h1 class="bb-xna-title">BIÊN BẢN XÁC NHẬN TÌNH TRẠNG HÀNG HÓA</h1>
+
+            <div class="bb-xna-body">
+              <div class="bb-xna-line bb-xna-time-line">
+                <span>Hôm nay, vào lúc</span>
+                ${renderInlineInput('hour', s.hour, { extraClass: 'bb-xna-input is-w-xs is-center is-bold-val', inputMode: 'numeric', maxLength: 2, placeholder: 'giờ', ariaLabel: 'Giờ' })}
+                <span>giờ</span>
+                ${renderInlineInput('minute', s.minute, { extraClass: 'bb-xna-input is-w-xs is-center is-bold-val', inputMode: 'numeric', maxLength: 2, placeholder: 'phút', ariaLabel: 'Phút' })}
+                <span>phút, ngày</span>
+                ${renderInlineInput('day', s.day, { extraClass: 'bb-xna-input is-w-xs is-center is-bold-val', inputMode: 'numeric', maxLength: 2, placeholder: 'ngày', ariaLabel: 'Ngày' })}
+                <span>tháng</span>
+                ${renderInlineInput('month', s.month, { extraClass: 'bb-xna-input is-w-xs is-center is-bold-val', inputMode: 'numeric', maxLength: 2, placeholder: 'tháng', ariaLabel: 'Tháng' })}
+                <span>năm</span>
+                ${renderInlineInput('year', s.year, { extraClass: 'bb-xna-input is-w-sm is-center is-bold-val', inputMode: 'numeric', maxLength: 4, placeholder: 'năm', ariaLabel: 'Năm' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Tại Cửa hàng :</span>
+                ${renderInlineInput('storeName', s.storeName, { extraClass: 'bb-xna-input is-grow is-bold-val is-no-dots-when-filled', placeholder: 'Nhập mã & tên siêu thị...', ariaLabel: 'Tên cửa hàng' })}
+                <span class="bb-xna-store-suffix">/Chi Nhánh Công Ty Cổ Phần Thế giới Di động</span>
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Địa chỉ:</span>
+                ${renderInlineTextarea('storeAddress', s.storeAddress, { extraClass: 'bb-xna-ta is-grow is-bold-val is-no-dots-when-filled', placeholder: 'Nhập địa chỉ cửa hàng...', ariaLabel: 'Địa chỉ cửa hàng' })}
+              </div>
+
+              <div class="bb-xna-line">Chúng tôi gồm:</div>
+              <div class="bb-xna-line">Bên A: Đại diện công ty Cổ Phần Thế giới di động</div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Người đại diện:</span>
+                ${renderInlineInput('repName', s.repName, { extraClass: 'bb-xna-input is-grow is-bold-val', autoCap: true, syncKey: 'xnaRepName', placeholder: 'Nhập họ tên người đại diện Bên A...', ariaLabel: 'Người đại diện Bên A' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Mã số nhân viên:</span>
+                ${renderInlineInput('repMsnv', s.repMsnv, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập mã số nhân viên...', ariaLabel: 'Mã số nhân viên' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Chức vụ:</span>
+                ${renderInlineInput('repRole', s.repRole, { extraClass: 'bb-xna-input is-grow is-bold-val is-no-dots-when-filled', placeholder: 'Trưởng ca siêu thị.', ariaLabel: 'Chức vụ' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-gap-top">Bên B: Khách hàng</div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Tên khách hàng:</span>
+                ${renderInlineInput('custName', s.custName, { extraClass: 'bb-xna-input is-grow is-bold-val', autoCap: true, syncKey: 'xnaCustName', placeholder: 'Nhập họ tên khách hàng...', ariaLabel: 'Tên khách hàng' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Công ty (nếu có):</span>
+                ${renderInlineInput('custCompany', s.custCompany, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập tên công ty (nếu có)...', ariaLabel: 'Công ty khách hàng' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Mã số thuế (nếu có):</span>
+                ${renderInlineInput('custTax', s.custTax, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập mã số thuế (nếu có)...', ariaLabel: 'Mã số thuế' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Số CMND:</span>
+                ${renderInlineInput('custIdCard', s.custIdCard, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập số CMND / CCCD...', ariaLabel: 'Số CMND' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Địa chỉ:</span>
+                ${renderInlineTextarea('custAddress', s.custAddress, { extraClass: 'bb-xna-ta is-grow is-bold-val', placeholder: 'Nhập địa chỉ khách hàng...', ariaLabel: 'Địa chỉ khách hàng' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-flex-line">
+                <span class="bb-lbl">Số điện thoại liên lạc:</span>
+                ${renderInlineInput('custPhone', s.custPhone, { extraClass: 'bb-xna-input is-grow is-bold-val', inputMode: 'tel', placeholder: 'Nhập số điện thoại...', ariaLabel: 'Số điện thoại liên lạc' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-gap-top">Chúng tôi (bên A và bên B) cùng xác nhận sự việc như sau:</div>
+
+              <div class="bb-xna-indent-para">
+                1. Sau khi bên B ký xác nhận lên “Thỏa thuận đồng ý mua hàng”, bên A tiến hành xuất hóa đơn, thu tiền của bên B. Bên A giao hàng cho bên B.
+              </div>
+              <div class="bb-xna-indent-para">
+                2. Tại thời điểm giao hàng, tình trạng vỏ bên ngoài hàng hóa còn mới 100%, còn nguyên niêm phong (lớp nhựa bóng bao bọc bên ngoài vỏ hộp), bên A và bên B tiến hành (mở) khui hộp thì phát hiện hàng hóa không đúng chuẩn của nhà sản xuất (Apple) cụ thể như sau:
+              </div>
+
+              <div class="bb-xna-line bb-xna-dual-line">
+                <div class="bb-dual-part is-major">
+                  <span class="bb-lbl">Tên hàng hóa:</span>
+                  ${renderInlineInput('productName1', s.productName1, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'VD: iPhone 13 128GB màu trắng...', ariaLabel: 'Tên hàng hóa 1' })}
+                </div>
+                <div class="bb-dual-part is-minor">
+                  <span class="bb-lbl"><strong><u>Imei1</u></strong>:</span>
+                  ${renderInlineInput('productImei1', s.productImei1, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập IMEI / Serial 1...', ariaLabel: 'IMEI 1' })}
+                </div>
+              </div>
+
+              <div class="bb-xna-line bb-xna-dual-line">
+                <div class="bb-dual-part is-major">
+                  <span class="bb-lbl">Tên hàng hóa:</span>
+                  ${renderInlineInput('productName2', s.productName2, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập tên hàng hóa 2 (nếu có)...', ariaLabel: 'Tên hàng hóa 2' })}
+                </div>
+                <div class="bb-dual-part is-minor">
+                  <span class="bb-lbl"><strong><u>Imei2</u></strong>:</span>
+                  ${renderInlineInput('productImei2', s.productImei2, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập IMEI / Serial 2 (nếu có)...', ariaLabel: 'IMEI 2' })}
+                </div>
+              </div>
+
+              <div class="bb-xna-line bb-xna-dual-line">
+                <div class="bb-dual-part is-half">
+                  <span class="bb-lbl">Số hóa đơn:</span>
+                  ${renderInlineInput('invoiceNo', s.invoiceNo, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'Nhập số hóa đơn...', ariaLabel: 'Số hóa đơn' })}
+                </div>
+                <div class="bb-dual-part is-half">
+                  <span class="bb-lbl">Ngày hóa đơn:</span>
+                  ${renderInlineInput('invoiceDate', s.invoiceDate, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'DD/MM/YYYY', ariaLabel: 'Ngày hóa đơn' })}
+                </div>
+              </div>
+
+              <div class="bb-xna-line bb-xna-bullet-line">
+                <span class="bb-xna-dash">-</span>
+                <span class="bb-lbl">Tình trạng hàng hóa:</span>
+                ${renderInlineTextarea('itemStatus', s.itemStatus, { extraClass: 'bb-xna-ta is-grow is-bold-val', placeholder: 'VD: VỆT DÀI VÀ BỤI BÊN TRONG CAMERA...', ariaLabel: 'Tình trạng hàng hóa' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-bullet-line">
+                <span class="bb-xna-dash">-</span>
+                <span class="bb-lbl">Tình trạng phụ kiện:</span>
+                ${renderInlineInput('accessoryStatus', s.accessoryStatus, { extraClass: 'bb-xna-input is-grow is-bold-val', placeholder: 'VD: NGUYÊN SEAL...', ariaLabel: 'Tình trạng phụ kiện' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-bullet-line">
+                <span class="bb-xna-dash">-</span>
+                <span class="bb-lbl">Phát sinh khác:</span>
+                ${renderInlineTextarea('otherIssues', s.otherIssues, { extraClass: 'bb-xna-ta is-grow is-bold-val', placeholder: 'VD: KHÔNG...', ariaLabel: 'Phát sinh khác' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-decision-wrap">
+                <span>3. Nhân viên của bên A đã thông báo cho Trưởng ngành hàng chuyên trách và nhận quyết định xử lý đối với hàng hóa bị lỗi bên trên như sau:</span>
+                ${renderInlineTextarea('decision', s.decision, { extraClass: 'bb-xna-ta bb-xna-decision-ta is-bold-val', placeholder: 'Nhập quyết định xử lý...', ariaLabel: 'Quyết định xử lý' })}
+              </div>
+
+              <div class="bb-xna-line bb-xna-para">
+                Chúng tôi cam kết sự việc mô tả trên biên bản hoàn toàn có thật, trường hợp có sai sót, chúng tôi xin chịu trách nhiệm trước pháp luật.
+              </div>
+
+              <div class="bb-xna-sig-grid">
+                <div class="bb-xna-sig-col">
+                  <div class="bb-xna-sig-title">Đại diện Bên A</div>
+                  <div class="bb-xna-sig-note">(Ký và ghi rõ họ tên)</div>
+                  <div class="bb-xna-sig-space"></div>
+                  <div class="bb-xna-sig-name" data-bb-sync-target="xnaRepName">${escapeHtml(s.repName || '')}</div>
+                </div>
+                <div class="bb-xna-sig-col">
+                  <div class="bb-xna-sig-title">Đại diện Bên B</div>
+                  <div class="bb-xna-sig-note">(Ký và ghi rõ họ tên)</div>
+                  <div class="bb-xna-sig-space"></div>
+                  <div class="bb-xna-sig-name" data-bb-sync-target="xnaCustName">${escapeHtml(s.custName || '')}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+      buildPrintHtml(s, ctx) {
+        const logoSrc = (ctx && ctx.tgddLogoSrc) || BB_TGDD_LOGO_PATH;
+        return `
+          <div class="bb-a4-print-page bb-a4-print-xna">
+            <div class="bb-tpl-xnapple">
+              <table class="bb-xna-hdr-table">
+                <colgroup>
+                  <col class="bb-xna-hc1">
+                  <col class="bb-xna-hc2">
+                  <col class="bb-xna-hc3">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-xna-hdr-td bb-xna-logo-td">
+                      <div class="bb-xna-logo-box">
+                        ${BB_SVG_BLACK_BG}
+                        <img class="bb-tgdd-logo-img" src="${logoSrc}" alt="thegioididong.com">
+                      </div>
+                    </td>
+                    <td class="bb-xna-hdr-td bb-xna-mid-td">
+                      <div class="bb-xna-hdr-sub">BIÊN BẢN XÁC NHẬN<br>TÌNH TRẠNG HÀNG HÓA</div>
+                    </td>
+                    <td class="bb-xna-hdr-td bb-xna-right-td">
+                      <div class="bb-xna-hdr-code">TGDĐ-ĐMX/2019/CS05</div>
+                      <div class="bb-xna-hdr-meta">Ban hành lần: 02</div>
+                      <div class="bb-xna-hdr-meta">Trang: &nbsp; 1/1</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <h1 class="bb-xna-title">BIÊN BẢN XÁC NHẬN TÌNH TRẠNG HÀNG HÓA</h1>
+
+              <div class="bb-xna-body">
+                <div class="bb-xna-line bb-xna-time-line">
+                  <span>Hôm nay, vào lúc</span>
+                  ${renderPrintField(s.hour, 'is-w-xs is-center is-bold-val')}
+                  <span>giờ</span>
+                  ${renderPrintField(s.minute, 'is-w-xs is-center is-bold-val')}
+                  <span>phút, ngày</span>
+                  ${renderPrintField(s.day, 'is-w-xs is-center is-bold-val')}
+                  <span>tháng</span>
+                  ${renderPrintField(s.month, 'is-w-xs is-center is-bold-val')}
+                  <span>năm</span>
+                  ${renderPrintField(s.year, 'is-w-sm is-center is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Tại Cửa hàng :</span>
+                  ${renderPrintField(s.storeName, 'is-grow is-bold-val is-no-dots-when-filled')}
+                  <span class="bb-xna-store-suffix">/Chi Nhánh Công Ty Cổ Phần Thế giới Di động</span>
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Địa chỉ:</span>
+                  ${renderPrintField(s.storeAddress, 'is-grow is-bold-val is-no-dots-when-filled')}
+                </div>
+
+                <div class="bb-xna-line">Chúng tôi gồm:</div>
+                <div class="bb-xna-line">Bên A: Đại diện công ty Cổ Phần Thế giới di động</div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Người đại diện:</span>
+                  ${renderPrintField(s.repName, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Mã số nhân viên:</span>
+                  ${renderPrintField(s.repMsnv, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Chức vụ:</span>
+                  ${renderPrintField(s.repRole, 'is-grow is-bold-val is-no-dots-when-filled')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-gap-top">Bên B: Khách hàng</div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Tên khách hàng:</span>
+                  ${renderPrintField(s.custName, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Công ty (nếu có):</span>
+                  ${renderPrintField(s.custCompany, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Mã số thuế (nếu có):</span>
+                  ${renderPrintField(s.custTax, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Số CMND:</span>
+                  ${renderPrintField(s.custIdCard, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Địa chỉ:</span>
+                  ${renderPrintField(s.custAddress, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-flex-line">
+                  <span class="bb-lbl">Số điện thoại liên lạc:</span>
+                  ${renderPrintField(s.custPhone, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-gap-top">Chúng tôi (bên A và bên B) cùng xác nhận sự việc như sau:</div>
+
+                <div class="bb-xna-indent-para">
+                  1. Sau khi bên B ký xác nhận lên “Thỏa thuận đồng ý mua hàng”, bên A tiến hành xuất hóa đơn, thu tiền của bên B. Bên A giao hàng cho bên B.
+                </div>
+                <div class="bb-xna-indent-para">
+                  2. Tại thời điểm giao hàng, tình trạng vỏ bên ngoài hàng hóa còn mới 100%, còn nguyên niêm phong (lớp nhựa bóng bao bọc bên ngoài vỏ hộp), bên A và bên B tiến hành (mở) khui hộp thì phát hiện hàng hóa không đúng chuẩn của nhà sản xuất (Apple) cụ thể như sau:
+                </div>
+
+                <div class="bb-xna-line bb-xna-dual-line">
+                  <div class="bb-dual-part is-major">
+                    <span class="bb-lbl">Tên hàng hóa:</span>
+                    ${renderPrintField(s.productName1, 'is-grow is-bold-val')}
+                  </div>
+                  <div class="bb-dual-part is-minor">
+                    <span class="bb-lbl"><strong><u>Imei1</u></strong>:</span>
+                    ${renderPrintField(s.productImei1, 'is-grow is-bold-val')}
+                  </div>
+                </div>
+
+                <div class="bb-xna-line bb-xna-dual-line">
+                  <div class="bb-dual-part is-major">
+                    <span class="bb-lbl">Tên hàng hóa:</span>
+                    ${renderPrintField(s.productName2, 'is-grow is-bold-val')}
+                  </div>
+                  <div class="bb-dual-part is-minor">
+                    <span class="bb-lbl"><strong><u>Imei2</u></strong>:</span>
+                    ${renderPrintField(s.productImei2, 'is-grow is-bold-val')}
+                  </div>
+                </div>
+
+                <div class="bb-xna-line bb-xna-dual-line">
+                  <div class="bb-dual-part is-half">
+                    <span class="bb-lbl">Số hóa đơn:</span>
+                    ${renderPrintField(s.invoiceNo, 'is-grow is-bold-val')}
+                  </div>
+                  <div class="bb-dual-part is-half">
+                    <span class="bb-lbl">Ngày hóa đơn:</span>
+                    ${renderPrintField(s.invoiceDate, 'is-grow is-bold-val')}
+                  </div>
+                </div>
+
+                <div class="bb-xna-line bb-xna-bullet-line">
+                  <span class="bb-xna-dash">-</span>
+                  <span class="bb-lbl">Tình trạng hàng hóa:</span>
+                  ${renderPrintField(s.itemStatus, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-bullet-line">
+                  <span class="bb-xna-dash">-</span>
+                  <span class="bb-lbl">Tình trạng phụ kiện:</span>
+                  ${renderPrintField(s.accessoryStatus, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-bullet-line">
+                  <span class="bb-xna-dash">-</span>
+                  <span class="bb-lbl">Phát sinh khác:</span>
+                  ${renderPrintField(s.otherIssues, 'is-grow is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-decision-print">
+                  <span>3. Nhân viên của bên A đã thông báo cho Trưởng ngành hàng chuyên trách và nhận quyết định xử lý đối với hàng hóa bị lỗi bên trên như sau: </span>
+                  ${renderPrintField(s.decision, 'bb-xna-p-decision is-bold-val')}
+                </div>
+
+                <div class="bb-xna-line bb-xna-para">
+                  Chúng tôi cam kết sự việc mô tả trên biên bản hoàn toàn có thật, trường hợp có sai sót, chúng tôi xin chịu trách nhiệm trước pháp luật.
+                </div>
+
+                <div class="bb-xna-sig-grid">
+                  <div class="bb-xna-sig-col">
+                    <div class="bb-xna-sig-title">Đại diện Bên A</div>
+                    <div class="bb-xna-sig-note">(Ký và ghi rõ họ tên)</div>
+                    <div class="bb-xna-sig-space"></div>
+                    <div class="bb-xna-sig-name">${escapeHtml(s.repName || '')}</div>
+                  </div>
+                  <div class="bb-xna-sig-col">
+                    <div class="bb-xna-sig-title">Đại diện Bên B</div>
+                    <div class="bb-xna-sig-note">(Ký và ghi rõ họ tên)</div>
+                    <div class="bb-xna-sig-space"></div>
+                    <div class="bb-xna-sig-name">${escapeHtml(s.custName || '')}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
     }
   ];
 
@@ -3336,6 +3765,167 @@
         font-size: 10.6pt;
         height: 6.8mm;
         color: #000000;
+      }
+
+      /* --- Mẫu 7: Biên bản xác nhận tình trạng hàng hóa (Khui seal Apple) --- */
+      .bb-a4-print-xna {
+        padding: 11mm 16mm 12mm 16mm;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+      }
+      .bb-tpl-xnapple {
+        width: 100%;
+        color: #000000;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+        font-size: 11pt;
+        line-height: 1.4;
+      }
+      .bb-xna-hdr-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 1px;
+        border: 1.4pt solid #000000;
+        table-layout: fixed;
+        margin-bottom: 3.5mm;
+      }
+      .bb-xna-hc1 { width: 39%; }
+      .bb-xna-hc2 { width: 33.5%; }
+      .bb-xna-hc3 { width: 27.5%; }
+      .bb-xna-hdr-td {
+        border: 0.75pt solid #000000;
+        vertical-align: middle;
+        padding: 1.5mm 2mm;
+        text-align: center;
+      }
+      .bb-xna-logo-td {
+        padding: 0.8mm;
+      }
+      .bb-xna-logo-box {
+        position: relative;
+        width: 100%;
+        height: 16.5mm;
+        background: #000000 !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.4mm 2.2mm;
+        overflow: hidden;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .bb-xna-hdr-sub {
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+        font-size: 10.2pt;
+        font-weight: 700;
+        font-style: italic;
+        color: #6b7280;
+        line-height: 1.32;
+      }
+      .bb-xna-hdr-code {
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+        font-size: 9.8pt;
+        font-weight: 700;
+        color: #6b7280;
+        line-height: 1.32;
+        white-space: nowrap;
+      }
+      .bb-xna-hdr-meta {
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+        font-size: 9.8pt;
+        color: #6b7280;
+        line-height: 1.32;
+      }
+      .bb-xna-title {
+        margin: 0 0 3mm 0;
+        text-align: center;
+        font-size: 13.5pt;
+        font-weight: 700;
+        line-height: 1.25;
+        color: #000000;
+      }
+      .bb-xna-line {
+        margin: 0 0 1mm 0;
+        font-size: 11pt;
+        line-height: 1.4;
+        color: #000000;
+      }
+      .bb-xna-gap-top {
+        margin-top: 3.2mm;
+      }
+      .bb-xna-time-line {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: nowrap;
+        gap: 1mm;
+      }
+      .bb-xna-flex-line {
+        display: flex;
+        align-items: baseline;
+        gap: 1.4mm;
+      }
+      .bb-xna-store-suffix {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .bb-xna-indent-para {
+        margin: 0 0 1mm 0;
+        padding-left: 7mm;
+        font-size: 11pt;
+        line-height: 1.4;
+        text-align: justify;
+        color: #000000;
+      }
+      .bb-xna-dual-line {
+        display: flex;
+        align-items: baseline;
+        gap: 3.5mm;
+      }
+      .bb-xna-bullet-line {
+        display: flex;
+        align-items: baseline;
+        gap: 1.6mm;
+      }
+      .bb-xna-dash {
+        width: 8mm;
+        flex-shrink: 0;
+      }
+      .bb-xna-decision-print {
+        margin-top: 1.4mm;
+        text-align: justify;
+        line-height: 1.44;
+      }
+      .bb-xna-p-decision {
+        min-width: 48mm;
+      }
+      .bb-xna-para {
+        margin-top: 1mm;
+        text-align: justify;
+        line-height: 1.42;
+      }
+      .bb-xna-sig-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12mm;
+        margin-top: 3mm;
+        text-align: center;
+        page-break-inside: avoid;
+      }
+      .bb-xna-sig-title {
+        font-size: 11pt;
+        font-weight: 400;
+        line-height: 1.35;
+      }
+      .bb-xna-sig-note {
+        font-size: 10.8pt;
+        font-weight: 400;
+        line-height: 1.35;
+      }
+      .bb-xna-sig-space {
+        height: 20mm;
+      }
+      .bb-xna-sig-name {
+        font-size: 11pt;
+        font-weight: 700;
+        min-height: 5.5mm;
       }
     `;
   }

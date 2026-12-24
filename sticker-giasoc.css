@@ -8274,6 +8274,209 @@ body.gvgs-modal-open {
   }
 }
 
+/* --- Mẫu 7: Biên bản xác nhận tình trạng hàng hóa (Khui seal Apple) --- */
+.bb-tpl-xnapple {
+  width: 100%;
+  color: #000000;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 1.4;
+}
+
+.bb-xna-hdr-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 1px;
+  border: 1.8px solid #000000;
+  table-layout: fixed;
+  margin-bottom: 3.5mm;
+}
+
+.bb-xna-hc1 { width: 39%; }
+.bb-xna-hc2 { width: 33.5%; }
+.bb-xna-hc3 { width: 27.5%; }
+
+.bb-xna-hdr-td {
+  border: 1px solid #000000;
+  vertical-align: middle;
+  padding: 1.5mm 2mm;
+  text-align: center;
+}
+
+.bb-xna-logo-td {
+  padding: 0.8mm;
+}
+
+.bb-xna-logo-box {
+  position: relative;
+  width: 100%;
+  height: 16.5mm;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.4mm 2.2mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bb-xna-hdr-sub {
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 10.2pt;
+  font-weight: 700;
+  font-style: italic;
+  color: #6b7280;
+  line-height: 1.32;
+}
+
+.bb-xna-hdr-code {
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 9.8pt;
+  font-weight: 700;
+  color: #6b7280;
+  line-height: 1.32;
+  white-space: nowrap;
+}
+
+.bb-xna-hdr-meta {
+  font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+  font-size: 9.8pt;
+  color: #6b7280;
+  line-height: 1.32;
+}
+
+.bb-xna-title {
+  margin: 0 0 3mm 0;
+  text-align: center;
+  font-size: 13.5pt;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #000000;
+}
+
+.bb-xna-line {
+  margin: 0 0 1mm 0;
+  font-size: 11pt;
+  line-height: 1.4;
+  color: #000000;
+}
+
+.bb-xna-gap-top {
+  margin-top: 3.2mm;
+}
+
+.bb-xna-time-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  gap: 1mm;
+}
+
+.bb-xna-flex-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.4mm;
+}
+
+.bb-xna-store-suffix {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.bb-xna-indent-para {
+  margin: 0 0 1mm 0;
+  padding-left: 7mm;
+  font-size: 11pt;
+  line-height: 1.4;
+  text-align: justify;
+  color: #000000;
+}
+
+.bb-xna-dual-line {
+  display: flex;
+  align-items: baseline;
+  gap: 3.5mm;
+}
+
+.bb-xna-bullet-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.6mm;
+}
+
+.bb-xna-dash {
+  width: 8mm;
+  flex-shrink: 0;
+}
+
+.bb-xna-input,
+.bb-xna-ta {
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 1.36;
+  padding: 0.3mm 1.2mm 0.1mm 1.2mm;
+}
+
+.bb-xna-ta.is-bold-val.is-filled {
+  font-weight: 700;
+}
+
+.bb-xna-ta.is-no-dots-when-filled.is-filled {
+  border-bottom-color: transparent;
+}
+
+.bb-xna-decision-wrap {
+  margin-top: 1.4mm;
+  line-height: 1.44;
+}
+
+.bb-xna-decision-ta {
+  display: block;
+  width: 100%;
+  margin-top: 0.8mm;
+}
+
+.bb-xna-para {
+  margin-top: 1mm;
+  text-align: justify;
+  line-height: 1.42;
+}
+
+.bb-xna-sig-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12mm;
+  margin-top: 3mm;
+  text-align: center;
+}
+
+.bb-xna-sig-title {
+  font-size: 11pt;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #000000;
+}
+
+.bb-xna-sig-note {
+  font-size: 10.8pt;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #000000;
+}
+
+.bb-xna-sig-space {
+  height: 20mm;
+}
+
+.bb-xna-sig-name {
+  font-size: 11pt;
+  font-weight: 700;
+  min-height: 5.5mm;
+  color: #000000;
+}
+
 @media screen and (max-width: 768px) {
   .bb-workspace {
     padding: 0 6px 24px 6px;
