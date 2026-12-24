@@ -7998,6 +7998,282 @@ body.gvgs-modal-open {
   box-shadow: inset 0 0 0 1.4px #2563eb;
 }
 
+/* --- Mẫu 6: Biên bản hủy hàng --- */
+.bb-tpl-huyhang {
+  width: 100%;
+  color: #000000;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  line-height: 1.38;
+}
+
+.bb-hh-header {
+  text-align: center;
+  margin-bottom: 3mm;
+}
+
+.bb-hh-country,
+.bb-hh-motto {
+  font-size: 10.8pt;
+  line-height: 1.32;
+  color: #000000;
+}
+
+.bb-hh-title {
+  margin: 2.5mm 0 0 0;
+  font-size: 16.5pt;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  color: #000000;
+}
+
+.bb-hh-date-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  gap: 1mm;
+  margin-bottom: 3.5mm;
+  font-size: 10.8pt;
+}
+
+.bb-hh-d-input {
+  width: 11.5mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  padding: 0 0.6mm;
+}
+
+.bb-hh-y-input {
+  width: 13.5mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  padding: 0 0.6mm;
+}
+
+.bb-hh-hm-input {
+  width: 9.5mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  padding: 0 0.5mm;
+}
+
+.bb-hh-staff-table,
+.bb-hh-items-table,
+.bb-hh-sig-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.bb-hh-staff-table { margin-bottom: 3.5mm; }
+.bb-hh-items-table { margin-bottom: 6mm; }
+
+.bb-hh-sc1 { width: 25%; }
+.bb-hh-sc2 { width: 51%; }
+.bb-hh-sc3 { width: 24%; }
+
+.bb-hh-ic1 { width: 25%; }
+.bb-hh-ic2 { width: 23%; }
+.bb-hh-ic3 { width: 28%; }
+.bb-hh-ic4 { width: 15.5%; }
+.bb-hh-ic5 { width: 8.5%; }
+
+.bb-hh-th {
+  border: 1px solid #000000;
+  padding: 1.5mm 1.5mm;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: 700;
+  font-size: 10.6pt;
+  color: #000000;
+}
+
+.bb-hh-td {
+  border: 1px solid #000000;
+  padding: 0;
+  vertical-align: middle;
+  height: 6.6mm;
+}
+
+.bb-hh-staff-input {
+  width: 100%;
+  height: 100%;
+  min-height: 6.4mm;
+  border-bottom: none !important;
+  border-radius: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.6pt;
+  padding: 0.8mm 1.6mm;
+}
+
+.bb-hh-staff-input.is-filled {
+  background: #ffffff;
+}
+
+.bb-hh-details {
+  margin-bottom: 2.5mm;
+}
+
+.bb-hh-line {
+  margin: 0 0 0.8mm 0;
+  font-size: 10.8pt;
+  line-height: 1.42;
+  color: #000000;
+}
+
+.bb-hh-flex {
+  display: flex;
+  align-items: baseline;
+  gap: 1.4mm;
+}
+
+.bb-hh-time-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9mm;
+}
+
+.bb-hh-lbl {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.bb-hh-dot-input {
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  padding: 0.2mm 1.2mm;
+}
+
+.bb-hh-qty-td {
+  position: relative;
+}
+
+.bb-hh-cell-input {
+  width: 100%;
+  height: 100%;
+  min-height: 6.4mm;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0.7mm 1.5mm;
+  box-sizing: border-box;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.3pt;
+  color: #000000;
+  transition: background 0.12s ease;
+}
+
+.bb-hh-cell-input.is-center { text-align: center; }
+.bb-hh-cell-input.is-right { text-align: right; }
+.bb-hh-cell-input.is-bold-val.is-filled { font-weight: 700; }
+
+.bb-hh-cell-input:hover {
+  background: rgba(239, 68, 68, 0.07);
+}
+
+.bb-hh-cell-input:focus {
+  background: #fffbeb;
+  box-shadow: inset 0 0 0 1.3px #2563eb;
+}
+
+.bb-hh-row-ctrl {
+  position: absolute;
+  left: calc(100% + 1.5mm);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 0.8mm;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+  z-index: 8;
+}
+
+.bb-hh-item-tr:hover .bb-hh-row-ctrl,
+.bb-hh-item-tr:focus-within .bb-hh-row-ctrl,
+.bb-hh-row-ctrl:hover {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bb-hh-ctrl-btn {
+  width: 4.8mm;
+  height: 4.8mm;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 3.3mm;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.bb-hh-ctrl-btn.is-add {
+  color: #15803d;
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.bb-hh-ctrl-btn.is-del {
+  color: #b91c1c;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.bb-hh-ctrl-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.bb-hh-total-lbl {
+  border: 1px solid #000000;
+  text-align: center;
+  font-weight: 700;
+  font-size: 10.8pt;
+  color: #dc2626;
+  padding: 1.4mm 1.5mm;
+}
+
+.bb-hh-total-val {
+  border: 1px solid #000000;
+  background: #fce4d6;
+  text-align: right;
+  font-weight: 700;
+  font-size: 10.8pt;
+  color: #dc2626;
+  padding: 1.4mm 1.8mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bb-hh-sig-space-tr td {
+  height: 24mm;
+}
+
+.bb-hh-sig-name-td {
+  text-align: center;
+  font-weight: 700;
+  font-size: 10.6pt;
+  height: 6.8mm;
+  padding: 1mm 1.5mm;
+  color: #000000;
+}
+
+@media print {
+  .bb-hh-row-ctrl {
+    display: none !important;
+  }
+}
+
 @media screen and (max-width: 768px) {
   .bb-workspace {
     padding: 0 6px 24px 6px;

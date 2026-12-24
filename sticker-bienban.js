@@ -97,6 +97,32 @@
   const BB_KY_LUAT_LINES = 19;
   const BB_CAM_KET_LINES = 25;
   const BB_THOI_VIEC_LINES = 3;
+  const BB_HUY_HANG_DEFAULT_ROWS = 11;
+  const BB_HUY_HANG_MIN_ROWS = 1;
+  const BB_HUY_HANG_MAX_ROWS = 25;
+
+  function createEmptyHuyHangRow() {
+    return { store: '', code: '', name: '', status: '', qty: '' };
+  }
+
+  function createDefaultHuyHangRows(count) {
+    const n = Math.max(BB_HUY_HANG_MIN_ROWS, count || BB_HUY_HANG_DEFAULT_ROWS);
+    const rows = [];
+    for (let i = 0; i < n; i++) rows.push(createEmptyHuyHangRow());
+    return rows;
+  }
+
+  function computeHuyHangTotalQty(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    let sum = 0;
+    for (let i = 0; i < list.length; i++) {
+      const raw = String(list[i] && list[i].qty != null ? list[i].qty : '').trim().replace(/,/g, '.').replace(/[^0-9.\-]/g, '');
+      const num = parseFloat(raw);
+      if (Number.isFinite(num)) sum += num;
+    }
+    if (!Number.isFinite(sum) || sum === 0) return '0';
+    return Number.isInteger(sum) ? String(sum) : sum.toFixed(2).replace(/\.?0+$/, '');
+  }
   const BB_KL_PENALTIES = [
     { key: 'optKhienTrachMieng', label: 'Khiển trách miệng' },
     { key: 'optKhienTrachVanBan', label: 'Khiển trách bằng văn bản' },
@@ -1666,6 +1692,362 @@
           </div>
         `;
       }
+    },
+    {
+      id: 'bien_ban_huy_hang',
+      name: 'Biên bản hủy hàng',
+      code: 'Biên bản hủy hàng • A4 đứng',
+      printTitle: 'BIÊN BẢN HỦY HÀNG',
+      orientation: 'portrait',
+      createDefaultState(isBlankReset) {
+        const t = getTodayParts();
+        return {
+          day: isBlankReset ? '' : t.day,
+          month: isBlankReset ? '' : t.month,
+          year: isBlankReset ? '' : t.year,
+          ktName: '',
+          ktDept: 'KTCN',
+          ktRole: 'Nhân viên',
+          qlName: '',
+          qlDept: 'Siêu thị/ Kho',
+          qlRole: 'Quản lý',
+          khoName: '',
+          khoDept: 'Siêu thị/ Kho',
+          khoRole: 'Nhân viên',
+          category: '',
+          method: '',
+          startHour: '',
+          startMin: '',
+          endHour: '',
+          endMin: '',
+          items: createDefaultHuyHangRows(BB_HUY_HANG_DEFAULT_ROWS)
+        };
+      },
+      buildEditorHtml(s) {
+        const rows = Array.isArray(s.items) && s.items.length ? s.items : createDefaultHuyHangRows(BB_HUY_HANG_DEFAULT_ROWS);
+        const totalQty = computeHuyHangTotalQty(rows);
+        const canAdd = rows.length < BB_HUY_HANG_MAX_ROWS;
+        const canDel = rows.length > BB_HUY_HANG_MIN_ROWS;
+
+        const rowsHtml = rows.map((r, idx) => `
+          <tr class="bb-hh-item-tr">
+            <td class="bb-hh-td">
+              <input type="text" class="bb-hh-cell-input${filledCls(r.store)}" data-bb-row-idx="${idx}" data-bb-row-col="store" value="${escapeHtml(r.store || '')}" autocomplete="off" aria-label="Kho/Siêu thị dòng ${idx + 1}">
+            </td>
+            <td class="bb-hh-td">
+              <input type="text" class="bb-hh-cell-input is-center${filledCls(r.code)}" data-bb-row-idx="${idx}" data-bb-row-col="code" value="${escapeHtml(r.code || '')}" autocomplete="off" aria-label="Mã hàng hóa dòng ${idx + 1}">
+            </td>
+            <td class="bb-hh-td">
+              <input type="text" class="bb-hh-cell-input${filledCls(r.name)}" data-bb-row-idx="${idx}" data-bb-row-col="name" value="${escapeHtml(r.name || '')}" autocomplete="off" aria-label="Tên hàng hóa dòng ${idx + 1}">
+            </td>
+            <td class="bb-hh-td">
+              <input type="text" class="bb-hh-cell-input is-center${filledCls(r.status)}" data-bb-row-idx="${idx}" data-bb-row-col="status" value="${escapeHtml(r.status || '')}" autocomplete="off" aria-label="Trạng thái dòng ${idx + 1}">
+            </td>
+            <td class="bb-hh-td bb-hh-qty-td">
+              <input type="text" inputmode="decimal" class="bb-hh-cell-input is-right is-bold-val${filledCls(r.qty)}" data-bb-row-idx="${idx}" data-bb-row-col="qty" value="${escapeHtml(r.qty || '')}" autocomplete="off" aria-label="SL hủy dòng ${idx + 1}">
+              <div class="bb-hh-row-ctrl" aria-label="Thao tác dòng ${idx + 1}">
+                <button type="button" class="bb-hh-ctrl-btn is-add" data-bb-row-action="add-after" data-bb-row-idx="${idx}" title="Thêm 1 dòng bên dưới"${canAdd ? '' : ' disabled'}>+</button>
+                <button type="button" class="bb-hh-ctrl-btn is-del" data-bb-row-action="delete-row" data-bb-row-idx="${idx}" title="Xoá dòng ${idx + 1}"${canDel ? '' : ' disabled'}>&minus;</button>
+              </div>
+            </td>
+          </tr>`).join('');
+
+        return `
+          <div class="bb-tpl-huyhang">
+            <div class="bb-hh-header">
+              <div class="bb-hh-country">Cộng Hòa Xã Hội Chủ Nghĩa Việt Nam</div>
+              <div class="bb-hh-motto">Độc Lập – Tự Do – Hạnh Phúc</div>
+              <h1 class="bb-hh-title">BIÊN BẢN HỦY HÀNG</h1>
+            </div>
+
+            <div class="bb-hh-date-line">
+              <span>Hôm nay, ngày</span>
+              ${renderInlineInput('day', s.day, { extraClass: 'bb-hh-d-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'ngày', ariaLabel: 'Ngày lập biên bản' })}
+              <span>tháng</span>
+              ${renderInlineInput('month', s.month, { extraClass: 'bb-hh-d-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'tháng', ariaLabel: 'Tháng lập biên bản' })}
+              <span>năm</span>
+              ${renderInlineInput('year', s.year, { extraClass: 'bb-hh-y-input is-center', inputMode: 'numeric', maxLength: 4, placeholder: 'năm', ariaLabel: 'Năm lập biên bản' })}
+              <span>. Chúng tôi gồm có :</span>
+            </div>
+
+            <table class="bb-hh-staff-table">
+              <colgroup>
+                <col class="bb-hh-sc1">
+                <col class="bb-hh-sc2">
+                <col class="bb-hh-sc3">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="bb-hh-th">Họ và Tên</th>
+                  <th class="bb-hh-th">Bộ phận</th>
+                  <th class="bb-hh-th">Chức vụ</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('ktName', s.ktName, { extraClass: 'bb-hh-staff-input is-center is-bold-val', autoCap: true, syncKey: 'hhKtName', placeholder: 'Nhập họ tên...', ariaLabel: 'Họ tên Kế toán' })}
+                  </td>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('ktDept', s.ktDept, { extraClass: 'bb-hh-staff-input is-center', placeholder: 'KTCN', ariaLabel: 'Bộ phận Kế toán' })}
+                  </td>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('ktRole', s.ktRole, { extraClass: 'bb-hh-staff-input is-center', placeholder: 'Nhân viên', ariaLabel: 'Chức vụ Kế toán' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('qlName', s.qlName, { extraClass: 'bb-hh-staff-input is-center is-bold-val', autoCap: true, syncKey: 'hhQlName', placeholder: 'Nhập họ tên...', ariaLabel: 'Họ tên Quản lý' })}
+                  </td>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('qlDept', s.qlDept, { extraClass: 'bb-hh-staff-input is-center', placeholder: 'Siêu thị/ Kho', ariaLabel: 'Bộ phận Quản lý' })}
+                  </td>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('qlRole', s.qlRole, { extraClass: 'bb-hh-staff-input is-center', placeholder: 'Quản lý', ariaLabel: 'Chức vụ Quản lý' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('khoName', s.khoName, { extraClass: 'bb-hh-staff-input is-center is-bold-val', autoCap: true, syncKey: 'hhKhoName', placeholder: 'Nhập họ tên...', ariaLabel: 'Họ tên Nhân viên Kho' })}
+                  </td>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('khoDept', s.khoDept, { extraClass: 'bb-hh-staff-input is-center', placeholder: 'Siêu thị/ Kho', ariaLabel: 'Bộ phận Kho' })}
+                  </td>
+                  <td class="bb-hh-td">
+                    ${renderInlineInput('khoRole', s.khoRole, { extraClass: 'bb-hh-staff-input is-center', placeholder: 'Nhân viên', ariaLabel: 'Chức vụ Kho' })}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="bb-hh-details">
+              <div class="bb-hh-line">Có tiến hành hủy hàng theo quyết định thành lập hội đồng hủy hàng của Giám Đốc Công ty.</div>
+              <div class="bb-hh-line bb-hh-flex">
+                <span class="bb-hh-lbl">Danh mục hàng hủy :</span>
+                ${renderInlineInput('category', s.category, { extraClass: 'bb-hh-dot-input is-grow', placeholder: 'Nhập danh mục hàng hủy...', ariaLabel: 'Danh mục hàng hủy' })}
+              </div>
+              <div class="bb-hh-line bb-hh-flex">
+                <span class="bb-hh-lbl">Hình thức hủy :</span>
+                ${renderInlineInput('method', s.method, { extraClass: 'bb-hh-dot-input is-grow', placeholder: 'Nhập hình thức hủy...', ariaLabel: 'Hình thức hủy' })}
+              </div>
+              <div class="bb-hh-line bb-hh-time-row">
+                <span>Thời gian bắt đầu :</span>
+                ${renderInlineInput('startHour', s.startHour, { extraClass: 'bb-hh-hm-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'giờ', ariaLabel: 'Giờ bắt đầu' })}
+                <span>h</span>
+                ${renderInlineInput('startMin', s.startMin, { extraClass: 'bb-hh-hm-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'phút', ariaLabel: 'Phút bắt đầu' })}
+              </div>
+              <div class="bb-hh-line bb-hh-time-row">
+                <span>Thời gian kết thúc :</span>
+                ${renderInlineInput('endHour', s.endHour, { extraClass: 'bb-hh-hm-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'giờ', ariaLabel: 'Giờ kết thúc' })}
+                <span>h</span>
+                ${renderInlineInput('endMin', s.endMin, { extraClass: 'bb-hh-hm-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'phút', ariaLabel: 'Phút kết thúc' })}
+              </div>
+              <div class="bb-hh-line">Kết quả : Toàn bộ hàng hóa đã cắt hủy hoàn toàn và không có khả năng sử dụng.</div>
+              <div class="bb-hh-line">Biên bản được lập thành 02 bản, được đọc lên và được các thành viên đồng ý ký tên.</div>
+            </div>
+
+            <table class="bb-hh-items-table">
+              <colgroup>
+                <col class="bb-hh-ic1">
+                <col class="bb-hh-ic2">
+                <col class="bb-hh-ic3">
+                <col class="bb-hh-ic4">
+                <col class="bb-hh-ic5">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="bb-hh-th">Kho/ Siêu Thị</th>
+                  <th class="bb-hh-th">Mã hàng hóa</th>
+                  <th class="bb-hh-th">Tên hàng hóa</th>
+                  <th class="bb-hh-th">Trạng thái</th>
+                  <th class="bb-hh-th">SL hủy</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+                <tr class="bb-hh-total-tr">
+                  <td colspan="3" class="bb-hh-total-lbl">Tổng cộng</td>
+                  <td class="bb-hh-td"></td>
+                  <td class="bb-hh-total-val" id="stBbHhTotalQty">${escapeHtml(totalQty)}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="bb-hh-sig-table">
+              <colgroup>
+                <col class="bb-hh-sc1">
+                <col class="bb-hh-sc2">
+                <col class="bb-hh-sc3">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="bb-hh-th">Kế toán</th>
+                  <th class="bb-hh-th">Quản lý</th>
+                  <th class="bb-hh-th">Kho</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="bb-hh-sig-space-tr">
+                  <td class="bb-hh-td"></td>
+                  <td class="bb-hh-td"></td>
+                  <td class="bb-hh-td"></td>
+                </tr>
+                <tr class="bb-hh-sig-name-tr">
+                  <td class="bb-hh-td bb-hh-sig-name-td" data-bb-sync-target="hhKtName">${escapeHtml(s.ktName || '')}</td>
+                  <td class="bb-hh-td bb-hh-sig-name-td" data-bb-sync-target="hhQlName">${escapeHtml(s.qlName || '')}</td>
+                  <td class="bb-hh-td bb-hh-sig-name-td" data-bb-sync-target="hhKhoName">${escapeHtml(s.khoName || '')}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      },
+      buildPrintHtml(s) {
+        const rows = Array.isArray(s.items) && s.items.length ? s.items : createDefaultHuyHangRows(BB_HUY_HANG_DEFAULT_ROWS);
+        const totalQty = computeHuyHangTotalQty(rows);
+        const rowsHtml = rows.map(r => `
+          <tr class="bb-hh-item-tr">
+            <td class="bb-hh-td bb-hh-p-cell">${escapeHtml(r.store || '') || '&nbsp;'}</td>
+            <td class="bb-hh-td bb-hh-p-cell is-center">${escapeHtml(r.code || '') || '&nbsp;'}</td>
+            <td class="bb-hh-td bb-hh-p-cell">${escapeHtml(r.name || '') || '&nbsp;'}</td>
+            <td class="bb-hh-td bb-hh-p-cell is-center">${escapeHtml(r.status || '') || '&nbsp;'}</td>
+            <td class="bb-hh-td bb-hh-p-cell is-right is-bold-val">${escapeHtml(r.qty || '') || '&nbsp;'}</td>
+          </tr>`).join('');
+
+        return `
+          <div class="bb-a4-print-page bb-a4-print-hh">
+            <div class="bb-tpl-huyhang">
+              <div class="bb-hh-header">
+                <div class="bb-hh-country">Cộng Hòa Xã Hội Chủ Nghĩa Việt Nam</div>
+                <div class="bb-hh-motto">Độc Lập – Tự Do – Hạnh Phúc</div>
+                <h1 class="bb-hh-title">BIÊN BẢN HỦY HÀNG</h1>
+              </div>
+
+              <div class="bb-hh-date-line">
+                <span>Hôm nay, ngày</span>
+                ${renderPrintField(s.day, 'bb-hh-p-d is-center')}
+                <span>tháng</span>
+                ${renderPrintField(s.month, 'bb-hh-p-d is-center')}
+                <span>năm</span>
+                ${renderPrintField(s.year, 'bb-hh-p-y is-center')}
+                <span>. Chúng tôi gồm có :</span>
+              </div>
+
+              <table class="bb-hh-staff-table">
+                <colgroup>
+                  <col class="bb-hh-sc1">
+                  <col class="bb-hh-sc2">
+                  <col class="bb-hh-sc3">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="bb-hh-th">Họ và Tên</th>
+                    <th class="bb-hh-th">Bộ phận</th>
+                    <th class="bb-hh-th">Chức vụ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="bb-hh-td bb-hh-p-staff is-bold-val">${escapeHtml(s.ktName || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-p-staff">${escapeHtml(s.ktDept || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-p-staff">${escapeHtml(s.ktRole || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-hh-td bb-hh-p-staff is-bold-val">${escapeHtml(s.qlName || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-p-staff">${escapeHtml(s.qlDept || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-p-staff">${escapeHtml(s.qlRole || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-hh-td bb-hh-p-staff is-bold-val">${escapeHtml(s.khoName || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-p-staff">${escapeHtml(s.khoDept || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-p-staff">${escapeHtml(s.khoRole || '') || '&nbsp;'}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="bb-hh-details">
+                <div class="bb-hh-line">Có tiến hành hủy hàng theo quyết định thành lập hội đồng hủy hàng của Giám Đốc Công ty.</div>
+                <div class="bb-hh-line bb-hh-flex">
+                  <span class="bb-hh-lbl">Danh mục hàng hủy :</span>
+                  ${renderPrintField(s.category, 'is-grow')}
+                </div>
+                <div class="bb-hh-line bb-hh-flex">
+                  <span class="bb-hh-lbl">Hình thức hủy :</span>
+                  ${renderPrintField(s.method, 'is-grow')}
+                </div>
+                <div class="bb-hh-line bb-hh-time-row">
+                  <span>Thời gian bắt đầu :</span>
+                  ${renderPrintField(s.startHour, 'bb-hh-p-hm is-center')}
+                  <span>h</span>
+                  ${renderPrintField(s.startMin, 'bb-hh-p-hm is-center')}
+                </div>
+                <div class="bb-hh-line bb-hh-time-row">
+                  <span>Thời gian kết thúc :</span>
+                  ${renderPrintField(s.endHour, 'bb-hh-p-hm is-center')}
+                  <span>h</span>
+                  ${renderPrintField(s.endMin, 'bb-hh-p-hm is-center')}
+                </div>
+                <div class="bb-hh-line">Kết quả : Toàn bộ hàng hóa đã cắt hủy hoàn toàn và không có khả năng sử dụng.</div>
+                <div class="bb-hh-line">Biên bản được lập thành 02 bản, được đọc lên và được các thành viên đồng ý ký tên.</div>
+              </div>
+
+              <table class="bb-hh-items-table">
+                <colgroup>
+                  <col class="bb-hh-ic1">
+                  <col class="bb-hh-ic2">
+                  <col class="bb-hh-ic3">
+                  <col class="bb-hh-ic4">
+                  <col class="bb-hh-ic5">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="bb-hh-th">Kho/ Siêu Thị</th>
+                    <th class="bb-hh-th">Mã hàng hóa</th>
+                    <th class="bb-hh-th">Tên hàng hóa</th>
+                    <th class="bb-hh-th">Trạng thái</th>
+                    <th class="bb-hh-th">SL hủy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                  <tr class="bb-hh-total-tr">
+                    <td colspan="3" class="bb-hh-total-lbl">Tổng cộng</td>
+                    <td class="bb-hh-td"></td>
+                    <td class="bb-hh-total-val">${escapeHtml(totalQty)}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="bb-hh-sig-table">
+                <colgroup>
+                  <col class="bb-hh-sc1">
+                  <col class="bb-hh-sc2">
+                  <col class="bb-hh-sc3">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="bb-hh-th">Kế toán</th>
+                    <th class="bb-hh-th">Quản lý</th>
+                    <th class="bb-hh-th">Kho</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="bb-hh-sig-space-tr">
+                    <td class="bb-hh-td"></td>
+                    <td class="bb-hh-td"></td>
+                    <td class="bb-hh-td"></td>
+                  </tr>
+                  <tr class="bb-hh-sig-name-tr">
+                    <td class="bb-hh-td bb-hh-sig-name-td">${escapeHtml(s.ktName || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-sig-name-td">${escapeHtml(s.qlName || '') || '&nbsp;'}</td>
+                    <td class="bb-hh-td bb-hh-sig-name-td">${escapeHtml(s.khoName || '') || '&nbsp;'}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
     }
   ];
 
@@ -1692,7 +2074,9 @@
     const existing = bbStore.dataByTemplate[tpl.id];
     const merged = Object.assign({}, def);
     Object.keys(def).forEach(k => {
-      if (typeof def[k] === 'boolean' && typeof existing[k] === 'boolean') {
+      if (Array.isArray(def[k]) && Array.isArray(existing[k]) && existing[k].length) {
+        merged[k] = existing[k].map(item => Object.assign({}, item));
+      } else if (typeof def[k] === 'boolean' && typeof existing[k] === 'boolean') {
         merged[k] = existing[k];
       } else if (typeof existing[k] === 'string') {
         merged[k] = existing[k];
@@ -2812,6 +3196,147 @@
       .bb-tv-p-debt.is-center {
         text-align: center;
       }
+
+      /* --- Mẫu 6: Biên bản hủy hàng --- */
+      .bb-a4-print-hh {
+        padding: 11mm 13mm 11mm 13mm;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+      }
+      .bb-tpl-huyhang {
+        width: 100%;
+        color: #000000;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+        font-size: 10.8pt;
+        line-height: 1.38;
+      }
+      .bb-hh-header {
+        text-align: center;
+        margin-bottom: 3mm;
+      }
+      .bb-hh-country,
+      .bb-hh-motto {
+        font-size: 10.8pt;
+        line-height: 1.32;
+        color: #000000;
+      }
+      .bb-hh-title {
+        margin: 2.5mm 0 0 0;
+        font-size: 16.5pt;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        line-height: 1.25;
+        color: #000000;
+      }
+      .bb-hh-date-line {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: nowrap;
+        gap: 1mm;
+        margin-bottom: 3.5mm;
+        font-size: 10.8pt;
+      }
+      .bb-hh-p-d { width: 11mm; flex-shrink: 0; }
+      .bb-hh-p-y { width: 13mm; flex-shrink: 0; }
+      .bb-hh-p-hm { width: 9mm; flex-shrink: 0; }
+      .bb-hh-staff-table,
+      .bb-hh-items-table,
+      .bb-hh-sig-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      .bb-hh-staff-table { margin-bottom: 3.5mm; }
+      .bb-hh-items-table { margin-bottom: 6mm; }
+      .bb-hh-sig-table { page-break-inside: avoid; }
+      .bb-hh-sc1 { width: 25%; }
+      .bb-hh-sc2 { width: 51%; }
+      .bb-hh-sc3 { width: 24%; }
+      .bb-hh-ic1 { width: 25%; }
+      .bb-hh-ic2 { width: 23%; }
+      .bb-hh-ic3 { width: 28%; }
+      .bb-hh-ic4 { width: 15.5%; }
+      .bb-hh-ic5 { width: 8.5%; }
+      .bb-hh-th {
+        border: 0.8pt solid #000000;
+        padding: 1.5mm 1.5mm;
+        text-align: center;
+        vertical-align: middle;
+        font-weight: 700;
+        font-size: 10.6pt;
+        color: #000000;
+      }
+      .bb-hh-td {
+        border: 0.8pt solid #000000;
+        padding: 1.2mm 1.6mm;
+        vertical-align: middle;
+        height: 6.4mm;
+      }
+      .bb-hh-p-staff {
+        text-align: center;
+        font-size: 10.6pt;
+        color: #000000;
+      }
+      .bb-hh-p-staff.is-bold-val { font-weight: 700; }
+      .bb-hh-details {
+        margin-bottom: 2.5mm;
+      }
+      .bb-hh-line {
+        margin: 0 0 0.8mm 0;
+        font-size: 10.8pt;
+        line-height: 1.42;
+        color: #000000;
+      }
+      .bb-hh-flex {
+        display: flex;
+        align-items: baseline;
+        gap: 1.4mm;
+      }
+      .bb-hh-time-row {
+        display: flex;
+        align-items: baseline;
+        gap: 0.9mm;
+      }
+      .bb-hh-lbl {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .bb-hh-p-cell {
+        font-size: 10.3pt;
+        color: #000000;
+        word-break: break-word;
+      }
+      .bb-hh-p-cell.is-center { text-align: center; }
+      .bb-hh-p-cell.is-right { text-align: right; }
+      .bb-hh-p-cell.is-bold-val { font-weight: 700; }
+      .bb-hh-total-lbl {
+        border: 0.8pt solid #000000;
+        text-align: center;
+        font-weight: 700;
+        font-size: 10.8pt;
+        color: #dc2626;
+        padding: 1.4mm 1.5mm;
+      }
+      .bb-hh-total-val {
+        border: 0.8pt solid #000000;
+        background: #fce4d6 !important;
+        text-align: right;
+        font-weight: 700;
+        font-size: 10.8pt;
+        color: #dc2626;
+        padding: 1.4mm 1.8mm;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .bb-hh-sig-space-tr td {
+        height: 24mm;
+      }
+      .bb-hh-sig-name-td {
+        text-align: center;
+        font-weight: 700;
+        font-size: 10.6pt;
+        height: 6.8mm;
+        color: #000000;
+      }
     `;
   }
 
@@ -2894,7 +3419,12 @@
   // ==========================================================================
 
   function isBbEditableEl(el) {
-    return !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.dataset && el.dataset.bbField);
+    return !!(
+      el &&
+      (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') &&
+      el.dataset &&
+      (el.dataset.bbField || (el.dataset.bbRowIdx !== undefined && el.dataset.bbRowCol))
+    );
   }
 
   function syncBbFilledClass(el, val) {
@@ -2922,13 +3452,45 @@
   }
 
   function writeBbElToState(el, val) {
+    const state = getActiveTemplateState();
+    const strVal = String(val == null ? '' : val);
+    if (el && el.dataset && el.dataset.bbRowIdx !== undefined && el.dataset.bbRowCol) {
+      const idx = parseInt(el.dataset.bbRowIdx, 10);
+      const col = el.dataset.bbRowCol;
+      if (!Array.isArray(state.items)) state.items = createDefaultHuyHangRows(BB_HUY_HANG_DEFAULT_ROWS);
+      if (Number.isFinite(idx) && idx >= 0 && idx < state.items.length) {
+        state.items[idx][col] = strVal;
+      }
+      syncBbFilledClass(el, strVal);
+      if (col === 'qty') {
+        const totalEl = document.getElementById('stBbHhTotalQty');
+        if (totalEl) totalEl.textContent = computeHuyHangTotalQty(state.items);
+      }
+      saveBbStore();
+      return;
+    }
     const field = el && el.dataset ? el.dataset.bbField : '';
     if (!field) return;
-    const state = getActiveTemplateState();
-    state[field] = String(val == null ? '' : val);
+    state[field] = strVal;
     syncBbFilledClass(el, state[field]);
     syncBbMirroredTargets(el, state[field]);
     saveBbStore();
+  }
+
+  function mutateHuyHangRows(action, idx) {
+    const state = getActiveTemplateState();
+    if (!Array.isArray(state.items)) return;
+    if (action === 'add-after' && state.items.length < BB_HUY_HANG_MAX_ROWS) {
+      const insertIdx = Number.isFinite(idx) ? Math.max(0, Math.min(state.items.length, idx + 1)) : state.items.length;
+      state.items.splice(insertIdx, 0, createEmptyHuyHangRow());
+      saveBbStore();
+      renderBienBanTab();
+    } else if (action === 'delete-row' && state.items.length > BB_HUY_HANG_MIN_ROWS) {
+      const delIdx = Number.isFinite(idx) ? Math.max(0, Math.min(state.items.length - 1, idx)) : state.items.length - 1;
+      state.items.splice(delIdx, 1);
+      saveBbStore();
+      renderBienBanTab();
+    }
   }
 
   function applyBbAutoCap(el) {
@@ -3077,6 +3639,17 @@
           if (box) box.innerHTML = checked ? '&#10003;' : '';
         }
         saveBbStore();
+      });
+
+      pageEl.addEventListener('click', (e) => {
+        const target = e && e.target ? e.target : null;
+        if (!target || typeof target.closest !== 'function') return;
+        const btn = target.closest('[data-bb-row-action]');
+        if (!btn || !btn.dataset) return;
+        e.stopPropagation();
+        const action = btn.dataset.bbRowAction;
+        const idx = parseInt(btn.dataset.bbRowIdx, 10);
+        mutateHuyHangRows(action, idx);
       });
 
       pageEl.addEventListener('focusout', (e) => {
