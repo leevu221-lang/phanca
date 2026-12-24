@@ -39,6 +39,31 @@
   let gvgsCopyResetTimer = null;
   let gvgsResizeTimer = null;
 
+  const GVGS_STK_BRANDBAR_URL = 'assets/sticker-giasoc-brandbar-bw.png?v=20261220_v1';
+  const GVGS_STK_W = 1414;
+  const GVGS_STK_H = 2000;
+  const GVGS_STK_LAYOUTS = {
+    1: { cols: 1, rows: 1, slotW: 192, slotH: 272, pageW: 210, pageH: 297, isLandscape: false, colGapMm: 0, label: 'A4 đứng (1 sticker A4)' },
+    2: { cols: 2, rows: 1, slotW: 134, slotH: 190, pageW: 297, pageH: 210, isLandscape: true, colGapMm: 6, label: 'A4 ngang (2 sticker A5)' }
+  };
+
+  let gvgsActiveTab = 'board'; // 'board' | 'sticker'
+  let gvgsBrandBarImgPromise = null;
+  let gvgsStickerFontsPromise = null;
+  let gvgsStickerRenderSeq = 0;
+  const gvgsStickerImgCache = new Map();
+  let gvgsStickerState = {
+    dateBanner: 'TỪ 00/00 ĐẾN 00/00',
+    dateBannerAutoSource: '',
+    dateBannerManual: false,
+    quota: '0 SUẤT/NGÀY',
+    perPage: 2,
+    showCutGuides: true,
+    searchQuery: '',
+    selectedQtyByKey: {},
+    selectionInitialized: false
+  };
+
   function escapeHtml(val) {
     return String(val == null ? '' : val)
       .replace(/&/g, '&amp;')
@@ -566,6 +591,14 @@
     if (btnPng) btnPng.disabled = gvgsExportingPng || !gvgsState.rows.length;
 
     const count = gvgsState.rows.length;
+    const boardBadge = document.getElementById('stGvgsTabBoardBadge');
+    if (boardBadge) boardBadge.textContent = `${count} SP`;
+    syncGvgsStickerSelectionWithRows();
+    updateGvgsStickerBadgesAndSummary();
+    if (gvgsActiveTab === 'sticker') {
+      renderGvgsStickerTabUi();
+    }
+
     const changedStr = formatGvgsTimestamp(gvgsState.changedAtMs);
     if (gvgsState.syncStatus === 'unchanged') {
       const text = changedStr
@@ -1155,8 +1188,748 @@
     }
   }
 
+  // ==========================================================================
+  // TAB 2: IN STICKER GIỜ VÀNG GIÁ SỐC (TỰ ĐỒNG BỘ TÊN SP, GIÁ GỐC, GIÁ GIẢM)
+  // ==========================================================================
+
+  function toUpperVi(str) {
+    return String(str == null ? '' : str).trim().toLocaleUpperCase('vi-VN');
+  }
+
+  function getGvgsRowKey(row) {
+    if (!row) return '';
+    const code = String(row.code || '').trim();
+    if (code) return code;
+    return `stt_${row.stt}_${String(row.name || '').trim().slice(0, 24)}`;
+  }
+
+  function deriveGvgsStickerDateBanner(rawA1, dateSubtitle) {
+    const src = String(rawA1 || dateSubtitle || '').replace(/\s+/g, ' ').trim();
+    if (!src) return 'TỪ 00/00 ĐẾN 00/00';
+    const upper = toUpperVi(src);
+    if (/^TỪ\s+/.test(upper)) return upper;
+
+    // Dạng "30/12 - 01/01" hoặc "25/12 đến 27/12"
+    const fullRange = src.match(/(\d{1,2})\s*\/\s*(\d{1,2})[^\d]+(\d{1,2})\s*\/\s*(\d{1,2})/);
+    if (fullRange) {
+      return `TỪ ${pad2(Number(fullRange[1]))}/${pad2(Number(fullRange[2]))} ĐẾN ${pad2(Number(fullRange[3]))}/${pad2(Number(fullRange[4]))}`;
+    }
+
+    // Dạng "25-26-27/12" hoặc "NGÀY 23,24,25/10"
+    const cleaned = src.replace(/^NGÀY\s*/i, '').trim();
+    const multiDays = cleaned.match(/^([\d\s,.\-]+)\/\s*(\d{1,2})(?:\/\d{2,4})?$/);
+    if (multiDays) {
+      const days = (multiDays[1].match(/\d{1,2}/g) || []).map(d => pad2(Number(d)));
+      const month = pad2(Number(multiDays[2]));
+      if (days.length >= 2) {
+        return `TỪ ${days[0]}/${month} ĐẾN ${days[days.length - 1]}/${month}`;
+      }
+      if (days.length === 1) {
+        return `NGÀY ${days[0]}/${month}`;
+      }
+    }
+
+    const singleDate = src.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+    if (singleDate) {
+      return `NGÀY ${pad2(Number(singleDate[1]))}/${pad2(Number(singleDate[2]))}`;
+    }
+    return 'TỪ 00/00 ĐẾN 00/00';
+  }
+
+  function syncGvgsStickerSelectionWithRows() {
+    const rows = Array.isArray(gvgsState.rows) ? gvgsState.rows : [];
+    const autoDate = deriveGvgsStickerDateBanner(gvgsState.rawE1, gvgsState.dateSubtitle);
+    const autoSource = `${gvgsState.rawE1 || ''}|${gvgsState.dateSubtitle || ''}`;
+    if (!gvgsStickerState.dateBannerManual || gvgsStickerState.dateBannerAutoSource !== autoSource) {
+      if (autoSource !== '|') {
+        gvgsStickerState.dateBanner = autoDate;
+        gvgsStickerState.dateBannerAutoSource = autoSource;
+        gvgsStickerState.dateBannerManual = false;
+      }
+    }
+
+    const validKeys = new Set();
+    const prevMap = gvgsStickerState.selectedQtyByKey || {};
+    const nextMap = {};
+
+    rows.forEach(row => {
+      const key = getGvgsRowKey(row);
+      validKeys.add(key);
+      if (Object.prototype.hasOwnProperty.call(prevMap, key)) {
+        nextMap[key] = prevMap[key];
+      } else {
+        // Mặc định tự chọn tất cả sản phẩm mới đồng bộ (1 sticker/SP)
+        nextMap[key] = 1;
+      }
+    });
+
+    if (rows.length > 0) {
+      gvgsStickerState.selectionInitialized = true;
+    }
+    gvgsStickerState.selectedQtyByKey = nextMap;
+
+    const dateInp = document.getElementById('stGvgsStkDateBanner');
+    if (dateInp && document.activeElement !== dateInp) {
+      dateInp.value = gvgsStickerState.dateBanner;
+    }
+    const quotaInp = document.getElementById('stGvgsStkQuota');
+    if (quotaInp && document.activeElement !== quotaInp) {
+      quotaInp.value = gvgsStickerState.quota;
+    }
+  }
+
+  function getExpandedGvgsStickerItems() {
+    const rows = Array.isArray(gvgsState.rows) ? gvgsState.rows : [];
+    const map = gvgsStickerState.selectedQtyByKey || {};
+    const expanded = [];
+    rows.forEach(row => {
+      const key = getGvgsRowKey(row);
+      const qty = Math.max(0, Math.min(20, parseInt(map[key], 10) || 0));
+      for (let i = 0; i < qty; i++) {
+        expanded.push({
+          key,
+          row,
+          copyIndex: i + 1,
+          totalCopies: qty
+        });
+      }
+    });
+    return expanded;
+  }
+
+  function updateGvgsStickerBadgesAndSummary() {
+    const expanded = getExpandedGvgsStickerItems();
+    const totalStickers = expanded.length;
+    const perPage = gvgsStickerState.perPage === 1 ? 1 : 2;
+    const totalPages = totalStickers > 0 ? Math.ceil(totalStickers / perPage) : 0;
+    const orientTxt = perPage === 2 ? 'A4 ngang' : 'A4 đứng';
+
+    const stkBadge = document.getElementById('stGvgsTabStickerBadge');
+    if (stkBadge) stkBadge.textContent = `${totalStickers} cái`;
+
+    const summaryEl = document.getElementById('stGvgsStkSummary');
+    if (summaryEl) {
+      summaryEl.textContent = totalStickers > 0
+        ? `Đã chọn ${totalStickers} sticker • ${totalPages} trang ${orientTxt}`
+        : 'Chưa chọn sản phẩm nào';
+    }
+
+    const printBtn = document.getElementById('stGvgsBtnPrintStickers');
+    if (printBtn) {
+      printBtn.disabled = totalStickers === 0;
+      printBtn.innerHTML = totalStickers > 0
+        ? `<i class="fa-solid fa-print"></i> In ${totalStickers} Sticker (${totalPages} trang)`
+        : '<i class="fa-solid fa-print"></i> In Sticker A4';
+    }
+  }
+
+  function ensureGvgsBrandBarImg() {
+    if (gvgsBrandBarImgPromise) return gvgsBrandBarImgPromise;
+    if (typeof Image === 'undefined') {
+      gvgsBrandBarImgPromise = Promise.resolve(null);
+      return gvgsBrandBarImgPromise;
+    }
+    gvgsBrandBarImgPromise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = GVGS_STK_BRANDBAR_URL;
+    });
+    return gvgsBrandBarImgPromise;
+  }
+
+  function ensureGvgsStickerFonts() {
+    if (gvgsStickerFontsPromise) return gvgsStickerFontsPromise;
+    if (!document.fonts || typeof document.fonts.load !== 'function') {
+      gvgsStickerFontsPromise = Promise.resolve();
+      return gvgsStickerFontsPromise;
+    }
+    const sample = 'GIỜ VÀNG GIÁ SỐC TỪ ĐẾN SUẤT NGÀY 0123456789.,₫ĐÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ';
+    gvgsStickerFontsPromise = Promise.all([
+      document.fonts.load('400 120px "Bungee"', sample).catch(() => {}),
+      document.fonts.load('700 72px "Oswald"', sample).catch(() => {}),
+      document.fonts.ready.catch(() => {})
+    ]).then(() => {});
+    return gvgsStickerFontsPromise;
+  }
+
+  function measureGvgsTextWidth(ctx, text, fs) {
+    const m = ctx.measureText(text);
+    return (m && typeof m.width === 'number') ? m.width : String(text || '').length * fs * 0.56;
+  }
+
+  function fitGvgsScaledFontSize(ctx, text, fontBuilder, maxW, maxFs, minFs, scaleX) {
+    const sx = scaleX || 1;
+    let fs = maxFs;
+    while (fs > minFs) {
+      ctx.font = fontBuilder(fs);
+      const w = measureGvgsTextWidth(ctx, text, fs) * sx;
+      if (w <= maxW) break;
+      fs = Math.max(minFs, Math.floor(fs * Math.min(0.95, maxW / w)));
+    }
+    return fs;
+  }
+
+  function drawGvgsOpticallyCenteredText(ctx, text, cx, cy, scaleX) {
+    if (!text) return;
+    const sx = scaleX || 1;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (Math.abs(sx - 1) > 0.004) ctx.scale(sx, 1);
+    ctx.textAlign = 'center';
+    const m = ctx.measureText(text);
+    if (
+      m &&
+      typeof m.actualBoundingBoxAscent === 'number' &&
+      typeof m.actualBoundingBoxDescent === 'number' &&
+      (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) > 0
+    ) {
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(text, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    } else {
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 0);
+    }
+    ctx.restore();
+  }
+
+  function splitBalancedProductLines(ctx, text, fontBuilder, maxW, scaleX) {
+    const clean = toUpperVi(text).replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    const manualLines = clean.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2);
+    if (manualLines.length >= 2) return manualLines;
+
+    // Nếu vừa đẹp trên 1 dòng ở cỡ chữ >= 46px thì giữ 1 dòng to rõ như "TỦ LẠNH SAMSUNG"
+    ctx.font = fontBuilder(46);
+    if (measureGvgsTextWidth(ctx, clean, 46) * scaleX <= maxW) {
+      return [clean];
+    }
+
+    // Tự tách cân đối thành 2 dòng tại ranh giới từ gần giữa nhất để chữ luôn lớn, dễ đọc
+    const words = clean.split(' ');
+    if (words.length <= 1) return [clean];
+    let bestSplit = 1;
+    let bestScore = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const l1 = words.slice(0, i).join(' ');
+      const l2 = words.slice(i).join(' ');
+      const w1 = measureGvgsTextWidth(ctx, l1, 40) * scaleX;
+      const w2 = measureGvgsTextWidth(ctx, l2, 40) * scaleX;
+      const score = Math.max(w1, w2) + Math.abs(w1 - w2) * 0.25;
+      if (score < bestScore) {
+        bestScore = score;
+        bestSplit = i;
+      }
+    }
+    return [words.slice(0, bestSplit).join(' '), words.slice(bestSplit).join(' ')];
+  }
+
+  function drawGioVangSyncedStickerCanvas(canvas, item, opts, brandBarImg) {
+    const W = GVGS_STK_W;
+    const H = GVGS_STK_H;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const INK = '#000000';
+    const bungeeFont = (fs) => `400 ${fs}px "Bungee", "UTM Impact", "Montserrat", sans-serif`;
+    const oswaldBoldFont = (fs) => `700 ${fs}px "Oswald", "UTM Impact", "Montserrat", sans-serif`;
+
+    // 1. Viền khung chữ nhật đen sắc nét sát mép ngoài
+    const borderW = 12;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = borderW;
+    ctx.strokeRect(borderW / 2, borderW / 2, W - borderW, H - borderW);
+
+    // 2. Thanh logo thegioididong.com | Điện máy XANH ở trên cùng
+    if (brandBarImg) {
+      const barW = 622;
+      const barH = Math.round(barW * 136 / 1220);
+      ctx.drawImage(brandBarImg, Math.round((W - barW) / 2), 74, barW, barH);
+    }
+
+    // 3. Tiêu đề lớn 2 dòng chuẩn mẫu "GIỜ VÀNG" / "GIÁ SỐC"
+    ctx.fillStyle = INK;
+    const fs1 = fitGvgsScaledFontSize(ctx, 'GIỜ VÀNG', bungeeFont, 1180, 212, 64, 0.94);
+    ctx.font = bungeeFont(fs1);
+    drawGvgsOpticallyCenteredText(ctx, 'GIỜ VÀNG', W / 2, 294, 0.94);
+
+    const fs2 = fitGvgsScaledFontSize(ctx, 'GIÁ SỐC', bungeeFont, 1260, 304, 80, 0.94);
+    ctx.font = bungeeFont(fs2);
+    drawGvgsOpticallyCenteredText(ctx, 'GIÁ SỐC', W / 2, 616, 0.94);
+
+    // 4. Khung 2 ngăn giữa (trên: Thời gian + Số suất; dưới: Tên sản phẩm + dải chân đen dày)
+    const bx0 = 84;
+    const bw = W - bx0 * 2;
+    const by0 = 868;
+    const topH = 425;
+    const botH = 119;
+    const stripH = 32;
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(bx0, by0, bw, topH + botH);
+    ctx.fillStyle = INK;
+    ctx.fillRect(bx0, by0 + topH - 5, bw, 10);
+    ctx.fillRect(bx0 - 5, by0 + topH + botH - 2, bw + 10, stripH);
+
+    const dateText = toUpperVi((opts && opts.dateBanner) || gvgsStickerState.dateBanner || 'TỪ 00/00 ĐẾN 00/00');
+    const quotaText = toUpperVi((opts && opts.quota) || gvgsStickerState.quota || '0 SUẤT/NGÀY');
+
+    if (dateText && quotaText) {
+      const fsDate = fitGvgsScaledFontSize(ctx, dateText, bungeeFont, bw - 92, 96, 30, 0.96);
+      ctx.font = bungeeFont(fsDate);
+      drawGvgsOpticallyCenteredText(ctx, dateText, W / 2, by0 + 92, 0.96);
+
+      const fsQuota = fitGvgsScaledFontSize(ctx, quotaText, bungeeFont, bw - 76, 166, 42, 0.97);
+      ctx.font = bungeeFont(fsQuota);
+      drawGvgsOpticallyCenteredText(ctx, quotaText, W / 2, by0 + 286, 0.97);
+    } else if (dateText || quotaText) {
+      const onlyTxt = dateText || quotaText;
+      const fsOnly = fitGvgsScaledFontSize(ctx, onlyTxt, bungeeFont, bw - 80, 148, 40, 0.96);
+      ctx.font = bungeeFont(fsOnly);
+      drawGvgsOpticallyCenteredText(ctx, onlyTxt, W / 2, by0 + topH / 2, 0.96);
+    }
+
+    // Ngăn dưới: Tên sản phẩm (tự động đồng bộ từ Google Sheet, tự ngắt 2 dòng cân đối nếu tên dài)
+    const prodLines = splitBalancedProductLines(ctx, item && item.name, oswaldBoldFont, bw - 84, 0.89);
+    const prodCy = by0 + topH + botH / 2;
+    if (prodLines.length >= 2) {
+      const fsP2 = Math.min(
+        fitGvgsScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 42, 20, 0.89),
+        fitGvgsScaledFontSize(ctx, prodLines[1], oswaldBoldFont, bw - 84, 42, 20, 0.89)
+      );
+      ctx.font = oswaldBoldFont(fsP2);
+      drawGvgsOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy - 23, 0.89);
+      drawGvgsOpticallyCenteredText(ctx, prodLines[1], W / 2, prodCy + 24, 0.89);
+    } else if (prodLines.length === 1) {
+      const fsProd = fitGvgsScaledFontSize(ctx, prodLines[0], oswaldBoldFont, bw - 84, 58, 24, 0.89);
+      ctx.font = oswaldBoldFont(fsProd);
+      drawGvgsOpticallyCenteredText(ctx, prodLines[0], W / 2, prodCy + 2, 0.89);
+    }
+
+    // 5. Vùng giá phía dưới: Giá gốc gạch ngang + Giá giảm cỡ đại (đồng bộ từ GIÁ BÁN NY & GIÁ KM GVGS)
+    const oldClean = toUpperVi(item && item.priceNy);
+    const saleClean = toUpperVi(item && item.priceKm);
+
+    if (oldClean && saleClean) {
+      const oldScaleX = 0.83;
+      const oldCy = 1591;
+      const oldFs = fitGvgsScaledFontSize(ctx, oldClean, bungeeFont, W - 220, 177, 56, oldScaleX);
+      ctx.font = bungeeFont(oldFs);
+      ctx.fillStyle = INK;
+      drawGvgsOpticallyCenteredText(ctx, oldClean, W / 2, oldCy, oldScaleX);
+
+      const oldVisW = measureGvgsTextWidth(ctx, oldClean, oldFs) * oldScaleX;
+      const strikeH = Math.max(12, Math.round(oldFs * 0.115));
+      const strikePad = Math.max(38, Math.round(oldFs * 0.33));
+      const strikeW = Math.min(W - 110, oldVisW + strikePad * 2);
+      ctx.fillRect(Math.round((W - strikeW) / 2), Math.round(oldCy - strikeH / 2), Math.round(strikeW), strikeH);
+
+      const saleScaleX = 0.81;
+      const saleCy = 1818;
+      const saleFs = fitGvgsScaledFontSize(ctx, saleClean, bungeeFont, W - 140, 232, 70, saleScaleX);
+      ctx.font = bungeeFont(saleFs);
+      ctx.fillStyle = INK;
+      drawGvgsOpticallyCenteredText(ctx, saleClean, W / 2, saleCy, saleScaleX);
+    } else if (saleClean) {
+      const saleScaleX = 0.81;
+      const saleFs = fitGvgsScaledFontSize(ctx, saleClean, bungeeFont, W - 140, 252, 74, saleScaleX);
+      ctx.font = bungeeFont(saleFs);
+      ctx.fillStyle = INK;
+      drawGvgsOpticallyCenteredText(ctx, saleClean, W / 2, 1710, saleScaleX);
+    } else if (oldClean) {
+      const oldScaleX = 0.83;
+      const oldCy = 1710;
+      const oldFs = fitGvgsScaledFontSize(ctx, oldClean, bungeeFont, W - 220, 196, 60, oldScaleX);
+      ctx.font = bungeeFont(oldFs);
+      ctx.fillStyle = INK;
+      drawGvgsOpticallyCenteredText(ctx, oldClean, W / 2, oldCy, oldScaleX);
+      const oldVisW = measureGvgsTextWidth(ctx, oldClean, oldFs) * oldScaleX;
+      const strikeH = Math.max(12, Math.round(oldFs * 0.115));
+      const strikePad = Math.max(38, Math.round(oldFs * 0.33));
+      const strikeW = Math.min(W - 110, oldVisW + strikePad * 2);
+      ctx.fillRect(Math.round((W - strikeW) / 2), Math.round(oldCy - strikeH / 2), Math.round(strikeW), strikeH);
+    }
+    return canvas;
+  }
+
+  async function renderGioVangStickerDataUrl(item, opts) {
+    const o = opts || gvgsStickerState;
+    const cacheKey = [
+      String(item && item.name || ''),
+      String(item && item.priceNy || ''),
+      String(item && item.priceKm || ''),
+      String(o.dateBanner || ''),
+      String(o.quota || '')
+    ].join('||');
+    if (gvgsStickerImgCache.has(cacheKey)) {
+      return gvgsStickerImgCache.get(cacheKey);
+    }
+
+    const [brandBarImg] = await Promise.all([
+      ensureGvgsBrandBarImg(),
+      ensureGvgsStickerFonts()
+    ]);
+
+    const canvas = document.createElement('canvas');
+    drawGioVangSyncedStickerCanvas(canvas, item, o, brandBarImg);
+    const dataUrl = typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
+    if (dataUrl) {
+      if (gvgsStickerImgCache.size > 120) gvgsStickerImgCache.clear();
+      gvgsStickerImgCache.set(cacheKey, dataUrl);
+    }
+    return dataUrl;
+  }
+
+  function buildGvgsStickerPagesHtml(pageChunks, imgUrlByKey, layout, showCutGuides, isPrint) {
+    const orientCls = layout.isLandscape ? 'is-landscape' : 'is-portrait';
+    const cutCls = showCutGuides ? ' has-cut-guides' : '';
+    return pageChunks.map((chunk, pIdx) => {
+      const slotsHtml = chunk.map(entry => {
+        const src = imgUrlByKey.get(entry.key) || '';
+        return `
+          <div class="gvgs-stk-slot${cutCls}" style="width:${layout.slotW}mm;height:${layout.slotH}mm;">
+            ${showCutGuides ? '<div class="gvgs-stk-cut-guide" aria-hidden="true"></div>' : ''}
+            <img class="gvgs-stk-img" src="${src}" alt="${escapeHtml(entry.row.name || 'Sticker GVGS')}">
+          </div>`;
+      }).join('');
+
+      const pageInner = `
+        <div class="gvgs-stk-a4-page ${orientCls}" style="width:${layout.pageW}mm;height:${layout.pageH}mm;">
+          <div class="gvgs-stk-grid cols-${layout.cols}" style="gap:0 ${layout.colGapMm}mm;">
+            ${slotsHtml}
+          </div>
+        </div>`;
+
+      if (isPrint) return pageInner;
+      return `
+        <div class="gvgs-stk-page-block">
+          <div class="gvgs-stk-page-caption">Trang ${pIdx + 1} / ${pageChunks.length} • ${layout.label}</div>
+          <div class="gvgs-stk-scale-wrap">
+            ${pageInner}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function applyGvgsStickerPagesScale() {
+    const stage = document.getElementById('stGvgsStkPreviewStage');
+    const mount = document.getElementById('stGvgsStkPagesMount');
+    if (!stage || !mount || typeof mount.querySelectorAll !== 'function') return;
+
+    const layout = GVGS_STK_LAYOUTS[gvgsStickerState.perPage === 1 ? 1 : 2];
+    const availW = Math.max(240, (stage.clientWidth || (typeof window !== 'undefined' && window.innerWidth ? window.innerWidth - 36 : 960)) - 28);
+    const defaultW = layout.isLandscape ? 1122.5 : 793.7;
+    const defaultH = layout.isLandscape ? 793.7 : 1122.5;
+
+    mount.querySelectorAll('.gvgs-stk-scale-wrap').forEach(wrap => {
+      const page = wrap.querySelector('.gvgs-stk-a4-page');
+      if (!page) return;
+      const pw = page.offsetWidth || defaultW;
+      const ph = page.offsetHeight || defaultH;
+      const scale = Math.min(1, availW / pw);
+      page.style.transformOrigin = 'top left';
+      page.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : 'none';
+      wrap.style.width = `${Math.ceil(pw * scale)}px`;
+      wrap.style.height = `${Math.ceil(ph * scale)}px`;
+    });
+  }
+
+  function renderGvgsStickerProductList() {
+    const listEl = document.getElementById('stGvgsStkProductList');
+    if (!listEl) return;
+    const rows = Array.isArray(gvgsState.rows) ? gvgsState.rows : [];
+    if (!rows.length) {
+      listEl.innerHTML = '<div class="gvgs-stk-empty-list">Chưa có sản phẩm nào từ Google Sheet.</div>';
+      return;
+    }
+
+    const q = String(gvgsStickerState.searchQuery || '').trim().toLocaleLowerCase('vi-VN');
+    const filtered = q
+      ? rows.filter(r => (
+        String(r.name || '').toLocaleLowerCase('vi-VN').includes(q) ||
+        String(r.code || '').toLocaleLowerCase('vi-VN').includes(q) ||
+        String(r.stt) === q
+      ))
+      : rows;
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="gvgs-stk-empty-list">Không tìm thấy sản phẩm khớp từ khóa tìm kiếm.</div>';
+      return;
+    }
+
+    const qtyMap = gvgsStickerState.selectedQtyByKey || {};
+    listEl.innerHTML = filtered.map(row => {
+      const key = getGvgsRowKey(row);
+      const qty = Math.max(0, Math.min(20, parseInt(qtyMap[key], 10) || 0));
+      const checked = qty > 0;
+      return `
+        <div class="gvgs-stk-item${checked ? ' is-selected' : ''}" data-gvgs-stk-key="${escapeHtml(key)}">
+          <label class="gvgs-stk-item-main">
+            <input type="checkbox" class="gvgs-stk-item-chk" data-gvgs-stk-toggle="${escapeHtml(key)}"${checked ? ' checked' : ''}>
+            <span class="gvgs-stk-item-stt">${row.stt}</span>
+            <span class="gvgs-stk-item-info">
+              <span class="gvgs-stk-item-name">${escapeHtml(row.name)}</span>
+              <span class="gvgs-stk-item-prices">
+                ${row.priceNy ? `<span class="gvgs-stk-old-p">${escapeHtml(row.priceNy)}</span>` : ''}
+                ${row.priceKm ? `<span class="gvgs-stk-new-p">${escapeHtml(row.priceKm)}</span>` : ''}
+                ${row.discountText ? `<span class="gvgs-stk-pct-p">${escapeHtml(row.discountText)}</span>` : ''}
+              </span>
+            </span>
+          </label>
+          <div class="gvgs-stk-qty-ctrl" aria-label="Số bản in cho ${escapeHtml(row.name)}">
+            <button type="button" class="gvgs-stk-qty-btn" data-gvgs-stk-step="-1" data-gvgs-stk-key="${escapeHtml(key)}"${qty <= 0 ? ' disabled' : ''}>&minus;</button>
+            <span class="gvgs-stk-qty-num">${qty}</span>
+            <button type="button" class="gvgs-stk-qty-btn" data-gvgs-stk-step="1" data-gvgs-stk-key="${escapeHtml(key)}"${qty >= 20 ? ' disabled' : ''}>+</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  async function renderGvgsStickerPages() {
+    const mount = document.getElementById('stGvgsStkPagesMount');
+    if (!mount) return;
+
+    const expanded = getExpandedGvgsStickerItems();
+    if (!expanded.length) {
+      mount.innerHTML = `
+        <div class="gvgs-state-box">
+          <i class="fa-solid fa-tags gvgs-state-icon"></i>
+          <div class="gvgs-state-title">Chưa chọn sản phẩm nào để in sticker</div>
+          <div class="gvgs-state-sub">Hãy tick chọn sản phẩm ở danh sách phía trên hoặc bấm "Chọn tất cả" để xem trước trang in A4.</div>
+        </div>`;
+      return;
+    }
+
+    const mySeq = ++gvgsStickerRenderSeq;
+    const perPage = gvgsStickerState.perPage === 1 ? 1 : 2;
+    const layout = GVGS_STK_LAYOUTS[perPage];
+
+    // Chỉ render mỗi sản phẩm duy nhất 1 lần rồi dùng lại cho mọi bản sao
+    const uniqueRowsByKey = new Map();
+    expanded.forEach(e => {
+      if (!uniqueRowsByKey.has(e.key)) uniqueRowsByKey.set(e.key, e.row);
+    });
+
+    const imgUrlByKey = new Map();
+    const entries = Array.from(uniqueRowsByKey.entries());
+    for (let i = 0; i < entries.length; i++) {
+      const [key, row] = entries[i];
+      const dataUrl = await renderGioVangStickerDataUrl(row, gvgsStickerState);
+      if (mySeq !== gvgsStickerRenderSeq) return;
+      imgUrlByKey.set(key, dataUrl);
+    }
+
+    const pageChunks = [];
+    for (let i = 0; i < expanded.length; i += perPage) {
+      pageChunks.push(expanded.slice(i, i + perPage));
+    }
+
+    mount.innerHTML = buildGvgsStickerPagesHtml(pageChunks, imgUrlByKey, layout, gvgsStickerState.showCutGuides, false);
+    applyGvgsStickerPagesScale();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => applyGvgsStickerPagesScale());
+    }
+  }
+
+  function renderGvgsStickerTabUi() {
+    const dateInp = document.getElementById('stGvgsStkDateBanner');
+    if (dateInp && document.activeElement !== dateInp) dateInp.value = gvgsStickerState.dateBanner;
+    const quotaInp = document.getElementById('stGvgsStkQuota');
+    if (quotaInp && document.activeElement !== quotaInp) quotaInp.value = gvgsStickerState.quota;
+    const cutChk = document.getElementById('stGvgsStkCutGuides');
+    if (cutChk) cutChk.checked = !!gvgsStickerState.showCutGuides;
+
+    document.querySelectorAll('[data-gvgs-per-page]').forEach(btn => {
+      const v = parseInt(btn.getAttribute('data-gvgs-per-page'), 10);
+      btn.classList.toggle('is-active', v === gvgsStickerState.perPage);
+    });
+
+    updateGvgsStickerBadgesAndSummary();
+    renderGvgsStickerProductList();
+    renderGvgsStickerPages();
+  }
+
+  function switchGvgsTab(tabName) {
+    const next = tabName === 'sticker' ? 'sticker' : 'board';
+    gvgsActiveTab = next;
+
+    const panelBoard = document.getElementById('stGvgsPanelBoard');
+    const panelSticker = document.getElementById('stGvgsPanelSticker');
+    const btnPng = document.getElementById('stGvgsBtnDownloadPng');
+    const btnPrint = document.getElementById('stGvgsBtnPrintStickers');
+
+    if (panelBoard) panelBoard.classList.toggle('hidden', next !== 'board');
+    if (panelSticker) panelSticker.classList.toggle('hidden', next !== 'sticker');
+    if (btnPng) btnPng.classList.toggle('hidden', next !== 'board');
+    if (btnPrint) btnPrint.classList.toggle('hidden', next !== 'sticker');
+
+    document.querySelectorAll('[data-gvgs-tab]').forEach(btn => {
+      const active = btn.getAttribute('data-gvgs-tab') === next;
+      btn.classList.toggle('is-active', active);
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      }
+    });
+
+    if (next === 'sticker') {
+      syncGvgsStickerSelectionWithRows();
+      renderGvgsStickerTabUi();
+    } else {
+      scheduleGvgsEqualRowHeights();
+    }
+  }
+
+  async function printGvgsStickersA4() {
+    const expanded = getExpandedGvgsStickerItems();
+    if (!expanded.length) {
+      if (typeof showToast === 'function') {
+        showToast('Vui lòng chọn ít nhất 1 sản phẩm để in sticker!', 'info');
+      }
+      return;
+    }
+
+    const perPage = gvgsStickerState.perPage === 1 ? 1 : 2;
+    const layout = GVGS_STK_LAYOUTS[perPage];
+    const uniqueRowsByKey = new Map();
+    expanded.forEach(e => {
+      if (!uniqueRowsByKey.has(e.key)) uniqueRowsByKey.set(e.key, e.row);
+    });
+
+    const imgUrlByKey = new Map();
+    for (const [key, row] of uniqueRowsByKey.entries()) {
+      const dataUrl = await renderGioVangStickerDataUrl(row, gvgsStickerState);
+      imgUrlByKey.set(key, dataUrl);
+    }
+
+    const pageChunks = [];
+    for (let i = 0; i < expanded.length; i += perPage) {
+      pageChunks.push(expanded.slice(i, i + perPage));
+    }
+
+    const pagesHtml = buildGvgsStickerPagesHtml(pageChunks, imgUrlByKey, layout, gvgsStickerState.showCutGuides, true);
+    const pageOrient = layout.isLandscape ? 'landscape' : 'portrait';
+    const orientTitle = layout.isLandscape ? 'A4 ngang' : 'A4 đứng';
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>In ${expanded.length} Sticker Giờ Vàng Giá Sốc (${orientTitle} • ${pageChunks.length} trang)</title>
+  <style>
+    @page { size: A4 ${pageOrient}; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .gvgs-stk-a4-page {
+      width: ${layout.pageW}mm;
+      height: ${(layout.pageH - 0.8).toFixed(1)}mm;
+      margin: 0 auto;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+    }
+    .gvgs-stk-a4-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .gvgs-stk-grid {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gvgs-stk-slot {
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gvgs-stk-cut-guide {
+      position: absolute;
+      inset: -2mm;
+      border: 0.35mm dashed #64748b;
+      pointer-events: none;
+    }
+    .gvgs-stk-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+  </style>
+</head>
+<body>${pagesHtml}</body>
+</html>`);
+    doc.close();
+
+    const triggerPrint = () => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch (e) { }
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 2000);
+    };
+
+    const imgs = Array.from(doc.querySelectorAll('img'));
+    if (!imgs.length) {
+      setTimeout(triggerPrint, 120);
+      return;
+    }
+    let pending = imgs.length;
+    let done = false;
+    const onOne = () => {
+      pending -= 1;
+      if (pending <= 0 && !done) {
+        done = true;
+        setTimeout(triggerPrint, 120);
+      }
+    };
+    imgs.forEach(img => {
+      if (img.complete) onOne();
+      else {
+        img.addEventListener('load', onOne, { once: true });
+        img.addEventListener('error', onOne, { once: true });
+      }
+    });
+    setTimeout(() => {
+      if (!done) {
+        done = true;
+        triggerPrint();
+      }
+    }, 1800);
+  }
+
   function openGvgsTongHopTab() {
     closeGvgsImagePreviewModal();
+    switchGvgsTab(gvgsActiveTab);
     renderGvgsBoardUi();
     // Luôn gọi tải mới từ Google Sheet mỗi lần mở để đảm bảo mọi trình duyệt đều chung 1 dữ liệu mới nhất
     loadGvgsTongHopData(false);
@@ -1170,6 +1943,99 @@
     const btnPng = document.getElementById('stGvgsBtnDownloadPng');
     if (btnPng) {
       btnPng.addEventListener('click', openGvgsImagePreviewModal);
+    }
+    const btnPrintStk = document.getElementById('stGvgsBtnPrintStickers');
+    if (btnPrintStk) {
+      btnPrintStk.addEventListener('click', printGvgsStickersA4);
+    }
+
+    document.querySelectorAll('[data-gvgs-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchGvgsTab(btn.getAttribute('data-gvgs-tab'));
+      });
+    });
+
+    const dateInp = document.getElementById('stGvgsStkDateBanner');
+    if (dateInp) {
+      dateInp.addEventListener('input', () => {
+        gvgsStickerState.dateBanner = dateInp.value;
+        gvgsStickerState.dateBannerManual = true;
+        renderGvgsStickerPages();
+      });
+    }
+
+    const quotaInp = document.getElementById('stGvgsStkQuota');
+    if (quotaInp) {
+      quotaInp.addEventListener('input', () => {
+        gvgsStickerState.quota = quotaInp.value;
+        renderGvgsStickerPages();
+      });
+    }
+
+    document.querySelectorAll('[data-gvgs-per-page]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextVal = parseInt(btn.getAttribute('data-gvgs-per-page'), 10) === 1 ? 1 : 2;
+        if (gvgsStickerState.perPage === nextVal) return;
+        gvgsStickerState.perPage = nextVal;
+        renderGvgsStickerTabUi();
+      });
+    });
+
+    const cutChk = document.getElementById('stGvgsStkCutGuides');
+    if (cutChk) {
+      cutChk.addEventListener('change', () => {
+        gvgsStickerState.showCutGuides = !!cutChk.checked;
+        renderGvgsStickerPages();
+      });
+    }
+
+    const searchInp = document.getElementById('stGvgsStkSearch');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        gvgsStickerState.searchQuery = searchInp.value;
+        renderGvgsStickerProductList();
+      });
+    }
+
+    const btnSelAll = document.getElementById('stGvgsStkSelectAll');
+    if (btnSelAll) {
+      btnSelAll.addEventListener('click', () => {
+        (gvgsState.rows || []).forEach(r => {
+          const k = getGvgsRowKey(r);
+          gvgsStickerState.selectedQtyByKey[k] = Math.max(1, parseInt(gvgsStickerState.selectedQtyByKey[k], 10) || 1);
+        });
+        renderGvgsStickerTabUi();
+      });
+    }
+
+    const btnClearAll = document.getElementById('stGvgsStkClearAll');
+    if (btnClearAll) {
+      btnClearAll.addEventListener('click', () => {
+        (gvgsState.rows || []).forEach(r => {
+          gvgsStickerState.selectedQtyByKey[getGvgsRowKey(r)] = 0;
+        });
+        renderGvgsStickerTabUi();
+      });
+    }
+
+    const listEl = document.getElementById('stGvgsStkProductList');
+    if (listEl) {
+      listEl.addEventListener('change', (e) => {
+        const chk = e && e.target && e.target.getAttribute ? e.target : null;
+        if (!chk || !chk.hasAttribute('data-gvgs-stk-toggle')) return;
+        const key = chk.getAttribute('data-gvgs-stk-toggle');
+        gvgsStickerState.selectedQtyByKey[key] = chk.checked ? 1 : 0;
+        renderGvgsStickerTabUi();
+      });
+      listEl.addEventListener('click', (e) => {
+        const target = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-gvgs-stk-step]') : null;
+        if (!target) return;
+        const key = target.getAttribute('data-gvgs-stk-key');
+        const step = parseInt(target.getAttribute('data-gvgs-stk-step'), 10) || 0;
+        const cur = parseInt(gvgsStickerState.selectedQtyByKey[key], 10) || 0;
+        gvgsStickerState.selectedQtyByKey[key] = Math.max(0, Math.min(20, cur + step));
+        renderGvgsStickerTabUi();
+      });
     }
 
     const modal = document.getElementById('modalGvgsImagePreview');
@@ -1200,6 +2066,7 @@
         if (gvgsResizeTimer) clearTimeout(gvgsResizeTimer);
         gvgsResizeTimer = setTimeout(() => {
           syncGvgsEqualRowHeights();
+          if (gvgsActiveTab === 'sticker') applyGvgsStickerPagesScale();
         }, 120);
       });
     }
@@ -1221,6 +2088,7 @@
     SHEET_ID: GVGS_SHEET_ID,
     computeCurrentWeekendDateSubtitle,
     resolveGvgsDateSubtitle,
+    deriveGvgsStickerDateBanner,
     computeGvgsContentHash,
     formatGvgsTimestamp,
     parseCsvRows,
@@ -1229,12 +2097,17 @@
     buildGvgsBoardHtml,
     buildGvgsPngFileName,
     renderGvgsBoardToCanvas,
+    renderGioVangStickerDataUrl,
     getState: () => JSON.parse(JSON.stringify(gvgsState)),
+    getStickerState: () => JSON.parse(JSON.stringify(gvgsStickerState)),
+    getExpandedStickerItems: getExpandedGvgsStickerItems,
+    switchTab: switchGvgsTab,
     openTab: openGvgsTongHopTab,
     refresh: () => loadGvgsTongHopData(true),
     openImagePreview: openGvgsImagePreviewModal,
     closeImagePreview: closeGvgsImagePreviewModal,
     copyPng: copyGvgsPreviewImageToClipboard,
-    downloadPng: triggerGvgsPreviewDownload
+    downloadPng: triggerGvgsPreviewDownload,
+    printStickersA4: printGvgsStickersA4
   };
 })();
