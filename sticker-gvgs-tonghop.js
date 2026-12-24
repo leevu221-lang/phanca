@@ -40,6 +40,8 @@
   let gvgsResizeTimer = null;
 
   const GVGS_STK_BRANDBAR_URL = 'assets/sticker-giasoc-brandbar-bw.png?v=20261220_v1';
+  const GVGS_STK_DEFAULT_DATE = 'ÁP DỤNG T6 - T7 - CN';
+  const GVGS_STK_DEFAULT_QUOTA = '03 SUẤT / NGÀY';
   const GVGS_STK_W = 1414;
   const GVGS_STK_H = 2000;
   const GVGS_STK_LAYOUTS = {
@@ -53,10 +55,8 @@
   let gvgsStickerRenderSeq = 0;
   const gvgsStickerImgCache = new Map();
   let gvgsStickerState = {
-    dateBanner: 'TỪ 00/00 ĐẾN 00/00',
-    dateBannerAutoSource: '',
-    dateBannerManual: false,
-    quota: '0 SUẤT/NGÀY',
+    dateBanner: GVGS_STK_DEFAULT_DATE,
+    quota: GVGS_STK_DEFAULT_QUOTA,
     perPage: 2,
     showCutGuides: true,
     searchQuery: '',
@@ -1238,16 +1238,6 @@
 
   function syncGvgsStickerSelectionWithRows() {
     const rows = Array.isArray(gvgsState.rows) ? gvgsState.rows : [];
-    const autoDate = deriveGvgsStickerDateBanner(gvgsState.rawE1, gvgsState.dateSubtitle);
-    const autoSource = `${gvgsState.rawE1 || ''}|${gvgsState.dateSubtitle || ''}`;
-    if (!gvgsStickerState.dateBannerManual || gvgsStickerState.dateBannerAutoSource !== autoSource) {
-      if (autoSource !== '|') {
-        gvgsStickerState.dateBanner = autoDate;
-        gvgsStickerState.dateBannerAutoSource = autoSource;
-        gvgsStickerState.dateBannerManual = false;
-      }
-    }
-
     const validKeys = new Set();
     const prevMap = gvgsStickerState.selectedQtyByKey || {};
     const nextMap = {};
@@ -1476,8 +1466,10 @@
     ctx.fillRect(bx0, by0 + topH - 5, bw, 10);
     ctx.fillRect(bx0 - 5, by0 + topH + botH - 2, bw + 10, stripH);
 
-    const dateText = toUpperVi((opts && opts.dateBanner) || gvgsStickerState.dateBanner || 'TỪ 00/00 ĐẾN 00/00');
-    const quotaText = toUpperVi((opts && opts.quota) || gvgsStickerState.quota || '0 SUẤT/NGÀY');
+    const rawDate = (opts && typeof opts.dateBanner === 'string') ? opts.dateBanner : gvgsStickerState.dateBanner;
+    const rawQuota = (opts && typeof opts.quota === 'string') ? opts.quota : gvgsStickerState.quota;
+    const dateText = toUpperVi(rawDate);
+    const quotaText = toUpperVi(rawQuota);
 
     if (dateText && quotaText) {
       const fsDate = fitGvgsScaledFontSize(ctx, dateText, bungeeFont, bw - 92, 96, 30, 0.96);
@@ -1959,7 +1951,6 @@
     if (dateInp) {
       dateInp.addEventListener('input', () => {
         gvgsStickerState.dateBanner = dateInp.value;
-        gvgsStickerState.dateBannerManual = true;
         renderGvgsStickerPages();
       });
     }
