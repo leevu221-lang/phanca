@@ -274,18 +274,45 @@
     };
   }
 
+  function isGvgsHeaderRow(colA, colB, colC, colD) {
+    const a = String(colA == null ? '' : colA).trim().toUpperCase();
+    const b = String(colB == null ? '' : colB).trim().toUpperCase();
+    const c = String(colC == null ? '' : colC).trim().toUpperCase();
+    const d = String(colD == null ? '' : colD).trim().toUpperCase();
+    if (b.includes('TÊN SẢN PHẨM') || b.includes('TEN SAN PHAM')) return true;
+    if (a.includes('MÃ SẢN PHẨM') || a.includes('MA SAN PHAM')) return true;
+    if (c.includes('GIÁ') && d.includes('GIÁ')) return true;
+    return false;
+  }
+
   function parseGvgsCsvPayload(csvText, refDate) {
     const allRows = parseCsvRows(csvText);
     if (!allRows.length) {
       return { dateSubtitle: computeCurrentWeekendDateSubtitle(refDate), rawE1: '', rows: [] };
     }
-    const headerRow = allRows[0] || [];
-    const e1Val = headerRow.length > 4 ? String(headerRow[4] || '').trim() : '';
-    const dateSubtitle = resolveGvgsDateSubtitle(e1Val, refDate);
+    const row0 = allRows[0] || [];
+    const row0IsHeader = isGvgsHeaderRow(row0[0], row0[1], row0[2], row0[3]);
+    let rawDateCell = '';
+    let startIdx = 1;
 
+    if (!row0IsHeader) {
+      // Ô A1 chứa thời gian áp dụng (VD: "25-26-27/12"); bỏ qua dòng tiêu đề cột phía dưới
+      rawDateCell = String(row0[0] || '').trim();
+      if (!rawDateCell && row0.length > 4) {
+        rawDateCell = String(row0[4] || '').trim();
+      }
+      startIdx = 1;
+    } else {
+      // Dự phòng nếu người dùng xoá dòng 1 để tiêu đề nằm ở dòng 1
+      rawDateCell = row0.length > 4 ? String(row0[4] || '').trim() : '';
+      startIdx = 1;
+    }
+
+    const dateSubtitle = resolveGvgsDateSubtitle(rawDateCell, refDate);
     const products = [];
-    for (let i = 1; i < allRows.length; i++) {
+    for (let i = startIdx; i < allRows.length; i++) {
       const r = allRows[i] || [];
+      if (isGvgsHeaderRow(r[0], r[1], r[2], r[3])) continue;
       const item = buildProductRowObj(
         products.length + 1,
         r[0],
@@ -296,7 +323,7 @@
       );
       if (item) products.push(item);
     }
-    return { dateSubtitle, rawE1: e1Val, rows: products };
+    return { dateSubtitle, rawE1: rawDateCell, rows: products };
   }
 
   function parseGvgsGvizPayload(resp, refDate) {
@@ -305,8 +332,15 @@
       return { dateSubtitle: computeCurrentWeekendDateSubtitle(refDate), rawE1: '', rows: [] };
     }
     const cols = Array.isArray(tbl.cols) ? tbl.cols : [];
-    const e1Val = cols.length > 4 && cols[4] ? String(cols[4].label || '').trim() : '';
-    const dateSubtitle = resolveGvgsDateSubtitle(e1Val, refDate);
+    const col0Lbl = cols[0] && cols[0].label ? String(cols[0].label).trim() : '';
+    const col1Lbl = cols[1] && cols[1].label ? String(cols[1].label).trim() : '';
+    const col2Lbl = cols[2] && cols[2].label ? String(cols[2].label).trim() : '';
+    const col3Lbl = cols[3] && cols[3].label ? String(cols[3].label).trim() : '';
+    const col4Lbl = cols[4] && cols[4].label ? String(cols[4].label).trim() : '';
+
+    const labelsAreHeader = isGvgsHeaderRow(col0Lbl, col1Lbl, col2Lbl, col3Lbl);
+    const rawDateCell = !labelsAreHeader ? (col0Lbl || col4Lbl) : col4Lbl;
+    const dateSubtitle = resolveGvgsDateSubtitle(rawDateCell, refDate);
 
     const rawRows = Array.isArray(tbl.rows) ? tbl.rows : [];
     const products = [];
@@ -320,17 +354,22 @@
 
     for (let i = 0; i < rawRows.length; i++) {
       const cells = rawRows[i] && Array.isArray(rawRows[i].c) ? rawRows[i].c : [];
+      const c0 = cellText(cells, 0);
+      const c1 = cellText(cells, 1);
+      const c2 = cellText(cells, 2);
+      const c3 = cellText(cells, 3);
+      if (isGvgsHeaderRow(c0, c1, c2, c3)) continue;
       const item = buildProductRowObj(
         products.length + 1,
-        cellText(cells, 0),
-        cellText(cells, 1),
-        cellText(cells, 2),
-        cellText(cells, 3),
+        c0,
+        c1,
+        c2,
+        c3,
         cellText(cells, 4)
       );
       if (item) products.push(item);
     }
-    return { dateSubtitle, rawE1: e1Val, rows: products };
+    return { dateSubtitle, rawE1: rawDateCell, rows: products };
   }
 
   function fetchGvgsViaJsonp() {
