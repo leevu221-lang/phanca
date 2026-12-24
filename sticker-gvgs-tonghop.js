@@ -558,8 +558,10 @@
     const count = gvgsState.rows.length;
     const changedStr = formatGvgsTimestamp(gvgsState.changedAtMs);
     if (gvgsState.syncStatus === 'unchanged') {
-      const suffix = changedStr ? ` • Cập nhật lần cuối ${changedStr}` : '';
-      setPillState('stale', 'fa-solid fa-clock-rotate-left', `Dữ liệu cũ (chưa thay đổi)${suffix} (${count} sản phẩm)`);
+      const text = changedStr
+        ? `Cập nhật lần cuối ${changedStr} (${count} sản phẩm)`
+        : `Cập nhật lần cuối (${count} sản phẩm)`;
+      setPillState('stale', 'fa-solid fa-clock-rotate-left', text);
     } else if (gvgsState.syncStatus === 'updated') {
       const suffix = changedStr ? ` lúc ${changedStr}` : '';
       setPillState('fresh', 'fa-solid fa-circle-check', `Đã cập nhật dữ liệu mới${suffix} (${count} sản phẩm)`);
