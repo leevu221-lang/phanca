@@ -637,15 +637,252 @@
     return slug ? `TONG_HOP_GVGS_${slug}.png` : 'TONG_HOP_GVGS.png';
   }
 
+  function wrapCanvasTextLines(ctx, text, maxWidth) {
+    const str = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!str) return [''];
+    const words = str.split(' ');
+    const lines = [];
+    let current = '';
+
+    const pushLongWord = (word) => {
+      let chunk = '';
+      for (const ch of Array.from(word)) {
+        if (chunk && ctx.measureText(chunk + ch).width > maxWidth) {
+          lines.push(chunk);
+          chunk = ch;
+        } else {
+          chunk += ch;
+        }
+      }
+      return chunk;
+    };
+
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (!current) {
+        if (ctx.measureText(w).width > maxWidth) {
+          current = pushLongWord(w);
+        } else {
+          current = w;
+        }
+      } else {
+        const test = current + ' ' + w;
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          lines.push(current);
+          if (ctx.measureText(w).width > maxWidth) {
+            current = pushLongWord(w);
+          } else {
+            current = w;
+          }
+        }
+      }
+    }
+    if (current) lines.push(current);
+    return lines.length ? lines : [''];
+  }
+
+  function renderGvgsBoardToCanvas(state) {
+    const st = state || gvgsState;
+    const rows = Array.isArray(st.rows) ? st.rows : [];
+    const dateLine = String(st.dateSubtitle || computeCurrentWeekendDateSubtitle()).toUpperCase();
+    const titleText = 'TỔNG HỢP SẢN PHẨM GIỜ VÀNG GIÁ SỐC CUỐI TUẦN';
+
+    const W = 1120;
+    const SCALE = 2;
+    const HEADER_H = 104;
+    const THEAD_H = 40;
+    const PAD_X = 12;
+    const PAD_Y = 10;
+    const NAME_LINE_H = 21;
+    const MIN_ROW_H = 42;
+
+    const FONT_HEAD = '"Montserrat", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+    const FONT_BODY = '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+
+    const cols = [
+      { key: 'stt',  label: 'STT',          w: 58,  align: 'center', thColor: '#111827' },
+      { key: 'code', label: 'MÃ SẢN PHẨM',  w: 184, align: 'left',   thColor: '#111827' },
+      { key: 'name', label: 'TÊN SẢN PHẨM', w: 478, align: 'left',   thColor: '#111827' },
+      { key: 'ny',   label: 'GIÁ BÁN NY',   w: 144, align: 'right',  thColor: '#111827' },
+      { key: 'km',   label: 'GIÁ KM GVGS',  w: 154, align: 'right',  thColor: '#b91c1c' },
+      { key: 'pct',  label: '% GIẢM',       w: 102, align: 'center', thColor: '#15803d' }
+    ];
+    let curX = 0;
+    cols.forEach(c => {
+      c.x = curX;
+      curX += c.w;
+    });
+
+    // Bước 1: Đo chiều cao từng dòng theo độ dài tên sản phẩm
+    const measureCanvas = document.createElement('canvas');
+    const mctx = measureCanvas.getContext('2d');
+    mctx.font = `800 14.5px ${FONT_BODY}`;
+    const nameMaxW = cols[2].w - PAD_X * 2;
+    const measuredRows = rows.map(item => {
+      const nameLines = wrapCanvasTextLines(mctx, item.name, nameMaxW);
+      const h = Math.max(MIN_ROW_H, nameLines.length * NAME_LINE_H + PAD_Y * 2);
+      return { item, nameLines, h };
+    });
+
+    const bodyTotalH = measuredRows.reduce((acc, r) => acc + r.h, 0);
+    const totalH = HEADER_H + THEAD_H + bodyTotalH + 1;
+
+    // Bước 2: Vẽ bảng nét cao (2x Retina = 2240px) trực tiếp bằng Canvas 2D
+    const canvas = document.createElement('canvas');
+    canvas.width = W * SCALE;
+    canvas.height = totalH * SCALE;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(SCALE, SCALE);
+
+    // Nền trắng sạch
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, totalH);
+
+    // 1. Banner xanh dương chuyển sắc
+    const hdrGrad = ctx.createLinearGradient(0, 0, W, HEADER_H);
+    hdrGrad.addColorStop(0, '#1a43c7');
+    hdrGrad.addColorStop(0.52, '#2563eb');
+    hdrGrad.addColorStop(1, '#1d57d6');
+    ctx.fillStyle = hdrGrad;
+    ctx.fillRect(0, 0, W, HEADER_H);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = `800 15px ${FONT_HEAD}`;
+    ctx.fillText(dateLine, 30, 22);
+
+    let titleSize = 30;
+    ctx.font = `900 ${titleSize}px ${FONT_HEAD}`;
+    while (titleSize > 20 && ctx.measureText(titleText).width > W - 60) {
+      titleSize -= 1;
+      ctx.font = `900 ${titleSize}px ${FONT_HEAD}`;
+    }
+    ctx.fillText(titleText, 30, 47);
+
+    // 2. Dòng tiêu đề cột màu vàng kem gọn & chữ lớn 16px
+    const theadY = HEADER_H;
+    const thGrad = ctx.createLinearGradient(0, theadY, 0, theadY + THEAD_H);
+    thGrad.addColorStop(0, '#fce2a6');
+    thGrad.addColorStop(1, '#f7d48f');
+    ctx.fillStyle = thGrad;
+    ctx.fillRect(0, theadY, W, THEAD_H);
+
+    ctx.font = `900 16px ${FONT_BODY}`;
+    ctx.textBaseline = 'middle';
+    const thCenterY = theadY + THEAD_H / 2 + 0.5;
+    cols.forEach(c => {
+      ctx.fillStyle = c.thColor;
+      ctx.textAlign = c.align;
+      const tx = c.align === 'center'
+        ? c.x + c.w / 2
+        : (c.align === 'right' ? c.x + c.w - PAD_X : c.x + PAD_X);
+      ctx.fillText(c.label, tx, thCenterY);
+    });
+
+    // Kẻ viền cho dòng tiêu đề cột
+    ctx.strokeStyle = '#d7b97d';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < cols.length; i++) {
+      const vx = cols[i].x + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(vx, theadY);
+      ctx.lineTo(vx, theadY + THEAD_H);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#c7a665';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, theadY + THEAD_H - 0.75);
+    ctx.lineTo(W, theadY + THEAD_H - 0.75);
+    ctx.stroke();
+
+    // 3. Các dòng sản phẩm
+    let y = theadY + THEAD_H;
+    measuredRows.forEach(({ item, nameLines, h }, idx) => {
+      // Nền xen kẽ trắng / xám nhạt
+      ctx.fillStyle = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+      ctx.fillRect(0, y, W, h);
+
+      const cy = y + h / 2 + 0.5;
+      ctx.textBaseline = 'middle';
+
+      // STT
+      ctx.font = `700 14px ${FONT_BODY}`;
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(item.stt), cols[0].x + cols[0].w / 2, cy);
+
+      // MÃ SẢN PHẨM
+      ctx.font = `800 14px ${FONT_BODY}`;
+      ctx.fillStyle = '#2447c8';
+      ctx.textAlign = 'left';
+      ctx.fillText(String(item.code || ''), cols[1].x + PAD_X, cy);
+
+      // TÊN SẢN PHẨM (tự xuống dòng, căn giữa theo chiều dọc)
+      ctx.font = `800 14.5px ${FONT_BODY}`;
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'left';
+      const blockH = nameLines.length * NAME_LINE_H;
+      const startY = y + (h - blockH) / 2 + NAME_LINE_H / 2 + 0.5;
+      for (let li = 0; li < nameLines.length; li++) {
+        ctx.fillText(nameLines[li], cols[2].x + PAD_X, startY + li * NAME_LINE_H);
+      }
+
+      // GIÁ BÁN NY
+      ctx.font = `500 14.5px ${FONT_BODY}`;
+      ctx.fillStyle = '#334155';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(item.priceNy || ''), cols[3].x + cols[3].w - PAD_X, cy);
+
+      // GIÁ KM GVGS
+      ctx.font = `800 15px ${FONT_BODY}`;
+      ctx.fillStyle = '#dc2626';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(item.priceKm || ''), cols[4].x + cols[4].w - PAD_X, cy);
+
+      // % GIẢM
+      ctx.font = `800 14.5px ${FONT_BODY}`;
+      ctx.fillStyle = '#15803d';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(item.discountText || ''), cols[5].x + cols[5].w / 2, cy);
+
+      // Đường kẻ ngang dưới mỗi dòng
+      ctx.strokeStyle = '#dde3ec';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, y + h - 0.5);
+      ctx.lineTo(W, y + h - 0.5);
+      ctx.stroke();
+
+      y += h;
+    });
+
+    // Đường kẻ dọc xuyên suốt thân bảng
+    ctx.strokeStyle = '#dde3ec';
+    ctx.lineWidth = 1;
+    const bodyTop = theadY + THEAD_H;
+    const bodyBottom = y;
+    for (let i = 1; i < cols.length; i++) {
+      const vx = cols[i].x + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(vx, bodyTop);
+      ctx.lineTo(vx, bodyBottom);
+      ctx.stroke();
+    }
+
+    // Viền ngoài gọn đẹp quanh toàn bảng
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, theadY + 0.5, W - 1, bodyBottom - theadY - 1);
+
+    return canvas;
+  }
+
   async function downloadGvgsTongHopPng() {
     if (gvgsExportingPng || !gvgsState.rows.length) return;
-    const h2c = typeof window.html2canvas === 'function' ? window.html2canvas : null;
-    if (!h2c) {
-      if (typeof showToast === 'function') {
-        showToast('Trình duyệt chưa tải được thư viện xuất ảnh PNG, vui lòng tải lại trang', 'error');
-      }
-      return;
-    }
 
     const btnPng = document.getElementById('stGvgsBtnDownloadPng');
     const prevBtnHtml = btnPng ? btnPng.innerHTML : '';
@@ -655,31 +892,13 @@
       btnPng.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tạo PNG...';
     }
 
-    let offscreenHost = null;
     try {
       if (document.fonts && document.fonts.ready) {
         try { await document.fonts.ready; } catch (e) { }
       }
-      offscreenHost = document.createElement('div');
-      offscreenHost.className = 'gvgs-export-host';
-      offscreenHost.innerHTML = buildGvgsBoardHtml(gvgsState);
-      const card = offscreenHost.querySelector('.gvgs-board-card');
-      if (card) {
-        card.removeAttribute('id');
-        card.classList.add('is-exporting');
-      }
-      document.body.appendChild(offscreenHost);
-
-      const canvas = await h2c(card || offscreenHost, {
-        scale: 2,
-        backgroundColor: '#ffffff',
-        useCORS: true,
-        logging: false,
-        width: 1120,
-        windowWidth: 1200
-      });
-
+      const canvas = renderGvgsBoardToCanvas(gvgsState);
       const fileName = buildGvgsPngFileName(gvgsState.dateSubtitle);
+
       await new Promise((resolve, reject) => {
         if (typeof canvas.toBlob === 'function') {
           canvas.toBlob((blob) => {
@@ -721,9 +940,6 @@
         showToast('Không thể xuất ảnh PNG: ' + (err && err.message ? err.message : err), 'error');
       }
     } finally {
-      if (offscreenHost && offscreenHost.parentNode) {
-        offscreenHost.parentNode.removeChild(offscreenHost);
-      }
       gvgsExportingPng = false;
       if (btnPng) {
         btnPng.disabled = !gvgsState.rows.length;
@@ -772,6 +988,7 @@
     parseGvgsGvizPayload,
     buildGvgsBoardHtml,
     buildGvgsPngFileName,
+    renderGvgsBoardToCanvas,
     getState: () => JSON.parse(JSON.stringify(gvgsState)),
     openTab: openGvgsTongHopTab,
     refresh: () => loadGvgsTongHopData(true),
