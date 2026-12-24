@@ -5896,25 +5896,26 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-.gvgs-cg-stt { width: 56px; }
-.gvgs-cg-code { width: 178px; }
+.gvgs-cg-stt { width: 58px; }
+.gvgs-cg-code { width: 184px; }
 .gvgs-cg-name { width: auto; }
-.gvgs-cg-ny { width: 134px; }
-.gvgs-cg-km { width: 134px; }
-.gvgs-cg-pct { width: 94px; }
+.gvgs-cg-ny { width: 144px; }
+.gvgs-cg-km { width: 154px; }
+.gvgs-cg-pct { width: 102px; }
 
 .gvgs-table thead th {
   background: linear-gradient(180deg, #fce2a6 0%, #f7d48f 100%);
   border: 1px solid #d7b97d;
   border-bottom: 1.5px solid #c7a665;
-  padding: 13px 12px;
-  font-size: 13.5px;
-  font-weight: 800;
+  padding: 7px 10px;
+  font-size: 16px;
+  font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.01em;
   color: #111827;
   vertical-align: middle;
-  line-height: 1.25;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 
 .gvgs-th-stt,
@@ -6177,8 +6178,9 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   }
 
   .gvgs-board-card:not(.is-exporting) .gvgs-table thead th {
-    padding: 9px 7px;
-    font-size: 11.5px;
+    padding: 6px 6px;
+    font-size: 13px;
+    font-weight: 900;
   }
 
   .gvgs-board-card:not(.is-exporting) .gvgs-table tbody td {

@@ -484,7 +484,7 @@
               </th>
               <th class="gvgs-th-ny">GIÁ BÁN NY</th>
               <th class="gvgs-th-km">
-                <span class="gvgs-d-only">GIÁ KM<br>GVGS</span>
+                <span class="gvgs-d-only">GIÁ KM GVGS</span>
                 <span class="gvgs-m-only">GIÁ KM / NY</span>
               </th>
               <th class="gvgs-th-pct">% GIẢM</th>
