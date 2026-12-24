@@ -29,6 +29,14 @@
   };
   let gvgsExportingPng = false;
   let gvgsInitialized = false;
+  let gvgsPreviewCache = {
+    dataUrl: '',
+    blob: null,
+    fileName: '',
+    width: 0,
+    height: 0
+  };
+  let gvgsCopyResetTimer = null;
 
   function escapeHtml(val) {
     return String(val == null ? '' : val)
@@ -883,7 +891,77 @@
     return canvas;
   }
 
-  async function downloadGvgsTongHopPng() {
+  function dataUrlToPngBlob(dataUrl) {
+    const str = String(dataUrl || '');
+    const parts = str.split(',');
+    if (parts.length < 2) return null;
+    const base64 = parts[1];
+    if (typeof atob !== 'function' || typeof Blob === 'undefined') return null;
+    try {
+      const bin = atob(base64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: 'image/png' });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function buildGvgsPreviewArtifact() {
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) { }
+    }
+    const canvas = renderGvgsBoardToCanvas(gvgsState);
+    const fileName = buildGvgsPngFileName(gvgsState.dateSubtitle);
+    const dataUrl = typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
+    let blob = null;
+    if (typeof canvas.toBlob === 'function') {
+      blob = await new Promise((resolve) => {
+        try {
+          canvas.toBlob((b) => resolve(b || null), 'image/png', 1.0);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+    if (!blob && dataUrl) {
+      blob = dataUrlToPngBlob(dataUrl);
+    }
+    gvgsPreviewCache = {
+      dataUrl,
+      blob,
+      fileName,
+      width: canvas.width || 0,
+      height: canvas.height || 0
+    };
+    return gvgsPreviewCache;
+  }
+
+  function resetGvgsCopyButtonVisual() {
+    if (gvgsCopyResetTimer) {
+      clearTimeout(gvgsCopyResetTimer);
+      gvgsCopyResetTimer = null;
+    }
+    const btnCopy = document.getElementById('stGvgsModalBtnCopy');
+    if (btnCopy) {
+      btnCopy.classList.remove('is-copied');
+      btnCopy.innerHTML = '<i class="fa-regular fa-copy"></i> Copy ảnh (Dán Zalo)';
+    }
+  }
+
+  function closeGvgsImagePreviewModal() {
+    const modal = document.getElementById('modalGvgsImagePreview');
+    if (modal) modal.classList.add('hidden');
+    if (document.body && document.body.classList) {
+      document.body.classList.remove('gvgs-modal-open');
+    }
+    resetGvgsCopyButtonVisual();
+  }
+
+  async function openGvgsImagePreviewModal() {
     if (gvgsExportingPng || !gvgsState.rows.length) return;
 
     const btnPng = document.getElementById('stGvgsBtnDownloadPng');
@@ -891,55 +969,39 @@
     gvgsExportingPng = true;
     if (btnPng) {
       btnPng.disabled = true;
-      btnPng.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tạo PNG...';
+      btnPng.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tạo ảnh...';
     }
 
     try {
-      if (document.fonts && document.fonts.ready) {
-        try { await document.fonts.ready; } catch (e) { }
+      const artifact = await buildGvgsPreviewArtifact();
+      const modal = document.getElementById('modalGvgsImagePreview');
+      const imgEl = document.getElementById('stGvgsPreviewImg');
+      const metaEl = document.getElementById('stGvgsModalMeta');
+      const bodyEl = document.getElementById('stGvgsModalBody');
+
+      if (!modal || !imgEl) {
+        // Fallback nếu không tìm thấy modal DOM -> tải thẳng file PNG
+        await triggerGvgsPreviewDownload();
+        return;
       }
-      const canvas = renderGvgsBoardToCanvas(gvgsState);
-      const fileName = buildGvgsPngFileName(gvgsState.dateSubtitle);
 
-      await new Promise((resolve, reject) => {
-        if (typeof canvas.toBlob === 'function') {
-          canvas.toBlob((blob) => {
-            if (!blob) {
-              reject(new Error('Không tạo được dữ liệu ảnh PNG'));
-              return;
-            }
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = fileName;
-            document.body.appendChild(link);
-            link.click();
-            setTimeout(() => {
-              if (link.parentNode) link.parentNode.removeChild(link);
-              try { URL.revokeObjectURL(url); } catch (e) { }
-            }, 1500);
-            resolve();
-          }, 'image/png', 1.0);
-        } else {
-          const dataUrl = canvas.toDataURL('image/png');
-          const link = document.createElement('a');
-          link.href = dataUrl;
-          link.download = fileName;
-          document.body.appendChild(link);
-          link.click();
-          setTimeout(() => {
-            if (link.parentNode) link.parentNode.removeChild(link);
-          }, 1500);
-          resolve();
-        }
-      });
-
-      if (typeof showToast === 'function') {
-        showToast(`Đã tải ảnh ${fileName}`, 'success');
+      resetGvgsCopyButtonVisual();
+      imgEl.src = artifact.dataUrl || '';
+      imgEl.alt = artifact.fileName || 'Bảng tổng hợp GVGS';
+      if (metaEl) {
+        const sizeTxt = (artifact.width && artifact.height) ? `${artifact.width}×${artifact.height}px` : 'PNG nét cao';
+        metaEl.textContent = `${artifact.fileName} • ${sizeTxt}`;
+      }
+      modal.classList.remove('hidden');
+      if (document.body && document.body.classList) {
+        document.body.classList.add('gvgs-modal-open');
+      }
+      if (bodyEl) {
+        bodyEl.scrollTop = 0;
       }
     } catch (err) {
       if (typeof showToast === 'function') {
-        showToast('Không thể xuất ảnh PNG: ' + (err && err.message ? err.message : err), 'error');
+        showToast('Không thể tạo ảnh PNG: ' + (err && err.message ? err.message : err), 'error');
       }
     } finally {
       gvgsExportingPng = false;
@@ -950,7 +1012,96 @@
     }
   }
 
+  async function copyGvgsPreviewImageToClipboard() {
+    const btnCopy = document.getElementById('stGvgsModalBtnCopy');
+    const blob = gvgsPreviewCache.blob || (gvgsPreviewCache.dataUrl ? dataUrlToPngBlob(gvgsPreviewCache.dataUrl) : null);
+
+    if (!blob) {
+      if (typeof showToast === 'function') {
+        showToast('Chưa có ảnh để sao chép. Vui lòng mở lại ảnh PNG.', 'error');
+      }
+      return false;
+    }
+
+    const canClipboardWrite = !!(
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function' &&
+      typeof ClipboardItem !== 'undefined'
+    );
+
+    if (!canClipboardWrite) {
+      if (typeof showToast === 'function') {
+        showToast('Trình duyệt không hỗ trợ Copy tự động — bạn hãy nhấn giữ hoặc click chuột phải vào ảnh rồi chọn "Sao chép ảnh" để dán qua Zalo nhé!', 'info');
+      }
+      return false;
+    }
+
+    try {
+      // Gọi đồng bộ ngay trong tick click để tương thích tốt nhất với Safari & Chrome
+      const item = new ClipboardItem({ 'image/png': blob });
+      await navigator.clipboard.write([item]);
+
+      if (btnCopy) {
+        if (gvgsCopyResetTimer) clearTimeout(gvgsCopyResetTimer);
+        btnCopy.classList.add('is-copied');
+        btnCopy.innerHTML = '<i class="fa-solid fa-check"></i> Đã copy! Dán vào Zalo ngay';
+        gvgsCopyResetTimer = setTimeout(() => {
+          resetGvgsCopyButtonVisual();
+        }, 2500);
+      }
+      if (typeof showToast === 'function') {
+        showToast('Đã copy ảnh! Dán trực tiếp (Ctrl+V / Dán) vào Zalo ngay.', 'success');
+      }
+      return true;
+    } catch (err) {
+      if (typeof showToast === 'function') {
+        showToast('Không thể copy tự động trên trình duyệt này — hãy nhấn giữ hoặc chuột phải vào ảnh và chọn "Sao chép ảnh" để dán qua Zalo.', 'info');
+      }
+      return false;
+    }
+  }
+
+  async function triggerGvgsPreviewDownload() {
+    try {
+      if (!gvgsPreviewCache.blob && !gvgsPreviewCache.dataUrl) {
+        if (!gvgsState.rows.length) return;
+        await buildGvgsPreviewArtifact();
+      }
+      const fileName = gvgsPreviewCache.fileName || buildGvgsPngFileName(gvgsState.dateSubtitle);
+      if (gvgsPreviewCache.blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const url = URL.createObjectURL(gvgsPreviewCache.blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          if (link.parentNode) link.parentNode.removeChild(link);
+          try { URL.revokeObjectURL(url); } catch (e) { }
+        }, 1500);
+      } else if (gvgsPreviewCache.dataUrl) {
+        const link = document.createElement('a');
+        link.href = gvgsPreviewCache.dataUrl;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          if (link.parentNode) link.parentNode.removeChild(link);
+        }, 1500);
+      }
+      if (typeof showToast === 'function') {
+        showToast(`Đã tải ảnh ${fileName}`, 'success');
+      }
+    } catch (err) {
+      if (typeof showToast === 'function') {
+        showToast('Không thể tải ảnh PNG: ' + (err && err.message ? err.message : err), 'error');
+      }
+    }
+  }
+
   function openGvgsTongHopTab() {
+    closeGvgsImagePreviewModal();
     renderGvgsBoardUi();
     // Luôn gọi tải mới từ Google Sheet mỗi lần mở để đảm bảo mọi trình duyệt đều chung 1 dữ liệu mới nhất
     loadGvgsTongHopData(false);
@@ -963,8 +1114,32 @@
     }
     const btnPng = document.getElementById('stGvgsBtnDownloadPng');
     if (btnPng) {
-      btnPng.addEventListener('click', downloadGvgsTongHopPng);
+      btnPng.addEventListener('click', openGvgsImagePreviewModal);
     }
+
+    const modal = document.getElementById('modalGvgsImagePreview');
+    const btnClose = document.getElementById('stGvgsModalClose');
+    const btnDone = document.getElementById('stGvgsModalBtnDone');
+    const btnCopy = document.getElementById('stGvgsModalBtnCopy');
+    const btnDownload = document.getElementById('stGvgsModalBtnDownload');
+
+    if (btnClose) btnClose.addEventListener('click', closeGvgsImagePreviewModal);
+    if (btnDone) btnDone.addEventListener('click', closeGvgsImagePreviewModal);
+    if (btnCopy) btnCopy.addEventListener('click', copyGvgsPreviewImageToClipboard);
+    if (btnDownload) btnDownload.addEventListener('click', triggerGvgsPreviewDownload);
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeGvgsImagePreviewModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const m = document.getElementById('modalGvgsImagePreview');
+        if (m && !m.classList.contains('hidden')) {
+          closeGvgsImagePreviewModal();
+        }
+      }
+    });
   }
 
   function initGvgsTongHopModule() {
@@ -994,6 +1169,9 @@
     getState: () => JSON.parse(JSON.stringify(gvgsState)),
     openTab: openGvgsTongHopTab,
     refresh: () => loadGvgsTongHopData(true),
-    downloadPng: downloadGvgsTongHopPng
+    openImagePreview: openGvgsImagePreviewModal,
+    closeImagePreview: closeGvgsImagePreviewModal,
+    copyPng: copyGvgsPreviewImageToClipboard,
+    downloadPng: triggerGvgsPreviewDownload
   };
 })();

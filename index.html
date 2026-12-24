@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v92">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v93">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261224_v117';
+        window.__PHANCA_APP_VERSION = '20261224_v118';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -3789,8 +3789,8 @@ RẺ HƠN</textarea>
             <button type="button" class="gs-direct-btn-sub" id="stGvgsBtnRefresh" title="Tải lại dữ liệu mới nhất từ Google Sheet">
               <i class="fa-solid fa-rotate"></i> Làm mới
             </button>
-            <button type="button" class="gs-direct-btn-print gvgs-btn-png" id="stGvgsBtnDownloadPng" title="Tải bảng tổng hợp thành ảnh PNG sắc nét để gửi Zalo">
-              <i class="fa-solid fa-image"></i> Tải ảnh PNG
+            <button type="button" class="gs-direct-btn-print gvgs-btn-png" id="stGvgsBtnDownloadPng" title="Xem ảnh bảng tổng hợp sắc nét để Copy dán Zalo hoặc tải về">
+              <i class="fa-solid fa-image"></i> Xem ảnh PNG
             </button>
           </div>
         </div>
@@ -3801,6 +3801,43 @@ RẺ HƠN</textarea>
       </div>
     </div>
   </main>
+
+  <!-- Modal: Xem & Copy Ảnh PNG Tổng Hợp GVGS (Gửi Zalo nhanh) -->
+  <div class="gvgs-img-modal hidden" id="modalGvgsImagePreview" role="dialog" aria-modal="true" aria-labelledby="stGvgsModalTitle">
+    <div class="gvgs-img-modal-card" id="stGvgsModalCard">
+      <div class="gvgs-img-modal-header">
+        <div class="gvgs-img-modal-title-group">
+          <div class="gvgs-img-modal-icon">
+            <i class="fa-solid fa-image"></i>
+          </div>
+          <div class="gvgs-img-modal-heading">
+            <h3 id="stGvgsModalTitle">Ảnh Bảng Tổng Hợp GVGS</h3>
+            <p class="gvgs-img-modal-hint" id="stGvgsModalHint">Bấm <strong>Copy ảnh</strong> để dán thẳng qua Zalo, hoặc nhấn giữ / chuột phải vào ảnh để sao chép.</p>
+          </div>
+        </div>
+        <button type="button" class="gvgs-img-modal-close" id="stGvgsModalClose" aria-label="Đóng cửa sổ xem ảnh">&times;</button>
+      </div>
+
+      <div class="gvgs-img-modal-body" id="stGvgsModalBody">
+        <img id="stGvgsPreviewImg" class="gvgs-preview-img" alt="Ảnh bảng tổng hợp sản phẩm Giờ Vàng Giá Sốc">
+      </div>
+
+      <div class="gvgs-img-modal-footer">
+        <div class="gvgs-img-modal-meta" id="stGvgsModalMeta">Ảnh PNG nét cao • Sẵn sàng dán vào Zalo</div>
+        <div class="gvgs-img-modal-actions">
+          <button type="button" class="gvgs-modal-btn gvgs-modal-btn-copy" id="stGvgsModalBtnCopy">
+            <i class="fa-regular fa-copy"></i> Copy ảnh (Dán Zalo)
+          </button>
+          <button type="button" class="gvgs-modal-btn gvgs-modal-btn-download" id="stGvgsModalBtnDownload">
+            <i class="fa-solid fa-download"></i> Tải ảnh PNG
+          </button>
+          <button type="button" class="gvgs-modal-btn gvgs-modal-btn-close" id="stGvgsModalBtnDone">
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Auto Rotate Shifts 4 Weeks (KHO & TN) -->
   <div class="modal-backdrop hidden" id="modalAutoRotate">
@@ -4994,8 +5031,8 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261224_v107"></script>
+  <script src="sticker-giasoc.js?v=20261224_v108"></script>
   <script src="sticker-hopdong.js?v=20261223_v7"></script>
-  <script src="sticker-gvgs-tonghop.js?v=20261224_v7"></script>
+  <script src="sticker-gvgs-tonghop.js?v=20261224_v8"></script>
 </body>
 </html>
