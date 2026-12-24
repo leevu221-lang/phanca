@@ -95,6 +95,7 @@
 
   const BB_TUONG_TRINH_LINES = 24;
   const BB_KY_LUAT_LINES = 19;
+  const BB_CAM_KET_LINES = 25;
   const BB_KL_PENALTIES = [
     { key: 'optKhienTrachMieng', label: 'Khiển trách miệng' },
     { key: 'optKhienTrachVanBan', label: 'Khiển trách bằng văn bản' },
@@ -1029,6 +1030,224 @@
           </div>
         `;
       }
+    },
+    {
+      id: 'bang_cam_ket',
+      name: 'Bảng cam kết',
+      code: 'Biểu mẫu: F-03-13 • Ban hành lần: 01',
+      printTitle: 'BẢNG CAM KẾT',
+      orientation: 'portrait',
+      createDefaultState(isBlankReset) {
+        const t = getTodayParts();
+        const todayStr = `${t.day}/${t.month}/${t.year}`;
+        return {
+          msnv: '',
+          unit: '',
+          empName: '',
+          department: '',
+          position: '',
+          reportDate: isBlankReset ? '' : todayStr,
+          content: '',
+          signPlace: '',
+          signDay: isBlankReset ? '' : t.day,
+          signMonth: isBlankReset ? '' : t.month,
+          signYear: isBlankReset ? '' : t.year
+        };
+      },
+      buildEditorHtml(s, ctx) {
+        const logoSrc = (ctx && ctx.tgddLogoSrc) || BB_TGDD_LOGO_PATH;
+        const contentVal = String(s.content || '');
+        const contentFilled = filledCls(contentVal);
+        return `
+          <div class="bb-tpl-camket">
+            <table class="bb-kl-hdr-table">
+              <colgroup>
+                <col class="bb-kl-hc1">
+                <col class="bb-kl-hc2">
+                <col class="bb-kl-hc3">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-kl-hdr-td bb-tt-logo-td">
+                    <div class="bb-tt-logo-box">
+                      ${BB_SVG_BLACK_BG}
+                      <img class="bb-tgdd-logo-img" src="${logoSrc}" alt="thegioididong.com">
+                    </div>
+                  </td>
+                  <td class="bb-kl-hdr-td bb-kl-title-td">
+                    <div class="bb-kl-title">BẢNG CAM KẾT</div>
+                  </td>
+                  <td class="bb-kl-hdr-td bb-kl-meta-td">
+                    <div class="bb-kl-meta-top">Biểu mẫu: <strong>F-03-13</strong></div>
+                    <div class="bb-kl-meta-bot">Ban hành lần : 01</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="bb-kl-info-table">
+              <colgroup>
+                <col class="bb-kl-ic1">
+                <col class="bb-kl-ic2">
+                <col class="bb-kl-ic3">
+                <col class="bb-kl-ic4">
+                <col class="bb-kl-ic5">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-kl-lbl-td">MSNV</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('msnv', s.msnv, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập MSNV...', ariaLabel: 'MSNV' })}
+                  </td>
+                  <td class="bb-kl-gap-td"></td>
+                  <td class="bb-kl-lbl-td">Đơn vị</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('unit', s.unit, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập đơn vị...', ariaLabel: 'Đơn vị' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-kl-lbl-td">Họ tên nhân viên</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('empName', s.empName, { extraClass: 'bb-kl-input is-grow is-bold-val', autoCap: true, syncKey: 'ckEmpName', placeholder: 'Nhập họ tên nhân viên...', ariaLabel: 'Họ tên nhân viên' })}
+                  </td>
+                  <td class="bb-kl-gap-td"></td>
+                  <td class="bb-kl-lbl-td">Bộ phận / Phòng ban</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('department', s.department, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập bộ phận / phòng ban...', ariaLabel: 'Bộ phận / Phòng ban' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-kl-lbl-td">Vị trí</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('position', s.position, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập vị trí công tác...', ariaLabel: 'Vị trí' })}
+                  </td>
+                  <td class="bb-kl-gap-td"></td>
+                  <td class="bb-kl-lbl-td">Ngày</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('reportDate', s.reportDate, { extraClass: 'bb-kl-input is-grow', placeholder: 'DD/MM/YYYY', ariaLabel: 'Ngày lập bảng cam kết' })}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="bb-kl-sec-title">Nội dung:</div>
+            <div class="bb-ck-ruled-box">
+              <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(BB_CAM_KET_LINES, 'bb-ck-ruled-row')}</div>
+              <textarea class="bb-ck-ruled-ta${contentFilled}" data-bb-field="content" data-bb-keep-on-focus="1" placeholder="Bấm vào đây để gõ nội dung cam kết trực tiếp (hoặc để trống để in giấy chấm bi viết tay)..." aria-label="Nội dung cam kết">${escapeHtml(contentVal)}</textarea>
+            </div>
+
+            <div class="bb-ck-footer">
+              <div class="bb-ck-date-line">
+                ${renderInlineInput('signPlace', s.signPlace, { extraClass: 'bb-ck-place-input is-center', autoCap: true, placeholder: 'Địa điểm', ariaLabel: 'Địa điểm ký cam kết' })}
+                <span>, Ngày</span>
+                ${renderInlineInput('signDay', s.signDay, { extraClass: 'bb-ck-d-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'ngày', ariaLabel: 'Ngày ký' })}
+                <span>tháng</span>
+                ${renderInlineInput('signMonth', s.signMonth, { extraClass: 'bb-ck-d-input is-center', inputMode: 'numeric', maxLength: 2, placeholder: 'tháng', ariaLabel: 'Tháng ký' })}
+                <span>năm</span>
+                ${renderInlineInput('signYear', s.signYear, { extraClass: 'bb-ck-y-input is-center', inputMode: 'numeric', maxLength: 4, placeholder: 'năm', ariaLabel: 'Năm ký' })}
+              </div>
+              <div class="bb-ck-sig-block">
+                <div class="bb-ck-sig-title">Nhân viên cam kết</div>
+                <div class="bb-ck-sig-note">(Ký, ghi rõ họ tên)</div>
+                <div class="bb-ck-sig-space"></div>
+                <div class="bb-ck-sig-name" data-bb-sync-target="ckEmpName">${escapeHtml(s.empName || '')}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+      buildPrintHtml(s, ctx) {
+        const logoSrc = (ctx && ctx.tgddLogoSrc) || BB_TGDD_LOGO_PATH;
+        const contentVal = String(s.content || '');
+        const lineCount = Math.max(BB_CAM_KET_LINES, contentVal ? contentVal.split(/\r?\n/).length : BB_CAM_KET_LINES);
+        return `
+          <div class="bb-a4-print-page bb-a4-print-kl">
+            <div class="bb-tpl-camket">
+              <table class="bb-kl-hdr-table">
+                <colgroup>
+                  <col class="bb-kl-hc1">
+                  <col class="bb-kl-hc2">
+                  <col class="bb-kl-hc3">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-kl-hdr-td bb-tt-logo-td">
+                      <div class="bb-tt-logo-box">
+                        ${BB_SVG_BLACK_BG}
+                        <img class="bb-tgdd-logo-img" src="${logoSrc}" alt="thegioididong.com">
+                      </div>
+                    </td>
+                    <td class="bb-kl-hdr-td bb-kl-title-td">
+                      <div class="bb-kl-title">BẢNG CAM KẾT</div>
+                    </td>
+                    <td class="bb-kl-hdr-td bb-kl-meta-td">
+                      <div class="bb-kl-meta-top">Biểu mẫu: <strong>F-03-13</strong></div>
+                      <div class="bb-kl-meta-bot">Ban hành lần : 01</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="bb-kl-info-table">
+                <colgroup>
+                  <col class="bb-kl-ic1">
+                  <col class="bb-kl-ic2">
+                  <col class="bb-kl-ic3">
+                  <col class="bb-kl-ic4">
+                  <col class="bb-kl-ic5">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-kl-lbl-td">MSNV</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.msnv || '') || '&nbsp;'}</td>
+                    <td class="bb-kl-gap-td"></td>
+                    <td class="bb-kl-lbl-td">Đơn vị</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.unit || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-kl-lbl-td">Họ tên nhân viên</td>
+                    <td class="bb-kl-val-td bb-kl-p-val is-bold-val">${escapeHtml(s.empName || '') || '&nbsp;'}</td>
+                    <td class="bb-kl-gap-td"></td>
+                    <td class="bb-kl-lbl-td">Bộ phận / Phòng ban</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.department || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-kl-lbl-td">Vị trí</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.position || '') || '&nbsp;'}</td>
+                    <td class="bb-kl-gap-td"></td>
+                    <td class="bb-kl-lbl-td">Ngày</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.reportDate || '') || '&nbsp;'}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="bb-kl-sec-title">Nội dung:</div>
+              <div class="bb-ck-ruled-box">
+                <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(lineCount, 'bb-ck-ruled-row')}</div>
+                <div class="bb-ck-ruled-print-text">${escapeHtml(contentVal)}</div>
+              </div>
+
+              <div class="bb-ck-footer">
+                <div class="bb-ck-date-line">
+                  ${renderPrintField(s.signPlace, 'bb-ck-p-place is-center')}
+                  <span>, Ngày</span>
+                  ${renderPrintField(s.signDay, 'bb-ck-p-d is-center')}
+                  <span>tháng</span>
+                  ${renderPrintField(s.signMonth, 'bb-ck-p-d is-center')}
+                  <span>năm</span>
+                  ${renderPrintField(s.signYear, 'bb-ck-p-y is-center')}
+                </div>
+                <div class="bb-ck-sig-block">
+                  <div class="bb-ck-sig-title">Nhân viên cam kết</div>
+                  <div class="bb-ck-sig-note">(Ký, ghi rõ họ tên)</div>
+                  <div class="bb-ck-sig-space"></div>
+                  <div class="bb-ck-sig-name">${escapeHtml(s.empName || '')}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
     }
   ];
 
@@ -1881,6 +2100,80 @@
         font-size: 11pt;
         text-align: center;
         color: #000000;
+      }
+
+      /* --- Mẫu 4: Bảng cam kết (Biểu mẫu F-03-13) --- */
+      .bb-tpl-camket {
+        width: 100%;
+        color: #000000;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+        font-size: 11.2pt;
+        line-height: 1.38;
+      }
+      .bb-ck-ruled-box {
+        position: relative;
+        width: 100%;
+        min-height: 160mm;
+        margin-bottom: 3.5mm;
+      }
+      .bb-ck-ruled-row {
+        height: 6.4mm;
+        border-bottom: 0.85pt dotted #000000;
+        box-sizing: border-box;
+      }
+      .bb-ck-ruled-print-text {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        min-height: 160mm;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+        font-size: 11pt;
+        line-height: 6.4mm;
+        padding-top: 0.9mm;
+        color: #000000;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .bb-ck-footer {
+        margin-left: auto;
+        width: 82mm;
+        text-align: center;
+        page-break-inside: avoid;
+      }
+      .bb-ck-date-line {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        flex-wrap: nowrap;
+        gap: 1mm;
+        font-size: 10.8pt;
+        line-height: 1.4;
+        margin-bottom: 1.4mm;
+        white-space: nowrap;
+      }
+      .bb-ck-p-place { width: 22mm; flex-shrink: 0; }
+      .bb-ck-p-d { width: 8.5mm; flex-shrink: 0; }
+      .bb-ck-p-y { width: 12mm; flex-shrink: 0; }
+      .bb-ck-sig-block {
+        text-align: center;
+      }
+      .bb-ck-sig-title {
+        font-size: 11.2pt;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+      .bb-ck-sig-note {
+        font-size: 10.8pt;
+        font-weight: 400;
+        line-height: 1.35;
+      }
+      .bb-ck-sig-space {
+        height: 19mm;
+      }
+      .bb-ck-sig-name {
+        font-size: 11.2pt;
+        font-weight: 700;
+        min-height: 5.5mm;
       }
     `;
   }

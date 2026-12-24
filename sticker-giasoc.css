@@ -7555,6 +7555,135 @@ body.gvgs-modal-open {
   box-shadow: inset 0 -1.5px 0 #2563eb;
 }
 
+/* --- Mẫu 4: Bảng cam kết (Biểu mẫu F-03-13) --- */
+.bb-tpl-camket {
+  width: 100%;
+  color: #000000;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11.2pt;
+  line-height: 1.38;
+}
+
+.bb-ck-ruled-box {
+  position: relative;
+  width: 100%;
+  min-height: 160mm;
+  margin-bottom: 3.5mm;
+}
+
+.bb-ck-ruled-row {
+  height: 6.4mm;
+  border-bottom: 1.15px dotted #111827;
+  box-sizing: border-box;
+}
+
+.bb-ck-ruled-ta {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: 160mm;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 6.4mm;
+  padding: 0.9mm 1.2mm 0 1.2mm;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #000000;
+  background: rgba(239, 68, 68, 0.08);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bb-ck-ruled-ta::placeholder {
+  color: rgba(185, 28, 28, 0.48);
+  font-size: 10pt;
+}
+
+.bb-ck-ruled-ta.is-filled {
+  background: transparent;
+}
+
+.bb-ck-ruled-ta:focus {
+  background: rgba(255, 251, 235, 0.72);
+  box-shadow: inset 0 0 0 1.5px #2563eb;
+}
+
+.bb-ck-footer {
+  margin-left: auto;
+  width: 84mm;
+  text-align: center;
+}
+
+.bb-ck-date-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 0.9mm;
+  font-size: 10.8pt;
+  line-height: 1.4;
+  margin-bottom: 1.4mm;
+  white-space: nowrap;
+}
+
+.bb-ck-place-input {
+  width: 24mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  padding: 0 1mm;
+}
+
+.bb-ck-d-input {
+  width: 8.5mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  padding: 0 0.5mm;
+}
+
+.bb-ck-y-input {
+  width: 12mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 10.8pt;
+  padding: 0 0.5mm;
+}
+
+.bb-ck-sig-block {
+  text-align: center;
+}
+
+.bb-ck-sig-title {
+  font-size: 11.2pt;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #000000;
+}
+
+.bb-ck-sig-note {
+  font-size: 10.8pt;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #000000;
+}
+
+.bb-ck-sig-space {
+  height: 19mm;
+}
+
+.bb-ck-sig-name {
+  font-size: 11.2pt;
+  font-weight: 700;
+  min-height: 5.5mm;
+  color: #000000;
+}
+
 @media screen and (max-width: 768px) {
   .bb-workspace {
     padding: 0 6px 24px 6px;
