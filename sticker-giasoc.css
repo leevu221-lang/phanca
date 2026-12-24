@@ -5792,6 +5792,25 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   border: 1px solid #bfdbfe;
   color: #1e40af;
   font-weight: 700;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.gvgs-readonly-pill.is-fresh {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #065f46;
+}
+
+.gvgs-readonly-pill.is-stale {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.gvgs-readonly-pill.is-error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
 }
 
 .gvgs-btn-png {

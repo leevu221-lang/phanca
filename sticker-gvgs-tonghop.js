@@ -12,13 +12,19 @@
   const GVGS_SHEET_ID = '16hKL7GnR6XdRJsb-lRfbSF5EOVzm_A82gVNDxhbF_8Q';
   const GVGS_CSV_BASE = `https://docs.google.com/spreadsheets/d/${GVGS_SHEET_ID}/gviz/tq?tqx=out:csv&headers=1`;
   const GVGS_JSONP_BASE = `https://docs.google.com/spreadsheets/d/${GVGS_SHEET_ID}/gviz/tq`;
+  const GVGS_META_STORAGE_KEY = 'phanca_gvgs_tonghop_meta_v1';
+  const GVGS_FIRESTORE_DOC = 'gvgs_tonghop_meta';
 
   let gvgsState = {
     loading: false,
     loaded: false,
     error: '',
     dateSubtitle: '',
+    rawE1: '',
     rows: [],
+    contentHash: '',
+    changedAtMs: 0,
+    syncStatus: 'idle', // 'idle' | 'updated' | 'unchanged'
     lastFetchedAt: null
   };
   let gvgsExportingPng = false;
@@ -35,6 +41,114 @@
 
   function pad2(n) {
     return String(n).padStart(2, '0');
+  }
+
+  function formatGvgsTimestamp(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return '';
+    const dt = new Date(ms);
+    return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())} ngày ${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}/${dt.getFullYear()}`;
+  }
+
+  function computeGvgsContentHash(parsed) {
+    const rawE1 = String(parsed && parsed.rawE1 != null ? parsed.rawE1 : '').replace(/\s+/g, ' ').trim();
+    const rows = parsed && Array.isArray(parsed.rows) ? parsed.rows : [];
+    const canonical = rawE1 + '\n' + rows.map(r => (
+      `${r.code}|${r.name}|${r.priceNy}|${r.priceKm}|${r.discountText}`
+    )).join('\n');
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < canonical.length; i++) {
+      const ch = canonical.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= (ch + i);
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return `${rows.length}_${h1.toString(16).padStart(8, '0')}_${h2.toString(16).padStart(8, '0')}`;
+  }
+
+  function getGvgsFirestoreDocRef() {
+    try {
+      if (typeof firebase === 'undefined' || !firebase.firestore) return null;
+      if (!firebase.apps || !firebase.apps.length) {
+        if (window.FIREBASE_CONFIG) {
+          firebase.initializeApp(window.FIREBASE_CONFIG);
+        } else {
+          return null;
+        }
+      }
+      const colName = window.FIRESTORE_COLLECTION || 'phanca_system';
+      return firebase.firestore().collection(colName).doc(GVGS_FIRESTORE_DOC);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readLocalGvgsMeta() {
+    try {
+      const raw = localStorage.getItem(GVGS_META_STORAGE_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj.contentHash === 'string' && obj.contentHash) {
+        return {
+          contentHash: obj.contentHash,
+          changedAtMs: Number(obj.changedAtMs) || 0
+        };
+      }
+    } catch (e) { }
+    return null;
+  }
+
+  function writeLocalGvgsMeta(meta) {
+    try {
+      localStorage.setItem(GVGS_META_STORAGE_KEY, JSON.stringify({
+        sheetId: GVGS_SHEET_ID,
+        contentHash: meta.contentHash,
+        changedAtMs: meta.changedAtMs,
+        rowCount: meta.rowCount || 0
+      }));
+    } catch (e) { }
+  }
+
+  async function readSharedGvgsMeta() {
+    const localMeta = readLocalGvgsMeta();
+    const docRef = getGvgsFirestoreDocRef();
+    if (!docRef) return localMeta;
+    try {
+      const snap = await docRef.get();
+      if (snap && snap.exists) {
+        const data = snap.data() || {};
+        if (typeof data.contentHash === 'string' && data.contentHash && data.sheetId === GVGS_SHEET_ID) {
+          let changedAtMs = Number(data.changedAtMs) || 0;
+          if (!changedAtMs && data.updatedAt && typeof data.updatedAt.toMillis === 'function') {
+            changedAtMs = data.updatedAt.toMillis();
+          }
+          const cloudMeta = { contentHash: data.contentHash, changedAtMs };
+          writeLocalGvgsMeta({
+            contentHash: cloudMeta.contentHash,
+            changedAtMs: cloudMeta.changedAtMs,
+            rowCount: Number(data.rowCount) || 0
+          });
+          return cloudMeta;
+        }
+      }
+    } catch (e) { }
+    return localMeta;
+  }
+
+  async function writeSharedGvgsMeta(meta) {
+    writeLocalGvgsMeta(meta);
+    const docRef = getGvgsFirestoreDocRef();
+    if (!docRef) return;
+    try {
+      await docRef.set({
+        sheetId: GVGS_SHEET_ID,
+        contentHash: meta.contentHash,
+        changedAtMs: meta.changedAtMs,
+        rowCount: meta.rowCount || 0,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    } catch (e) { }
   }
 
   function computeCurrentWeekendDateSubtitle(refDate) {
@@ -163,10 +277,10 @@
   function parseGvgsCsvPayload(csvText, refDate) {
     const allRows = parseCsvRows(csvText);
     if (!allRows.length) {
-      return { dateSubtitle: computeCurrentWeekendDateSubtitle(refDate), rows: [] };
+      return { dateSubtitle: computeCurrentWeekendDateSubtitle(refDate), rawE1: '', rows: [] };
     }
     const headerRow = allRows[0] || [];
-    const e1Val = headerRow.length > 4 ? headerRow[4] : '';
+    const e1Val = headerRow.length > 4 ? String(headerRow[4] || '').trim() : '';
     const dateSubtitle = resolveGvgsDateSubtitle(e1Val, refDate);
 
     const products = [];
@@ -182,16 +296,16 @@
       );
       if (item) products.push(item);
     }
-    return { dateSubtitle, rows: products };
+    return { dateSubtitle, rawE1: e1Val, rows: products };
   }
 
   function parseGvgsGvizPayload(resp, refDate) {
     const tbl = resp && resp.table ? resp.table : null;
     if (!tbl) {
-      return { dateSubtitle: computeCurrentWeekendDateSubtitle(refDate), rows: [] };
+      return { dateSubtitle: computeCurrentWeekendDateSubtitle(refDate), rawE1: '', rows: [] };
     }
     const cols = Array.isArray(tbl.cols) ? tbl.cols : [];
-    const e1Val = cols.length > 4 && cols[4] ? cols[4].label : '';
+    const e1Val = cols.length > 4 && cols[4] ? String(cols[4].label || '').trim() : '';
     const dateSubtitle = resolveGvgsDateSubtitle(e1Val, refDate);
 
     const rawRows = Array.isArray(tbl.rows) ? tbl.rows : [];
@@ -216,7 +330,7 @@
       );
       if (item) products.push(item);
     }
-    return { dateSubtitle, rows: products };
+    return { dateSubtitle, rawE1: e1Val, rows: products };
   }
 
   function fetchGvgsViaJsonp() {
@@ -331,10 +445,22 @@
 
   function renderGvgsBoardUi() {
     const mount = document.getElementById('stGvgsBoardMount');
+    const pillEl = document.getElementById('stGvgsStatusPill');
+    const iconEl = document.getElementById('stGvgsStatusIcon');
     const metaEl = document.getElementById('stGvgsStatusText');
     const btnPng = document.getElementById('stGvgsBtnDownloadPng');
     const btnRefresh = document.getElementById('stGvgsBtnRefresh');
     if (!mount) return;
+
+    const setPillState = (mode, iconClass, text) => {
+      if (pillEl && pillEl.classList) {
+        pillEl.classList.toggle('is-fresh', mode === 'fresh');
+        pillEl.classList.toggle('is-stale', mode === 'stale');
+        pillEl.classList.toggle('is-error', mode === 'error');
+      }
+      if (iconEl) iconEl.className = iconClass;
+      if (metaEl) metaEl.textContent = text;
+    };
 
     if (btnRefresh) {
       btnRefresh.disabled = gvgsState.loading;
@@ -350,7 +476,7 @@
           <div class="gvgs-state-title">Đang đồng bộ dữ liệu trực tiếp từ Google Sheet...</div>
           <div class="gvgs-state-sub">Mọi trình duyệt đều hiển thị cùng một bảng tổng hợp mới nhất</div>
         </div>`;
-      if (metaEl) metaEl.textContent = 'Đang tải dữ liệu từ Google Sheet...';
+      setPillState('loading', 'fa-solid fa-spinner fa-spin', 'Đang đồng bộ dữ liệu từ Google Sheet...');
       if (btnPng) btnPng.disabled = true;
       return;
     }
@@ -367,7 +493,7 @@
         </div>`;
       const retryBtn = document.getElementById('stGvgsBtnRetryInline');
       if (retryBtn) retryBtn.addEventListener('click', () => loadGvgsTongHopData(true));
-      if (metaEl) metaEl.textContent = 'Lỗi đồng bộ Google Sheet';
+      setPillState('error', 'fa-solid fa-triangle-exclamation', 'Lỗi đồng bộ Google Sheet');
       if (btnPng) btnPng.disabled = true;
       return;
     }
@@ -375,11 +501,17 @@
     mount.innerHTML = buildGvgsBoardHtml(gvgsState);
     if (btnPng) btnPng.disabled = gvgsExportingPng || !gvgsState.rows.length;
 
-    if (metaEl) {
-      const count = gvgsState.rows.length;
-      const t = gvgsState.lastFetchedAt;
-      const timeStr = t ? `${pad2(t.getHours())}:${pad2(t.getMinutes())}` : '';
-      metaEl.textContent = `Chỉ xem • Đồng bộ trực tiếp Google Sheet (${count} sản phẩm${timeStr ? ` • ${timeStr}` : ''})`;
+    const count = gvgsState.rows.length;
+    const changedStr = formatGvgsTimestamp(gvgsState.changedAtMs);
+    if (gvgsState.syncStatus === 'unchanged') {
+      const suffix = changedStr ? ` • Cập nhật lần cuối ${changedStr}` : '';
+      setPillState('stale', 'fa-solid fa-clock-rotate-left', `Dữ liệu cũ (chưa thay đổi)${suffix} (${count} sản phẩm)`);
+    } else if (gvgsState.syncStatus === 'updated') {
+      const suffix = changedStr ? ` lúc ${changedStr}` : '';
+      setPillState('fresh', 'fa-solid fa-circle-check', `Đã cập nhật dữ liệu mới${suffix} (${count} sản phẩm)`);
+    } else {
+      const suffix = changedStr ? ` • Cập nhật ${changedStr}` : '';
+      setPillState('loading', 'fa-solid fa-lock', `Chỉ xem • Đồng bộ Google Sheet${suffix} (${count} sản phẩm)`);
     }
   }
 
@@ -390,14 +522,42 @@
     renderGvgsBoardUi();
 
     try {
-      const parsed = await fetchGvgsLiveSheetData();
+      const [parsed, prevMeta] = await Promise.all([
+        fetchGvgsLiveSheetData(),
+        readSharedGvgsMeta()
+      ]);
+      const newHash = computeGvgsContentHash(parsed);
+      const prevHash = (prevMeta && prevMeta.contentHash) ? prevMeta.contentHash : gvgsState.contentHash;
+      const prevChangedAtMs = (prevMeta && prevMeta.changedAtMs) ? prevMeta.changedAtMs : gvgsState.changedAtMs;
+      const hasChanged = !prevHash || newHash !== prevHash;
+      const nowMs = Date.now();
+      const effectiveChangedAtMs = hasChanged ? nowMs : (prevChangedAtMs || nowMs);
+
       gvgsState.dateSubtitle = parsed.dateSubtitle;
+      gvgsState.rawE1 = parsed.rawE1 || '';
       gvgsState.rows = parsed.rows;
+      gvgsState.contentHash = newHash;
+      gvgsState.changedAtMs = effectiveChangedAtMs;
+      gvgsState.syncStatus = hasChanged ? 'updated' : 'unchanged';
       gvgsState.loaded = true;
-      gvgsState.lastFetchedAt = new Date();
+      gvgsState.lastFetchedAt = new Date(nowMs);
       gvgsState.error = '';
+
+      if (hasChanged) {
+        writeSharedGvgsMeta({
+          contentHash: newHash,
+          changedAtMs: effectiveChangedAtMs,
+          rowCount: parsed.rows.length
+        });
+      }
+
       if (showSuccessToast && typeof showToast === 'function') {
-        showToast(`Đã đồng bộ ${parsed.rows.length} sản phẩm từ Google Sheet`, 'success');
+        const timeStr = formatGvgsTimestamp(effectiveChangedAtMs);
+        if (hasChanged) {
+          showToast(`Dữ liệu Google Sheet đã thay đổi — cập nhật lúc ${timeStr} (${parsed.rows.length} sản phẩm)`, 'success');
+        } else {
+          showToast(`Dữ liệu cũ — Google Sheet chưa thay đổi (cập nhật lần cuối ${timeStr})`, 'info');
+        }
       }
     } catch (err) {
       gvgsState.error = (err && err.message) ? err.message : 'Vui lòng kiểm tra kết nối mạng và thử lại.';
@@ -551,6 +711,8 @@
     SHEET_ID: GVGS_SHEET_ID,
     computeCurrentWeekendDateSubtitle,
     resolveGvgsDateSubtitle,
+    computeGvgsContentHash,
+    formatGvgsTimestamp,
     parseCsvRows,
     parseGvgsCsvPayload,
     parseGvgsGvizPayload,

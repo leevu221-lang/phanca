@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v89">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v90">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261224_v111';
+        window.__PHANCA_APP_VERSION = '20261224_v112';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -3780,9 +3780,9 @@ RẺ HƠN</textarea>
             <button type="button" class="gs-direct-btn-back st-btn-back-hub" id="stBtnBackFromGvgsTongHop">
               <i class="fa-solid fa-arrow-left"></i> Quay lại
             </button>
-            <span class="gs-direct-hint gvgs-readonly-pill">
-              <i class="fa-solid fa-lock"></i>
-              <span id="stGvgsStatusText">Chỉ xem • Đồng bộ trực tiếp Google Sheet</span>
+            <span class="gs-direct-hint gvgs-readonly-pill" id="stGvgsStatusPill">
+              <i class="fa-solid fa-lock" id="stGvgsStatusIcon"></i>
+              <span id="stGvgsStatusText">Đang đồng bộ dữ liệu từ Google Sheet...</span>
             </span>
           </div>
           <div class="tthh-bar-right">
@@ -4994,8 +4994,8 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261224_v104"></script>
+  <script src="sticker-giasoc.js?v=20261224_v105"></script>
   <script src="sticker-hopdong.js?v=20261223_v7"></script>
-  <script src="sticker-gvgs-tonghop.js?v=20261224_v1"></script>
+  <script src="sticker-gvgs-tonghop.js?v=20261224_v2"></script>
 </body>
 </html>
