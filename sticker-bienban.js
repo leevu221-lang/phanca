@@ -93,6 +93,17 @@
     return `<textarea class="${cls}" rows="1" data-bb-field="${escapeHtml(field)}"${capAttr}${syncAttr}${ph}${aria}>${escapeHtml(v)}</textarea>`;
   }
 
+  const BB_TUONG_TRINH_LINES = 24;
+
+  function buildRuledLinesHtml(count) {
+    const n = Math.max(1, count || BB_TUONG_TRINH_LINES);
+    let out = '';
+    for (let i = 0; i < n; i++) {
+      out += '<div class="bb-tt-ruled-row"></div>';
+    }
+    return out;
+  }
+
   function renderPrintField(val, extraClass) {
     const v = String(val == null ? '' : val).trim();
     const cls = ['bb-p-field', extraClass || '', v ? 'has-val' : 'is-empty'].filter(Boolean).join(' ');
@@ -458,6 +469,238 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        `;
+      }
+    },
+    {
+      id: 'ban_tuong_trinh_su_viec',
+      name: 'Bản tường trình sự việc',
+      code: 'Biểu mẫu: F-KL-01 • Ban hành lần: 01',
+      printTitle: 'BẢN TƯỜNG TRÌNH SỰ VIỆC',
+      orientation: 'portrait',
+      createDefaultState(isBlankReset) {
+        const t = getTodayParts();
+        const todayStr = `${t.day}/${t.month}/${t.year}`;
+        return {
+          msnv: '',
+          unit: '',
+          empName: '',
+          department: '',
+          position: '',
+          reportDate: isBlankReset ? '' : todayStr,
+          content: '',
+          signName: '',
+          signDate: isBlankReset ? '' : todayStr
+        };
+      },
+      buildEditorHtml(s, ctx) {
+        const logoSrc = (ctx && ctx.tgddLogoSrc) || BB_TGDD_LOGO_PATH;
+        const contentVal = String(s.content || '');
+        const contentFilled = filledCls(contentVal);
+        return `
+          <div class="bb-tpl-tuongtrinh">
+            <table class="bb-tt-hdr-table">
+              <colgroup>
+                <col class="bb-tt-hc1">
+                <col class="bb-tt-hc2">
+                <col class="bb-tt-hc3">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-tt-hdr-td bb-tt-logo-td">
+                    <div class="bb-tt-logo-box">
+                      ${BB_SVG_BLACK_BG}
+                      <img class="bb-tgdd-logo-img" src="${logoSrc}" alt="thegioididong.com">
+                    </div>
+                  </td>
+                  <td class="bb-tt-hdr-td bb-tt-title-td">
+                    <div class="bb-tt-title">BẢN TƯỜNG TRÌNH SỰ VIỆC</div>
+                  </td>
+                  <td class="bb-tt-hdr-td bb-tt-meta-td">
+                    <div class="bb-tt-meta-top">Biểu mẫu: <strong>F-KL -01</strong></div>
+                    <div class="bb-tt-meta-bot">Ban hành lần : 01</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="bb-tt-info-table">
+              <colgroup>
+                <col class="bb-tt-ic1">
+                <col class="bb-tt-ic2">
+                <col class="bb-tt-ic3">
+                <col class="bb-tt-ic4">
+                <col class="bb-tt-ic5">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-tt-lbl-td">MSNV</td>
+                  <td class="bb-tt-val-td">
+                    ${renderInlineInput('msnv', s.msnv, { extraClass: 'bb-tt-input is-grow', placeholder: 'Nhập MSNV...', ariaLabel: 'MSNV' })}
+                  </td>
+                  <td class="bb-tt-gap-td"></td>
+                  <td class="bb-tt-lbl-td">Đơn vị</td>
+                  <td class="bb-tt-val-td">
+                    ${renderInlineInput('unit', s.unit, { extraClass: 'bb-tt-input is-grow', placeholder: 'Nhập đơn vị...', ariaLabel: 'Đơn vị' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-tt-lbl-td">Họ tên nhân viên</td>
+                  <td class="bb-tt-val-td">
+                    ${renderInlineInput('empName', s.empName, { extraClass: 'bb-tt-input is-grow is-bold-val', autoCap: true, syncKey: 'ttEmpName', placeholder: 'Nhập họ tên nhân viên...', ariaLabel: 'Họ tên nhân viên' })}
+                  </td>
+                  <td class="bb-tt-gap-td"></td>
+                  <td class="bb-tt-lbl-td">Bộ phận / Phòng ban</td>
+                  <td class="bb-tt-val-td">
+                    ${renderInlineInput('department', s.department, { extraClass: 'bb-tt-input is-grow', placeholder: 'Nhập bộ phận / phòng ban...', ariaLabel: 'Bộ phận / Phòng ban' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-tt-lbl-td">Vị trí</td>
+                  <td class="bb-tt-val-td">
+                    ${renderInlineInput('position', s.position, { extraClass: 'bb-tt-input is-grow', placeholder: 'Nhập vị trí công tác...', ariaLabel: 'Vị trí' })}
+                  </td>
+                  <td class="bb-tt-gap-td"></td>
+                  <td class="bb-tt-lbl-td">Ngày</td>
+                  <td class="bb-tt-val-td">
+                    ${renderInlineInput('reportDate', s.reportDate, { extraClass: 'bb-tt-input is-grow', syncKey: 'ttReportDate', placeholder: 'DD/MM/YYYY', ariaLabel: 'Ngày lập bản tường trình' })}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="bb-tt-body-label">Nội dung tường trình</div>
+            <div class="bb-tt-ruled-box">
+              <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(BB_TUONG_TRINH_LINES)}</div>
+              <textarea class="bb-tt-ruled-ta${contentFilled}" data-bb-field="content" data-bb-keep-on-focus="1" placeholder="Bấm vào đây để gõ nội dung tường trình trực tiếp (hoặc để trống để in giấy chấm bi viết tay)..." aria-label="Nội dung tường trình">${escapeHtml(contentVal)}</textarea>
+            </div>
+
+            <div class="bb-tt-pledge">
+              Tôi cam đoan đã tường trình đúng sự việc, nếu có bất cứ điều gì gian dối, tôi xin chịu hoàn toàn trách nhiệm.
+            </div>
+
+            <table class="bb-tt-sig-table">
+              <colgroup>
+                <col class="bb-tt-sc1">
+                <col class="bb-tt-sc2">
+                <col class="bb-tt-sc3">
+                <col class="bb-tt-sc4">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-tt-sig-lbl">
+                    <div>Nhân viên ký tên</div>
+                    <div>(Ghi rõ họ tên )</div>
+                  </td>
+                  <td class="bb-tt-sig-val">
+                    <input type="text" class="bb-inline-input bb-tt-input bb-tt-sig-input is-grow is-center is-bold-val bb-auto-cap${filledCls(s.signName)}" data-bb-field="signName" data-bb-cap="1" data-bb-sync-input="ttEmpName" value="${escapeHtml(s.signName || '')}" placeholder="Ký &amp; ghi rõ họ tên..." autocomplete="off" aria-label="Nhân viên ký tên">
+                  </td>
+                  <td class="bb-tt-sig-date-lbl">Ngày:</td>
+                  <td class="bb-tt-sig-val">
+                    <input type="text" class="bb-inline-input bb-tt-input bb-tt-sig-input is-grow is-center${filledCls(s.signDate)}" data-bb-field="signDate" data-bb-sync-input="ttReportDate" value="${escapeHtml(s.signDate || '')}" placeholder="DD/MM/YYYY" autocomplete="off" aria-label="Ngày ký tên">
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      },
+      buildPrintHtml(s, ctx) {
+        const logoSrc = (ctx && ctx.tgddLogoSrc) || BB_TGDD_LOGO_PATH;
+        const contentVal = String(s.content || '');
+        const lineCount = Math.max(BB_TUONG_TRINH_LINES, contentVal ? contentVal.split(/\r?\n/).length : BB_TUONG_TRINH_LINES);
+        return `
+          <div class="bb-a4-print-page bb-a4-print-tt">
+            <div class="bb-tpl-tuongtrinh">
+              <table class="bb-tt-hdr-table">
+                <colgroup>
+                  <col class="bb-tt-hc1">
+                  <col class="bb-tt-hc2">
+                  <col class="bb-tt-hc3">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-tt-hdr-td bb-tt-logo-td">
+                      <div class="bb-tt-logo-box">
+                        ${BB_SVG_BLACK_BG}
+                        <img class="bb-tgdd-logo-img" src="${logoSrc}" alt="thegioididong.com">
+                      </div>
+                    </td>
+                    <td class="bb-tt-hdr-td bb-tt-title-td">
+                      <div class="bb-tt-title">BẢN TƯỜNG TRÌNH SỰ VIỆC</div>
+                    </td>
+                    <td class="bb-tt-hdr-td bb-tt-meta-td">
+                      <div class="bb-tt-meta-top">Biểu mẫu: <strong>F-KL -01</strong></div>
+                      <div class="bb-tt-meta-bot">Ban hành lần : 01</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="bb-tt-info-table">
+                <colgroup>
+                  <col class="bb-tt-ic1">
+                  <col class="bb-tt-ic2">
+                  <col class="bb-tt-ic3">
+                  <col class="bb-tt-ic4">
+                  <col class="bb-tt-ic5">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-tt-lbl-td">MSNV</td>
+                    <td class="bb-tt-val-td bb-tt-p-val">${escapeHtml(s.msnv || '') || '&nbsp;'}</td>
+                    <td class="bb-tt-gap-td"></td>
+                    <td class="bb-tt-lbl-td">Đơn vị</td>
+                    <td class="bb-tt-val-td bb-tt-p-val">${escapeHtml(s.unit || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-tt-lbl-td">Họ tên nhân viên</td>
+                    <td class="bb-tt-val-td bb-tt-p-val is-bold-val">${escapeHtml(s.empName || '') || '&nbsp;'}</td>
+                    <td class="bb-tt-gap-td"></td>
+                    <td class="bb-tt-lbl-td">Bộ phận / Phòng ban</td>
+                    <td class="bb-tt-val-td bb-tt-p-val">${escapeHtml(s.department || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-tt-lbl-td">Vị trí</td>
+                    <td class="bb-tt-val-td bb-tt-p-val">${escapeHtml(s.position || '') || '&nbsp;'}</td>
+                    <td class="bb-tt-gap-td"></td>
+                    <td class="bb-tt-lbl-td">Ngày</td>
+                    <td class="bb-tt-val-td bb-tt-p-val">${escapeHtml(s.reportDate || '') || '&nbsp;'}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="bb-tt-body-label">Nội dung tường trình</div>
+              <div class="bb-tt-ruled-box is-print">
+                <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(lineCount)}</div>
+                <div class="bb-tt-ruled-print-text">${escapeHtml(contentVal)}</div>
+              </div>
+
+              <div class="bb-tt-pledge">
+                Tôi cam đoan đã tường trình đúng sự việc, nếu có bất cứ điều gì gian dối, tôi xin chịu hoàn toàn trách nhiệm.
+              </div>
+
+              <table class="bb-tt-sig-table">
+                <colgroup>
+                  <col class="bb-tt-sc1">
+                  <col class="bb-tt-sc2">
+                  <col class="bb-tt-sc3">
+                  <col class="bb-tt-sc4">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-tt-sig-lbl">
+                      <div>Nhân viên ký tên</div>
+                      <div>(Ghi rõ họ tên )</div>
+                    </td>
+                    <td class="bb-tt-sig-val bb-tt-p-sig-val is-bold-val">${escapeHtml(s.signName || '') || '&nbsp;'}</td>
+                    <td class="bb-tt-sig-date-lbl">Ngày:</td>
+                    <td class="bb-tt-sig-val bb-tt-p-sig-val">${escapeHtml(s.signDate || '') || '&nbsp;'}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         `;
@@ -912,6 +1155,188 @@
         font-weight: 700;
         min-height: 5.5mm;
       }
+
+      /* --- Mẫu 2: Bản tường trình sự việc (F-KL-01) --- */
+      .bb-a4-print-tt {
+        padding: 13mm 16mm 13mm 16mm;
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+      }
+      .bb-tpl-tuongtrinh {
+        width: 100%;
+        color: #000000;
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+        font-size: 10.5pt;
+        line-height: 1.4;
+      }
+      .bb-tt-hdr-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 5mm;
+      }
+      .bb-tt-hc1 { width: 27.5%; }
+      .bb-tt-hc2 { width: 49%; }
+      .bb-tt-hc3 { width: 23.5%; }
+      .bb-tt-hdr-td {
+        border: 1.1pt solid #000000;
+        vertical-align: middle;
+        padding: 1.5mm 2.2mm;
+      }
+      .bb-tt-logo-td {
+        padding: 1.6mm 2.4mm;
+      }
+      .bb-tt-logo-box {
+        position: relative;
+        width: 100%;
+        height: 13mm;
+        background: #000000 !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.2mm 2mm;
+        overflow: hidden;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .bb-tt-logo-box .bb-tgdd-logo-img {
+        max-height: 10.4mm;
+      }
+      .bb-tt-title-td {
+        text-align: center;
+      }
+      .bb-tt-title {
+        font-size: 13.5pt;
+        font-weight: 700;
+        color: #555555;
+        letter-spacing: 0.01em;
+        line-height: 1.2;
+      }
+      .bb-tt-meta-td {
+        text-align: left;
+        vertical-align: top;
+        padding: 1.4mm 2.2mm;
+        color: #555555;
+        font-size: 9.8pt;
+        line-height: 1.3;
+      }
+      .bb-tt-meta-top {
+        margin-bottom: 4.2mm;
+      }
+      .bb-tt-info-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 6mm;
+      }
+      .bb-tt-ic1 { width: 19.5%; }
+      .bb-tt-ic2 { width: 31%; }
+      .bb-tt-ic3 { width: 3.5%; }
+      .bb-tt-ic4 { width: 24%; }
+      .bb-tt-ic5 { width: 22%; }
+      .bb-tt-lbl-td {
+        font-size: 10.3pt;
+        color: #000000;
+        padding: 1.4mm 1.5mm 0.8mm 0;
+        vertical-align: bottom;
+        white-space: nowrap;
+      }
+      .bb-tt-val-td {
+        padding: 1.4mm 1mm 0.5mm 1mm;
+        border-bottom: 0.9pt solid #000000;
+        vertical-align: bottom;
+      }
+      .bb-tt-p-val {
+        font-size: 10.5pt;
+        color: #000000;
+        min-height: 6.4mm;
+        word-break: break-word;
+      }
+      .bb-tt-p-val.is-bold-val {
+        font-weight: 700;
+      }
+      .bb-tt-body-label {
+        font-size: 10.5pt;
+        font-weight: 700;
+        color: #000000;
+        margin-bottom: 1mm;
+      }
+      .bb-tt-ruled-box {
+        position: relative;
+        width: 100%;
+        min-height: 165.6mm;
+        margin-bottom: 5.5mm;
+      }
+      .bb-tt-ruled-lines {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .bb-tt-ruled-row {
+        height: 6.9mm;
+        border-bottom: 0.85pt dotted #000000;
+        box-sizing: border-box;
+      }
+      .bb-tt-ruled-print-text {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        min-height: 165.6mm;
+        font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
+        font-size: 10.5pt;
+        line-height: 6.9mm;
+        padding-top: 1.1mm;
+        color: #000000;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .bb-tt-pledge {
+        font-size: 10.3pt;
+        font-weight: 700;
+        line-height: 1.4;
+        color: #000000;
+        margin-bottom: 4.5mm;
+      }
+      .bb-tt-sig-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        page-break-inside: avoid;
+      }
+      .bb-tt-sc1 { width: 22.5%; }
+      .bb-tt-sc2 { width: 41.5%; }
+      .bb-tt-sc3 { width: 10%; }
+      .bb-tt-sc4 { width: 26%; }
+      .bb-tt-sig-lbl {
+        font-size: 10.2pt;
+        font-style: italic;
+        line-height: 1.32;
+        color: #000000;
+        vertical-align: bottom;
+        padding-right: 1.5mm;
+      }
+      .bb-tt-sig-date-lbl {
+        font-size: 10.2pt;
+        font-style: italic;
+        color: #000000;
+        vertical-align: bottom;
+        text-align: right;
+        padding-right: 2mm;
+        white-space: nowrap;
+      }
+      .bb-tt-sig-val {
+        border-bottom: 0.9pt solid #000000;
+        vertical-align: bottom;
+        padding: 0 1.5mm 0.6mm 1.5mm;
+      }
+      .bb-tt-p-sig-val {
+        font-size: 10.5pt;
+        text-align: center;
+        color: #000000;
+      }
+      .bb-tt-p-sig-val.is-bold-val {
+        font-weight: 700;
+      }
     `;
   }
 
@@ -1005,10 +1430,19 @@
   function syncBbMirroredTargets(el, val) {
     if (!el || !el.dataset || !el.dataset.bbSyncSrc) return;
     const key = el.dataset.bbSyncSrc;
+    const strVal = String(val == null ? '' : val);
     const pageEl = document.getElementById('stBbA4Page');
     if (!pageEl || typeof pageEl.querySelectorAll !== 'function') return;
     pageEl.querySelectorAll(`[data-bb-sync-target="${key}"]`).forEach(node => {
-      node.textContent = String(val == null ? '' : val);
+      node.textContent = strVal;
+    });
+    const state = getActiveTemplateState();
+    pageEl.querySelectorAll(`[data-bb-sync-input="${key}"]`).forEach(inp => {
+      inp.value = strVal;
+      syncBbFilledClass(inp, strVal);
+      if (inp.dataset && inp.dataset.bbField) {
+        state[inp.dataset.bbField] = strVal;
+      }
     });
   }
 
@@ -1099,6 +1533,9 @@
         el.dataset.prevValue = el.value;
         el.dataset.prevPlaceholder = el.placeholder || '';
         el.dataset.userEdited = '0';
+        if (el.dataset.bbKeepOnFocus === '1') {
+          return;
+        }
         if (el.value !== '') {
           el.placeholder = el.value;
           el.value = '';
