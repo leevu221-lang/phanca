@@ -937,7 +937,8 @@
     const isTthhView = viewName === 'bienbantthh';
     const isBaoGiaView = viewName === 'baogia';
     const isHopDongView = viewName === 'hopdong2026';
-    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isHopDongView || isOctVariant) ? viewName : 'gallery';
+    const isGvgsTongHopView = viewName === 'gvgstonghop';
+    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isHopDongView || isGvgsTongHopView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
 
     const hub = document.getElementById('stGalleryHub');
@@ -948,6 +949,7 @@
     const tthhWrap = document.getElementById('stDetailTthhWrap');
     const baoGiaWrap = document.getElementById('stDetailBaoGiaWrap');
     const hopDongWrap = document.getElementById('stDetailHopDong2026Wrap');
+    const gvgsWrap = document.getElementById('stDetailGvgsTongHopWrap');
     const secLottery = document.getElementById('sectionLottery');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
@@ -958,6 +960,7 @@
     if (tthhWrap) tthhWrap.classList.toggle('hidden', !isTthhView);
     if (baoGiaWrap) baoGiaWrap.classList.toggle('hidden', !isBaoGiaView);
     if (hopDongWrap) hopDongWrap.classList.toggle('hidden', !isHopDongView);
+    if (gvgsWrap) gvgsWrap.classList.toggle('hidden', !isGvgsTongHopView);
     if (secLottery && secLottery.style) secLottery.style.display = isLotteryView ? 'block' : 'none';
 
     if (target === 'tet') {
@@ -982,6 +985,10 @@
       activeEditSlot = null;
       activeInlineEdit = null;
       if (window.HopDong2026Module) window.HopDong2026Module.renderHopDong2026Tab();
+    } else if (isGvgsTongHopView) {
+      activeEditSlot = null;
+      activeInlineEdit = null;
+      if (window.GvgsTongHopModule) window.GvgsTongHopModule.openTab();
     } else if (isLotteryView) {
       activeEditSlot = null;
       activeInlineEdit = null;
@@ -1294,7 +1301,8 @@
       ['stCardOpenLottery', 'lottery'],
       ['stCardOpenBienBanTthh', 'bienbantthh'],
       ['stCardOpenBaoGia', 'baogia'],
-      ['stCardOpenHopDong2026', 'hopdong2026']
+      ['stCardOpenHopDong2026', 'hopdong2026'],
+      ['stCardOpenGvgsTongHop', 'gvgstonghop']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -5048,7 +5056,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v88">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v89">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6161,7 +6169,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261223_v88">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v89">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
