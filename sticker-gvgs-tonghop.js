@@ -37,6 +37,7 @@
     height: 0
   };
   let gvgsCopyResetTimer = null;
+  let gvgsResizeTimer = null;
 
   function escapeHtml(val) {
     return String(val == null ? '' : val)
@@ -561,6 +562,7 @@
     }
 
     mount.innerHTML = buildGvgsBoardHtml(gvgsState);
+    scheduleGvgsEqualRowHeights();
     if (btnPng) btnPng.disabled = gvgsExportingPng || !gvgsState.rows.length;
 
     const count = gvgsState.rows.length;
@@ -693,6 +695,55 @@
     return lines.length ? lines : [''];
   }
 
+  function syncGvgsEqualRowHeights() {
+    const mount = document.getElementById('stGvgsBoardMount');
+    if (!mount || typeof mount.querySelector !== 'function') return;
+    const table = mount.querySelector('.gvgs-table');
+    if (!table || typeof table.querySelectorAll !== 'function') return;
+
+    const rows = Array.from(table.querySelectorAll('tbody tr')).filter(
+      tr => !(typeof tr.querySelector === 'function' && tr.querySelector('.gvgs-empty-cell'))
+    );
+    if (!rows.length) return;
+
+    const isMobile = typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 768;
+    const minH = isMobile ? 62 : 46;
+
+    if (table.style && typeof table.style.removeProperty === 'function') {
+      table.style.removeProperty('--gvgs-row-h');
+    }
+    if (table.classList) table.classList.add('is-measuring');
+
+    let maxH = minH;
+    let measuredVisible = false;
+    for (let i = 0; i < rows.length; i++) {
+      const tr = rows[i];
+      if (typeof tr.getBoundingClientRect === 'function') {
+        const rect = tr.getBoundingClientRect();
+        if (rect && rect.height > 0) {
+          measuredVisible = true;
+          const h = Math.ceil(rect.height);
+          if (h > maxH) maxH = h;
+        }
+      }
+    }
+
+    if (table.classList) table.classList.remove('is-measuring');
+    if (measuredVisible && table.style && typeof table.style.setProperty === 'function') {
+      table.style.setProperty('--gvgs-row-h', `${maxH}px`);
+    }
+  }
+
+  function scheduleGvgsEqualRowHeights() {
+    syncGvgsEqualRowHeights();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => syncGvgsEqualRowHeights());
+    }
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(() => syncGvgsEqualRowHeights()).catch(() => { });
+    }
+  }
+
   function renderGvgsBoardToCanvas(state) {
     const st = state || gvgsState;
     const rows = Array.isArray(st.rows) ? st.rows : [];
@@ -704,9 +755,9 @@
     const HEADER_H = 104;
     const THEAD_H = 40;
     const PAD_X = 12;
-    const PAD_Y = 10;
-    const NAME_LINE_H = 21;
-    const MIN_ROW_H = 42;
+    const PAD_Y = 7;
+    const NAME_LINE_H = 19;
+    const MIN_ROW_H = 46;
 
     const FONT_HEAD = '"Montserrat", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
     const FONT_BODY = '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
@@ -725,15 +776,19 @@
       curX += c.w;
     });
 
-    // Bước 1: Đo chiều cao từng dòng theo độ dài tên sản phẩm
+    // Bước 1: Đo tên sản phẩm và cố định cùng 1 chiều cao bằng nhau cho TẤT CẢ các dòng
     const measureCanvas = document.createElement('canvas');
     const mctx = measureCanvas.getContext('2d');
     mctx.font = `800 14.5px ${FONT_BODY}`;
     const nameMaxW = cols[2].w - PAD_X * 2;
     const measuredRows = rows.map(item => {
       const nameLines = wrapCanvasTextLines(mctx, item.name, nameMaxW);
-      const h = Math.max(MIN_ROW_H, nameLines.length * NAME_LINE_H + PAD_Y * 2);
-      return { item, nameLines, h };
+      const neededH = Math.max(MIN_ROW_H, nameLines.length * NAME_LINE_H + PAD_Y * 2);
+      return { item, nameLines, neededH, h: MIN_ROW_H };
+    });
+    const uniformRowH = measuredRows.reduce((maxH, r) => Math.max(maxH, r.neededH), MIN_ROW_H);
+    measuredRows.forEach(r => {
+      r.h = uniformRowH;
     });
 
     const bodyTotalH = measuredRows.reduce((acc, r) => acc + r.h, 0);
@@ -1140,6 +1195,14 @@
         }
       }
     });
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', () => {
+        if (gvgsResizeTimer) clearTimeout(gvgsResizeTimer);
+        gvgsResizeTimer = setTimeout(() => {
+          syncGvgsEqualRowHeights();
+        }, 120);
+      });
+    }
   }
 
   function initGvgsTongHopModule() {

@@ -5941,11 +5941,19 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   color: #15803d;
 }
 
+.gvgs-table tbody tr {
+  height: var(--gvgs-row-h, 52px);
+}
+
+.gvgs-table.is-measuring tbody tr {
+  height: auto !important;
+}
+
 .gvgs-table tbody td {
   border: 1px solid #dde3ec;
-  padding: 11px 12px;
+  padding: 6px 12px;
   vertical-align: middle;
-  line-height: 1.35;
+  line-height: 1.3;
   word-break: break-word;
 }
 
@@ -6183,8 +6191,12 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
     font-weight: 900;
   }
 
+  .gvgs-board-card:not(.is-exporting) .gvgs-table tbody tr {
+    height: var(--gvgs-row-h, 66px);
+  }
+
   .gvgs-board-card:not(.is-exporting) .gvgs-table tbody td {
-    padding: 9px 7px;
+    padding: 7px 7px;
     vertical-align: middle;
   }
 
