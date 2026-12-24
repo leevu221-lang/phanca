@@ -440,9 +440,18 @@
           <tr>
             <td class="gvgs-col-stt">${item.stt}</td>
             <td class="gvgs-col-code">${escapeHtml(item.code)}</td>
-            <td class="gvgs-col-name">${escapeHtml(item.name)}</td>
+            <td class="gvgs-col-name">
+              <div class="gvgs-m-code-row">
+                <span class="gvgs-m-code">${escapeHtml(item.code)}</span>
+                ${item.discountText ? `<span class="gvgs-m-pct">${escapeHtml(item.discountText)}</span>` : ''}
+              </div>
+              <div class="gvgs-name-txt">${escapeHtml(item.name)}</div>
+            </td>
             <td class="gvgs-col-ny">${escapeHtml(item.priceNy)}</td>
-            <td class="gvgs-col-km">${escapeHtml(item.priceKm)}</td>
+            <td class="gvgs-col-km">
+              <div class="gvgs-km-txt">${escapeHtml(item.priceKm)}</div>
+              ${item.priceNy ? `<div class="gvgs-m-ny">${escapeHtml(item.priceNy)}</div>` : ''}
+            </td>
             <td class="gvgs-col-pct">${escapeHtml(item.discountText)}</td>
           </tr>`).join('')
       : `
@@ -469,9 +478,15 @@
             <tr>
               <th class="gvgs-th-stt">STT</th>
               <th class="gvgs-th-code">MÃ SẢN PHẨM</th>
-              <th class="gvgs-th-name">TÊN SẢN PHẨM</th>
+              <th class="gvgs-th-name">
+                <span class="gvgs-d-only">TÊN SẢN PHẨM</span>
+                <span class="gvgs-m-only">SẢN PHẨM</span>
+              </th>
               <th class="gvgs-th-ny">GIÁ BÁN NY</th>
-              <th class="gvgs-th-km">GIÁ KM<br>GVGS</th>
+              <th class="gvgs-th-km">
+                <span class="gvgs-d-only">GIÁ KM<br>GVGS</span>
+                <span class="gvgs-m-only">GIÁ KM / NY</span>
+              </th>
               <th class="gvgs-th-pct">% GIẢM</th>
             </tr>
           </thead>
