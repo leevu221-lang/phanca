@@ -2983,7 +2983,7 @@
       .bb-tt-title {
         font-size: 13.5pt;
         font-weight: 700;
-        color: #555555;
+        color: #000000;
         letter-spacing: 0.01em;
         line-height: 1.2;
       }
@@ -2991,7 +2991,7 @@
         text-align: left;
         vertical-align: top;
         padding: 1.4mm 2.2mm;
-        color: #555555;
+        color: #000000;
         font-size: 9.8pt;
         line-height: 1.3;
       }
@@ -3165,7 +3165,7 @@
       .bb-kl-title {
         font-size: 13.5pt;
         font-weight: 700;
-        color: #666666;
+        color: #000000;
         letter-spacing: 0.01em;
         line-height: 1.2;
       }
@@ -3173,7 +3173,7 @@
         text-align: left;
         vertical-align: top;
         padding: 1.2mm 2mm;
-        color: #666666;
+        color: #000000;
         font-size: 10.2pt;
         line-height: 1.3;
       }
@@ -3421,7 +3421,7 @@
       }
       .bb-tv-motto-wrap {
         text-align: center;
-        color: #6b7280;
+        color: #000000;
         margin-bottom: 3.5mm;
       }
       .bb-tv-country {
@@ -3437,14 +3437,14 @@
       .bb-tv-motto-rule {
         width: 36mm;
         margin: 1.5mm auto 0 auto;
-        border-bottom: 1.2pt dashed #737373;
+        border-bottom: 1.2pt dashed #000000;
       }
       .bb-tv-main-title {
         margin: 2.5mm 0 3.5mm 0;
         text-align: center;
         font-size: 18pt;
         font-weight: 700;
-        color: #6b7280;
+        color: #000000;
         letter-spacing: 0.02em;
         line-height: 1.2;
       }
@@ -3817,21 +3817,21 @@
         font-size: 10.2pt;
         font-weight: 700;
         font-style: italic;
-        color: #6b7280;
+        color: #000000;
         line-height: 1.32;
       }
       .bb-xna-hdr-code {
         font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
         font-size: 9.8pt;
         font-weight: 700;
-        color: #6b7280;
+        color: #000000;
         line-height: 1.32;
         white-space: nowrap;
       }
       .bb-xna-hdr-meta {
         font-family: Arial, 'Plus Jakarta Sans', Helvetica, sans-serif;
         font-size: 9.8pt;
-        color: #6b7280;
+        color: #000000;
         line-height: 1.32;
       }
       .bb-xna-title {
