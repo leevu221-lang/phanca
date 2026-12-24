@@ -7235,6 +7235,326 @@ body.gvgs-modal-open {
   padding-top: 2mm;
 }
 
+/* --- Mẫu 3: Biên bản xử lý kỷ luật (Biểu mẫu F-06-03) --- */
+.bb-tpl-kyluat {
+  width: 100%;
+  color: #000000;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11.2pt;
+  line-height: 1.38;
+}
+
+.bb-kl-hdr-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 4.5mm;
+}
+
+.bb-kl-hc1 { width: 28%; }
+.bb-kl-hc2 { width: 50%; }
+.bb-kl-hc3 { width: 22%; }
+
+.bb-kl-hdr-td {
+  border: 1.4px solid #000000;
+  vertical-align: middle;
+  padding: 1.4mm 2mm;
+}
+
+.bb-kl-logo-td {
+  padding: 2mm 1.5mm;
+}
+
+.bb-kl-logo-box {
+  width: 100%;
+  height: 9.2mm;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bb-kl-logo-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.bb-kl-title-td {
+  text-align: center;
+}
+
+.bb-kl-title {
+  font-size: 13.5pt;
+  font-weight: 700;
+  color: #666666;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+.bb-kl-meta-td {
+  text-align: left;
+  vertical-align: top;
+  padding: 1.2mm 2mm;
+  color: #666666;
+  font-size: 10.2pt;
+  line-height: 1.3;
+}
+
+.bb-kl-meta-top {
+  margin-bottom: 3.6mm;
+}
+
+.bb-kl-info-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 5mm;
+}
+
+.bb-kl-ic1 { width: 19.5%; }
+.bb-kl-ic2 { width: 32%; }
+.bb-kl-ic3 { width: 3.5%; }
+.bb-kl-ic4 { width: 23.5%; }
+.bb-kl-ic5 { width: 21.5%; }
+
+.bb-kl-lbl-td {
+  font-size: 11pt;
+  color: #000000;
+  padding: 1.2mm 1.5mm 0.6mm 0;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.bb-kl-val-td {
+  padding: 0.8mm 0 0 0;
+  border-bottom: 1.2px solid #000000;
+  vertical-align: bottom;
+}
+
+.bb-kl-input {
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 1.35;
+  border-bottom: none !important;
+  border-radius: 3px 3px 0 0;
+  padding: 0.6mm 1.4mm 0.3mm 1.4mm;
+}
+
+.bb-kl-input.is-filled {
+  background: #ffffff;
+}
+
+.bb-kl-input:focus {
+  background: #fffbeb;
+  box-shadow: inset 0 -1.5px 0 #2563eb;
+}
+
+.bb-kl-sec-title {
+  font-size: 11.2pt;
+  font-weight: 700;
+  color: #000000;
+  margin: 0 0 1mm 0;
+}
+
+.bb-kl-ruled-box {
+  position: relative;
+  width: 100%;
+  min-height: 119.7mm;
+  margin-bottom: 3.5mm;
+}
+
+.bb-kl-ruled-row {
+  height: 6.3mm;
+  border-bottom: 1.15px dotted #111827;
+  box-sizing: border-box;
+}
+
+.bb-kl-ruled-ta {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: 119.7mm;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 6.3mm;
+  padding: 0.9mm 1.2mm 0 1.2mm;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #000000;
+  background: rgba(239, 68, 68, 0.08);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bb-kl-ruled-ta::placeholder {
+  color: rgba(185, 28, 28, 0.48);
+  font-size: 10pt;
+}
+
+.bb-kl-ruled-ta.is-filled {
+  background: transparent;
+}
+
+.bb-kl-ruled-ta:focus {
+  background: rgba(255, 251, 235, 0.72);
+  box-shadow: inset 0 0 0 1.5px #2563eb;
+}
+
+.bb-kl-chk-list {
+  padding-left: 10mm;
+  margin: 1mm 0 3.2mm 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2mm;
+}
+
+.bb-kl-chk-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.2mm;
+  font-size: 11pt;
+  line-height: 1.35;
+  color: #000000;
+  cursor: pointer;
+  user-select: none;
+  padding: 0.4mm 1.6mm 0.4mm 0.8mm;
+  border-radius: 4px;
+  width: fit-content;
+  transition: background 0.12s ease;
+}
+
+.bb-kl-chk-row:hover {
+  background: rgba(239, 68, 68, 0.09);
+}
+
+.bb-kl-chk-native {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.bb-kl-chk-box {
+  width: 3.6mm;
+  height: 3.6mm;
+  border: 1.2px solid #000000;
+  background: rgba(239, 68, 68, 0.11);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5pt;
+  font-weight: 700;
+  line-height: 1;
+  color: #000000;
+  flex-shrink: 0;
+  transition: background 0.12s ease;
+}
+
+.bb-kl-chk-row.is-checked .bb-kl-chk-box {
+  background: #ffffff;
+}
+
+.bb-kl-note-line {
+  font-size: 11pt;
+  line-height: 1.45;
+  color: #000000;
+}
+
+.bb-kl-effective-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1.2mm;
+  margin-bottom: 2.4mm;
+}
+
+.bb-kl-months-input {
+  width: 12mm;
+  flex-shrink: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  border-bottom: 1.2px solid #dc2626;
+  padding: 0 1mm;
+}
+
+.bb-kl-months-input.is-filled {
+  border-bottom-color: #000000;
+}
+
+.bb-kl-commit-line {
+  margin-bottom: 3.5mm;
+}
+
+.bb-kl-sig-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.bb-kl-sc1 { width: 65%; }
+.bb-kl-sc2 { width: 10.5%; }
+.bb-kl-sc3 { width: 24.5%; }
+
+.bb-kl-sig-td {
+  border: 1.4px solid #000000;
+  padding: 1.5mm 2mm;
+  vertical-align: middle;
+  height: 9.4mm;
+}
+
+.bb-kl-sig-cell-flex {
+  display: flex;
+  align-items: baseline;
+  gap: 1.6mm;
+}
+
+.bb-kl-sig-lbl {
+  font-size: 11pt;
+  font-style: italic;
+  color: #000000;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.bb-kl-sig-date-lbl {
+  font-size: 11pt;
+  font-style: italic;
+  color: #000000;
+  white-space: nowrap;
+}
+
+.bb-kl-sig-date-td {
+  padding: 1mm 1.5mm;
+}
+
+.bb-kl-box-input {
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 11pt;
+  line-height: 1.3;
+  border-bottom: none !important;
+  border-radius: 3px;
+  padding: 0.6mm 1.4mm;
+}
+
+.bb-kl-box-input.is-filled {
+  background: #ffffff;
+}
+
+.bb-kl-box-input:focus {
+  background: #fffbeb;
+  box-shadow: inset 0 -1.5px 0 #2563eb;
+}
+
 @media screen and (max-width: 768px) {
   .bb-workspace {
     padding: 0 6px 24px 6px;

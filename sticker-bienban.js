@@ -94,12 +94,21 @@
   }
 
   const BB_TUONG_TRINH_LINES = 24;
+  const BB_KY_LUAT_LINES = 19;
+  const BB_KL_PENALTIES = [
+    { key: 'optKhienTrachMieng', label: 'Khiển trách miệng' },
+    { key: 'optKhienTrachVanBan', label: 'Khiển trách bằng văn bản' },
+    { key: 'optKhienTrachLanCuoi', label: 'Khiển trách lần cuối' },
+    { key: 'optChuyenCongViec', label: 'Chuyển công việc với mức lương thấp hơn' }
+  ];
+  const BB_KL_WORDMARK_SVG = '<svg class="bb-kl-logo-svg" viewBox="0 0 210 38" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="210" height="38" fill="#000000"/><text x="105" y="25.5" text-anchor="middle" fill="#ffd400" font-family="Arial, Helvetica, sans-serif" font-size="16.2" font-weight="800" font-style="italic" letter-spacing="-0.2">www.thegioididong.com</text></svg>';
 
-  function buildRuledLinesHtml(count) {
+  function buildRuledLinesHtml(count, rowClass) {
     const n = Math.max(1, count || BB_TUONG_TRINH_LINES);
+    const cls = rowClass || 'bb-tt-ruled-row';
     let out = '';
     for (let i = 0; i < n; i++) {
-      out += '<div class="bb-tt-ruled-row"></div>';
+      out += `<div class="${cls}"></div>`;
     }
     return out;
   }
@@ -705,6 +714,321 @@
           </div>
         `;
       }
+    },
+    {
+      id: 'bien_ban_xu_ly_ky_luat',
+      name: 'Biên bản xử lý kỷ luật',
+      code: 'Biểu mẫu: F-06-03 • Ban hành lần: 01',
+      printTitle: 'BIÊN BẢN XỬ LÝ KỶ LUẬT',
+      orientation: 'portrait',
+      createDefaultState(isBlankReset) {
+        const t = getTodayParts();
+        const todayStr = `${t.day}/${t.month}/${t.year}`;
+        return {
+          msnv: '',
+          unit: '',
+          empName: '',
+          department: '',
+          position: '',
+          reportDate: isBlankReset ? '' : todayStr,
+          violationContent: '',
+          optKhienTrachMieng: false,
+          optKhienTrachVanBan: false,
+          optKhienTrachLanCuoi: false,
+          optChuyenCongViec: false,
+          effectiveMonths: '',
+          empSignName: '',
+          empSignDate: isBlankReset ? '' : todayStr,
+          managerSignName: '',
+          managerSignDate: '',
+          hrSignName: '',
+          hrSignDate: ''
+        };
+      },
+      buildEditorHtml(s) {
+        const contentVal = String(s.violationContent || '');
+        const contentFilled = filledCls(contentVal);
+        const penaltiesHtml = BB_KL_PENALTIES.map(opt => {
+          const checked = !!s[opt.key];
+          return `
+            <label class="bb-kl-chk-row${checked ? ' is-checked' : ''}">
+              <input type="checkbox" class="bb-kl-chk-native" data-bb-chk="${opt.key}"${checked ? ' checked' : ''}>
+              <span class="bb-kl-chk-box" aria-hidden="true">${checked ? '&#10003;' : ''}</span>
+              <span class="bb-kl-chk-text">${escapeHtml(opt.label)}</span>
+            </label>`;
+        }).join('');
+
+        return `
+          <div class="bb-tpl-kyluat">
+            <table class="bb-kl-hdr-table">
+              <colgroup>
+                <col class="bb-kl-hc1">
+                <col class="bb-kl-hc2">
+                <col class="bb-kl-hc3">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-kl-hdr-td bb-kl-logo-td">
+                    <div class="bb-kl-logo-box">
+                      ${BB_KL_WORDMARK_SVG}
+                    </div>
+                  </td>
+                  <td class="bb-kl-hdr-td bb-kl-title-td">
+                    <div class="bb-kl-title">BIÊN BẢN XỬ LÝ KỶ LUẬT</div>
+                  </td>
+                  <td class="bb-kl-hdr-td bb-kl-meta-td">
+                    <div class="bb-kl-meta-top">Biểu mẫu: <strong>F-06-03</strong></div>
+                    <div class="bb-kl-meta-bot">Ban hành lần : 01</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="bb-kl-info-table">
+              <colgroup>
+                <col class="bb-kl-ic1">
+                <col class="bb-kl-ic2">
+                <col class="bb-kl-ic3">
+                <col class="bb-kl-ic4">
+                <col class="bb-kl-ic5">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-kl-lbl-td">MSNV</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('msnv', s.msnv, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập MSNV...', ariaLabel: 'MSNV' })}
+                  </td>
+                  <td class="bb-kl-gap-td"></td>
+                  <td class="bb-kl-lbl-td">Đơn vị</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('unit', s.unit, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập đơn vị...', ariaLabel: 'Đơn vị' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-kl-lbl-td">Họ tên nhân viên</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('empName', s.empName, { extraClass: 'bb-kl-input is-grow is-bold-val', autoCap: true, syncKey: 'klEmpName', placeholder: 'Nhập họ tên nhân viên...', ariaLabel: 'Họ tên nhân viên' })}
+                  </td>
+                  <td class="bb-kl-gap-td"></td>
+                  <td class="bb-kl-lbl-td">Bộ phận / Phòng ban</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('department', s.department, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập bộ phận / phòng ban...', ariaLabel: 'Bộ phận / Phòng ban' })}
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-kl-lbl-td">Vị trí</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('position', s.position, { extraClass: 'bb-kl-input is-grow', placeholder: 'Nhập vị trí công tác...', ariaLabel: 'Vị trí' })}
+                  </td>
+                  <td class="bb-kl-gap-td"></td>
+                  <td class="bb-kl-lbl-td">Ngày</td>
+                  <td class="bb-kl-val-td">
+                    ${renderInlineInput('reportDate', s.reportDate, { extraClass: 'bb-kl-input is-grow', syncKey: 'klReportDate', placeholder: 'DD/MM/YYYY', ariaLabel: 'Ngày lập biên bản' })}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="bb-kl-sec-title">Nội dung vi phạm</div>
+            <div class="bb-kl-ruled-box">
+              <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(BB_KY_LUAT_LINES, 'bb-kl-ruled-row')}</div>
+              <textarea class="bb-kl-ruled-ta${contentFilled}" data-bb-field="violationContent" data-bb-keep-on-focus="1" placeholder="Bấm vào đây để gõ nội dung vi phạm trực tiếp (hoặc để trống để in giấy chấm bi viết tay)..." aria-label="Nội dung vi phạm">${escapeHtml(contentVal)}</textarea>
+            </div>
+
+            <div class="bb-kl-sec-title">Đề nghị hình thức xử lý kỷ luật</div>
+            <div class="bb-kl-chk-list">
+              ${penaltiesHtml}
+            </div>
+
+            <div class="bb-kl-note-line bb-kl-effective-line">
+              <span>Biên bản này có hiệu lực trong thời gian</span>
+              ${renderInlineInput('effectiveMonths', s.effectiveMonths, { extraClass: 'bb-kl-months-input is-center is-bold-val', inputMode: 'numeric', maxLength: 3, placeholder: '...', ariaLabel: 'Số tháng hiệu lực' })}
+              <span>tháng, tham chiếu khi đánh giá năng lực nhân viên</span>
+            </div>
+
+            <div class="bb-kl-note-line bb-kl-commit-line">
+              Tôi đã được thông báo về vi phạm nói trên và cam kết sửa đổi hành vi, thái độ hành xử của tôi.
+            </div>
+
+            <table class="bb-kl-sig-table">
+              <colgroup>
+                <col class="bb-kl-sc1">
+                <col class="bb-kl-sc2">
+                <col class="bb-kl-sc3">
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="bb-kl-sig-td">
+                    <div class="bb-kl-sig-cell-flex">
+                      <span class="bb-kl-sig-lbl">Nhân viên:</span>
+                      <input type="text" class="bb-inline-input bb-kl-box-input is-grow is-bold-val bb-auto-cap${filledCls(s.empSignName)}" data-bb-field="empSignName" data-bb-cap="1" data-bb-sync-input="klEmpName" value="${escapeHtml(s.empSignName || '')}" placeholder="Ký &amp; ghi rõ họ tên..." autocomplete="off" aria-label="Nhân viên ký tên">
+                    </div>
+                  </td>
+                  <td class="bb-kl-sig-td bb-kl-sig-date-lbl">Ngày:</td>
+                  <td class="bb-kl-sig-td bb-kl-sig-date-td">
+                    <input type="text" class="bb-inline-input bb-kl-box-input is-grow is-center${filledCls(s.empSignDate)}" data-bb-field="empSignDate" data-bb-sync-input="klReportDate" value="${escapeHtml(s.empSignDate || '')}" placeholder="DD/MM/YYYY" autocomplete="off" aria-label="Ngày nhân viên ký">
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-kl-sig-td">
+                    <div class="bb-kl-sig-cell-flex">
+                      <span class="bb-kl-sig-lbl">Trưởng đơn vị / Trưởng bộ phận:</span>
+                      <input type="text" class="bb-inline-input bb-kl-box-input is-grow is-bold-val bb-auto-cap${filledCls(s.managerSignName)}" data-bb-field="managerSignName" data-bb-cap="1" value="${escapeHtml(s.managerSignName || '')}" placeholder="Ký &amp; ghi rõ họ tên..." autocomplete="off" aria-label="Trưởng đơn vị / Trưởng bộ phận">
+                    </div>
+                  </td>
+                  <td class="bb-kl-sig-td bb-kl-sig-date-lbl">Ngày:</td>
+                  <td class="bb-kl-sig-td bb-kl-sig-date-td">
+                    <input type="text" class="bb-inline-input bb-kl-box-input is-grow is-center${filledCls(s.managerSignDate)}" data-bb-field="managerSignDate" value="${escapeHtml(s.managerSignDate || '')}" placeholder="DD/MM/YYYY" autocomplete="off" aria-label="Ngày trưởng đơn vị ký">
+                  </td>
+                </tr>
+                <tr>
+                  <td class="bb-kl-sig-td">
+                    <div class="bb-kl-sig-cell-flex">
+                      <span class="bb-kl-sig-lbl">Trưởng phòng Nhân sự:</span>
+                      <input type="text" class="bb-inline-input bb-kl-box-input is-grow is-bold-val bb-auto-cap${filledCls(s.hrSignName)}" data-bb-field="hrSignName" data-bb-cap="1" value="${escapeHtml(s.hrSignName || '')}" placeholder="Ký &amp; ghi rõ họ tên..." autocomplete="off" aria-label="Trưởng phòng Nhân sự">
+                    </div>
+                  </td>
+                  <td class="bb-kl-sig-td bb-kl-sig-date-lbl">Ngày:</td>
+                  <td class="bb-kl-sig-td bb-kl-sig-date-td">
+                    <input type="text" class="bb-inline-input bb-kl-box-input is-grow is-center${filledCls(s.hrSignDate)}" data-bb-field="hrSignDate" value="${escapeHtml(s.hrSignDate || '')}" placeholder="DD/MM/YYYY" autocomplete="off" aria-label="Ngày trưởng phòng Nhân sự ký">
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      },
+      buildPrintHtml(s) {
+        const contentVal = String(s.violationContent || '');
+        const lineCount = Math.max(BB_KY_LUAT_LINES, contentVal ? contentVal.split(/\r?\n/).length : BB_KY_LUAT_LINES);
+        const penaltiesHtml = BB_KL_PENALTIES.map(opt => {
+          const checked = !!s[opt.key];
+          return `
+            <div class="bb-kl-chk-row${checked ? ' is-checked' : ''}">
+              <span class="bb-kl-chk-box">${checked ? '&#10003;' : ''}</span>
+              <span class="bb-kl-chk-text">${escapeHtml(opt.label)}</span>
+            </div>`;
+        }).join('');
+        const monthsVal = String(s.effectiveMonths || '').trim();
+
+        return `
+          <div class="bb-a4-print-page bb-a4-print-kl">
+            <div class="bb-tpl-kyluat">
+              <table class="bb-kl-hdr-table">
+                <colgroup>
+                  <col class="bb-kl-hc1">
+                  <col class="bb-kl-hc2">
+                  <col class="bb-kl-hc3">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-kl-hdr-td bb-kl-logo-td">
+                      <div class="bb-kl-logo-box">
+                        ${BB_KL_WORDMARK_SVG}
+                      </div>
+                    </td>
+                    <td class="bb-kl-hdr-td bb-kl-title-td">
+                      <div class="bb-kl-title">BIÊN BẢN XỬ LÝ KỶ LUẬT</div>
+                    </td>
+                    <td class="bb-kl-hdr-td bb-kl-meta-td">
+                      <div class="bb-kl-meta-top">Biểu mẫu: <strong>F-06-03</strong></div>
+                      <div class="bb-kl-meta-bot">Ban hành lần : 01</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="bb-kl-info-table">
+                <colgroup>
+                  <col class="bb-kl-ic1">
+                  <col class="bb-kl-ic2">
+                  <col class="bb-kl-ic3">
+                  <col class="bb-kl-ic4">
+                  <col class="bb-kl-ic5">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-kl-lbl-td">MSNV</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.msnv || '') || '&nbsp;'}</td>
+                    <td class="bb-kl-gap-td"></td>
+                    <td class="bb-kl-lbl-td">Đơn vị</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.unit || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-kl-lbl-td">Họ tên nhân viên</td>
+                    <td class="bb-kl-val-td bb-kl-p-val is-bold-val">${escapeHtml(s.empName || '') || '&nbsp;'}</td>
+                    <td class="bb-kl-gap-td"></td>
+                    <td class="bb-kl-lbl-td">Bộ phận / Phòng ban</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.department || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-kl-lbl-td">Vị trí</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.position || '') || '&nbsp;'}</td>
+                    <td class="bb-kl-gap-td"></td>
+                    <td class="bb-kl-lbl-td">Ngày</td>
+                    <td class="bb-kl-val-td bb-kl-p-val">${escapeHtml(s.reportDate || '') || '&nbsp;'}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="bb-kl-sec-title">Nội dung vi phạm</div>
+              <div class="bb-kl-ruled-box">
+                <div class="bb-tt-ruled-lines" aria-hidden="true">${buildRuledLinesHtml(lineCount, 'bb-kl-ruled-row')}</div>
+                <div class="bb-kl-ruled-print-text">${escapeHtml(contentVal)}</div>
+              </div>
+
+              <div class="bb-kl-sec-title">Đề nghị hình thức xử lý kỷ luật</div>
+              <div class="bb-kl-chk-list">
+                ${penaltiesHtml}
+              </div>
+
+              <div class="bb-kl-note-line bb-kl-effective-line">
+                <span>Biên bản này có hiệu lực trong thời gian</span>
+                <span class="bb-kl-p-months${monthsVal ? ' is-bold-val' : ''}">${monthsVal ? escapeHtml(monthsVal) : '&nbsp;'}</span>
+                <span>tháng, tham chiếu khi đánh giá năng lực nhân viên</span>
+              </div>
+
+              <div class="bb-kl-note-line bb-kl-commit-line">
+                Tôi đã được thông báo về vi phạm nói trên và cam kết sửa đổi hành vi, thái độ hành xử của tôi.
+              </div>
+
+              <table class="bb-kl-sig-table">
+                <colgroup>
+                  <col class="bb-kl-sc1">
+                  <col class="bb-kl-sc2">
+                  <col class="bb-kl-sc3">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td class="bb-kl-sig-td">
+                      <span class="bb-kl-sig-lbl">Nhân viên:</span>
+                      <span class="bb-kl-p-sig-name">${escapeHtml(s.empSignName || '')}</span>
+                    </td>
+                    <td class="bb-kl-sig-td bb-kl-sig-date-lbl">Ngày:</td>
+                    <td class="bb-kl-sig-td bb-kl-p-sig-date">${escapeHtml(s.empSignDate || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-kl-sig-td">
+                      <span class="bb-kl-sig-lbl">Trưởng đơn vị / Trưởng bộ phận:</span>
+                      <span class="bb-kl-p-sig-name">${escapeHtml(s.managerSignName || '')}</span>
+                    </td>
+                    <td class="bb-kl-sig-td bb-kl-sig-date-lbl">Ngày:</td>
+                    <td class="bb-kl-sig-td bb-kl-p-sig-date">${escapeHtml(s.managerSignDate || '') || '&nbsp;'}</td>
+                  </tr>
+                  <tr>
+                    <td class="bb-kl-sig-td">
+                      <span class="bb-kl-sig-lbl">Trưởng phòng Nhân sự:</span>
+                      <span class="bb-kl-p-sig-name">${escapeHtml(s.hrSignName || '')}</span>
+                    </td>
+                    <td class="bb-kl-sig-td bb-kl-sig-date-lbl">Ngày:</td>
+                    <td class="bb-kl-sig-td bb-kl-p-sig-date">${escapeHtml(s.hrSignDate || '') || '&nbsp;'}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
     }
   ];
 
@@ -731,7 +1055,9 @@
     const existing = bbStore.dataByTemplate[tpl.id];
     const merged = Object.assign({}, def);
     Object.keys(def).forEach(k => {
-      if (typeof existing[k] === 'string') {
+      if (typeof def[k] === 'boolean' && typeof existing[k] === 'boolean') {
+        merged[k] = existing[k];
+      } else if (typeof existing[k] === 'string') {
         merged[k] = existing[k];
       }
     });
@@ -1337,6 +1663,225 @@
       .bb-tt-p-sig-val.is-bold-val {
         font-weight: 700;
       }
+
+      /* --- Mẫu 3: Biên bản xử lý kỷ luật (Biểu mẫu F-06-03) --- */
+      .bb-a4-print-kl {
+        padding: 12mm 16mm 12mm 16mm;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+      }
+      .bb-tpl-kyluat {
+        width: 100%;
+        color: #000000;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+        font-size: 11.2pt;
+        line-height: 1.38;
+      }
+      .bb-kl-hdr-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 4.5mm;
+      }
+      .bb-kl-hc1 { width: 28%; }
+      .bb-kl-hc2 { width: 50%; }
+      .bb-kl-hc3 { width: 22%; }
+      .bb-kl-hdr-td {
+        border: 1.1pt solid #000000;
+        vertical-align: middle;
+        padding: 1.4mm 2mm;
+      }
+      .bb-kl-logo-td {
+        padding: 2mm 1.5mm;
+      }
+      .bb-kl-logo-box {
+        width: 100%;
+        height: 9.2mm;
+        background: #000000 !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .bb-kl-logo-svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .bb-kl-title-td {
+        text-align: center;
+      }
+      .bb-kl-title {
+        font-size: 13.5pt;
+        font-weight: 700;
+        color: #666666;
+        letter-spacing: 0.01em;
+        line-height: 1.2;
+      }
+      .bb-kl-meta-td {
+        text-align: left;
+        vertical-align: top;
+        padding: 1.2mm 2mm;
+        color: #666666;
+        font-size: 10.2pt;
+        line-height: 1.3;
+      }
+      .bb-kl-meta-top {
+        margin-bottom: 3.6mm;
+      }
+      .bb-kl-info-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 5mm;
+      }
+      .bb-kl-ic1 { width: 19.5%; }
+      .bb-kl-ic2 { width: 32%; }
+      .bb-kl-ic3 { width: 3.5%; }
+      .bb-kl-ic4 { width: 23.5%; }
+      .bb-kl-ic5 { width: 21.5%; }
+      .bb-kl-lbl-td {
+        font-size: 11pt;
+        color: #000000;
+        padding: 1.2mm 1.5mm 0.6mm 0;
+        vertical-align: bottom;
+        white-space: nowrap;
+      }
+      .bb-kl-val-td {
+        padding: 1.2mm 1mm 0.4mm 1mm;
+        border-bottom: 0.9pt solid #000000;
+        vertical-align: bottom;
+      }
+      .bb-kl-p-val {
+        font-size: 11pt;
+        color: #000000;
+        min-height: 6mm;
+        word-break: break-word;
+      }
+      .bb-kl-p-val.is-bold-val {
+        font-weight: 700;
+      }
+      .bb-kl-sec-title {
+        font-size: 11.2pt;
+        font-weight: 700;
+        color: #000000;
+        margin: 0 0 1mm 0;
+      }
+      .bb-kl-ruled-box {
+        position: relative;
+        width: 100%;
+        min-height: 119.7mm;
+        margin-bottom: 3.5mm;
+      }
+      .bb-kl-ruled-row {
+        height: 6.3mm;
+        border-bottom: 0.85pt dotted #000000;
+        box-sizing: border-box;
+      }
+      .bb-kl-ruled-print-text {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        min-height: 119.7mm;
+        font-family: 'Times New Roman', Times, Georgia, serif;
+        font-size: 11pt;
+        line-height: 6.3mm;
+        padding-top: 0.9mm;
+        color: #000000;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .bb-kl-chk-list {
+        padding-left: 10mm;
+        margin: 1mm 0 3.2mm 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1.2mm;
+      }
+      .bb-kl-chk-row {
+        display: flex;
+        align-items: center;
+        gap: 2.2mm;
+        font-size: 11pt;
+        line-height: 1.35;
+        color: #000000;
+      }
+      .bb-kl-chk-box {
+        width: 3.5mm;
+        height: 3.5mm;
+        border: 0.85pt solid #000000;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 9.5pt;
+        font-weight: 700;
+        line-height: 1;
+        flex-shrink: 0;
+      }
+      .bb-kl-note-line {
+        font-size: 11pt;
+        line-height: 1.45;
+        color: #000000;
+      }
+      .bb-kl-effective-line {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 1.2mm;
+        margin-bottom: 2.4mm;
+      }
+      .bb-kl-p-months {
+        display: inline-block;
+        min-width: 11mm;
+        padding: 0 1.2mm;
+        border-bottom: 0.85pt solid #000000;
+        text-align: center;
+        line-height: 1.25;
+      }
+      .bb-kl-p-months.is-bold-val {
+        font-weight: 700;
+      }
+      .bb-kl-commit-line {
+        margin-bottom: 3.5mm;
+      }
+      .bb-kl-sig-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        page-break-inside: avoid;
+      }
+      .bb-kl-sc1 { width: 65%; }
+      .bb-kl-sc2 { width: 10.5%; }
+      .bb-kl-sc3 { width: 24.5%; }
+      .bb-kl-sig-td {
+        border: 1.1pt solid #000000;
+        padding: 2mm 2.2mm;
+        vertical-align: middle;
+        height: 9.4mm;
+      }
+      .bb-kl-sig-lbl {
+        font-size: 11pt;
+        font-style: italic;
+        color: #000000;
+        margin-right: 1.5mm;
+      }
+      .bb-kl-sig-date-lbl {
+        font-size: 11pt;
+        font-style: italic;
+        color: #000000;
+        white-space: nowrap;
+      }
+      .bb-kl-p-sig-name {
+        font-size: 11pt;
+        font-weight: 700;
+        color: #000000;
+      }
+      .bb-kl-p-sig-date {
+        font-size: 11pt;
+        text-align: center;
+        color: #000000;
+      }
     `;
   }
 
@@ -1586,6 +2131,22 @@
           autoResizeBbTextarea(el);
           applyBienBanPreviewScale();
         }
+      });
+
+      pageEl.addEventListener('change', (e) => {
+        const el = e && e.target ? e.target : null;
+        if (!el || el.tagName !== 'INPUT' || el.type !== 'checkbox' || !el.dataset || !el.dataset.bbChk) return;
+        const key = el.dataset.bbChk;
+        const checked = !!el.checked;
+        const state = getActiveTemplateState();
+        state[key] = checked;
+        const row = typeof el.closest === 'function' ? el.closest('.bb-kl-chk-row') : null;
+        if (row) {
+          if (row.classList) row.classList.toggle('is-checked', checked);
+          const box = typeof row.querySelector === 'function' ? row.querySelector('.bb-kl-chk-box') : null;
+          if (box) box.innerHTML = checked ? '&#10003;' : '';
+        }
+        saveBbStore();
       });
 
       pageEl.addEventListener('focusout', (e) => {
