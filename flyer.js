@@ -1369,9 +1369,57 @@ function setupFlyerNavTabs() {
     }
   }
 
+  function syncAppBaseHrefForTab(target) {
+    try {
+      const isHttp = !!(typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol));
+      if (!isHttp || !document.head) return;
+      const rootHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+        ? window.__PHANCA_APP_ROOT_HREF
+        : '';
+      if (!rootHref) return;
+      const existing = document.head.querySelector('base');
+      const needsBase = (target !== 'home' && target !== '8nttt');
+      if (needsBase) {
+        if (!existing) {
+          const baseEl = document.createElement('base');
+          baseEl.href = rootHref;
+          document.head.appendChild(baseEl);
+        } else if (existing.href !== rootHref) {
+          existing.href = rootHref;
+        }
+      } else if (existing && !isPhancaSingleTabMode) {
+        existing.remove();
+      }
+    } catch (e) {}
+  }
+
+  function updatePortalBrowserUrl(target, historyMode) {
+    if (isPhancaSingleTabMode || !historyMode || historyMode === 'none') return;
+    if (typeof window === 'undefined' || !window.location || !window.history) return;
+    const fn = historyMode === 'push' ? window.history.pushState : window.history.replaceState;
+    if (typeof fn !== 'function') return;
+
+    const isHttp = /^https?:$/i.test(window.location.protocol);
+    const rootPath = (typeof window.__PHANCA_APP_ROOT_PATH === 'string' && window.__PHANCA_APP_ROOT_PATH)
+      ? window.__PHANCA_APP_ROOT_PATH
+      : '/';
+
+    try {
+      if (target === 'home') {
+        const nextUrl = isHttp ? rootPath : (window.location.pathname || '');
+        fn.call(window.history, { phancaPortalTab: 'home' }, '', nextUrl);
+      } else if (PHANCA_TAB_META[target]) {
+        const slug = PHANCA_TAB_META[target].slug;
+        const nextUrl = isHttp ? `${rootPath}${slug}/` : `${window.location.pathname || ''}#${slug}`;
+        fn.call(window.history, { phancaPortalTab: target }, '', nextUrl);
+      }
+    } catch (e) {}
+  }
+
   function switchTab(tabName, options = {}) {
     const target = (tabName === 'home') ? 'home' : (PHANCA_TAB_META[tabName] ? tabName : 'home');
     const forceSingle = Boolean(options && options.forceSingle);
+    const historyMode = (options && options.historyMode) || 'none';
 
     // Ở chế độ link riêng 1 tab: khóa chặt chỉ cho hiển thị duy nhất tab đó
     if (isPhancaSingleTabMode && lockedPhancaSingleTab && target !== lockedPhancaSingleTab && !forceSingle) {
@@ -1379,6 +1427,7 @@ function setupFlyerNavTabs() {
     }
 
     currentPhancaActiveTab = target;
+    syncAppBaseHrefForTab(target);
 
     const root = document.documentElement;
     if (root && root.classList) {
@@ -1404,13 +1453,7 @@ function setupFlyerNavTabs() {
       if (sectionHome) sectionHome.style.display = 'block';
       if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
       syncActiveBrandHeader('home');
-      if (!isPhancaSingleTabMode && typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
-        try {
-          const cleanPath = window.location.pathname || '';
-          const cleanSearch = window.location.search || '';
-          window.history.replaceState(null, '', `${cleanPath}${cleanSearch}`);
-        } catch (e) {}
-      }
+      updatePortalBrowserUrl('home', historyMode);
       try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
       return;
     }
@@ -1473,51 +1516,56 @@ function setupFlyerNavTabs() {
 
     syncActiveBrandHeader(target);
     updateCopyLinkButtonTitle(target);
+    updatePortalBrowserUrl(target, historyMode);
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
   }
 
   if (tabHome) {
-    tabHome.addEventListener('click', () => switchTab('home'));
+    tabHome.addEventListener('click', () => switchTab('home', { historyMode: 'push' }));
   }
   const brandGroup = document.querySelector('.brand-group');
   if (brandGroup) {
     brandGroup.addEventListener('click', () => {
       if (!isPhancaSingleTabMode && currentPhancaActiveTab !== 'home') {
-        switchTab('home');
+        switchTab('home', { historyMode: 'push' });
       }
     });
   }
   document.querySelectorAll('[data-portal-tab]').forEach((card) => {
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+      if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0))) {
+        return;
+      }
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
       const targetTab = card.getAttribute('data-portal-tab');
       if (targetTab && PHANCA_TAB_META[targetTab]) {
-        switchTab(targetTab);
+        switchTab(targetTab, { historyMode: 'push' });
       }
     });
   });
 
   if (tabSchedule) {
-    tabSchedule.addEventListener('click', () => switchTab('schedule'));
+    tabSchedule.addEventListener('click', () => switchTab('schedule', { historyMode: 'push' }));
   }
   if (tabFlyer) {
-    tabFlyer.addEventListener('click', () => switchTab('flyer'));
+    tabFlyer.addEventListener('click', () => switchTab('flyer', { historyMode: 'push' }));
   }
   if (tab8NTTT) {
-    tab8NTTT.addEventListener('click', () => switchTab('8nttt'));
+    tab8NTTT.addEventListener('click', () => switchTab('8nttt', { historyMode: 'push' }));
   }
   if (tabLottery) {
-    tabLottery.addEventListener('click', () => switchTab('lottery'));
+    tabLottery.addEventListener('click', () => switchTab('lottery', { historyMode: 'push' }));
   }
   if (tabPopup) {
-    tabPopup.addEventListener('click', () => switchTab('popup'));
+    tabPopup.addEventListener('click', () => switchTab('popup', { historyMode: 'push' }));
   }
   if (tabSticker) {
-    tabSticker.addEventListener('click', () => switchTab('sticker'));
+    tabSticker.addEventListener('click', () => switchTab('sticker', { historyMode: 'push' }));
   }
 
   // Xác định chế độ mở trang:
-  // - Mở trực tiếp qua link tab (#phanca, #toroi, #8nttt, #phieuboctham, #sticker hoặc ?tab=...) -> CHỈ HIỆN DUY NHẤT TAB ĐÓ
-  // - Mở link gốc không kèm hash/tab -> Hiện Trang Chủ Portal (2 nhóm × 4 ô)
+  // - Mở trực tiếp qua link chức năng (/phanca/<slug>/, #<slug>, ?tab=...) -> KHÓA CHỈ XEM ĐÚNG CHỨC NĂNG ĐÓ
+  // - Mở từ đường link gốc (không kèm chức năng) -> Hiện Trang Chủ Portal, bấm chức năng nào sẽ đổi URL sang link chức năng đó
   const initialDirectTab = (typeof window !== 'undefined' && window.__PHANCA_INITIAL_DIRECT_TAB !== undefined)
     ? window.__PHANCA_INITIAL_DIRECT_TAB
     : resolveDirectTabFromUrl(
@@ -1525,11 +1573,13 @@ function setupFlyerNavTabs() {
         typeof window !== 'undefined' && window.location ? window.location.search : ''
       );
 
-  if (initialDirectTab && PHANCA_TAB_META[initialDirectTab]) {
+  const startedFromRootPortal = !(initialDirectTab && PHANCA_TAB_META[initialDirectTab]);
+
+  if (!startedFromRootPortal) {
     isPhancaSingleTabMode = true;
     lockedPhancaSingleTab = initialDirectTab;
     applySingleTabDocumentState(initialDirectTab);
-    switchTab(initialDirectTab, { updateUrl: false, forceSingle: true });
+    switchTab(initialDirectTab, { historyMode: 'none', forceSingle: true });
     // Giữ nguyên URL chuẩn /phanca/<slug>/ trên thanh địa chỉ để khi copy dán Zalo/Messenger luôn hiển thị đúng mô tả & ảnh đại diện của tab
     if (
       typeof window !== 'undefined' &&
@@ -1543,39 +1593,62 @@ function setupFlyerNavTabs() {
         : '/';
       const slug = PHANCA_TAB_META[initialDirectTab].slug;
       try {
-        window.history.replaceState(null, '', `${rootPath}${slug}/`);
+        window.history.replaceState({ phancaLockedTab: initialDirectTab }, '', `${rootPath}${slug}/`);
       } catch (e) {}
     }
   } else {
     isPhancaSingleTabMode = false;
     lockedPhancaSingleTab = null;
     applySingleTabDocumentState(null);
-    switchTab('home');
+    switchTab('home', { historyMode: 'replace' });
   }
 
-  // Nếu người dùng tự đổi hash trên thanh địa chỉ, phản hồi ngay lập tức
+  // Hỗ trợ nút Back / Forward trình duyệt CHỈ khi đang truy cập từ đường link gốc
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('popstate', (ev) => {
+      if (!startedFromRootPortal || isPhancaSingleTabMode) {
+        if (lockedPhancaSingleTab) {
+          switchTab(lockedPhancaSingleTab, { historyMode: 'none', forceSingle: true });
+        }
+        return;
+      }
+      const stTab = ev && ev.state && ev.state.phancaPortalTab ? ev.state.phancaPortalTab : null;
+      if (stTab === 'home') {
+        switchTab('home', { historyMode: 'none' });
+        return;
+      }
+      if (stTab && PHANCA_TAB_META[stTab]) {
+        switchTab(stTab, { historyMode: 'none' });
+        return;
+      }
+      const pathMatch = String(window.location && window.location.pathname || '')
+        .match(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker)\/?$/i);
+      const fromUrl = pathMatch
+        ? resolveDirectTabFromUrl('#' + pathMatch[1], '')
+        : resolveDirectTabFromUrl(window.location ? window.location.hash : '', window.location ? window.location.search : '');
+      switchTab(fromUrl && PHANCA_TAB_META[fromUrl] ? fromUrl : 'home', { historyMode: 'none' });
+    });
+
     window.addEventListener('hashchange', () => {
-      const nextDirect = resolveDirectTabFromUrl(
+      // Nếu mở trực tiếp từ link chức năng: không cho thoát sang chức năng khác
+      if (!startedFromRootPortal || isPhancaSingleTabMode) {
+        if (lockedPhancaSingleTab) {
+          switchTab(lockedPhancaSingleTab, { historyMode: 'none', forceSingle: true });
+        }
+        return;
+      }
+      const nextTab = resolveDirectTabFromUrl(
         window.location ? window.location.hash : '',
         window.location ? window.location.search : ''
       );
-      if (nextDirect && PHANCA_TAB_META[nextDirect]) {
-        isPhancaSingleTabMode = true;
-        lockedPhancaSingleTab = nextDirect;
-        applySingleTabDocumentState(nextDirect);
-        switchTab(nextDirect, { updateUrl: false, forceSingle: true });
-      } else {
-        isPhancaSingleTabMode = false;
-        lockedPhancaSingleTab = null;
-        applySingleTabDocumentState(null);
-        switchTab('home');
-      }
+      switchTab(nextTab && PHANCA_TAB_META[nextTab] ? nextTab : 'home', { historyMode: 'none' });
     });
   }
 
   window.openPhancaHomePortal = () => {
-    if (!isPhancaSingleTabMode) switchTab('home');
+    if (startedFromRootPortal && !isPhancaSingleTabMode) {
+      switchTab('home', { historyMode: 'push' });
+    }
   };
 
   const selectMonth = document.getElementById('selectMonth');

@@ -3254,6 +3254,8 @@ html.single-tab-mode.single-tab-sticker #syncStatus {
   background: transparent;
   font-family: inherit;
   text-align: center;
+  text-decoration: none;
+  color: inherit;
   cursor: pointer;
   outline: none;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);

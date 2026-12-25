@@ -949,7 +949,9 @@
       allPagesHtml += buildA4PageHtml(imgSrc);
     }
 
-    const baseHref = window.location.href.replace(/[^/]*$/, '');
+    const baseHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : window.location.href.replace(/[^/]*$/, '');
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';

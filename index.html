@@ -51,7 +51,8 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v8">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v6">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v9">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -93,7 +94,8 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v145';
+        window.__PHANCA_APP_VERSION = '20261225_v142';
+        window.__PHANCA_APP_VERSION = '20261225_v146';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -192,7 +194,14 @@
       <div class="main-tabs-list">
         <button type="button" class="main-tab-btn main-tab-home-btn" id="tabNavHome" title="Quay về Trang Chủ"
           aria-label="Quay về Trang Chủ">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 6L5 12L11 18M5.8 12H19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M12.5 4.5L7 10L12.5 15.5M7.5 10H16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M11 6L5 12L11 18M5.8 12H19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
         </button>
         <button type="button" class="main-tab-btn active" id="tabNavSchedule">
           <i class="fa-solid fa-calendar-days"></i>
@@ -246,7 +255,7 @@
         <h2 class="hp-section-title" id="hpTitlePrint">1. TOOL HỖ TRỢ IN ẤN.</h2>
         <div class="hp-grid">
           <!-- Ô 1: POP-UP -->
-          <button type="button" class="hp-card is-red" data-portal-tab="popup" aria-label="Mở công cụ POP-UP">
+          <a href="popup/" class="hp-card is-red" data-portal-tab="popup" aria-label="Mở công cụ POP-UP">
             <div class="hp-illus" aria-hidden="true">
               <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <!-- Poster nhỏ bên trái: ƯU ĐÃI NGON -->
@@ -294,10 +303,10 @@
                 <div class="hp-folder-desc">TỔNG HỢP TOOL IN POP-UP TRIỂN KHAI CỦA VÙNG TÂY NAM BỘ</div>
               </div>
             </div>
-          </button>
+          </a>
 
           <!-- Ô 2: STICKER -->
-          <button type="button" class="hp-card is-green" data-portal-tab="sticker" aria-label="Mở công cụ STICKER">
+          <a href="sticker/" class="hp-card is-green" data-portal-tab="sticker" aria-label="Mở công cụ STICKER">
             <div class="hp-illus" aria-hidden="true">
               <img class="hp-svg hp-illus-img" src="assets/portal-sticker-illus.png?v=20261225_v1" alt="">
             </div>
@@ -308,7 +317,7 @@
                 <div class="hp-folder-desc">TỔNG HỢP TOOL IN STICKER, TEM GIÁ &amp; BIỂU MẪU HÀNH CHÍNH</div>
               </div>
             </div>
-          </button>
+          </a>
 
           <!-- Ô 3: Chờ thiết kế sau -->
           <div class="hp-card hp-card-placeholder" aria-disabled="true">
@@ -343,7 +352,7 @@
         <h2 class="hp-section-title" id="hpTitleOps">2. TÀI LIỆU HỖ TRỢ VẬN HÀNH.</h2>
         <div class="hp-grid">
           <!-- Ô 1: PHÂN CA HÀNH CHÍNH -->
-          <button type="button" class="hp-card is-berry" data-portal-tab="schedule"
+          <a href="phanca/" class="hp-card is-berry" data-portal-tab="schedule"
             aria-label="Mở công cụ PHÂN CA HÀNH CHÍNH">
             <div class="hp-illus" aria-hidden="true">
               <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -378,10 +387,10 @@
                 <div class="hp-folder-desc">LẬP LỊCH PHÂN CA THU NGÂN, KHO &amp; XOAY TUA NHÂN SỰ</div>
               </div>
             </div>
-          </button>
+          </a>
 
           <!-- Ô 2: TỜ RƠI -->
-          <button type="button" class="hp-card is-orange" data-portal-tab="flyer" aria-label="Mở công cụ TỜ RƠI">
+          <a href="toroi/" class="hp-card is-orange" data-portal-tab="flyer" aria-label="Mở công cụ TỜ RƠI">
             <div class="hp-illus" aria-hidden="true">
               <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <!-- Tờ rơi xếp sau -->
@@ -416,10 +425,10 @@
                 <div class="hp-folder-desc">PHÂN LỊCH PHÁT TỜ RƠI, QUẢN LÝ NHÂN VIÊN &amp; PG</div>
               </div>
             </div>
-          </button>
+          </a>
 
           <!-- Ô 3: 8NTTT -->
-          <button type="button" class="hp-card is-teal" data-portal-tab="8nttt" aria-label="Mở công cụ 8NTTT">
+          <a href="8nttt/" class="hp-card is-teal" data-portal-tab="8nttt" aria-label="Mở công cụ 8NTTT">
             <div class="hp-illus" aria-hidden="true">
               <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <!-- Tủ lạnh 2 cánh (giống ảnh mẫu 8NTTT) -->
@@ -462,7 +471,7 @@
                 <div class="hp-folder-desc">PHÂN CÔNG TRƯNG BÀY CHUẨN 8 NGUYÊN TẮC THUẬN TIỆN</div>
               </div>
             </div>
-          </button>
+          </a>
 
           <!-- Ô 4: Chờ thiết kế sau -->
           <div class="hp-card hp-card-placeholder" aria-disabled="true">
@@ -2763,7 +2772,8 @@
           <!-- Mẫu 17: Sticker MLN (1 cái vừa trang A4 đứng — nhập trực tiếp) -->
           <button type="button" class="st-hub-card card-teal" id="stCardOpenMln" aria-label="Sticker MLN A4 Đứng">
             <div class="st-hub-thumb-stage">
-              <img class="st-hub-thumb-img" src="assets/sticker-mln-preview.png?v=20261221_v1" alt="Sticker MLN A4 Đứng">
+              <img class="st-hub-thumb-img" src="assets/sticker-mln-preview.png?v=20261221_v1"
+                alt="Sticker MLN A4 Đứng">
             </div>
             <div class="st-hub-ribbon-wrap is-teal">
               <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
@@ -5243,7 +5253,8 @@ RẺ HƠN</textarea>
             <h4>Bảo Vệ Chống Mất Data Tuyệt Đối</h4>
             <p>Hệ thống tự động ghi lại bản sao lưu trước khi bạn <strong>Lưu Firebase</strong>, <strong>Xoay ca tự
                 động</strong>, hoặc <strong>Đổi danh sách nhân viên</strong>. Nếu lỡ tay thao tác nhầm, bạn có thể bấm
-              <strong>"Khôi phục"</strong> bất kỳ lúc nào.</p>
+              <strong>"Khôi phục"</strong> bất kỳ lúc nào.
+            </p>
           </div>
         </div>
 
@@ -6027,7 +6038,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261225_portal_v2"></script>
+  <script src="flyer.js?v=20261225_portal_v3"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
@@ -6036,7 +6047,7 @@ RẺ HƠN</textarea>
   <script src="lottery.js?v=20261222_v8"></script>
 
   <!-- Tet Diamond Sticker Module Script -->
-  <script src="sticker.js?v=20261225_v12"></script>
+  <script src="sticker.js?v=20261225_v13"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
   <script src="sticker-giasoc.js?v=20261225_v121"></script>
