@@ -284,7 +284,7 @@
     }
     return {
       id,
-      title: String(raw.title || '').trim(),
+      title: String(raw.title || '').trim().toLocaleUpperCase('vi-VN'),
       category,
       periodText: String(raw.periodText || '').trim(),
       startDate: String(raw.startDate || '').trim(),
@@ -1409,7 +1409,7 @@
 
   async function submitEditorModal() {
     if (tkSaving) return;
-    const title = String(document.getElementById('tkInputTitle').value || '').trim();
+    const title = String(document.getElementById('tkInputTitle').value || '').trim().toLocaleUpperCase('vi-VN');
     if (!title) {
       setEditorError('Vui lòng nhập Tiêu đề triển khai.');
       return;
@@ -2073,6 +2073,12 @@
     }
 
     // Editor modal controls
+    const titleInput = document.getElementById('tkInputTitle');
+    if (titleInput) {
+      titleInput.addEventListener('blur', () => {
+        titleInput.value = String(titleInput.value || '').trim().toLocaleUpperCase('vi-VN');
+      });
+    }
     const btnAddLink = document.getElementById('tkBtnAddLinkRow');
     if (btnAddLink) btnAddLink.addEventListener('click', () => addLinkRowToEditor('', ''));
 
