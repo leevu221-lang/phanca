@@ -973,22 +973,31 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  padding: 10px 18px;
-  background: rgba(15, 23, 42, 0.96);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 10px 14px;
+  background: rgba(15, 23, 42, 0.98);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
   color: #ffffff;
+  position: relative;
+  z-index: 5;
+}
+
+.tk-lightbox-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .tk-lightbox-title {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
-  color: #ffffff;
+  color: #f8fafc;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 42vw;
+  max-width: 34vw;
 }
 
 .tk-lightbox-tools {
@@ -1006,12 +1015,13 @@
   padding: 7px 12px;
   border-radius: 9px;
   border: 1px solid rgba(148, 163, 184, 0.45);
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(30, 41, 59, 0.95);
   color: #ffffff;
   font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .tk-lb-btn:hover {
@@ -1019,9 +1029,37 @@
   border-color: #38bdf8;
 }
 
-.tk-lb-btn-close:hover {
+.tk-lb-btn-back {
+  background: linear-gradient(135deg, #1c9ee8 0%, #1d4ed8 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
+  padding: 7px 14px;
+}
+
+.tk-lb-btn-back:hover {
+  background: linear-gradient(135deg, #0ea5e9 0%, #1e40af 100%);
+}
+
+.tk-lb-btn-close {
   background: #dc2626;
   border-color: #f87171;
+  color: #ffffff;
+}
+
+.tk-lb-btn-close:hover {
+  background: #b91c1c;
+  border-color: #fca5a5;
+}
+
+@media (max-width: 640px) {
+  .tk-lightbox-title {
+    display: none;
+  }
+
+  .tk-lb-btn {
+    padding: 6px 10px;
+    font-size: 0.74rem;
+  }
 }
 
 .tk-lightbox-stage {

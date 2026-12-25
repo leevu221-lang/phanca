@@ -1521,12 +1521,14 @@
     // Lightbox controls
     const lbModal = document.getElementById('tkLightboxModal');
     const lbImg = document.getElementById('tkLightboxImg');
+    const lbBtnBack = document.getElementById('tkLightboxBack');
     const lbBtnIn = document.getElementById('tkLightboxZoomIn');
     const lbBtnOut = document.getElementById('tkLightboxZoomOut');
     const lbBtnFit = document.getElementById('tkLightboxZoomFit');
     const lbBtnDl = document.getElementById('tkLightboxDownload');
     const lbBtnClose = document.getElementById('tkLightboxClose');
 
+    if (lbBtnBack) lbBtnBack.addEventListener('click', closeLightbox);
     if (lbBtnIn) lbBtnIn.addEventListener('click', () => stepLightboxZoom(1));
     if (lbBtnOut) lbBtnOut.addEventListener('click', () => stepLightboxZoom(-1));
     if (lbBtnFit) lbBtnFit.addEventListener('click', () => { tkLightboxState.zoom = 1; applyLightboxZoom(); });

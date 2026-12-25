@@ -59,7 +59,7 @@
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
-  <link rel="stylesheet" href="trienkhai.css?v=20261225_v2">
+  <link rel="stylesheet" href="trienkhai.css?v=20261225_v3">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -102,7 +102,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v154';
+        window.__PHANCA_APP_VERSION = '20261225_v155';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -6331,13 +6331,16 @@ RẺ HƠN</textarea>
   <div id="tkLightboxModal" class="tk-lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Phóng to ảnh triển khai"
     aria-hidden="true">
     <div class="tk-lightbox-bar">
-      <div class="tk-lightbox-title" id="tkLightboxTitle">Ảnh triển khai</div>
+      <div class="tk-lightbox-left">
+        <button type="button" class="tk-lb-btn tk-lb-btn-back" id="tkLightboxBack" title="Quay lại chế độ thường">← Quay lại</button>
+        <div class="tk-lightbox-title" id="tkLightboxTitle">Ảnh triển khai</div>
+      </div>
       <div class="tk-lightbox-tools">
         <button type="button" class="tk-lb-btn" id="tkLightboxZoomOut" title="Thu nhỏ">−</button>
         <button type="button" class="tk-lb-btn" id="tkLightboxZoomFit" title="Vừa màn hình"><span id="tkLightboxZoomLabel">Vừa khung</span></button>
         <button type="button" class="tk-lb-btn" id="tkLightboxZoomIn" title="Phóng to">+</button>
         <button type="button" class="tk-lb-btn" id="tkLightboxDownload" title="Tải ảnh nét gốc">⬇ Tải ảnh</button>
-        <button type="button" class="tk-lb-btn tk-lb-btn-close" id="tkLightboxClose" title="Đóng">× Đóng</button>
+        <button type="button" class="tk-lb-btn tk-lb-btn-close" id="tkLightboxClose" title="Đóng">✕ Đóng</button>
       </div>
     </div>
     <div class="tk-lightbox-stage" id="tkLightboxStage">
@@ -6378,7 +6381,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Triển Khai Module Script (nạp trước flyer.js để sẵn sàng khi mở trực tiếp /phanca/trienkhai/) -->
-  <script src="trienkhai.js?v=20261225_v2"></script>
+  <script src="trienkhai.js?v=20261225_v3"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261225_portal_v7"></script>
