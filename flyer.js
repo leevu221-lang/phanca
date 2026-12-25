@@ -1163,6 +1163,13 @@ const PHANCA_TAB_META = {
     pageTitle: 'IN PHIẾU BỐC THĂM',
     description: 'Tạo và in phiếu bốc thăm trúng thưởng chuẩn 4 phiếu/trang A4 sắc nét.'
   },
+  popup: {
+    slug: 'popup',
+    label: 'POP-UP',
+    headerTitle: 'POP-UP',
+    pageTitle: 'IN POP-UP',
+    description: 'Tổng hợp tool in Pop-up triển khai của vùng Tây Nam Bộ: Laptop Popup HSSV, Laptop 4 ô KM, Điện Thoại 7×10 cm, Pop-up MLN & Giờ Vàng Giá Sốc.'
+  },
   sticker: {
     slug: 'sticker',
     label: 'STICKER',
@@ -1199,6 +1206,7 @@ function resolveDirectTabFromUrl(hashStr = '', searchStr = '') {
       '8nttt': '8nttt',
       phieuboctham: 'lottery',
       lottery: 'lottery',
+      popup: 'popup',
       sticker: 'sticker'
     };
     return aliasMap[token] || null;
@@ -1220,7 +1228,7 @@ function getTabDirectLink(tabName) {
       ? window.__PHANCA_APP_ROOT_PATH
       : (window.location.pathname || '/')
           .replace(/\/index\.html$/i, '/')
-          .replace(/\/(phanca|toroi|8nttt|phieuboctham|sticker)\/?$/i, '/');
+          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker)\/?$/i, '/');
     const baseDir = rawRoot.endsWith('/') ? rawRoot : `${rawRoot}/`;
     if (origin && origin !== 'null') {
       return `${origin}${baseDir}${slug}/`;
@@ -1245,6 +1253,7 @@ function applySingleTabDocumentState(tabName) {
     'single-tab-flyer',
     'single-tab-8nttt',
     'single-tab-lottery',
+    'single-tab-popup',
     'single-tab-sticker'
   ];
   if (root && root.classList) {
@@ -1327,6 +1336,7 @@ function setupFlyerNavTabs() {
   const tabFlyer = document.getElementById('tabNavFlyer');
   const tab8NTTT = document.getElementById('tabNav8NTTT');
   const tabLottery = document.getElementById('tabNavLottery');
+  const tabPopup = document.getElementById('tabNavPopup');
   const tabSticker = document.getElementById('tabNavSticker');
   const sectionHome = document.getElementById('sectionHomePortal');
   const sectionSchedule = document.getElementById('sectionSchedule');
@@ -1373,12 +1383,14 @@ function setupFlyerNavTabs() {
     const root = document.documentElement;
     if (root && root.classList) {
       root.classList.toggle('is-home-portal', target === 'home' && !isPhancaSingleTabMode);
+      root.classList.toggle('is-active-tab-popup', target === 'popup');
     }
 
     if (tabSchedule) tabSchedule.classList.remove('active');
     if (tabFlyer) tabFlyer.classList.remove('active');
     if (tab8NTTT) tab8NTTT.classList.remove('active');
     if (tabLottery) tabLottery.classList.remove('active');
+    if (tabPopup) tabPopup.classList.remove('active');
     if (tabSticker) tabSticker.classList.remove('active');
 
     if (sectionHome) sectionHome.style.display = 'none';
@@ -1431,6 +1443,14 @@ function setupFlyerNavTabs() {
         window.StickerGalleryHub.openView('lottery');
       } else if (typeof window.renderLotteryTab === 'function') {
         window.renderLotteryTab();
+      }
+    } else if (target === 'popup') {
+      if (tabPopup) tabPopup.classList.add('active');
+      if (sectionSticker) sectionSticker.style.display = 'block';
+      if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+
+      if (window.StickerGalleryHub && typeof window.StickerGalleryHub.openView === 'function') {
+        window.StickerGalleryHub.openView('popup');
       }
     } else if (target === 'sticker') {
       if (tabSticker) tabSticker.classList.add('active');
@@ -1487,6 +1507,9 @@ function setupFlyerNavTabs() {
   }
   if (tabLottery) {
     tabLottery.addEventListener('click', () => switchTab('lottery'));
+  }
+  if (tabPopup) {
+    tabPopup.addEventListener('click', () => switchTab('popup'));
   }
   if (tabSticker) {
     tabSticker.addEventListener('click', () => switchTab('sticker'));

@@ -154,6 +154,7 @@ html.single-tab-mode.single-tab-schedule #tabNavSchedule,
 html.single-tab-mode.single-tab-flyer #tabNavFlyer,
 html.single-tab-mode.single-tab-8nttt #tabNav8NTTT,
 html.single-tab-mode.single-tab-lottery #tabNavSticker,
+html.single-tab-mode.single-tab-popup #tabNavPopup,
 html.single-tab-mode.single-tab-sticker #tabNavSticker {
   display: inline-flex !important;
   cursor: default;
@@ -220,6 +221,7 @@ html.single-tab-mode.single-tab-schedule #sectionSchedule,
 html.single-tab-mode.single-tab-flyer #sectionFlyer,
 html.single-tab-mode.single-tab-8nttt #section8NTTT,
 html.single-tab-mode.single-tab-lottery #sectionSticker,
+html.single-tab-mode.single-tab-popup #sectionSticker,
 html.single-tab-mode.single-tab-sticker #sectionSticker {
   display: block !important;
 }
@@ -234,6 +236,7 @@ html.single-tab-mode:not(.single-tab-flyer) #navFlyerQuickActions {
 }
 
 html.single-tab-mode.single-tab-lottery #syncStatus,
+html.single-tab-mode.single-tab-popup #syncStatus,
 html.single-tab-mode.single-tab-sticker #syncStatus {
   display: none !important;
 }

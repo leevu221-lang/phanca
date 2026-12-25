@@ -930,7 +930,10 @@
   // 1. GALLERY HUB ROUTER (CHỌN MẪU STICKER -> MỞ CHI TIẾT TUỲ CHỈNH & IN)
   // --------------------------------------------------------------------------
 
+  let activeHubHome = 'gallery'; // 'gallery' (STICKER) | 'popup' (POP-UP)
+
   function openStickerView(viewName) {
+    const isPopupHub = viewName === 'popup';
     const isOctVariant = !!GS_VARIANTS[viewName];
     const isShipView = viewName === 'chuyenhang';
     const isLotteryView = viewName === 'lottery';
@@ -940,10 +943,13 @@
     const isGvgsTongHopView = viewName === 'gvgstonghop';
     const isBienBanView = viewName === 'bienbancacloai';
     const isBaoHanhView = viewName === 'baohanhdmx';
-    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isHopDongView || isGvgsTongHopView || isBienBanView || isBaoHanhView || isOctVariant) ? viewName : 'gallery';
+    const target = (isPopupHub || viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isHopDongView || isGvgsTongHopView || isBienBanView || isBaoHanhView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
+    if (target === 'popup') activeHubHome = 'popup';
+    else if (target === 'gallery') activeHubHome = 'gallery';
 
     const hub = document.getElementById('stGalleryHub');
+    const popupHub = document.getElementById('stPopupHub');
     const tetWrap = document.getElementById('stDetailTetWrap');
     const gsWrap = document.getElementById('stDetailGiaSocWrap');
     const shipWrap = document.getElementById('stDetailShipWrap');
@@ -957,6 +963,7 @@
     const secLottery = document.getElementById('sectionLottery');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
+    if (popupHub) popupHub.classList.toggle('hidden', target !== 'popup');
     if (tetWrap) tetWrap.classList.toggle('hidden', target !== 'tet');
     if (gsWrap) gsWrap.classList.toggle('hidden', !isOctVariant);
     if (shipWrap) shipWrap.classList.toggle('hidden', !isShipView);
@@ -968,6 +975,11 @@
     if (bienBanWrap) bienBanWrap.classList.toggle('hidden', !isBienBanView);
     if (baoHanhWrap) baoHanhWrap.classList.toggle('hidden', !isBaoHanhView);
     if (secLottery && secLottery.style) secLottery.style.display = isLotteryView ? 'block' : 'none';
+
+    const gsBackLabel = document.querySelector('#stBtnBackFromGiaSoc span');
+    if (gsBackLabel) {
+      gsBackLabel.textContent = activeHubHome === 'popup' ? 'Mẫu Pop-up' : 'Mẫu Sticker';
+    }
 
     if (target === 'tet') {
       activeEditSlot = null;
@@ -1326,8 +1338,17 @@
     });
 
     document.querySelectorAll('.st-btn-back-hub').forEach(btn => {
-      btn.addEventListener('click', () => openStickerView('gallery'));
+      btn.addEventListener('click', () => openStickerView(activeHubHome));
     });
+
+    const tabPopupBtn = document.getElementById('tabNavPopup');
+    if (tabPopupBtn) {
+      tabPopupBtn.addEventListener('click', () => {
+        if (activeView !== 'popup') {
+          openStickerView('popup');
+        }
+      });
+    }
 
     const tabStickerBtn = document.getElementById('tabNavSticker');
     if (tabStickerBtn) {
@@ -5072,7 +5093,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v107">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v108">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5825,17 +5846,25 @@
     try {
       const sec = document.getElementById('sectionSticker');
       const isStickerVisible = !!(sec && sec.style && sec.style.display !== 'none');
+      const isPopupActive = !!(
+        isStickerVisible &&
+        ((document.documentElement && document.documentElement.classList &&
+          (document.documentElement.classList.contains('is-active-tab-popup') ||
+           document.documentElement.classList.contains('single-tab-popup'))) ||
+         activeHubHome === 'popup')
+      );
       if (document.documentElement && document.documentElement.classList) {
         document.documentElement.classList.toggle('is-active-tab-sticker', isStickerVisible);
       }
       const brandTitle = typeof document.querySelector === 'function' ? document.querySelector('.brand-title') : null;
       if (brandTitle) {
+        const expectedTitle = isPopupActive ? 'POP-UP' : 'STICKER';
         if (isStickerVisible) {
-          if (savedBrandTitleBeforeSticker === null && brandTitle.textContent !== 'STICKER') {
+          if (savedBrandTitleBeforeSticker === null && brandTitle.textContent !== 'STICKER' && brandTitle.textContent !== 'POP-UP') {
             savedBrandTitleBeforeSticker = brandTitle.textContent;
           }
-          brandTitle.textContent = 'STICKER';
-        } else if (savedBrandTitleBeforeSticker !== null && brandTitle.textContent === 'STICKER') {
+          brandTitle.textContent = expectedTitle;
+        } else if (savedBrandTitleBeforeSticker !== null && (brandTitle.textContent === 'STICKER' || brandTitle.textContent === 'POP-UP')) {
           brandTitle.textContent = savedBrandTitleBeforeSticker;
           savedBrandTitleBeforeSticker = null;
         }
@@ -6189,7 +6218,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v107">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v108">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

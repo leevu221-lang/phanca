@@ -45,11 +45,11 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v1">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v2">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v107">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v108">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -66,6 +66,7 @@
           '8nttt': '8nttt',
           'phieuboctham': 'lottery',
           'lottery': 'lottery',
+          'popup': 'popup',
           'sticker': 'sticker'
         };
         var directTab = map[token] || null;
@@ -74,6 +75,7 @@
           'flyer': 'toroi',
           '8nttt': '8nttt',
           'lottery': 'phieuboctham',
+          'popup': 'popup',
           'sticker': 'sticker'
         };
         var directSlug = directTab ? (slugMap[directTab] || '') : '';
@@ -85,7 +87,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v137';
+        window.__PHANCA_APP_VERSION = '20261225_v138';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -192,6 +194,10 @@
           <i class="fa-solid fa-table-cells-large"></i>
           <span>8NTTT</span>
         </button>
+        <button type="button" class="main-tab-btn" id="tabNavPopup">
+          <i class="fa-solid fa-tags"></i>
+          <span>POP-UP</span>
+        </button>
         <button type="button" class="main-tab-btn" id="tabNavSticker">
           <i class="fa-solid fa-diamond"></i>
           <span>STICKER</span>
@@ -223,7 +229,49 @@
       <section class="hp-section" aria-labelledby="hpTitlePrint">
         <h2 class="hp-section-title" id="hpTitlePrint">1. TOOL HỖ TRỢ IN ẤN.</h2>
         <div class="hp-grid">
-          <!-- Ô 1: STICKER -->
+          <!-- Ô 1: POP-UP -->
+          <button type="button" class="hp-card is-red" data-portal-tab="popup" aria-label="Mở công cụ POP-UP">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Poster nhỏ bên trái: ƯU ĐÃI NGON -->
+                <rect x="20" y="64" width="48" height="80" fill="#ef2323"/>
+                <text x="44" y="76" text-anchor="middle" fill="#ffffff" font-family="Arial Black, Impact, sans-serif" font-size="7.4" font-weight="900">ƯU ĐÃI</text>
+                <text x="44" y="88.5" text-anchor="middle" fill="#fff000" font-family="Arial Black, Impact, sans-serif" font-size="13.5" font-weight="900" letter-spacing="-0.4">NGON</text>
+                <!-- Nơ vàng nhỏ -->
+                <g transform="translate(44, 96)">
+                  <path d="M-2,0 C-7,-6 -13,-4 -12,1 C-11,5 -5,4 -2,2 Z" fill="#fff000" stroke="#ca8a04" stroke-width="1"/>
+                  <path d="M2,0 C7,-6 13,-4 12,1 C11,5 5,4 2,2 Z" fill="#fff000" stroke="#ca8a04" stroke-width="1"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="5" rx="1.4" fill="#fff000" stroke="#ca8a04" stroke-width="1"/>
+                </g>
+                <rect x="23.5" y="99" width="41" height="41.5" fill="#ffffff"/>
+
+                <!-- Poster lớn bên phải: ƯU ĐÃI NGON -->
+                <rect x="72" y="10" width="108" height="134" fill="#ef2323"/>
+                <text x="126" y="30" text-anchor="middle" fill="#ffffff" font-family="Arial Black, Impact, sans-serif" font-size="14" font-weight="900">ƯU ĐÃI</text>
+                <text x="126" y="54.5" text-anchor="middle" fill="#fff000" font-family="Arial Black, Impact, sans-serif" font-size="27.5" font-weight="900" letter-spacing="-0.8">NGON</text>
+                <!-- Nơ vàng lớn -->
+                <g transform="translate(126, 70)">
+                  <path d="M-4,2 L-16,12 L-10,12 L-2,4 Z" fill="#fde047" stroke="#ca8a04" stroke-width="1.2"/>
+                  <path d="M4,2 L16,12 L10,12 L2,4 Z" fill="#fde047" stroke="#ca8a04" stroke-width="1.2"/>
+                  <path d="M-3,-1 C-13,-13 -24,-8 -22,1 C-20,9 -9,7 -3,3 Z" fill="#fff000" stroke="#ca8a04" stroke-width="1.3" stroke-linejoin="round"/>
+                  <path d="M3,-1 C13,-13 24,-8 22,1 C20,9 9,7 3,3 Z" fill="#fff000" stroke="#ca8a04" stroke-width="1.3" stroke-linejoin="round"/>
+                  <path d="M-4,0 C-11,-5 -17,-3 -16,1" stroke="#ca8a04" stroke-width="1" stroke-linecap="round"/>
+                  <path d="M4,0 C11,-5 17,-3 16,1" stroke="#ca8a04" stroke-width="1" stroke-linecap="round"/>
+                  <rect x="-4.5" y="-3.8" width="9" height="8.6" rx="2.5" fill="#fff000" stroke="#ca8a04" stroke-width="1.3"/>
+                </g>
+                <rect x="79" y="76" width="94" height="61" fill="#ffffff"/>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">POP-UP</div>
+                <div class="hp-folder-desc">TỔNG HỢP TOOL IN POP-UP TRIỂN KHAI CỦA VÙNG TÂY NAM BỘ</div>
+              </div>
+            </div>
+          </button>
+
+          <!-- Ô 2: STICKER -->
           <button type="button" class="hp-card is-green" data-portal-tab="sticker" aria-label="Mở công cụ STICKER">
             <div class="hp-illus" aria-hidden="true">
               <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -250,15 +298,6 @@
               </div>
             </div>
           </button>
-
-          <!-- Ô 2: Chờ thiết kế sau -->
-          <div class="hp-card hp-card-placeholder" aria-disabled="true">
-            <div class="hp-placeholder-inner">
-              <div class="hp-placeholder-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3.5V14.5M3.5 9H14.5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/></svg></div>
-              <span class="hp-placeholder-badge">Sắp ra mắt</span>
-              <span class="hp-placeholder-sub">Ô trống chờ thiết kế sau</span>
-            </div>
-          </div>
 
           <!-- Ô 3: Chờ thiết kế sau -->
           <div class="hp-card hp-card-placeholder" aria-disabled="true">
@@ -2194,6 +2233,102 @@
   <!-- TAB 4: KHO MẪU STICKER & PHIẾU BỐC THĂM — TRÌNH TUỲ CHỈNH IN A4            -->
   <!-- ========================================================================== -->
   <main class="main-content" id="sectionSticker" style="display: none;">
+    <!-- 0. GIAO DIỆN CHỌN MẪU POP-UP RIÊNG (TÁCH CÁC MẪU POP-UP TRƯNG BÀY RA KHU VỰC POP-UP) -->
+    <section class="st-hub-container hidden" id="stPopupHub" aria-label="Chọn mẫu Pop-up">
+      <div class="st-hub-header">
+        <div class="st-hub-header-left">
+          <div class="st-hub-header-icon is-popup"><i class="fa-solid fa-tags"></i></div>
+          <h2>CHỌN MẪU POP-UP</h2>
+        </div>
+      </div>
+
+      <div class="st-hub-group is-popup-group" id="stHubGroupPopup" data-hub-group="popup">
+        <div class="st-hub-group-head">
+          <div class="st-hub-group-title">
+            <span class="st-hub-group-dot is-popup" aria-hidden="true"></span>
+            <h3>POP-UP TRƯNG BÀY</h3>
+            <span class="st-hub-group-count">5 mẫu</span>
+          </div>
+          <div class="st-hub-group-line" aria-hidden="true"></div>
+        </div>
+        <div class="st-hub-grid">
+          <!-- Mẫu 13: Laptop Popup A4 HSSV (2 ngăn chia ngang xoay dọc A4) -->
+          <button type="button" class="st-hub-card card-red" id="stCardOpenLaptopHssv" aria-label="Laptop Popup A4 HSSV">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-laptop-hssv-preview.png?v=20261221_v2" alt="Laptop Popup A4 HSSV">
+            </div>
+            <div class="st-hub-ribbon-wrap is-red">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">LAPTOP</span>
+                <span class="st-hub-ribbon-subpill">POPUP A4<br>HSSV</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 14: Laptop 4 Ô Khuyến Mãi Chính (tiêu đề bự + 4 ô tuỳ chỉnh) -->
+          <button type="button" class="st-hub-card card-red" id="stCardOpenLaptopKm4" aria-label="Laptop 4 Ô Khuyến Mãi Chính">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-laptop-km4-preview.png?v=20261221_v1" alt="Laptop 4 Ô Khuyến Mãi Chính">
+            </div>
+            <div class="st-hub-ribbon-wrap is-red">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">LAPTOP</span>
+                <span class="st-hub-ribbon-subpill">4 Ô<br>KM CHÍNH</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 16: Điện Thoại (6 cái / A4 ngang • 7×10 cm — nhập trực tiếp) -->
+          <button type="button" class="st-hub-card card-red" id="stCardOpenDienThoai" aria-label="Điện Thoại 6 cái A4 ngang 7×10 cm">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-dienthoai-preview.png?v=20261221_v1" alt="Điện Thoại 7×10 cm">
+            </div>
+            <div class="st-hub-ribbon-wrap is-red">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">ĐIỆN THOẠI</span>
+                <span class="st-hub-ribbon-subpill">7×10<br>CM</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 17: Sticker MLN (1 cái vừa trang A4 đứng — nhập trực tiếp) -->
+          <button type="button" class="st-hub-card card-red" id="stCardOpenMln" aria-label="Pop-up MLN A4 Đứng">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-mln-preview.png?v=20261221_v1" alt="Pop-up MLN A4 Đứng">
+            </div>
+            <div class="st-hub-ribbon-wrap is-red">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">POP-UP MLN</span>
+                <span class="st-hub-ribbon-subpill">A4<br>ĐỨNG</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 23: Giờ Vàng Giá Sốc (2 sticker A5 / A4 ngang & 1 sticker A4 đứng) -->
+          <button type="button" class="st-hub-card card-red" id="stCardOpenGioVang" aria-label="Giờ Vàng Giá Sốc">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-giovang-preview.png?v=20261222_v1" alt="Giờ Vàng Giá Sốc">
+            </div>
+            <div class="st-hub-ribbon-wrap is-red">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">GIỜ VÀNG GIÁ SỐC</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- 1. GIAO DIỆN CHỌN MẪU STICKER (TỐI GIẢN, TRỰC QUAN THEO HÌNH MẪU) -->
     <section class="st-hub-container" id="stGalleryHub" aria-label="Chọn mẫu Sticker">
       <div class="st-hub-header">
@@ -2278,13 +2413,13 @@
         </div>
       </div>
 
-      <!-- NHÓM 2: CÔNG VIỆC (CÁC STICKER CÒN LẠI PHỤC VỤ BÁN HÀNG / SIÊU THỊ) -->
+      <!-- NHÓM 2: CÔNG VIỆC (CÁC STICKER PHỤC VỤ BÁN HÀNG / SIÊU THỊ) -->
       <div class="st-hub-group is-work-group" id="stHubGroupCongViec" data-hub-group="congviec">
         <div class="st-hub-group-head">
           <div class="st-hub-group-title">
             <span class="st-hub-group-dot is-work" aria-hidden="true"></span>
             <h3>CÔNG VIỆC</h3>
-            <span class="st-hub-group-count">16 mẫu</span>
+            <span class="st-hub-group-count">11 mẫu</span>
           </div>
           <div class="st-hub-group-line" aria-hidden="true"></div>
         </div>
@@ -2439,80 +2574,6 @@
             <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
             <div class="st-hub-ribbon-main">
               <span class="st-hub-ribbon-text">ĐẶC QUYỀN</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
-
-        <!-- Mẫu 13: Laptop Popup A4 HSSV (2 ngăn chia ngang xoay dọc A4) -->
-        <button type="button" class="st-hub-card card-red" id="stCardOpenLaptopHssv" aria-label="Laptop Popup A4 HSSV">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-laptop-hssv-preview.png?v=20261221_v2" alt="Laptop Popup A4 HSSV">
-          </div>
-          <div class="st-hub-ribbon-wrap is-red">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">LAPTOP</span>
-              <span class="st-hub-ribbon-subpill">POPUP A4<br>HSSV</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
-
-        <!-- Mẫu 14: Laptop 4 Ô Khuyến Mãi Chính (tiêu đề bự + 4 ô tuỳ chỉnh) -->
-        <button type="button" class="st-hub-card card-red" id="stCardOpenLaptopKm4" aria-label="Laptop 4 Ô Khuyến Mãi Chính">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-laptop-km4-preview.png?v=20261221_v1" alt="Laptop 4 Ô Khuyến Mãi Chính">
-          </div>
-          <div class="st-hub-ribbon-wrap is-red">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">LAPTOP</span>
-              <span class="st-hub-ribbon-subpill">4 Ô<br>KM CHÍNH</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
-
-        <!-- Mẫu 16: Điện Thoại (6 cái / A4 ngang • 7×10 cm — nhập trực tiếp) -->
-        <button type="button" class="st-hub-card card-teal" id="stCardOpenDienThoai" aria-label="Điện Thoại 6 cái A4 ngang 7×10 cm">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-dienthoai-preview.png?v=20261221_v1" alt="Điện Thoại 7×10 cm">
-          </div>
-          <div class="st-hub-ribbon-wrap is-teal">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">ĐIỆN THOẠI</span>
-              <span class="st-hub-ribbon-subpill">7×10<br>CM</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
-
-        <!-- Mẫu 17: Sticker MLN (1 cái vừa trang A4 đứng — nhập trực tiếp) -->
-        <button type="button" class="st-hub-card card-teal" id="stCardOpenMln" aria-label="Sticker MLN A4 Đứng">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-mln-preview.png?v=20261221_v1" alt="Sticker MLN A4 Đứng">
-          </div>
-          <div class="st-hub-ribbon-wrap is-teal">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">STICKER MLN</span>
-              <span class="st-hub-ribbon-subpill">A4<br>ĐỨNG</span>
-            </div>
-            <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
-          </div>
-        </button>
-
-        <!-- Mẫu 23: Giờ Vàng Giá Sốc (2 sticker A5 / A4 ngang & 1 sticker A4 đứng) -->
-        <button type="button" class="st-hub-card card-giasoc" id="stCardOpenGioVang" aria-label="Giờ Vàng Giá Sốc">
-          <div class="st-hub-thumb-stage">
-            <img class="st-hub-thumb-img" src="assets/sticker-giovang-preview.png?v=20261222_v1" alt="Giờ Vàng Giá Sốc">
-          </div>
-          <div class="st-hub-ribbon-wrap">
-            <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
-            <div class="st-hub-ribbon-main">
-              <span class="st-hub-ribbon-text">GIỜ VÀNG GIÁ SỐC</span>
             </div>
             <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
           </div>
@@ -5442,7 +5503,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261225_portal_v1"></script>
+  <script src="flyer.js?v=20261225_portal_v2"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
@@ -5454,7 +5515,7 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261225_v12"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261225_v120"></script>
+  <script src="sticker-giasoc.js?v=20261225_v121"></script>
   <script src="sticker-hopdong.js?v=20261223_v7"></script>
   <script src="sticker-gvgs-tonghop.js?v=20261224_v11"></script>
   <script src="sticker-bienban.js?v=20261224_v8"></script>
