@@ -96,9 +96,16 @@
   const ST_CANVAS_SIZE = 2000;
 
   const ST_DEFAULTS_BY_LAYOUT = {
-    1: { defaultSizeMm: 192, minMm: 120, maxMm: 194, gapMm: 0 },
-    2: { defaultSizeMm: 136, minMm: 90, maxMm: 138, gapMm: 5 }
+    1: { cols: 1, rows: 1, defaultSizeMm: 192, minMm: 120, maxMm: 194, gapMm: 0, colGapMm: 0, rowGapMm: 0 },
+    2: { cols: 1, rows: 2, defaultSizeMm: 136, minMm: 90, maxMm: 138, gapMm: 5, colGapMm: 0, rowGapMm: 5 },
+    6: { cols: 2, rows: 3, defaultSizeMm: 88, minMm: 60, maxMm: 88, gapMm: 6, colGapMm: 6, rowGapMm: 6 },
+    8: { cols: 2, rows: 4, defaultSizeMm: 64, minMm: 48, maxMm: 66, gapMm: 6, colGapMm: 10, rowGapMm: 6 }
   };
+
+  function normalizePerPage(val) {
+    const n = parseInt(val, 10);
+    return ST_DEFAULTS_BY_LAYOUT[n] ? n : 1;
+  }
 
   const DEFAULT_STATE = {
     customText: 'Tết',       // Chữ nhập thủ công (mặc định 'Tết')
@@ -106,9 +113,11 @@
     autoTitleCase: true,     // Tự viết hoa chữ đầu (XUÂN -> Xuân) chuẩn nét thư pháp Ông Đồ
     textScale: 135,          // % cỡ chữ thủ công (55..135, mặc định 135%)
     colorMode: 'bw',         // Mặc định Trắng Đen nền trong suốt 100% (chuẩn thống nhất mọi mẫu)
-    perPage: 1,              // 1 hoặc 2 sticker / trang A4 đứng
+    perPage: 1,              // 1, 2, 6 hoặc 8 sticker / trang A4 đứng
     sizeMm1: 192,            // Đường chéo (mm) chuẩn vùng in A4 (lề an toàn ~7,8 mm kể cả viền cắt 2 mm)
     sizeMm2: 136,            // Đường chéo (mm) chuẩn vùng in A4 2 cái/trang (lề an toàn ~8,3 mm)
+    sizeMm6: 88,             // Đường chéo (mm) chuẩn vùng in A4 6 cái/trang (lưới 2×3, lề an toàn ~8,4 mm)
+    sizeMm8: 64,             // Đường chéo (mm) chuẩn vùng in A4 8 cái/trang (lưới 2×4, lề an toàn ~9,2 mm)
     pageCount: 1,            // Mặc định 1 trang A4
     showCutGuides: true,     // Mặc định bật viền cắt nét đứt cách viền đen đúng 2 mm
     viewMode: 'a4'           // 'a4' | 'single'
@@ -140,10 +149,12 @@
         stState.autoTitleCase = stState.autoTitleCase !== false;
         stState.textScale = clampInt(stState.textScale, 55, 135, 135);
         stState.colorMode = 'bw';
-        stState.perPage = (Number(stState.perPage) === 2) ? 2 : 1;
+        stState.perPage = normalizePerPage(stState.perPage);
         stState.pageCount = 1;
         stState.sizeMm1 = clampInt(stState.sizeMm1, 120, 194, 192);
         stState.sizeMm2 = clampInt(stState.sizeMm2, 90, 138, 136);
+        stState.sizeMm6 = clampInt(stState.sizeMm6, 60, 88, 88);
+        stState.sizeMm8 = clampInt(stState.sizeMm8, 48, 66, 64);
         stState.showCutGuides = stState.showCutGuides !== false;
         stState.viewMode = 'a4';
       }
@@ -215,7 +226,19 @@
   }
 
   function getActiveSizeMm() {
-    return stState.perPage === 2 ? stState.sizeMm2 : stState.sizeMm1;
+    const perPage = normalizePerPage(stState.perPage);
+    if (perPage === 2) return stState.sizeMm2;
+    if (perPage === 6) return stState.sizeMm6;
+    if (perPage === 8) return stState.sizeMm8;
+    return stState.sizeMm1;
+  }
+
+  function setActiveSizeMm(val) {
+    const perPage = normalizePerPage(stState.perPage);
+    if (perPage === 2) stState.sizeMm2 = val;
+    else if (perPage === 6) stState.sizeMm6 = val;
+    else if (perPage === 8) stState.sizeMm8 = val;
+    else stState.sizeMm1 = val;
   }
 
   function getSquareSideMm(diagonalMm) {
@@ -644,9 +667,9 @@
   }
 
   function buildA4PageHtml(imgSrc) {
-    const perPage = stState.perPage === 2 ? 2 : 1;
+    const perPage = normalizePerPage(stState.perPage);
     const sizeMm = getActiveSizeMm();
-    const layoutClass = perPage === 2 ? 'layout-2' : 'layout-1';
+    const layoutClass = `layout-${perPage}`;
 
     let slotsHtml = '';
     for (let i = 0; i < perPage; i++) {
@@ -666,7 +689,7 @@
 
   function updateSummaryStats() {
     const mode = getActiveColorMode();
-    const perPage = stState.perPage === 2 ? 2 : 1;
+    const perPage = normalizePerPage(stState.perPage);
     const pageCount = clampInt(stState.pageCount, 1, 50, 1);
     const totalStickers = perPage * pageCount;
     const sizeMm = getActiveSizeMm();
@@ -732,8 +755,12 @@
 
     const btn1 = document.getElementById('stBtnLayout1');
     const btn2 = document.getElementById('stBtnLayout2');
+    const btn6 = document.getElementById('stBtnLayout6');
+    const btn8 = document.getElementById('stBtnLayout8');
     if (btn1) btn1.classList.toggle('active', perPage === 1);
     if (btn2) btn2.classList.toggle('active', perPage === 2);
+    if (btn6) btn6.classList.toggle('active', perPage === 6);
+    if (btn8) btn8.classList.toggle('active', perPage === 8);
 
     const btnViewA4 = document.getElementById('stBtnViewA4');
     const btnViewSingle = document.getElementById('stBtnViewSingle');
@@ -856,7 +883,7 @@
     } catch (e) {}
 
     const pageCount = clampInt(stState.pageCount, 1, 50, 1);
-    const perPage = stState.perPage === 2 ? 2 : 1;
+    const perPage = normalizePerPage(stState.perPage);
     let allPagesHtml = '';
     for (let p = 0; p < pageCount; p++) {
       allPagesHtml += buildA4PageHtml(imgSrc);
@@ -881,7 +908,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker A4 Đứng - ${modeTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker.css?v=20261220_v8">
+  <link rel="stylesheet" href="sticker.css?v=20261225_v9">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -893,7 +920,7 @@
     }
     .st-a4-page {
       width: 210mm;
-      height: 297mm;
+      height: 296.5mm;
       background: transparent !important;
       box-shadow: none !important;
       transform: none !important;
@@ -949,26 +976,37 @@
         compress: true
       });
 
-      const perPage = stState.perPage === 2 ? 2 : 1;
+      const perPage = normalizePerPage(stState.perPage);
       const pageCount = clampInt(stState.pageCount, 1, 50, 1);
       const sizeMm = getActiveSizeMm();
-      const gapMm = ST_DEFAULTS_BY_LAYOUT[perPage].gapMm;
+      const layoutSpec = ST_DEFAULTS_BY_LAYOUT[perPage];
+      const cols = layoutSpec.cols || 1;
+      const rows = layoutSpec.rows || 1;
+      const colGapMm = layoutSpec.colGapMm || 0;
+      const rowGapMm = layoutSpec.rowGapMm || 0;
 
-      const xMm = (ST_A4_W_MM - sizeMm) / 2;
-      const positionsY = perPage === 1
-        ? [(ST_A4_H_MM - sizeMm) / 2]
-        : [
-            (ST_A4_H_MM - (sizeMm * 2 + gapMm)) / 2,
-            (ST_A4_H_MM - (sizeMm * 2 + gapMm)) / 2 + sizeMm + gapMm
-          ];
+      const totalW = cols * sizeMm + (cols - 1) * colGapMm;
+      const totalH = rows * sizeMm + (rows - 1) * rowGapMm;
+      const startX = (ST_A4_W_MM - totalW) / 2;
+      const startY = (ST_A4_H_MM - totalH) / 2;
+      const slotCoords = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          slotCoords.push({
+            x: startX + c * (sizeMm + colGapMm),
+            y: startY + r * (sizeMm + rowGapMm)
+          });
+        }
+      }
 
       const imgAlias = `sticker_${mode}_${buildFileSlugFromText()}`;
 
       for (let p = 0; p < pageCount; p++) {
         if (p > 0) doc.addPage('a4', 'portrait');
 
-        for (let i = 0; i < positionsY.length; i++) {
-          const yMm = positionsY[i];
+        for (let i = 0; i < slotCoords.length; i++) {
+          const xMm = slotCoords[i].x;
+          const yMm = slotCoords[i].y;
           doc.addImage(dataUrl, 'PNG', xMm, yMm, sizeMm, sizeMm, imgAlias, 'FAST');
 
           if (stState.showCutGuides) {
@@ -1039,7 +1077,7 @@
   // --------------------------------------------------------------------------
 
   function setStickerLayout(perPage) {
-    stState.perPage = perPage === 2 ? 2 : 1;
+    stState.perPage = normalizePerPage(perPage);
     saveStickerState();
     renderStickerTab();
   }
@@ -1130,16 +1168,19 @@
 
     const btn1 = document.getElementById('stBtnLayout1');
     const btn2 = document.getElementById('stBtnLayout2');
+    const btn6 = document.getElementById('stBtnLayout6');
+    const btn8 = document.getElementById('stBtnLayout8');
     if (btn1) btn1.addEventListener('click', () => setStickerLayout(1));
     if (btn2) btn2.addEventListener('click', () => setStickerLayout(2));
+    if (btn6) btn6.addEventListener('click', () => setStickerLayout(6));
+    if (btn8) btn8.addEventListener('click', () => setStickerLayout(8));
 
     const slider = document.getElementById('stRangeSizeMm');
     if (slider) {
       slider.addEventListener('input', (e) => {
-        const spec = ST_DEFAULTS_BY_LAYOUT[stState.perPage];
+        const spec = ST_DEFAULTS_BY_LAYOUT[normalizePerPage(stState.perPage)];
         const val = clampInt(e.target.value, spec.minMm, spec.maxMm, spec.defaultSizeMm);
-        if (stState.perPage === 2) stState.sizeMm2 = val;
-        else stState.sizeMm1 = val;
+        setActiveSizeMm(val);
         saveStickerState();
         renderStickerTab();
       });
@@ -1148,9 +1189,8 @@
     const btnResetSize = document.getElementById('stBtnResetSize');
     if (btnResetSize) {
       btnResetSize.addEventListener('click', () => {
-        const spec = ST_DEFAULTS_BY_LAYOUT[stState.perPage];
-        if (stState.perPage === 2) stState.sizeMm2 = spec.defaultSizeMm;
-        else stState.sizeMm1 = spec.defaultSizeMm;
+        const spec = ST_DEFAULTS_BY_LAYOUT[normalizePerPage(stState.perPage)];
+        setActiveSizeMm(spec.defaultSizeMm);
         saveStickerState();
         renderStickerTab();
       });

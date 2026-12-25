@@ -404,6 +404,40 @@
   height: 17px;
 }
 
+.st-mini-a4.grid-6 {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  place-content: center;
+  gap: 5px 6px;
+}
+
+.st-mini-a4.grid-8 {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  place-content: center;
+  gap: 3.5px 6px;
+}
+
+.st-mini-diamond.size-6 {
+  width: 10px;
+  height: 10px;
+}
+
+.st-mini-diamond.size-6.is-bw {
+  border-width: 1.5px;
+  box-shadow: none;
+}
+
+.st-mini-diamond.size-8 {
+  width: 8px;
+  height: 8px;
+}
+
+.st-mini-diamond.size-8.is-bw {
+  border-width: 1.4px;
+  box-shadow: none;
+}
+
 .st-layout-title {
   font-size: 0.84rem;
   font-weight: 800;
@@ -732,6 +766,24 @@
 .st-a4-page.layout-2 {
   justify-content: center;
   gap: 5mm;
+  padding: 0;
+}
+
+.st-a4-page.layout-6 {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  place-content: center;
+  column-gap: 6mm;
+  row-gap: 6mm;
+  padding: 0;
+}
+
+.st-a4-page.layout-8 {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  place-content: center;
+  column-gap: 10mm;
+  row-gap: 6mm;
   padding: 0;
 }
 

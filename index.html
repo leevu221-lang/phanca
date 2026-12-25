@@ -48,7 +48,7 @@
   <link rel="stylesheet" href="flyer.css?v=20261222_lottery_in_sticker">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
-  <link rel="stylesheet" href="sticker.css?v=20261220_v8">
+  <link rel="stylesheet" href="sticker.css?v=20261225_v9">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v107">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v134';
+        window.__PHANCA_APP_VERSION = '20261225_v135';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -2579,7 +2579,7 @@
             </div>
           </div>
 
-          <!-- Nhóm 1: Chọn bố cục A4 đứng (1 sticker / A4 hoặc 2 sticker / A4) -->
+          <!-- Nhóm 1: Chọn bố cục A4 đứng (1, 2, 6 hoặc 8 sticker / A4) -->
           <div class="st-group">
             <div class="st-group-title">
               <i class="fa-solid fa-table-cells-large"></i> Bố cục trang A4 đứng (210 × 297 mm)
@@ -2600,6 +2600,34 @@
                 </div>
                 <span class="st-layout-title">2 Sticker / A4</span>
                 <span class="st-layout-sub">Xếp dọc 2 cái<br>Chuẩn vùng in 136 mm</span>
+              </button>
+
+              <button type="button" class="st-layout-card" id="stBtnLayout6">
+                <div class="st-mini-a4 grid-6" aria-hidden="true">
+                  <div class="st-mini-diamond size-6 is-bw"></div>
+                  <div class="st-mini-diamond size-6 is-bw"></div>
+                  <div class="st-mini-diamond size-6 is-bw"></div>
+                  <div class="st-mini-diamond size-6 is-bw"></div>
+                  <div class="st-mini-diamond size-6 is-bw"></div>
+                  <div class="st-mini-diamond size-6 is-bw"></div>
+                </div>
+                <span class="st-layout-title">6 Sticker / A4</span>
+                <span class="st-layout-sub">Lưới 2×3 • 6 cái<br>Chuẩn vùng in 88 mm</span>
+              </button>
+
+              <button type="button" class="st-layout-card" id="stBtnLayout8">
+                <div class="st-mini-a4 grid-8" aria-hidden="true">
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                  <div class="st-mini-diamond size-8 is-bw"></div>
+                </div>
+                <span class="st-layout-title">8 Sticker / A4</span>
+                <span class="st-layout-sub">Lưới 2×4 • 8 cái<br>Chuẩn vùng in 64 mm</span>
               </button>
             </div>
           </div>
@@ -5218,7 +5246,7 @@ RẺ HƠN</textarea>
   <script src="lottery.js?v=20261222_v8"></script>
 
   <!-- Tet Diamond Sticker Module Script -->
-  <script src="sticker.js?v=20261220_v10"></script>
+  <script src="sticker.js?v=20261225_v11"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
   <script src="sticker-giasoc.js?v=20261225_v120"></script>
