@@ -3,7 +3,8 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -54,7 +55,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v13">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v14">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -102,7 +103,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v157';
+        window.__PHANCA_APP_VERSION = '20261225_v158';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -135,6 +136,22 @@
       } catch (e) {
         window.__PHANCA_INITIAL_DIRECT_TAB = null;
       }
+      // Khóa zoom mặc định 100% trên mobile (chặn pinch-zoom & gesture zoom trên iOS Safari / Android / Zalo)
+      try {
+        var isTouchMobile = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+          || ('ontouchstart' in window && window.innerWidth <= 1024);
+        if (isTouchMobile) {
+          var blockZoom = function (ev) { if (ev && ev.cancelable) ev.preventDefault(); };
+          document.addEventListener('gesturestart', blockZoom, { passive: false });
+          document.addEventListener('gesturechange', blockZoom, { passive: false });
+          document.addEventListener('gestureend', blockZoom, { passive: false });
+          document.addEventListener('touchmove', function (ev) {
+            if (ev && ev.touches && ev.touches.length > 1 && ev.cancelable) {
+              ev.preventDefault();
+            }
+          }, { passive: false });
+        }
+      } catch (zErr) { }
     })();
   </script>
 </head>
