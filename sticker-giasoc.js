@@ -5072,7 +5072,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v105">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v106">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -6189,7 +6189,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v105">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v106">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

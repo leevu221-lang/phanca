@@ -114,7 +114,7 @@
 
     const remoteField = isPrint
       ? buildDotPrintHtml(s.remoteDuration, '............', 'is-w-remote')
-      : buildDotInputHtml('remoteDuration', s.remoteDuration, '............', 'is-w-remote', 'Thời gian bảo hành Remote');
+      : buildDotInputHtml('remoteDuration', s.remoteDuration, '............', 'is-w-remote', 'Thời gian bảo hành phụ kiện (nếu có)');
 
     const deliveryTimeField = isPrint
       ? buildDotPrintHtml(s.deliveryTime, '...........', 'is-w-deliv-time')
@@ -147,7 +147,7 @@
                 <td class="bh-td bh-td-num bh-td-num-1">${BH_SVG_BLACK_BG}<span class="bh-num-1-txt">1</span></td>
                 <td class="bh-td bh-td-r1">
                   <div class="bh-r1-line1">Sản phẩm bảo hành:${warrantyField} tháng/năm</div>
-                  <div class="bh-r1-line2">Remote:${remoteField} tháng</div>
+                  <div class="bh-r1-line2">Phụ kiện (nếu có):${remoteField} tháng</div>
                 </td>
               </tr>
               <tr class="bh-row-2">
@@ -456,7 +456,7 @@
         white-space: nowrap;
       }
       .bh-r1-line2 {
-        padding-left: 20.5mm;
+        padding-left: 0;
         white-space: nowrap;
       }
       .bh-row-2 { height: 52mm; }
