@@ -69,12 +69,7 @@
 }
 
 .tk-sync-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #334155;
+  display: none !important;
 }
 
 .tk-sync-dot {
