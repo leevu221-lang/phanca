@@ -690,6 +690,11 @@
   flex-wrap: wrap;
 }
 
+[data-tk-copy-zalo],
+#tkBtnDetailCopyZalo {
+  display: none !important;
+}
+
 .tk-card-admin-actions {
   width: 100%;
   padding-top: 8px;
