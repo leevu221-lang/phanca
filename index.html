@@ -51,7 +51,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v11">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v12">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -98,7 +98,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v149';
+        window.__PHANCA_APP_VERSION = '20261225_v150';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -613,8 +613,8 @@
               <path d="M12 15V20L14.5 18C15.5 17 16 15.5 16 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </div>
-          <div class="st-trienkhai-empty-title">Chưa có nội dung triển khai nào</div>
-          <div class="st-trienkhai-empty-sub">Khu vực này đang sẵn sàng để thêm các tài liệu triển khai, khuyến mãi và thi đua.</div>
+          <div class="st-trienkhai-empty-title">CHỨC NĂNG ĐANG XÂY DỰNG</div>
+          <div class="st-trienkhai-empty-sub">Mục TRIỂN KHAI hiện chưa có nội dung và đang trong quá trình hoàn thiện.</div>
         </div>
       </div>
     </section>
@@ -2584,8 +2584,8 @@
         </div>
         <div class="st-popup-empty">
           <div class="st-popup-empty-icon" aria-hidden="true"><i class="fa-solid fa-tags"></i></div>
-          <div class="st-popup-empty-title">Chưa có mẫu Pop-up nào</div>
-          <div class="st-popup-empty-sub">Khu vực này đang sẵn sàng để thêm các mẫu in Pop-up mới.</div>
+          <div class="st-popup-empty-title">CHỨC NĂNG ĐANG XÂY DỰNG</div>
+          <div class="st-popup-empty-sub">Mục POP-UP hiện chưa có nội dung và đang trong quá trình hoàn thiện.</div>
         </div>
       </div>
     </section>
@@ -6165,11 +6165,27 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Thông Báo Chức Năng Đang Xây Dựng (hiển thị khi bấm vào ô trống trên Trang Chủ) -->
+  <div id="portalBuildingModal" class="hp-building-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="portalBuildingModalTitle" aria-hidden="true">
+    <div class="hp-building-modal">
+      <div class="hp-building-icon" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <h3 class="hp-building-title" id="portalBuildingModalTitle">CHỨC NĂNG ĐANG XÂY DỰNG</h3>
+      <p class="hp-building-desc" id="portalBuildingModalDesc">Mục này hiện chưa có nội dung và đang trong quá trình hoàn thiện. Vui lòng quay lại sau!</p>
+      <button type="button" class="hp-building-btn" id="btnClosePortalBuildingModal">Đã hiểu</button>
+    </div>
+  </div>
+
   <!-- Main Application Script -->
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261225_portal_v5"></script>
+  <script src="flyer.js?v=20261225_portal_v6"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>

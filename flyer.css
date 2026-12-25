@@ -3683,3 +3683,116 @@ html.single-tab-mode.single-tab-trienkhai #syncStatus {
     font-size: 0.66rem;
   }
 }
+
+/* ==========================================================================
+   MODAL THÔNG BÁO "CHỨC NĂNG ĐANG XÂY DỰNG" (KHI BẤM VÀO Ô TRỐNG TRÊN PORTAL)
+   ========================================================================== */
+.hp-building-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.hp-building-backdrop.is-open {
+  display: flex;
+  animation: hpBuildingFadeIn 0.18s ease-out;
+}
+
+.hp-building-modal {
+  width: 100%;
+  max-width: 396px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 28px 24px 24px 24px;
+  text-align: center;
+  box-shadow: 0 24px 54px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(226, 232, 240, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: hpBuildingPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hp-building-icon {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1.5px solid #fbbf24;
+  color: #b45309;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px -6px rgba(217, 119, 6, 0.35);
+}
+
+.hp-building-title {
+  margin: 4px 0 0 0;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.hp-building-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.hp-building-btn {
+  margin-top: 8px;
+  width: 100%;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 18px -6px rgba(29, 78, 216, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.hp-building-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -6px rgba(29, 78, 216, 0.52);
+}
+
+.hp-building-btn:active {
+  transform: translateY(0);
+}
+
+@keyframes hpBuildingFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hpBuildingPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

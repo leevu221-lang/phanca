@@ -1592,6 +1592,69 @@ function setupFlyerNavTabs() {
       }
     });
   }
+  function isPortalTabEmpty(targetTab, cardEl) {
+    if (cardEl && cardEl.getAttribute('data-portal-empty') === 'true') {
+      return true;
+    }
+    if (targetTab === 'popup') {
+      const hub = document.getElementById('stPopupHub');
+      if (!hub) return true;
+      return hub.querySelectorAll('.st-hub-card').length === 0;
+    }
+    if (targetTab === 'trienkhai') {
+      const hub = document.getElementById('trienKhaiHub');
+      if (!hub) return true;
+      return hub.querySelectorAll('.st-hub-card, [data-trienkhai-item]').length === 0;
+    }
+    return false;
+  }
+
+  const buildingModal = document.getElementById('portalBuildingModal');
+  const buildingModalDesc = document.getElementById('portalBuildingModalDesc');
+  const btnCloseBuildingModal = document.getElementById('btnClosePortalBuildingModal');
+
+  function openPortalBuildingModal(label) {
+    if (!buildingModal) {
+      if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+        window.alert('CHỨC NĂNG ĐANG XÂY DỰNG');
+      }
+      return;
+    }
+    if (buildingModalDesc) {
+      const cleanLabel = String(label || '').trim();
+      buildingModalDesc.textContent = cleanLabel
+        ? `Mục ${cleanLabel} hiện chưa có nội dung và đang trong quá trình hoàn thiện. Vui lòng quay lại sau!`
+        : 'Mục này hiện chưa có nội dung và đang trong quá trình hoàn thiện. Vui lòng quay lại sau!';
+    }
+    buildingModal.classList.add('is-open');
+    buildingModal.setAttribute('aria-hidden', 'false');
+    if (btnCloseBuildingModal && typeof btnCloseBuildingModal.focus === 'function') {
+      try { btnCloseBuildingModal.focus(); } catch (e) {}
+    }
+  }
+
+  function closePortalBuildingModal() {
+    if (!buildingModal) return;
+    buildingModal.classList.remove('is-open');
+    buildingModal.setAttribute('aria-hidden', 'true');
+  }
+
+  if (btnCloseBuildingModal) {
+    btnCloseBuildingModal.addEventListener('click', closePortalBuildingModal);
+  }
+  if (buildingModal) {
+    buildingModal.addEventListener('click', (e) => {
+      if (e.target === buildingModal) closePortalBuildingModal();
+    });
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', (e) => {
+      if (e && e.key === 'Escape' && buildingModal && buildingModal.classList.contains('is-open')) {
+        closePortalBuildingModal();
+      }
+    });
+  }
+
   document.querySelectorAll('[data-portal-tab]').forEach((card) => {
     card.addEventListener('click', (e) => {
       if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0))) {
@@ -1599,6 +1662,12 @@ function setupFlyerNavTabs() {
       }
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
       const targetTab = card.getAttribute('data-portal-tab');
+      if (targetTab && isPortalTabEmpty(targetTab, card)) {
+        const titleEl = card.querySelector('.hp-folder-title');
+        const label = (titleEl && titleEl.textContent) || (PHANCA_TAB_META[targetTab] && PHANCA_TAB_META[targetTab].label) || '';
+        openPortalBuildingModal(label);
+        return;
+      }
       if (targetTab && PHANCA_TAB_META[targetTab]) {
         switchTab(targetTab, { historyMode: 'push' });
       }
