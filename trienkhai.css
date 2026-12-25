@@ -425,12 +425,18 @@
   box-sizing: border-box;
 }
 
+.tk-card-cover.is-swipeable {
+  touch-action: pan-y;
+}
+
 .tk-card-cover img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
   transition: transform 0.22s ease;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .tk-card:hover .tk-card-cover img {
@@ -494,6 +500,11 @@
 .tk-card-mini-more:hover {
   border-color: #1c9ee8;
   transform: translateY(-1px);
+}
+
+.tk-card-mini-thumb.is-active {
+  border-color: #1c9ee8;
+  box-shadow: 0 0 0 2px rgba(28, 158, 232, 0.28);
 }
 
 .tk-card-mini-more {
@@ -1143,6 +1154,30 @@
   border: 1px solid #e2e8f0;
   cursor: zoom-in;
   display: block;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.tk-mobile-swipe-hint {
+  display: none;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #0369a1;
+  background: #e0f2fe;
+  border-radius: 999px;
+  padding: 4px 12px;
+  margin: 0 auto;
+}
+
+@media (max-width: 768px) {
+  .tk-mobile-swipe-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
 }
 
 .tk-detail-img-bar {
@@ -1321,11 +1356,49 @@
   justify-content: center;
   padding: 16px;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 .tk-lightbox-stage.is-zoomed {
   align-items: flex-start;
   justify-content: flex-start;
+  touch-action: pan-x pan-y;
+}
+
+.tk-lightbox-swipe-hint {
+  display: none;
+  flex: 0 0 auto;
+  text-align: center;
+  padding: 5px 12px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.96);
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+@media (max-width: 768px) {
+  .tk-lightbox-swipe-hint.is-visible {
+    display: block;
+  }
+}
+
+@keyframes tkSwipeInLeft {
+  from { opacity: 0.55; transform: translate3d(34px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes tkSwipeInRight {
+  from { opacity: 0.55; transform: translate3d(-34px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.tk-swipe-in-left {
+  animation: tkSwipeInLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tk-swipe-in-right {
+  animation: tkSwipeInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tk-lightbox-nav {
@@ -1394,6 +1467,9 @@
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
   cursor: zoom-in;
   display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
 }
 
 .tk-lightbox-img.is-zoomed {

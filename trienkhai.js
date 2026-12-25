@@ -134,7 +134,9 @@
   const tkImageCache = new Map(); // docKey_updatedAt -> dataUrl
   const tkImageFetching = new Set();
   const tkPdfCache = new Map(); // docKey_updatedAt -> dataUrl
+  const tkCardImgIndexMap = new Map(); // itemId -> active preview index on card
   let tkPdfJsLoadPromise = null;
+  let tkSwipeSuppressClickUntil = 0;
   const tkLightboxState = {
     open: false,
     images: [], // [{ dataUrl, label }]
@@ -147,6 +149,145 @@
   let tkInitialized = false;
   let tkSaving = false;
   let tkImageProcessingPromise = null;
+
+  function isSwipeClickSuppressed() {
+    return Date.now() < tkSwipeSuppressClickUntil;
+  }
+
+  function triggerSwipeSlideAnim(el, dir) {
+    if (!el || !dir) return;
+    el.classList.remove('tk-swipe-in-left', 'tk-swipe-in-right');
+    void el.offsetWidth;
+    el.classList.add(dir > 0 ? 'tk-swipe-in-left' : 'tk-swipe-in-right');
+    setTimeout(() => {
+      el.classList.remove('tk-swipe-in-left', 'tk-swipe-in-right');
+    }, 260);
+  }
+
+  function attachHorizontalSwipe(containerEl, opts) {
+    if (!containerEl || containerEl.dataset.tkSwipeBound === '1') return;
+    containerEl.dataset.tkSwipeBound = '1';
+
+    let tracking = false;
+    let axis = null; // null | 'x' | 'y'
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let lastDx = 0;
+    let activeTarget = null;
+
+    function resetTargetTransform(animate) {
+      if (!activeTarget) return;
+      if (animate) {
+        activeTarget.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
+        activeTarget.style.transform = 'translate3d(0, 0, 0)';
+        const elRef = activeTarget;
+        setTimeout(() => {
+          elRef.style.transition = '';
+          elRef.style.transform = '';
+        }, 210);
+      } else {
+        activeTarget.style.transition = '';
+        activeTarget.style.transform = '';
+      }
+    }
+
+    containerEl.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      if (typeof opts.canSwipe === 'function' && !opts.canSwipe(e)) {
+        tracking = false;
+        return;
+      }
+      const t = e.touches[0];
+      tracking = true;
+      axis = null;
+      startX = t.clientX;
+      startY = t.clientY;
+      startTime = Date.now();
+      lastDx = 0;
+      activeTarget = typeof opts.getTargetEl === 'function' ? opts.getTargetEl(e) : null;
+    }, { passive: true });
+
+    containerEl.addEventListener('touchmove', (e) => {
+      if (!tracking) return;
+      if (!e.touches || e.touches.length !== 1) {
+        tracking = false;
+        resetTargetTransform(true);
+        activeTarget = null;
+        return;
+      }
+      const t = e.touches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (axis === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.12) {
+          axis = 'x';
+        } else {
+          axis = 'y';
+          tracking = false;
+          return;
+        }
+      }
+
+      if (axis === 'x') {
+        if (e.cancelable) e.preventDefault();
+        lastDx = dx;
+        if (activeTarget) {
+          const canPrev = typeof opts.canGoPrev === 'function' ? opts.canGoPrev() : true;
+          const canNext = typeof opts.canGoNext === 'function' ? opts.canGoNext() : true;
+          let visualDx = dx;
+          if ((dx > 0 && !canPrev) || (dx < 0 && !canNext)) {
+            visualDx = Math.round(dx * 0.28);
+          }
+          activeTarget.style.transition = 'none';
+          activeTarget.style.transform = `translate3d(${visualDx}px, 0, 0)`;
+        }
+      }
+    }, { passive: false });
+
+    function finishSwipe(cancelled) {
+      if (!tracking && axis !== 'x') {
+        activeTarget = null;
+        return;
+      }
+      const wasHorizontal = axis === 'x';
+      const dx = lastDx;
+      const elapsed = Date.now() - startTime;
+      tracking = false;
+      axis = null;
+
+      if (!wasHorizontal) {
+        activeTarget = null;
+        return;
+      }
+
+      tkSwipeSuppressClickUntil = Date.now() + 220;
+      const passedThreshold = !cancelled && (Math.abs(dx) >= 40 || (Math.abs(dx) >= 22 && elapsed < 260));
+      const canPrev = typeof opts.canGoPrev === 'function' ? opts.canGoPrev() : true;
+      const canNext = typeof opts.canGoNext === 'function' ? opts.canGoNext() : true;
+
+      if (passedThreshold && dx < 0 && canNext) {
+        resetTargetTransform(false);
+        activeTarget = null;
+        if (typeof opts.onSwipeNext === 'function') opts.onSwipeNext();
+      } else if (passedThreshold && dx > 0 && canPrev) {
+        resetTargetTransform(false);
+        activeTarget = null;
+        if (typeof opts.onSwipePrev === 'function') opts.onSwipePrev();
+      } else {
+        resetTargetTransform(true);
+        activeTarget = null;
+      }
+    }
+
+    containerEl.addEventListener('touchend', () => finishSwipe(false), { passive: true });
+    containerEl.addEventListener('touchcancel', () => finishSwipe(true), { passive: true });
+  }
 
   // Hash đơn giản chạy được 100% ở mọi môi trường (https, http, file://)
   function hashPin(rawPin) {
@@ -505,7 +646,7 @@
     })).filter((e) => Boolean(e.dataUrl));
   }
 
-  function renderDetailGallery(item) {
+  function renderDetailGallery(item, slideDir = 0) {
     const slotEl = document.getElementById('tkDetailImgSlot');
     if (!slotEl || !item) return;
     const imgs = getItemImages(item);
@@ -527,6 +668,10 @@
          <button type="button" class="tk-btn tk-btn-sm" data-tk-dt-next ${curIdx === imgs.length - 1 ? 'disabled' : ''}>Sau ▶</button>`
       : '';
 
+    const swipeHintHtml = imgs.length > 1
+      ? `<div class="tk-mobile-swipe-hint">↔ Vuốt ảnh trái / phải để lật trang</div>`
+      : '';
+
     const thumbsHtml = imgs.length > 1
       ? `<div class="tk-detail-thumbs">
            ${imgs.map((im, i) => {
@@ -544,6 +689,7 @@
         ${curUrl
           ? `<img class="tk-detail-img" src="${curUrl}" alt="${escapeHtml(item.title)} — Ảnh ${curIdx + 1}" title="Bấm để phóng to đọc rõ">`
           : `<div class="tk-card-cover-placeholder" style="height:220px;">Đang tải ảnh nét (${curIdx + 1}/${imgs.length})...</div>`}
+        ${swipeHintHtml}
         <div class="tk-detail-img-bar">
           ${navHtml}
           ${curUrl ? `<button type="button" class="tk-btn tk-btn-sm tk-btn-primary" data-tk-zoom-now>🔍 Phóng to toàn màn hình</button>` : ''}
@@ -558,6 +704,15 @@
     const prevBtn = slotEl.querySelector('[data-tk-dt-prev]');
     const nextBtn = slotEl.querySelector('[data-tk-dt-next]');
 
+    if (imgEl && slideDir) {
+      triggerSwipeSlideAnim(imgEl, slideDir);
+    }
+
+    const activeThumb = slotEl.querySelector('.tk-detail-thumb.is-active');
+    if (activeThumb && typeof activeThumb.scrollIntoView === 'function') {
+      try { activeThumb.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) { }
+    }
+
     const openCurLightbox = () => {
       const entries = imgs.map((im, idx) => ({
         dataUrl: getCachedImageUrlByMeta(im),
@@ -568,23 +723,73 @@
       openLightbox(validEntries, startPos, item.title);
     };
 
-    if (imgEl && curUrl) imgEl.addEventListener('click', openCurLightbox);
+    if (imgEl && curUrl) {
+      imgEl.addEventListener('click', () => {
+        if (isSwipeClickSuppressed()) return;
+        openCurLightbox();
+      });
+    }
     if (zoomBtn && curUrl) zoomBtn.addEventListener('click', openCurLightbox);
     if (dlBtn && curUrl) dlBtn.addEventListener('click', () => downloadImageDataUrl(curUrl, `${item.title}-${curIdx + 1}`));
-    if (prevBtn) prevBtn.addEventListener('click', () => { tkState.detailImgIndex = Math.max(0, curIdx - 1); renderDetailGallery(item); });
-    if (nextBtn) nextBtn.addEventListener('click', () => { tkState.detailImgIndex = Math.min(imgs.length - 1, curIdx + 1); renderDetailGallery(item); });
+    if (prevBtn) prevBtn.addEventListener('click', () => { tkState.detailImgIndex = Math.max(0, curIdx - 1); renderDetailGallery(item, -1); });
+    if (nextBtn) nextBtn.addEventListener('click', () => { tkState.detailImgIndex = Math.min(imgs.length - 1, curIdx + 1); renderDetailGallery(item, 1); });
     slotEl.querySelectorAll('[data-tk-dt-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        tkState.detailImgIndex = Number(btn.getAttribute('data-tk-dt-idx')) || 0;
-        renderDetailGallery(item);
+        const nextI = Number(btn.getAttribute('data-tk-dt-idx')) || 0;
+        const dir = nextI === curIdx ? 0 : (nextI > curIdx ? 1 : -1);
+        tkState.detailImgIndex = nextI;
+        renderDetailGallery(item, dir);
       });
+    });
+  }
+
+  function getCardImageIndex(item) {
+    const imgs = getItemImages(item);
+    if (!imgs.length) return 0;
+    const raw = tkCardImgIndexMap.get(item.id);
+    if (typeof raw !== 'number' || raw < 0 || raw >= imgs.length) return 0;
+    return raw;
+  }
+
+  function stepCardCoverImage(itemId, delta) {
+    const item = tkState.items.find((x) => x.id === itemId);
+    if (!item) return;
+    const imgs = getItemImages(item);
+    if (imgs.length <= 1) return;
+    const curIdx = getCardImageIndex(item);
+    const nextIdx = Math.max(0, Math.min(imgs.length - 1, curIdx + delta));
+    if (nextIdx === curIdx) return;
+
+    tkCardImgIndexMap.set(item.id, nextIdx);
+    const nextMeta = imgs[nextIdx];
+    const nextUrl = getCachedImageUrlByMeta(nextMeta);
+    if (!nextUrl) fetchSingleImageIfNeeded(item, nextMeta);
+
+    const cardEl = document.querySelector(`[data-trienkhai-item="${item.id}"]`);
+    if (!cardEl) return;
+    const coverEl = cardEl.querySelector('.tk-card-cover');
+    if (coverEl) {
+      coverEl.setAttribute('data-tk-zoom-idx', String(nextIdx));
+      coverEl.setAttribute('data-tk-cover-key', nextMeta.docKey);
+      const pillTxt = `🖼️ ${nextIdx + 1}/${imgs.length} • Bấm xem`;
+      coverEl.innerHTML = nextUrl
+        ? `<img src="${nextUrl}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">${pillTxt}</span>`
+        : `<div class="tk-card-cover-placeholder">Đang tải ảnh ${nextIdx + 1}/${imgs.length}...</div>`;
+      const newImg = coverEl.querySelector('img');
+      if (newImg) triggerSwipeSlideAnim(newImg, delta);
+    }
+
+    cardEl.querySelectorAll('.tk-card-mini-thumb').forEach((btn) => {
+      const bIdx = Number(btn.getAttribute('data-tk-zoom-idx'));
+      btn.classList.toggle('is-active', bIdx === nextIdx);
     });
   }
 
   function updateRenderedImageNodes(item, imgMeta, dataUrl) {
     const imgs = getItemImages(item);
     const total = imgs.length;
-    const pillTxt = total > 1 ? `🖼️ ${total} ảnh • Bấm xem` : '🔍 Phóng to';
+    const curIdx = getCardImageIndex(item);
+    const pillTxt = total > 1 ? `🖼️ ${curIdx + 1}/${total} • Bấm xem` : '🔍 Phóng to';
 
     document.querySelectorAll(`[data-tk-cover-key="${imgMeta.docKey}"]`).forEach((slot) => {
       slot.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">${pillTxt}</span>`;
@@ -1038,15 +1243,16 @@
       const period = getItemPeriodLabel(item);
       const imgs = getItemImages(item);
       if (imgs.length) fetchAllItemImagesIfNeeded(item);
-      const firstMeta = imgs[0] || null;
-      const firstUrl = firstMeta ? getCachedImageUrlByMeta(firstMeta) : '';
-      const pillTxt = imgs.length > 1 ? `🖼️ ${imgs.length} ảnh • Bấm xem` : '🔍 Phóng to';
+      const cardImgIdx = getCardImageIndex(item);
+      const curMeta = imgs[cardImgIdx] || imgs[0] || null;
+      const curUrl = curMeta ? getCachedImageUrlByMeta(curMeta) : '';
+      const pillTxt = imgs.length > 1 ? `🖼️ ${cardImgIdx + 1}/${imgs.length} • Bấm xem` : '🔍 Phóng to';
 
       const miniStripHtml = imgs.length > 1
         ? `<div class="tk-card-mini-strip">
              ${imgs.slice(0, 4).map((im, idx) => {
                const u = getCachedImageUrlByMeta(im);
-               return `<button type="button" class="tk-card-mini-thumb" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-zoom-idx="${idx}" data-tk-thumb-key="${escapeHtml(im.docKey)}" title="Xem ảnh ${idx + 1}/${imgs.length}">
+               return `<button type="button" class="tk-card-mini-thumb${idx === cardImgIdx ? ' is-active' : ''}" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-zoom-idx="${idx}" data-tk-thumb-key="${escapeHtml(im.docKey)}" title="Xem ảnh ${idx + 1}/${imgs.length}">
                  ${u ? `<img src="${u}" alt="Ảnh ${idx + 1}" loading="lazy">` : `<span>${idx + 1}</span>`}
                </button>`;
              }).join('')}
@@ -1054,10 +1260,10 @@
            </div>`
         : '';
 
-      const coverHtml = firstMeta
-        ? `<div class="tk-card-cover" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-zoom-idx="0" data-tk-cover-key="${escapeHtml(firstMeta.docKey)}" title="Bấm để phóng to ảnh đọc rõ">
-             ${firstUrl
-               ? `<img src="${firstUrl}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">${pillTxt}</span>`
+      const coverHtml = curMeta
+        ? `<div class="tk-card-cover${imgs.length > 1 ? ' is-swipeable' : ''}" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-zoom-idx="${cardImgIdx}" data-tk-cover-key="${escapeHtml(curMeta.docKey)}" title="${imgs.length > 1 ? 'Vuốt trái/phải đổi ảnh • Bấm để phóng to' : 'Bấm để phóng to ảnh đọc rõ'}">
+             ${curUrl
+               ? `<img src="${curUrl}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">${pillTxt}</span>`
                : `<div class="tk-card-cover-placeholder">Đang tải ảnh nét...</div>`}
            </div>${miniStripHtml}`
         : '';
@@ -1121,6 +1327,7 @@
     });
     host.querySelectorAll('[data-tk-zoom-card]').forEach((el) => {
       el.addEventListener('click', () => {
+        if (isSwipeClickSuppressed()) return;
         const id = el.getAttribute('data-tk-zoom-card');
         const idx = Number(el.getAttribute('data-tk-zoom-idx')) || 0;
         const it = tkState.items.find((x) => x.id === id);
@@ -1136,6 +1343,26 @@
           tkState.detailImgIndex = idx;
           openDetailModal(id);
         }
+      });
+    });
+    host.querySelectorAll('.tk-card-cover.is-swipeable').forEach((coverEl) => {
+      const itemId = coverEl.getAttribute('data-tk-zoom-card');
+      attachHorizontalSwipe(coverEl, {
+        getTargetEl: () => coverEl.querySelector('img'),
+        canSwipe: () => {
+          const it = tkState.items.find((x) => x.id === itemId);
+          return Boolean(it && getItemImages(it).length > 1);
+        },
+        canGoPrev: () => {
+          const it = tkState.items.find((x) => x.id === itemId);
+          return Boolean(it && getCardImageIndex(it) > 0);
+        },
+        canGoNext: () => {
+          const it = tkState.items.find((x) => x.id === itemId);
+          return Boolean(it && getCardImageIndex(it) < getItemImages(it).length - 1);
+        },
+        onSwipePrev: () => stepCardCoverImage(itemId, -1),
+        onSwipeNext: () => stepCardCoverImage(itemId, 1)
       });
     });
     host.querySelectorAll('[data-tk-copy-zalo]').forEach((btn) => {
@@ -1976,6 +2203,13 @@
     setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
   }
 
+  function updateLightboxSwipeHint() {
+    const hintEl = document.getElementById('tkLightboxSwipeHint');
+    if (!hintEl) return;
+    const show = tkLightboxState.images.length > 1 && tkLightboxState.zoom <= 1;
+    hintEl.classList.toggle('is-visible', show);
+  }
+
   function applyLightboxZoom() {
     const imgEl = document.getElementById('tkLightboxImg');
     const labelEl = document.getElementById('tkLightboxZoomLabel');
@@ -1995,9 +2229,10 @@
       if (stageEl) stageEl.classList.add('is-zoomed');
       if (labelEl) labelEl.textContent = `${Math.round(z * 100)}%`;
     }
+    updateLightboxSwipeHint();
   }
 
-  function renderLightboxCurrentImage() {
+  function renderLightboxCurrentImage(slideDir = 0) {
     const imgEl = document.getElementById('tkLightboxImg');
     const titleEl = document.getElementById('tkLightboxTitle');
     const navWrap = document.getElementById('tkLightboxNav');
@@ -2011,9 +2246,14 @@
     const idx = Math.max(0, Math.min(list.length - 1, tkLightboxState.index));
     tkLightboxState.index = idx;
     const cur = list[idx];
+    imgEl.style.transition = '';
+    imgEl.style.transform = '';
     imgEl.src = cur.dataUrl;
     tkLightboxState.zoom = 1;
     applyLightboxZoom();
+    if (slideDir) {
+      triggerSwipeSlideAnim(imgEl, slideDir);
+    }
 
     if (titleEl) {
       titleEl.textContent = list.length > 1
@@ -2039,10 +2279,16 @@
         thumbsBar.querySelectorAll('[data-lb-idx]').forEach((btn) => {
           btn.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            tkLightboxState.index = Number(btn.getAttribute('data-lb-idx')) || 0;
-            renderLightboxCurrentImage();
+            const nextI = Number(btn.getAttribute('data-lb-idx')) || 0;
+            const dir = nextI === tkLightboxState.index ? 0 : (nextI > tkLightboxState.index ? 1 : -1);
+            tkLightboxState.index = nextI;
+            renderLightboxCurrentImage(dir);
           });
         });
+        const activeBtn = thumbsBar.querySelector('.tk-lb-thumb.is-active');
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+          try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) { }
+        }
       } else {
         thumbsBar.style.display = 'none';
         thumbsBar.innerHTML = '';
@@ -2083,7 +2329,7 @@
     const next = Math.max(0, Math.min(tkLightboxState.images.length - 1, tkLightboxState.index + delta));
     if (next !== tkLightboxState.index) {
       tkLightboxState.index = next;
-      renderLightboxCurrentImage();
+      renderLightboxCurrentImage(delta > 0 ? 1 : -1);
     }
   }
 
@@ -2552,6 +2798,7 @@
 
     // Lightbox controls
     const lbModal = document.getElementById('tkLightboxModal');
+    const lbStage = document.getElementById('tkLightboxStage');
     const lbImg = document.getElementById('tkLightboxImg');
     const lbBtnBack = document.getElementById('tkLightboxBack');
     const lbBtnPrev = document.getElementById('tkLightboxPrev');
@@ -2580,13 +2827,59 @@
     if (lbBtnClose) lbBtnClose.addEventListener('click', closeLightbox);
     if (lbImg) {
       lbImg.addEventListener('click', () => {
+        if (isSwipeClickSuppressed()) return;
         tkLightboxState.zoom = tkLightboxState.zoom > 1 ? 1 : 2;
         applyLightboxZoom();
       });
     }
     if (lbModal) {
       lbModal.addEventListener('click', (e) => {
+        if (isSwipeClickSuppressed()) return;
         if (e.target === lbModal || e.target.id === 'tkLightboxStage') closeLightbox();
+      });
+    }
+    if (lbStage) {
+      attachHorizontalSwipe(lbStage, {
+        getTargetEl: () => document.getElementById('tkLightboxImg'),
+        canSwipe: () => tkLightboxState.open && tkLightboxState.images.length > 1 && tkLightboxState.zoom <= 1,
+        canGoPrev: () => tkLightboxState.index > 0,
+        canGoNext: () => tkLightboxState.index < tkLightboxState.images.length - 1,
+        onSwipePrev: () => stepLightboxImage(-1),
+        onSwipeNext: () => stepLightboxImage(1)
+      });
+    }
+
+    // Touch swipe trong hộp Chi tiết triển khai (vuốt trái/phải trực tiếp trên ảnh)
+    const detailBody = document.getElementById('tkDetailBody');
+    if (detailBody) {
+      attachHorizontalSwipe(detailBody, {
+        getTargetEl: () => detailBody.querySelector('.tk-detail-img'),
+        canSwipe: (ev) => {
+          if (!tkState.detailId) return false;
+          const it = tkState.items.find((x) => x.id === tkState.detailId);
+          if (!it || getItemImages(it).length <= 1) return false;
+          const tgt = ev && ev.target;
+          return Boolean(tgt && tgt.closest && tgt.closest('.tk-detail-img-wrap') && !tgt.closest('.tk-detail-thumbs, .tk-detail-img-bar, button'));
+        },
+        canGoPrev: () => tkState.detailImgIndex > 0,
+        canGoNext: () => {
+          const it = tkState.items.find((x) => x.id === tkState.detailId);
+          return Boolean(it && tkState.detailImgIndex < getItemImages(it).length - 1);
+        },
+        onSwipePrev: () => {
+          const it = tkState.items.find((x) => x.id === tkState.detailId);
+          if (!it || tkState.detailImgIndex <= 0) return;
+          tkState.detailImgIndex -= 1;
+          renderDetailGallery(it, -1);
+        },
+        onSwipeNext: () => {
+          const it = tkState.items.find((x) => x.id === tkState.detailId);
+          if (!it) return;
+          const maxIdx = getItemImages(it).length - 1;
+          if (tkState.detailImgIndex >= maxIdx) return;
+          tkState.detailImgIndex += 1;
+          renderDetailGallery(it, 1);
+        }
       });
     }
 
