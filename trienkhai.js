@@ -12,9 +12,12 @@
 
   const TK_FIRESTORE_DOC = 'trienkhai_master';
   const TK_IMG_DOC_PREFIX = 'trienkhai_img_';
+  const TK_IMG_CHUNK_SIZE = 680000;
+  const TK_IMG_MAX_TOTAL_LEN = 2600000;
+  const TK_IMG_MAX_EDGE = 2600;
   const TK_CACHE_KEY = 'PHANCA_TRIENKHAI_CACHE_V1';
   const TK_ADMIN_SESSION_KEY = 'PHANCA_TRIENKHAI_ADMIN_UNLOCKED_V1';
-  const TK_DEFAULT_PIN = '1841';
+  const TK_DEFAULT_PIN = '43751';
 
   const TK_CATEGORIES = [
     { id: 'km_tuan', label: 'KM TUẦN' },
@@ -46,10 +49,17 @@
 
   const tkImageCache = new Map(); // id -> dataUrl
   const tkImageFetching = new Set();
+  const tkLightboxState = {
+    open: false,
+    dataUrl: '',
+    title: '',
+    zoom: 1 // 1 = fit, 1.5, 2, 2.5, 3
+  };
   let tkDb = null;
   let tkUnsubscribe = null;
   let tkInitialized = false;
   let tkSaving = false;
+  let tkImageProcessingPromise = null;
 
   // Hash đơn giản chạy được 100% ở mọi môi trường (https, http, file://)
   function hashPin(rawPin) {
@@ -260,24 +270,45 @@
     return tkState.adminPinHash || TK_DEFAULT_PIN_HASH;
   }
 
+  async function loadImageDocFromFirebase(itemId) {
+    const db = getTkDb();
+    if (!db) return '';
+    const col = db.collection(getFirestoreCollectionName());
+    const mainSnap = await col.doc(TK_IMG_DOC_PREFIX + itemId).get();
+    if (!mainSnap || !mainSnap.exists) return '';
+    const data = mainSnap.data() || {};
+    const firstPart = typeof data.dataUrl === 'string' ? data.dataUrl : '';
+    if (!firstPart) return '';
+    const chunkCount = Math.max(1, Number(data.chunkCount) || 1);
+    if (chunkCount <= 1) {
+      return firstPart.startsWith('data:image/') ? firstPart : '';
+    }
+    const extraPromises = [];
+    for (let i = 1; i < chunkCount; i++) {
+      extraPromises.push(
+        col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).get().then((s) => {
+          const d = (s && s.exists) ? (s.data() || {}) : {};
+          return typeof d.chunk === 'string' ? d.chunk : '';
+        })
+      );
+    }
+    const extraParts = await Promise.all(extraPromises);
+    const full = firstPart + extraParts.join('');
+    return full.startsWith('data:image/') ? full : '';
+  }
+
   function fetchItemImageIfNeeded(item) {
     if (!item || !item.hasImage) return;
     const cacheKey = `${item.id}_${item.imageUpdatedAt || 0}`;
     if (tkImageCache.has(cacheKey) || tkImageFetching.has(cacheKey)) return;
-    const db = getTkDb();
-    if (!db) return;
+    if (!getTkDb()) return;
 
     tkImageFetching.add(cacheKey);
-    db.collection(getFirestoreCollectionName())
-      .doc(TK_IMG_DOC_PREFIX + item.id)
-      .get()
-      .then((snap) => {
-        if (snap && snap.exists) {
-          const data = snap.data() || {};
-          if (typeof data.dataUrl === 'string' && data.dataUrl.startsWith('data:image/')) {
-            tkImageCache.set(cacheKey, data.dataUrl);
-            updateRenderedImageNodes(item.id, data.dataUrl);
-          }
+    loadImageDocFromFirebase(item.id)
+      .then((dataUrl) => {
+        if (dataUrl) {
+          tkImageCache.set(cacheKey, dataUrl);
+          updateRenderedImageNodes(item.id, dataUrl, item.title);
         }
       })
       .catch(() => { })
@@ -292,23 +323,32 @@
     return tkImageCache.get(cacheKey) || '';
   }
 
-  function updateRenderedImageNodes(itemId, dataUrl) {
+  function bindDetailImageActions(slotEl, dataUrl, title) {
+    if (!slotEl || !dataUrl) return;
+    slotEl.innerHTML = `
+      <div class="tk-detail-img-wrap">
+        <img class="tk-detail-img" src="${dataUrl}" alt="${escapeHtml(title || 'Ảnh triển khai')}" title="Bấm để phóng to đọc rõ">
+        <div class="tk-detail-img-bar">
+          <button type="button" class="tk-btn tk-btn-sm tk-btn-primary" data-tk-zoom-now>🔍 Phóng to toàn màn hình</button>
+          <button type="button" class="tk-btn tk-btn-sm" data-tk-dl-now>⬇ Tải ảnh gốc</button>
+        </div>
+      </div>`;
+    const imgEl = slotEl.querySelector('.tk-detail-img');
+    const zoomBtn = slotEl.querySelector('[data-tk-zoom-now]');
+    const dlBtn = slotEl.querySelector('[data-tk-dl-now]');
+    if (imgEl) imgEl.addEventListener('click', () => openLightbox(dataUrl, title));
+    if (zoomBtn) zoomBtn.addEventListener('click', () => openLightbox(dataUrl, title));
+    if (dlBtn) dlBtn.addEventListener('click', () => downloadImageDataUrl(dataUrl, title));
+  }
+
+  function updateRenderedImageNodes(itemId, dataUrl, title) {
     document.querySelectorAll(`[data-tk-img-id="${itemId}"]`).forEach((slot) => {
-      slot.innerHTML = `<img src="${dataUrl}" alt="Ảnh minh họa triển khai" loading="lazy">`;
+      slot.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(title || 'Ảnh minh họa triển khai')}" loading="lazy"><span class="tk-cover-zoom-pill">🔍 Phóng to</span>`;
     });
     if (tkState.detailId === itemId) {
       const detailImgSlot = document.getElementById('tkDetailImgSlot');
       if (detailImgSlot) {
-        detailImgSlot.innerHTML = `<img class="tk-detail-img" src="${dataUrl}" alt="Ảnh triển khai" title="Bấm để mở ảnh kích thước lớn">`;
-        const imgEl = detailImgSlot.querySelector('img');
-        if (imgEl) {
-          imgEl.addEventListener('click', () => {
-            const w = window.open();
-            if (w) {
-              w.document.write(`<title>Ảnh triển khai</title><body style="margin:0;background:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="${dataUrl}" style="max-width:100%;max-height:100vh;object-fit:contain;"></body>`);
-            }
-          });
-        }
+        bindDetailImageActions(detailImgSlot, dataUrl, title);
       }
     }
   }
@@ -342,17 +382,54 @@
     }
   }
 
+  function splitDataUrlIntoChunks(dataUrl) {
+    const str = String(dataUrl || '');
+    const chunks = [];
+    for (let i = 0; i < str.length; i += TK_IMG_CHUNK_SIZE) {
+      chunks.push(str.slice(i, i + TK_IMG_CHUNK_SIZE));
+    }
+    return chunks.length ? chunks : [''];
+  }
+
   async function saveImageDocToFirebase(itemId, dataUrl, imageUpdatedAt) {
     const cacheKey = `${itemId}_${imageUpdatedAt}`;
     tkImageCache.set(cacheKey, dataUrl);
     const db = getTkDb();
     if (!db) return false;
     try {
-      await db.collection(getFirestoreCollectionName()).doc(TK_IMG_DOC_PREFIX + itemId).set({
-        itemId,
-        dataUrl,
-        updatedAt: imageUpdatedAt
-      });
+      const col = db.collection(getFirestoreCollectionName());
+      const mainRef = col.doc(TK_IMG_DOC_PREFIX + itemId);
+      let prevChunkCount = 1;
+      try {
+        const prevSnap = await mainRef.get();
+        if (prevSnap && prevSnap.exists) {
+          prevChunkCount = Math.max(1, Number((prevSnap.data() || {}).chunkCount) || 1);
+        }
+      } catch (e) { }
+
+      const chunks = splitDataUrlIntoChunks(dataUrl);
+      const writes = [
+        mainRef.set({
+          itemId,
+          chunkCount: chunks.length,
+          dataUrl: chunks[0],
+          updatedAt: imageUpdatedAt
+        })
+      ];
+      for (let i = 1; i < chunks.length; i++) {
+        writes.push(
+          col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).set({
+            itemId,
+            index: i,
+            chunk: chunks[i],
+            updatedAt: imageUpdatedAt
+          })
+        );
+      }
+      for (let i = chunks.length; i < prevChunkCount; i++) {
+        writes.push(col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).delete().catch(() => { }));
+      }
+      await Promise.all(writes);
       return true;
     } catch (e) {
       return false;
@@ -363,7 +440,20 @@
     const db = getTkDb();
     if (!db) return;
     try {
-      await db.collection(getFirestoreCollectionName()).doc(TK_IMG_DOC_PREFIX + itemId).delete();
+      const col = db.collection(getFirestoreCollectionName());
+      const mainRef = col.doc(TK_IMG_DOC_PREFIX + itemId);
+      let chunkCount = 1;
+      try {
+        const snap = await mainRef.get();
+        if (snap && snap.exists) {
+          chunkCount = Math.max(1, Number((snap.data() || {}).chunkCount) || 1);
+        }
+      } catch (e) { }
+      const dels = [mainRef.delete().catch(() => { })];
+      for (let i = 1; i < chunkCount; i++) {
+        dels.push(col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).delete().catch(() => { }));
+      }
+      await Promise.all(dels);
     } catch (e) { }
   }
 
@@ -611,10 +701,10 @@
       }
 
       const coverHtml = item.hasImage
-        ? `<div class="tk-card-cover" data-tk-open-detail="${escapeHtml(item.id)}" data-tk-img-id="${escapeHtml(item.id)}">
+        ? `<div class="tk-card-cover" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-img-id="${escapeHtml(item.id)}" title="Bấm để phóng to ảnh đọc rõ">
              ${cachedImg
-               ? `<img src="${cachedImg}" alt="${escapeHtml(item.title)}" loading="lazy">`
-               : `<div class="tk-card-cover-placeholder">Đang tải ảnh...</div>`}
+               ? `<img src="${cachedImg}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">🔍 Phóng to</span>`
+               : `<div class="tk-card-cover-placeholder">Đang tải ảnh nét...</div>`}
            </div>`
         : '';
 
@@ -666,6 +756,16 @@
 
     host.querySelectorAll('[data-tk-open-detail]').forEach((el) => {
       el.addEventListener('click', () => openDetailModal(el.getAttribute('data-tk-open-detail')));
+    });
+    host.querySelectorAll('[data-tk-zoom-card]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const id = el.getAttribute('data-tk-zoom-card');
+        const it = tkState.items.find((x) => x.id === id);
+        if (!it) return;
+        const url = getCachedImageUrl(it);
+        if (url) openLightbox(url, it.title);
+        else openDetailModal(id);
+      });
     });
     host.querySelectorAll('[data-tk-copy-zalo]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -733,21 +833,32 @@
     if (ok) showTkToast('Đã xóa triển khai.', 'success');
   }
 
-  // ---------------- IMAGE COMPRESSION (CLIENT-SIDE) ----------------
+  // ---------------- GIỮ NGUYÊN ĐỘ NÉT ẢNH GỐC (ƯU TIÊN LOSSLESS PNG / WEBP NÉT CAO) ----------------
   function compressImageFileToDataUrl(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
       reader.onload = () => {
+        const rawDataUrl = String(reader.result || '');
         const img = new Image();
         img.onerror = () => reject(new Error('Tệp không phải hình ảnh hợp lệ.'));
         img.onload = () => {
-          const MAX_W = 1280;
-          const MAX_H = 1280;
-          let w = img.naturalWidth || img.width;
-          let h = img.naturalHeight || img.height;
-          if (w > MAX_W || h > MAX_H) {
-            const ratio = Math.min(MAX_W / w, MAX_H / h);
+          const origW = img.naturalWidth || img.width;
+          const origH = img.naturalHeight || img.height;
+          const mime = String((file && file.type) || '').toLowerCase();
+          const isSafeNative = /^data:image\/(png|webp|jpeg|jpg);base64,/i.test(rawDataUrl);
+
+          // 1. Ưu tiên GIỮ NGUYÊN 100% ẢNH GỐC không nén lại (chống mờ hoàn toàn cho ảnh chụp bảng/chữ nhỏ)
+          if (isSafeNative && rawDataUrl.length <= TK_IMG_MAX_TOTAL_LEN && origW <= TK_IMG_MAX_EDGE && origH <= TK_IMG_MAX_EDGE) {
+            resolve(rawDataUrl);
+            return;
+          }
+
+          // 2. Nếu ảnh quá lớn (>2600px hoặc >2.6MB) -> thu gọn vừa đủ giữ độ phân giải cực nét
+          let w = origW;
+          let h = origH;
+          if (w > TK_IMG_MAX_EDGE || h > TK_IMG_MAX_EDGE) {
+            const ratio = Math.min(TK_IMG_MAX_EDGE / w, TK_IMG_MAX_EDGE / h);
             w = Math.round(w * ratio);
             h = Math.round(h * ratio);
           }
@@ -755,19 +866,51 @@
           canvas.width = w;
           canvas.height = h;
           const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
 
-          let quality = 0.82;
-          let dataUrl = canvas.toDataURL('image/jpeg', quality);
-          while (dataUrl.length > 420000 && quality > 0.45) {
-            quality -= 0.1;
-            dataUrl = canvas.toDataURL('image/jpeg', quality);
+          // Với ảnh PNG (chụp bảng/văn bản), thử PNG lossless trước để giữ chữ sắc nét tuyệt đối
+          if (mime === 'image/png' || rawDataUrl.startsWith('data:image/png')) {
+            const pngUrl = canvas.toDataURL('image/png');
+            if (pngUrl.length <= TK_IMG_MAX_TOTAL_LEN) {
+              resolve(pngUrl);
+              return;
+            }
+          }
+
+          // Thử WebP chất lượng siêu cao (giữ nét chữ bảng vượt trội hơn JPEG ở cùng dung lượng)
+          let probeWebp = '';
+          try { probeWebp = canvas.toDataURL('image/webp', 0.94); } catch (e) { }
+          const useWebp = probeWebp && probeWebp.startsWith('data:image/webp');
+          const outMime = useWebp ? 'image/webp' : 'image/jpeg';
+
+          let quality = 0.94;
+          let dataUrl = useWebp ? probeWebp : canvas.toDataURL(outMime, quality);
+          while (dataUrl.length > TK_IMG_MAX_TOTAL_LEN && quality > 0.72) {
+            quality = Math.round((quality - 0.06) * 100) / 100;
+            dataUrl = canvas.toDataURL(outMime, quality);
+          }
+
+          // Nếu vẫn vượt ngưỡng (ảnh siêu lớn) -> hạ nhẹ cạnh tối đa xuống 2000px ở chất lượng cao 0.9
+          if (dataUrl.length > TK_IMG_MAX_TOTAL_LEN) {
+            const r2 = Math.min(2000 / w, 2000 / h, 1);
+            if (r2 < 1) {
+              canvas.width = Math.round(w * r2);
+              canvas.height = Math.round(h * r2);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              dataUrl = canvas.toDataURL(outMime, 0.88);
+            }
           }
           resolve(dataUrl);
         };
-        img.src = reader.result;
+        img.src = rawDataUrl;
       };
       reader.readAsDataURL(file);
     });
@@ -791,9 +934,25 @@
     const wrap = document.getElementById('tkImgPreviewWrap');
     if (!wrap) return;
     if (tkState.editingImageDataUrl) {
+      const kb = Math.max(1, Math.round((tkState.editingImageDataUrl.length * 0.75) / 1024));
+      const fmt = tkState.editingImageDataUrl.startsWith('data:image/png')
+        ? 'PNG gốc nét cao'
+        : (tkState.editingImageDataUrl.startsWith('data:image/webp') ? 'WebP nét cao' : 'JPEG nét cao');
       wrap.innerHTML = `
-        <img src="${tkState.editingImageDataUrl}" alt="Xem trước ảnh">
+        <img src="${tkState.editingImageDataUrl}" alt="Xem trước ảnh" title="Bấm để xem phóng to">
+        <div class="tk-img-meta-line" id="tkEditorImgMeta">${fmt} • ~${kb} KB</div>
         <button type="button" class="tk-btn tk-btn-sm tk-btn-danger" id="tkBtnRemoveImg">Xóa ảnh này</button>`;
+      const prevImg = wrap.querySelector('img');
+      if (prevImg) {
+        prevImg.style.cursor = 'zoom-in';
+        prevImg.addEventListener('click', () => openLightbox(tkState.editingImageDataUrl, 'Xem trước ảnh'));
+        prevImg.addEventListener('load', () => {
+          const metaEl = document.getElementById('tkEditorImgMeta');
+          if (metaEl && prevImg.naturalWidth) {
+            metaEl.textContent = `${prevImg.naturalWidth}×${prevImg.naturalHeight}px • ${fmt} • ~${kb} KB`;
+          }
+        }, { once: true });
+      }
       const rmBtn = document.getElementById('tkBtnRemoveImg');
       if (rmBtn) {
         rmBtn.addEventListener('click', () => {
@@ -860,25 +1019,17 @@
     setEditorError('');
     renderEditorImagePreview();
 
-    // Nếu item có ảnh trên cloud nhưng chưa cache xong -> nạp luôn vào editor preview
+    // Nếu item có ảnh trên cloud nhưng chưa cache xong -> nạp luôn (hỗ trợ cả ảnh nhiều chunk)
     if (item && item.hasImage && !tkState.editingImageDataUrl) {
-      const db = getTkDb();
-      if (db) {
-        db.collection(getFirestoreCollectionName())
-          .doc(TK_IMG_DOC_PREFIX + item.id)
-          .get()
-          .then((snap) => {
-            if (snap && snap.exists && tkState.editingId === item.id && !tkState.editingImageRemoved && !tkState.editingImageDataUrl) {
-              const d = snap.data() || {};
-              if (d.dataUrl) {
-                tkState.editingImageDataUrl = d.dataUrl;
-                tkImageCache.set(`${item.id}_${item.imageUpdatedAt || 0}`, d.dataUrl);
-                renderEditorImagePreview();
-              }
-            }
-          })
-          .catch(() => { });
-      }
+      loadImageDocFromFirebase(item.id)
+        .then((dataUrl) => {
+          if (dataUrl && tkState.editingId === item.id && !tkState.editingImageRemoved && !tkState.editingImageDataUrl) {
+            tkState.editingImageDataUrl = dataUrl;
+            tkImageCache.set(`${item.id}_${item.imageUpdatedAt || 0}`, dataUrl);
+            renderEditorImagePreview();
+          }
+        })
+        .catch(() => { });
     }
 
     modal.classList.add('is-open');
@@ -931,6 +1082,9 @@
     setEditorError('');
 
     try {
+      if (tkImageProcessingPromise) {
+        await tkImageProcessingPromise;
+      }
       const now = Date.now();
       const existing = tkState.editingId ? tkState.items.find((x) => x.id === tkState.editingId) : null;
       const itemId = existing ? existing.id : genItemId();
@@ -1029,19 +1183,14 @@
       </div>
       <h2 class="tk-detail-title">${escapeHtml(item.title)}</h2>
       ${period ? `<div class="tk-card-time">📅 Thời gian áp dụng: ${escapeHtml(period)}</div>` : ''}
-      ${item.hasImage ? `<div id="tkDetailImgSlot">${cachedImg ? `<img class="tk-detail-img" src="${cachedImg}" alt="${escapeHtml(item.title)}" title="Bấm để xem ảnh lớn">` : '<div class="tk-card-cover-placeholder">Đang tải ảnh...</div>'}</div>` : ''}
+      ${item.hasImage ? `<div id="tkDetailImgSlot"><div class="tk-card-cover-placeholder">Đang tải ảnh nét...</div></div>` : ''}
       ${item.content ? `<div class="tk-detail-content">${linkifyEscapedText(item.content)}</div>` : ''}
       ${linksHtml}
       <div class="tk-detail-meta">Cập nhật lúc ${formatTimestampVn(item.updatedAt || item.createdAt)}</div>`;
 
-    const imgEl = body.querySelector('.tk-detail-img');
-    if (imgEl && cachedImg) {
-      imgEl.addEventListener('click', () => {
-        const w = window.open();
-        if (w) {
-          w.document.write(`<title>${escapeHtml(item.title)}</title><body style="margin:0;background:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="${cachedImg}" style="max-width:100%;max-height:100vh;object-fit:contain;"></body>`);
-        }
-      });
+    if (item.hasImage && cachedImg) {
+      const detailImgSlot = document.getElementById('tkDetailImgSlot');
+      bindDetailImageActions(detailImgSlot, cachedImg, item.title);
     }
 
     modal.classList.add('is-open');
@@ -1054,6 +1203,77 @@
     if (!modal) return;
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
+  }
+
+  // ---------------- FULLSCREEN ZOOM LIGHTBOX (XEM ẢNH BẢNG / CHỮ NHỎ CỰC RÕ) ----------------
+  function downloadImageDataUrl(dataUrl, title) {
+    if (!dataUrl) return;
+    const ext = dataUrl.startsWith('data:image/png') ? 'png' : (dataUrl.startsWith('data:image/webp') ? 'webp' : 'jpg');
+    const safeName = String(title || 'trien-khai')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'trien-khai';
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `${safeName}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
+  }
+
+  function applyLightboxZoom() {
+    const imgEl = document.getElementById('tkLightboxImg');
+    const labelEl = document.getElementById('tkLightboxZoomLabel');
+    const stageEl = document.getElementById('tkLightboxStage');
+    if (!imgEl) return;
+    const z = tkLightboxState.zoom;
+    if (z <= 1) {
+      imgEl.classList.remove('is-zoomed');
+      imgEl.style.width = '';
+      if (stageEl) stageEl.classList.remove('is-zoomed');
+      if (labelEl) labelEl.textContent = 'Vừa khung';
+    } else {
+      imgEl.classList.add('is-zoomed');
+      const natW = imgEl.naturalWidth || 1200;
+      const baseW = Math.max(natW, Math.min(window.innerWidth || 1200, 1400));
+      imgEl.style.width = Math.round(baseW * (z / 1.5)) + 'px';
+      if (stageEl) stageEl.classList.add('is-zoomed');
+      if (labelEl) labelEl.textContent = `${Math.round(z * 100)}%`;
+    }
+  }
+
+  function openLightbox(dataUrl, title) {
+    const modal = document.getElementById('tkLightboxModal');
+    const imgEl = document.getElementById('tkLightboxImg');
+    const titleEl = document.getElementById('tkLightboxTitle');
+    if (!modal || !imgEl || !dataUrl) return;
+    tkLightboxState.open = true;
+    tkLightboxState.dataUrl = dataUrl;
+    tkLightboxState.title = title || 'Ảnh triển khai';
+    tkLightboxState.zoom = 1;
+    imgEl.src = dataUrl;
+    if (titleEl) titleEl.textContent = tkLightboxState.title;
+    applyLightboxZoom();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeLightbox() {
+    tkLightboxState.open = false;
+    const modal = document.getElementById('tkLightboxModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function stepLightboxZoom(delta) {
+    const steps = [1, 1.5, 2, 2.5, 3];
+    const curIdx = steps.indexOf(tkLightboxState.zoom);
+    const nextIdx = Math.max(0, Math.min(steps.length - 1, (curIdx === -1 ? 0 : curIdx) + delta));
+    tkLightboxState.zoom = steps[nextIdx];
+    applyLightboxZoom();
   }
 
   // ---------------- PIN MODAL ----------------
@@ -1195,14 +1415,19 @@
       fileInput.addEventListener('change', async (e) => {
         const file = e.target && e.target.files && e.target.files[0];
         if (!file) return;
-        try {
-          setEditorError('');
-          tkState.editingImageDataUrl = await compressImageFileToDataUrl(file);
-          tkState.editingImageRemoved = false;
-          renderEditorImagePreview();
-        } catch (err) {
-          setEditorError(err && err.message ? err.message : 'Không xử lý được ảnh.');
-        }
+        const run = (async () => {
+          try {
+            setEditorError('');
+            tkState.editingImageDataUrl = await compressImageFileToDataUrl(file);
+            tkState.editingImageRemoved = false;
+            renderEditorImagePreview();
+          } catch (err) {
+            setEditorError(err && err.message ? err.message : 'Không xử lý được ảnh.');
+          }
+        })();
+        tkImageProcessingPromise = run;
+        await run;
+        if (tkImageProcessingPromise === run) tkImageProcessingPromise = null;
       });
     }
 
@@ -1217,14 +1442,19 @@
           const file = items[i].getAsFile();
           if (file) {
             e.preventDefault();
-            try {
-              tkState.editingImageDataUrl = await compressImageFileToDataUrl(file);
-              tkState.editingImageRemoved = false;
-              renderEditorImagePreview();
-              showTkToast('Đã dán ảnh minh họa!', 'success');
-            } catch (err) {
-              setEditorError('Không thể xử lý ảnh vừa dán.');
-            }
+            const run = (async () => {
+              try {
+                tkState.editingImageDataUrl = await compressImageFileToDataUrl(file);
+                tkState.editingImageRemoved = false;
+                renderEditorImagePreview();
+                showTkToast('Đã dán ảnh nét cao!', 'success');
+              } catch (err) {
+                setEditorError('Không thể xử lý ảnh vừa dán.');
+              }
+            })();
+            tkImageProcessingPromise = run;
+            await run;
+            if (tkImageProcessingPromise === run) tkImageProcessingPromise = null;
           }
           break;
         }
@@ -1288,9 +1518,36 @@
       }
     });
 
+    // Lightbox controls
+    const lbModal = document.getElementById('tkLightboxModal');
+    const lbImg = document.getElementById('tkLightboxImg');
+    const lbBtnIn = document.getElementById('tkLightboxZoomIn');
+    const lbBtnOut = document.getElementById('tkLightboxZoomOut');
+    const lbBtnFit = document.getElementById('tkLightboxZoomFit');
+    const lbBtnDl = document.getElementById('tkLightboxDownload');
+    const lbBtnClose = document.getElementById('tkLightboxClose');
+
+    if (lbBtnIn) lbBtnIn.addEventListener('click', () => stepLightboxZoom(1));
+    if (lbBtnOut) lbBtnOut.addEventListener('click', () => stepLightboxZoom(-1));
+    if (lbBtnFit) lbBtnFit.addEventListener('click', () => { tkLightboxState.zoom = 1; applyLightboxZoom(); });
+    if (lbBtnDl) lbBtnDl.addEventListener('click', () => downloadImageDataUrl(tkLightboxState.dataUrl, tkLightboxState.title));
+    if (lbBtnClose) lbBtnClose.addEventListener('click', closeLightbox);
+    if (lbImg) {
+      lbImg.addEventListener('click', () => {
+        tkLightboxState.zoom = tkLightboxState.zoom > 1 ? 1 : 2;
+        applyLightboxZoom();
+      });
+    }
+    if (lbModal) {
+      lbModal.addEventListener('click', (e) => {
+        if (e.target === lbModal || e.target.id === 'tkLightboxStage') closeLightbox();
+      });
+    }
+
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      if (pinModal && pinModal.classList.contains('is-open')) closePinModal();
+      if (lbModal && lbModal.classList.contains('is-open')) closeLightbox();
+      else if (pinModal && pinModal.classList.contains('is-open')) closePinModal();
       else if (editorModal && editorModal.classList.contains('is-open')) closeEditorModal();
       else if (detailModal && detailModal.classList.contains('is-open')) closeDetailModal();
     });
@@ -1328,6 +1585,9 @@
     onOpen,
     openEditorModal,
     openPinModal,
+    openLightbox,
+    splitDataUrlIntoChunks,
+    compressImageFileToDataUrl,
     getState: () => ({
       count: tkState.items.length,
       isAdmin: tkState.isAdmin,

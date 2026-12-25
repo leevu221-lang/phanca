@@ -407,24 +407,40 @@
 
 .tk-card-cover {
   width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #f1f5f9;
+  aspect-ratio: 16 / 10;
+  background: #ffffff;
   overflow: hidden;
-  cursor: pointer;
+  cursor: zoom-in;
   position: relative;
   border-bottom: 1px solid #e2e8f0;
+  padding: 6px;
+  box-sizing: border-box;
 }
 
 .tk-card-cover img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
-  transition: transform 0.25s ease;
+  transition: transform 0.22s ease;
 }
 
 .tk-card:hover .tk-card-cover img {
-  transform: scale(1.03);
+  transform: scale(1.02);
+}
+
+.tk-cover-zoom-pill {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+  pointer-events: none;
 }
 
 .tk-card-cover-placeholder {
@@ -671,6 +687,10 @@
   max-width: 410px;
 }
 
+.tk-modal-card.is-wide {
+  max-width: 980px;
+}
+
 .tk-modal-head {
   padding: 15px 20px;
   border-bottom: 1.5px solid #e2e8f0;
@@ -848,10 +868,17 @@
 
 .tk-img-preview-wrap img {
   max-width: 100%;
-  max-height: 220px;
+  max-height: 240px;
   border-radius: 10px;
   border: 1px solid #cbd5e1;
   object-fit: contain;
+  background: #ffffff;
+}
+
+.tk-img-meta-line {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #15803d;
 }
 
 .tk-checks-row {
@@ -897,14 +924,137 @@
 }
 
 /* Detail Modal Content */
+.tk-detail-img-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px;
+}
+
 .tk-detail-img {
   width: 100%;
-  max-height: 420px;
+  max-height: 68vh;
   object-fit: contain;
-  border-radius: 12px;
-  background: #f1f5f9;
+  border-radius: 10px;
+  background: #ffffff;
   border: 1px solid #e2e8f0;
   cursor: zoom-in;
+  display: block;
+}
+
+.tk-detail-img-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Fullscreen Zoom Lightbox */
+.tk-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(15, 23, 42, 0.94);
+  display: none;
+  flex-direction: column;
+  font-family: 'UTM Avo', 'Be Vietnam Pro', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tk-lightbox-backdrop.is-open {
+  display: flex;
+}
+
+.tk-lightbox-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  background: rgba(15, 23, 42, 0.96);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  color: #ffffff;
+}
+
+.tk-lightbox-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 42vw;
+}
+
+.tk-lightbox-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tk-lb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(30, 41, 59, 0.9);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tk-lb-btn:hover {
+  background: #0284c7;
+  border-color: #38bdf8;
+}
+
+.tk-lb-btn-close:hover {
+  background: #dc2626;
+  border-color: #f87171;
+}
+
+.tk-lightbox-stage {
+  flex: 1 1 auto;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tk-lightbox-stage.is-zoomed {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.tk-lightbox-img {
+  max-width: 100%;
+  max-height: calc(100dvh - 88px);
+  object-fit: contain;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  cursor: zoom-in;
+  display: block;
+}
+
+.tk-lightbox-img.is-zoomed {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+  margin: auto;
 }
 
 .tk-detail-title {
