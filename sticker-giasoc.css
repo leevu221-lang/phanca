@@ -9865,18 +9865,7 @@ body.gvgs-modal-open {
 }
 
 .bh-hint-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 7px 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #475569;
+  display: none !important;
 }
 
 .bh-hint-bar i {
