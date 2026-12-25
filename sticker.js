@@ -99,7 +99,7 @@
     1: { cols: 1, rows: 1, defaultSizeMm: 192, minMm: 120, maxMm: 194, gapMm: 0, colGapMm: 0, rowGapMm: 0 },
     2: { cols: 1, rows: 2, defaultSizeMm: 136, minMm: 90, maxMm: 138, gapMm: 5, colGapMm: 0, rowGapMm: 5 },
     6: { cols: 2, rows: 3, defaultSizeMm: 88, minMm: 60, maxMm: 88, gapMm: 6, colGapMm: 6, rowGapMm: 6 },
-    8: { cols: 2, rows: 4, defaultSizeMm: 64, minMm: 48, maxMm: 66, gapMm: 6, colGapMm: 10, rowGapMm: 6 }
+    8: { cols: 2, rows: 3, nested: true, defaultSizeMm: 88, minMm: 60, maxMm: 88, gapMm: 6, colGapMm: 10, rowGapMm: 6 }
   };
 
   function normalizePerPage(val) {
@@ -117,7 +117,7 @@
     sizeMm1: 192,            // Đường chéo (mm) chuẩn vùng in A4 (lề an toàn ~7,8 mm kể cả viền cắt 2 mm)
     sizeMm2: 136,            // Đường chéo (mm) chuẩn vùng in A4 2 cái/trang (lề an toàn ~8,3 mm)
     sizeMm6: 88,             // Đường chéo (mm) chuẩn vùng in A4 6 cái/trang (lưới 2×3, lề an toàn ~8,4 mm)
-    sizeMm8: 64,             // Đường chéo (mm) chuẩn vùng in A4 8 cái/trang (lưới 2×4, lề an toàn ~9,2 mm)
+    sizeMm8: 88,             // Đường chéo (mm) chuẩn vùng in A4 8 cái/trang (6 ngoài + 2 chèn giữa hàng, lề an toàn ~8,4 mm)
     pageCount: 1,            // Mặc định 1 trang A4
     showCutGuides: true,     // Mặc định bật viền cắt nét đứt cách viền đen đúng 2 mm
     viewMode: 'a4'           // 'a4' | 'single'
@@ -154,7 +154,11 @@
         stState.sizeMm1 = clampInt(stState.sizeMm1, 120, 194, 192);
         stState.sizeMm2 = clampInt(stState.sizeMm2, 90, 138, 136);
         stState.sizeMm6 = clampInt(stState.sizeMm6, 60, 88, 88);
-        stState.sizeMm8 = clampInt(stState.sizeMm8, 48, 66, 64);
+        // Nâng cấp tự động cấu hình cũ (64 mm dạng 2×4) lên chuẩn 88 mm dạng xếp xen kẽ 6+2
+        stState.sizeMm8 = (Number(parsed.sizeMm8) === 64 && !parsed.sizeMm8NestedV2)
+          ? 88
+          : clampInt(stState.sizeMm8, 60, 88, 88);
+        stState.sizeMm8NestedV2 = true;
         stState.showCutGuides = stState.showCutGuides !== false;
         stState.viewMode = 'a4';
       }
@@ -649,7 +653,52 @@
          </svg>`;
   }
 
-  function buildStickerSlotHtml(sizeMm, imgSrc) {
+  function getTetSlotCoords(perPage, sizeMm) {
+    const p = normalizePerPage(perPage);
+    const spec = ST_DEFAULTS_BY_LAYOUT[p];
+    const half = sizeMm / 2;
+    const midX = ST_A4_W_MM / 2;
+    const midY = ST_A4_H_MM / 2;
+
+    if (p === 8) {
+      // 6 hình thoi lưới 2×3 + 2 hình thoi chèn chính giữa 2 ô trống giữa các hàng
+      const dx = sizeMm + (spec.colGapMm || 10);
+      const dy = sizeMm + (spec.rowGapMm || 6);
+      const colXs = [midX - dx / 2, midX + dx / 2];
+      const rowYs = [midY - dy, midY, midY + dy];
+      const coords = [];
+      for (let r = 0; r < rowYs.length; r++) {
+        for (let c = 0; c < colXs.length; c++) {
+          coords.push({ x: colXs[c] - half, y: rowYs[r] - half });
+        }
+      }
+      // 2 sticker chèn vào 2 ô trống chính giữa (giữa hàng 1-2 và giữa hàng 2-3)
+      coords.push({ x: midX - half, y: (midY - dy / 2) - half });
+      coords.push({ x: midX - half, y: (midY + dy / 2) - half });
+      return coords;
+    }
+
+    const cols = spec.cols || 1;
+    const rows = spec.rows || 1;
+    const colGapMm = spec.colGapMm || 0;
+    const rowGapMm = spec.rowGapMm || 0;
+    const totalW = cols * sizeMm + (cols - 1) * colGapMm;
+    const totalH = rows * sizeMm + (rows - 1) * rowGapMm;
+    const startX = (ST_A4_W_MM - totalW) / 2;
+    const startY = (ST_A4_H_MM - totalH) / 2;
+    const coords = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        coords.push({
+          x: startX + c * (sizeMm + colGapMm),
+          y: startY + r * (sizeMm + rowGapMm)
+        });
+      }
+    }
+    return coords;
+  }
+
+  function buildStickerSlotHtml(sizeMm, imgSrc, posOpt) {
     const mode = getActiveColorMode();
     const cutSvg = stState.showCutGuides ? buildTetCutDiamondSvg(sizeMm) : '';
 
@@ -658,8 +707,12 @@
       ? `Sticker ${escapeHtml(labelText)} trắng đen nền trong suốt`
       : `Sticker ${escapeHtml(labelText)} hình thoi đỏ`;
 
+    const posStyle = posOpt
+      ? `position: absolute; left: ${posOpt.x.toFixed(2)}mm; top: ${posOpt.y.toFixed(2)}mm; `
+      : '';
+
     return `
-      <div class="st-sticker-slot" style="width: ${sizeMm}mm; height: ${sizeMm}mm;">
+      <div class="st-sticker-slot" style="${posStyle}width: ${sizeMm}mm; height: ${sizeMm}mm;">
         <img class="st-diamond-img" src="${escapeHtml(imgSrc)}" alt="${altText}">
         ${cutSvg}
       </div>
@@ -672,8 +725,15 @@
     const layoutClass = `layout-${perPage}`;
 
     let slotsHtml = '';
-    for (let i = 0; i < perPage; i++) {
-      slotsHtml += buildStickerSlotHtml(sizeMm, imgSrc);
+    if (perPage === 8) {
+      const coords = getTetSlotCoords(8, sizeMm);
+      for (let i = 0; i < coords.length; i++) {
+        slotsHtml += buildStickerSlotHtml(sizeMm, imgSrc, coords[i]);
+      }
+    } else {
+      for (let i = 0; i < perPage; i++) {
+        slotsHtml += buildStickerSlotHtml(sizeMm, imgSrc);
+      }
     }
 
     return `
@@ -908,7 +968,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Sticker A4 Đứng - ${modeTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker.css?v=20261225_v9">
+  <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {
@@ -979,25 +1039,7 @@
       const perPage = normalizePerPage(stState.perPage);
       const pageCount = clampInt(stState.pageCount, 1, 50, 1);
       const sizeMm = getActiveSizeMm();
-      const layoutSpec = ST_DEFAULTS_BY_LAYOUT[perPage];
-      const cols = layoutSpec.cols || 1;
-      const rows = layoutSpec.rows || 1;
-      const colGapMm = layoutSpec.colGapMm || 0;
-      const rowGapMm = layoutSpec.rowGapMm || 0;
-
-      const totalW = cols * sizeMm + (cols - 1) * colGapMm;
-      const totalH = rows * sizeMm + (rows - 1) * rowGapMm;
-      const startX = (ST_A4_W_MM - totalW) / 2;
-      const startY = (ST_A4_H_MM - totalH) / 2;
-      const slotCoords = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          slotCoords.push({
-            x: startX + c * (sizeMm + colGapMm),
-            y: startY + r * (sizeMm + rowGapMm)
-          });
-        }
-      }
+      const slotCoords = getTetSlotCoords(perPage, sizeMm);
 
       const imgAlias = `sticker_${mode}_${buildFileSlugFromText()}`;
 

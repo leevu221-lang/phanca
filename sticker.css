@@ -411,11 +411,10 @@
   gap: 5px 6px;
 }
 
-.st-mini-a4.grid-8 {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  place-content: center;
-  gap: 3.5px 6px;
+.st-mini-a4.grid-8-nested {
+  position: relative;
+  display: block;
+  padding: 0;
 }
 
 .st-mini-diamond.size-6 {
@@ -428,15 +427,26 @@
   box-shadow: none;
 }
 
-.st-mini-diamond.size-8 {
-  width: 8px;
-  height: 8px;
+.st-mini-diamond.size-8n {
+  position: absolute;
+  width: 9.5px;
+  height: 9.5px;
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 
-.st-mini-diamond.size-8.is-bw {
+.st-mini-diamond.size-8n.is-bw {
   border-width: 1.4px;
   box-shadow: none;
 }
+
+.st-mini-diamond.pos-o1 { left: 26%; top: 18%; }
+.st-mini-diamond.pos-o2 { left: 74%; top: 18%; }
+.st-mini-diamond.pos-o3 { left: 26%; top: 50%; }
+.st-mini-diamond.pos-o4 { left: 74%; top: 50%; }
+.st-mini-diamond.pos-o5 { left: 26%; top: 82%; }
+.st-mini-diamond.pos-o6 { left: 74%; top: 82%; }
+.st-mini-diamond.pos-i1 { left: 50%; top: 34%; }
+.st-mini-diamond.pos-i2 { left: 50%; top: 66%; }
 
 .st-layout-title {
   font-size: 0.84rem;
@@ -779,11 +789,8 @@
 }
 
 .st-a4-page.layout-8 {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  place-content: center;
-  column-gap: 10mm;
-  row-gap: 6mm;
+  display: block;
+  position: relative;
   padding: 0;
 }
 
