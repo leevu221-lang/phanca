@@ -646,6 +646,20 @@
   color: #ffffff;
 }
 
+.tk-pdf-chip {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tk-pdf-chip:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
 .tk-card-footer {
   padding: 10px 14px 12px 14px;
   border-top: 1px solid #f1f5f9;
@@ -1018,6 +1032,53 @@
   font-size: 0.76rem;
   font-weight: 700;
   color: #15803d;
+}
+
+.tk-pdf-progress {
+  display: none;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1d4ed8;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.tk-pdf-progress.is-visible {
+  display: block;
+}
+
+.tk-pdf-edit-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tk-pdf-edit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.tk-pdf-edit-rm {
+  border: 0;
+  background: transparent;
+  color: #dc2626;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
 }
 
 .tk-checks-row {

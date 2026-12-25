@@ -60,7 +60,7 @@
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
-  <link rel="stylesheet" href="trienkhai.css?v=20261225_v8">
+  <link rel="stylesheet" href="trienkhai.css?v=20261225_v9">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -103,7 +103,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v161';
+        window.__PHANCA_APP_VERSION = '20261225_v162';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -6303,12 +6303,13 @@ RẺ HƠN</textarea>
         </div>
 
         <div class="tk-field">
-          <label class="tk-label" for="tkInputImageFile">Ảnh minh họa / Banner (chọn nhiều ảnh cùng lúc hoặc dán Ctrl+V
-            nhiều lần)</label>
+          <label class="tk-label" for="tkInputImageFile">Ảnh minh họa / File PDF (chọn nhiều ảnh, file .pdf hoặc dán
+            Ctrl+V)</label>
           <div class="tk-img-drop">
-            <input type="file" id="tkInputImageFile" accept="image/*" multiple>
-            <div class="tk-img-drop-hint">Hỗ trợ nhiều ảnh cho 1 triển khai • Giữ nguyên độ nét ảnh gốc (tối đa 2600px)
-              • Dán trực tiếp Ctrl+V / Cmd+V</div>
+            <input type="file" id="tkInputImageFile" accept="image/*,.pdf,application/pdf" multiple>
+            <div class="tk-img-drop-hint">Hỗ trợ nhiều ảnh &amp; đọc trực tiếp file .PDF (tự tách từng trang nét cao +
+              giữ file PDF gốc để tải về) • Dán trực tiếp Ctrl+V / Cmd+V</div>
+            <div id="tkPdfProgress" class="tk-pdf-progress"></div>
             <div id="tkImgPreviewWrap" class="tk-img-preview-wrap"></div>
           </div>
         </div>
@@ -6442,7 +6443,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Triển Khai Module Script (nạp trước flyer.js để sẵn sàng khi mở trực tiếp /phanca/trienkhai/) -->
-  <script src="trienkhai.js?v=20261225_v6"></script>
+  <script src="trienkhai.js?v=20261225_v7"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261225_portal_v7"></script>

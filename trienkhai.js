@@ -12,9 +12,21 @@
 
   const TK_FIRESTORE_DOC = 'trienkhai_master';
   const TK_IMG_DOC_PREFIX = 'trienkhai_img_';
+  const TK_PDF_DOC_PREFIX = 'trienkhai_pdf_';
   const TK_IMG_CHUNK_SIZE = 680000;
   const TK_IMG_MAX_TOTAL_LEN = 2600000;
   const TK_IMG_MAX_EDGE = 2600;
+  const TK_PDF_MAX_PAGES = 20;
+  const TK_PDFJS_URLS = [
+    {
+      lib: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+      worker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+    },
+    {
+      lib: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+      worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'
+    }
+  ];
   const TK_CACHE_KEY = 'PHANCA_TRIENKHAI_CACHE_V1';
   const TK_ADMIN_SESSION_KEY = 'PHANCA_TRIENKHAI_ADMIN_UNLOCKED_V1';
   const TK_DEFAULT_PIN = '43751';
@@ -43,6 +55,7 @@
     syncMessage: 'Đang kết nối Firebase...',
     editingId: null,
     editingImages: [], // [{ id, docKey, updatedAt, dataUrl, isNew }]
+    editingPdfs: [], // [{ id, name, sizeKb, docKey, updatedAt, dataUrl, isNew }]
     detailId: null,
     detailImgIndex: 0,
     pinModalMode: 'unlock', // 'unlock' | 'change'
@@ -120,6 +133,8 @@
 
   const tkImageCache = new Map(); // docKey_updatedAt -> dataUrl
   const tkImageFetching = new Set();
+  const tkPdfCache = new Map(); // docKey_updatedAt -> dataUrl
+  let tkPdfJsLoadPromise = null;
   const tkLightboxState = {
     open: false,
     images: [], // [{ dataUrl, label }]
@@ -282,6 +297,22 @@
         updatedAt: Number(raw.imageUpdatedAt) || 0
       }];
     }
+    const pdfs = Array.isArray(raw.pdfs)
+      ? raw.pdfs
+          .map((pf, idx) => {
+            if (!pf || typeof pf !== 'object') return null;
+            const docKey = String(pf.docKey || '').trim();
+            if (!docKey) return null;
+            return {
+              id: String(pf.id || '').trim() || `pdf_${idx}`,
+              name: String(pf.name || '').trim() || 'tai-lieu.pdf',
+              sizeKb: Number(pf.sizeKb) || 0,
+              docKey,
+              updatedAt: Number(pf.updatedAt) || 0
+            };
+          })
+          .filter(Boolean)
+      : [];
     return {
       id,
       title: String(raw.title || '').trim().toLocaleUpperCase('vi-VN'),
@@ -294,6 +325,7 @@
       pinned: Boolean(raw.pinned),
       visible: raw.visible !== false,
       images,
+      pdfs,
       hasImage: images.length > 0,
       imageUpdatedAt: images.length ? (images[0].updatedAt || 0) : 0,
       createdAt: Number(raw.createdAt) || Date.now(),
@@ -315,6 +347,17 @@
 
   function genImageUid() {
     return 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function genPdfUid() {
+    return 'pdf_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function isPdfFile(file) {
+    if (!file) return false;
+    const t = String(file.type || '').toLowerCase();
+    const n = String(file.name || '').toLowerCase();
+    return t === 'application/pdf' || n.endsWith('.pdf');
   }
 
   function getFirestoreCollectionName() {
@@ -389,31 +432,40 @@
     return tkState.adminPinHash || TK_DEFAULT_PIN_HASH;
   }
 
-  async function loadImageDocFromFirebase(itemId) {
+  async function loadChunkedDocFromFirebase(prefix, docKey, expectedPrefix) {
     const db = getTkDb();
     if (!db) return '';
     const col = db.collection(getFirestoreCollectionName());
-    const mainSnap = await col.doc(TK_IMG_DOC_PREFIX + itemId).get();
+    const mainSnap = await col.doc(prefix + docKey).get();
     if (!mainSnap || !mainSnap.exists) return '';
     const data = mainSnap.data() || {};
     const firstPart = typeof data.dataUrl === 'string' ? data.dataUrl : '';
     if (!firstPart) return '';
     const chunkCount = Math.max(1, Number(data.chunkCount) || 1);
-    if (chunkCount <= 1) {
-      return firstPart.startsWith('data:image/') ? firstPart : '';
+    let full = firstPart;
+    if (chunkCount > 1) {
+      const extraPromises = [];
+      for (let i = 1; i < chunkCount; i++) {
+        extraPromises.push(
+          col.doc(`${prefix}${docKey}_c${i}`).get().then((s) => {
+            const d = (s && s.exists) ? (s.data() || {}) : {};
+            return typeof d.chunk === 'string' ? d.chunk : '';
+          })
+        );
+      }
+      const extraParts = await Promise.all(extraPromises);
+      full = firstPart + extraParts.join('');
     }
-    const extraPromises = [];
-    for (let i = 1; i < chunkCount; i++) {
-      extraPromises.push(
-        col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).get().then((s) => {
-          const d = (s && s.exists) ? (s.data() || {}) : {};
-          return typeof d.chunk === 'string' ? d.chunk : '';
-        })
-      );
-    }
-    const extraParts = await Promise.all(extraPromises);
-    const full = firstPart + extraParts.join('');
-    return full.startsWith('data:image/') ? full : '';
+    if (expectedPrefix && !full.startsWith(expectedPrefix)) return '';
+    return full;
+  }
+
+  function loadImageDocFromFirebase(docKey) {
+    return loadChunkedDocFromFirebase(TK_IMG_DOC_PREFIX, docKey, 'data:image/');
+  }
+
+  function loadPdfDocFromFirebase(docKey) {
+    return loadChunkedDocFromFirebase(TK_PDF_DOC_PREFIX, docKey, 'data:application/pdf');
   }
 
   function fetchSingleImageIfNeeded(item, imgMeta) {
@@ -585,14 +637,14 @@
     return chunks.length ? chunks : [''];
   }
 
-  async function saveImageDocToFirebase(itemId, dataUrl, imageUpdatedAt) {
-    const cacheKey = `${itemId}_${imageUpdatedAt}`;
-    tkImageCache.set(cacheKey, dataUrl);
+  async function saveChunkedDocToFirebase(prefix, cacheMap, docKey, dataUrl, updatedAt) {
+    const cacheKey = `${docKey}_${updatedAt}`;
+    if (cacheMap) cacheMap.set(cacheKey, dataUrl);
     const db = getTkDb();
     if (!db) return false;
     try {
       const col = db.collection(getFirestoreCollectionName());
-      const mainRef = col.doc(TK_IMG_DOC_PREFIX + itemId);
+      const mainRef = col.doc(prefix + docKey);
       let prevChunkCount = 1;
       try {
         const prevSnap = await mainRef.get();
@@ -604,24 +656,24 @@
       const chunks = splitDataUrlIntoChunks(dataUrl);
       const writes = [
         mainRef.set({
-          itemId,
+          itemId: docKey,
           chunkCount: chunks.length,
           dataUrl: chunks[0],
-          updatedAt: imageUpdatedAt
+          updatedAt
         })
       ];
       for (let i = 1; i < chunks.length; i++) {
         writes.push(
-          col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).set({
-            itemId,
+          col.doc(`${prefix}${docKey}_c${i}`).set({
+            itemId: docKey,
             index: i,
             chunk: chunks[i],
-            updatedAt: imageUpdatedAt
+            updatedAt
           })
         );
       }
       for (let i = chunks.length; i < prevChunkCount; i++) {
-        writes.push(col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).delete().catch(() => { }));
+        writes.push(col.doc(`${prefix}${docKey}_c${i}`).delete().catch(() => { }));
       }
       await Promise.all(writes);
       return true;
@@ -630,12 +682,12 @@
     }
   }
 
-  async function deleteImageDocFromFirebase(itemId) {
+  async function deleteChunkedDocFromFirebase(prefix, docKey) {
     const db = getTkDb();
     if (!db) return;
     try {
       const col = db.collection(getFirestoreCollectionName());
-      const mainRef = col.doc(TK_IMG_DOC_PREFIX + itemId);
+      const mainRef = col.doc(prefix + docKey);
       let chunkCount = 1;
       try {
         const snap = await mainRef.get();
@@ -645,10 +697,73 @@
       } catch (e) { }
       const dels = [mainRef.delete().catch(() => { })];
       for (let i = 1; i < chunkCount; i++) {
-        dels.push(col.doc(`${TK_IMG_DOC_PREFIX}${itemId}_c${i}`).delete().catch(() => { }));
+        dels.push(col.doc(`${prefix}${docKey}_c${i}`).delete().catch(() => { }));
       }
       await Promise.all(dels);
     } catch (e) { }
+  }
+
+  function saveImageDocToFirebase(docKey, dataUrl, imageUpdatedAt) {
+    return saveChunkedDocToFirebase(TK_IMG_DOC_PREFIX, tkImageCache, docKey, dataUrl, imageUpdatedAt);
+  }
+
+  function deleteImageDocFromFirebase(docKey) {
+    return deleteChunkedDocFromFirebase(TK_IMG_DOC_PREFIX, docKey);
+  }
+
+  function savePdfDocToFirebase(docKey, dataUrl, updatedAt) {
+    return saveChunkedDocToFirebase(TK_PDF_DOC_PREFIX, tkPdfCache, docKey, dataUrl, updatedAt);
+  }
+
+  function deletePdfDocFromFirebase(docKey) {
+    return deleteChunkedDocFromFirebase(TK_PDF_DOC_PREFIX, docKey);
+  }
+
+  function dataUrlToBlob(dataUrl, fallbackMime) {
+    try {
+      const parts = String(dataUrl || '').split(',');
+      if (parts.length < 2) return null;
+      const mimeMatch = parts[0].match(/data:([^;]+);base64/i);
+      const mime = (mimeMatch && mimeMatch[1]) || fallbackMime || 'application/octet-stream';
+      const bin = atob(parts[1]);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function downloadStoredPdf(pdfMeta) {
+    if (!pdfMeta || !pdfMeta.docKey) return;
+    const cacheKey = `${pdfMeta.docKey}_${pdfMeta.updatedAt || 0}`;
+    let dataUrl = tkPdfCache.get(cacheKey) || '';
+    if (!dataUrl) {
+      showTkToast(`Đang tải file ${pdfMeta.name}...`, 'info');
+      try {
+        dataUrl = await loadPdfDocFromFirebase(pdfMeta.docKey);
+        if (dataUrl) tkPdfCache.set(cacheKey, dataUrl);
+      } catch (e) { }
+    }
+    if (!dataUrl) {
+      showTkToast('Không tải được file PDF gốc (vui lòng kiểm tra mạng).', 'error');
+      return;
+    }
+    const blob = dataUrlToBlob(dataUrl, 'application/pdf');
+    const hrefUrl = blob ? URL.createObjectURL(blob) : dataUrl;
+    const a = document.createElement('a');
+    a.href = hrefUrl;
+    a.download = pdfMeta.name || 'tai-lieu.pdf';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      if (blob) {
+        try { URL.revokeObjectURL(hrefUrl); } catch (e) { }
+      }
+    }, 30000);
   }
 
   function startRealtimeSync() {
@@ -947,9 +1062,17 @@
            </div>${miniStripHtml}`
         : '';
 
-      const linksHtml = (item.links && item.links.length)
+      const pdfChipsHtml = (item.pdfs && item.pdfs.length)
+        ? item.pdfs.map((pf) => `
+            <button type="button" class="tk-link-chip tk-pdf-chip" data-tk-dl-pdf-item="${escapeHtml(item.id)}" data-tk-dl-pdf-key="${escapeHtml(pf.docKey)}" title="Tải file PDF gốc (${pf.sizeKb || 0} KB)">
+              <span>📄 ${escapeHtml(pf.name)}</span>
+            </button>`).join('')
+        : '';
+
+      const linksHtml = ((item.links && item.links.length) || pdfChipsHtml)
         ? `<div class="tk-card-links">
-             ${item.links.map((l) => `
+             ${pdfChipsHtml}
+             ${(item.links || []).map((l) => `
                <a class="tk-link-chip" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">
                  <span>${detectLinkIcon(l.url)} ${escapeHtml(l.label)}</span>
                </a>`).join('')}
@@ -1021,6 +1144,15 @@
         if (it) copyTextToClipboard(formatZaloShareText(it), 'Đã copy nội dung triển khai để dán vào Zalo!');
       });
     });
+    host.querySelectorAll('[data-tk-dl-pdf-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const itemId = btn.getAttribute('data-tk-dl-pdf-item');
+        const docKey = btn.getAttribute('data-tk-dl-pdf-key');
+        const it = tkState.items.find((x) => x.id === itemId);
+        const pf = it && Array.isArray(it.pdfs) ? it.pdfs.find((p) => p.docKey === docKey) : null;
+        if (pf) downloadStoredPdf(pf);
+      });
+    });
     host.querySelectorAll('[data-tk-pin]').forEach((btn) => {
       btn.addEventListener('click', () => toggleItemPin(btn.getAttribute('data-tk-pin')));
     });
@@ -1073,11 +1205,15 @@
       return;
     }
     const imgs = getItemImages(it);
+    const pdfs = Array.isArray(it.pdfs) ? it.pdfs : [];
     tkState.items = tkState.items.filter((x) => x.id !== id);
     renderAll();
     const ok = await saveMasterToFirebase();
     if (imgs.length) {
       imgs.forEach((im) => deleteImageDocFromFirebase(im.docKey));
+    }
+    if (pdfs.length) {
+      pdfs.forEach((pf) => deletePdfDocFromFirebase(pf.docKey));
     }
     if (ok) showTkToast('Đã xóa triển khai.', 'success');
   }
@@ -1165,6 +1301,144 @@
     });
   }
 
+  // ---------------- ĐỌC FILE .PDF TRỰC TIẾP TRÊN TRÌNH DUYỆT (PDF.JS) ----------------
+  function loadExternalScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('Không tải được thư viện đọc PDF: ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensurePdfJsLoaded() {
+    if (typeof window !== 'undefined' && window.pdfjsLib) return window.pdfjsLib;
+    if (tkPdfJsLoadPromise) return tkPdfJsLoadPromise;
+    tkPdfJsLoadPromise = (async () => {
+      let lastErr = null;
+      for (let i = 0; i < TK_PDFJS_URLS.length; i++) {
+        const cfg = TK_PDFJS_URLS[i];
+        try {
+          await loadExternalScript(cfg.lib);
+          if (window.pdfjsLib) {
+            if (window.pdfjsLib.GlobalWorkerOptions) {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = cfg.worker;
+            }
+            return window.pdfjsLib;
+          }
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      tkPdfJsLoadPromise = null;
+      throw lastErr || new Error('Không thể nạp thư viện đọc PDF. Vui lòng kiểm tra kết nối mạng.');
+    })();
+    return tkPdfJsLoadPromise;
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onerror = () => reject(new Error('Không đọc được tệp.'));
+      r.onload = () => resolve(String(r.result || ''));
+      r.readAsDataURL(file);
+    });
+  }
+
+  function setPdfProgressText(msg) {
+    const el = document.getElementById('tkPdfProgress');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.classList.add('is-visible');
+    } else {
+      el.textContent = '';
+      el.classList.remove('is-visible');
+    }
+  }
+
+  function encodePdfCanvasCrisp(canvas) {
+    // Ưu tiên WebP nét cao (nhẹ, giữ nét chữ bảng PDF cực rõ), fallback PNG / JPEG
+    let probeWebp = '';
+    try { probeWebp = canvas.toDataURL('image/webp', 0.93); } catch (e) { }
+    if (probeWebp && probeWebp.startsWith('data:image/webp')) {
+      if (probeWebp.length <= TK_IMG_MAX_TOTAL_LEN) return probeWebp;
+      let q = 0.86;
+      let out = canvas.toDataURL('image/webp', q);
+      while (out.length > TK_IMG_MAX_TOTAL_LEN && q > 0.72) {
+        q = Math.round((q - 0.06) * 100) / 100;
+        out = canvas.toDataURL('image/webp', q);
+      }
+      return out;
+    }
+    const pngUrl = canvas.toDataURL('image/png');
+    if (pngUrl.length <= TK_IMG_MAX_TOTAL_LEN) return pngUrl;
+    return canvas.toDataURL('image/jpeg', 0.92);
+  }
+
+  async function renderPdfFileToPages(pdfFile, onProgress) {
+    const pdfjsLib = await ensurePdfJsLoaded();
+    const arrayBuffer = await pdfFile.arrayBuffer();
+    const bytes = new Uint8Array(arrayBuffer);
+
+    let pdfDoc = null;
+    try {
+      pdfDoc = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+    } catch (workerErr) {
+      // Fallback không dùng web worker nếu trình duyệt/Zalo chặn cross-origin worker
+      pdfDoc = await pdfjsLib.getDocument({ data: bytes.slice(0), disableWorker: true }).promise;
+    }
+
+    const totalNum = pdfDoc.numPages || 0;
+    const renderCount = Math.min(totalNum, TK_PDF_MAX_PAGES);
+    const pageDataUrls = [];
+
+    for (let pageNum = 1; pageNum <= renderCount; pageNum++) {
+      if (typeof onProgress === 'function') onProgress(pageNum, renderCount, totalNum);
+      const page = await pdfDoc.getPage(pageNum);
+      const vp1 = page.getViewport({ scale: 1 });
+      const maxDim = Math.max(vp1.width || 600, vp1.height || 800);
+      const scale = Math.min(2.8, Math.max(1.6, 2000 / maxDim));
+      const viewport = page.getViewport({ scale });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      pageDataUrls.push(encodePdfCanvasCrisp(canvas));
+      if (typeof page.cleanup === 'function') {
+        try { page.cleanup(); } catch (e) { }
+      }
+    }
+
+    // Lưu kèm file PDF gốc nếu dung lượng <= 2.6MB (để nhân viên bấm tải file PDF gốc nếu cần)
+    let rawPdfDataUrl = '';
+    try {
+      let raw = await readFileAsDataUrl(pdfFile);
+      const b64Idx = raw.indexOf(';base64,');
+      if (b64Idx !== -1 && !raw.startsWith('data:application/pdf')) {
+        raw = 'data:application/pdf' + raw.slice(b64Idx);
+      }
+      if (raw.startsWith('data:application/pdf;base64,') && raw.length <= TK_IMG_MAX_TOTAL_LEN) {
+        rawPdfDataUrl = raw;
+      }
+    } catch (e) { }
+
+    return {
+      pageDataUrls,
+      totalNum,
+      renderedNum: renderCount,
+      rawPdfDataUrl,
+      sizeKb: Math.max(1, Math.round((pdfFile.size || 0) / 1024))
+    };
+  }
+
   // ---------------- EDITOR MODAL ----------------
   function addLinkRowToEditor(label = '', url = '') {
     const listEl = document.getElementById('tkLinksEditorList');
@@ -1183,16 +1457,28 @@
     const wrap = document.getElementById('tkImgPreviewWrap');
     if (!wrap) return;
     const list = tkState.editingImages || [];
-    if (!list.length) {
+    const pdfList = tkState.editingPdfs || [];
+    if (!list.length && !pdfList.length) {
       wrap.innerHTML = '';
       return;
     }
 
-    const headHtml = `
-      <div class="tk-img-multi-head">
-        <span class="tk-img-meta-line">Đã chọn ${list.length} ảnh (Ảnh 1 làm ảnh bìa)</span>
-        ${list.length > 1 ? `<button type="button" class="tk-btn tk-btn-sm tk-btn-danger" id="tkBtnClearAllImgs">Xóa hết ảnh</button>` : ''}
-      </div>`;
+    const pdfBarHtml = pdfList.length
+      ? `<div class="tk-pdf-edit-list">
+           ${pdfList.map((pf, idx) => `
+             <span class="tk-pdf-edit-chip">
+               <span>📄 ${escapeHtml(pf.name)}${pf.sizeKb ? ` (${pf.sizeKb} KB)` : ''}</span>
+               <button type="button" class="tk-pdf-edit-rm" data-ed-pdf-rm="${idx}" title="Gỡ file PDF gốc">&times;</button>
+             </span>`).join('')}
+         </div>`
+      : '';
+
+    const headHtml = list.length
+      ? `<div class="tk-img-multi-head">
+           <span class="tk-img-meta-line">Đã chọn ${list.length} ảnh (Ảnh 1 làm ảnh bìa)</span>
+           ${list.length > 1 ? `<button type="button" class="tk-btn tk-btn-sm tk-btn-danger" id="tkBtnClearAllImgs">Xóa hết ảnh</button>` : ''}
+         </div>`
+      : '';
 
     const tilesHtml = list.map((im, idx) => {
       const kb = im.dataUrl ? Math.max(1, Math.round((im.dataUrl.length * 0.75) / 1024)) : 0;
@@ -1214,7 +1500,15 @@
         </div>`;
     }).join('');
 
-    wrap.innerHTML = `${headHtml}<div class="tk-img-multi-grid">${tilesHtml}</div>`;
+    wrap.innerHTML = `${pdfBarHtml}${headHtml}${list.length ? `<div class="tk-img-multi-grid">${tilesHtml}</div>` : ''}`;
+
+    wrap.querySelectorAll('[data-ed-pdf-rm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-ed-pdf-rm'));
+        tkState.editingPdfs.splice(idx, 1);
+        renderEditorImagePreview();
+      });
+    });
 
     const clearAllBtn = document.getElementById('tkBtnClearAllImgs');
     if (clearAllBtn) {
@@ -1285,29 +1579,69 @@
   }
 
   async function appendImageFilesToEditor(fileList) {
-    const files = Array.from(fileList || []).filter((f) => f && (!f.type || f.type.startsWith('image/')));
+    const files = Array.from(fileList || []).filter((f) => f && (isPdfFile(f) || !f.type || f.type.startsWith('image/')));
     if (!files.length) return;
     const prevCount = tkState.editingImages.length;
+    let pdfPagesTotal = 0;
+    let pdfTruncatedNotice = '';
     const run = (async () => {
       try {
         setEditorError('');
         for (let i = 0; i < files.length; i++) {
-          const dataUrl = await compressImageFileToDataUrl(files[i]);
-          tkState.editingImages.push({
-            id: genImageUid(),
-            docKey: '',
-            updatedAt: 0,
-            dataUrl,
-            isNew: true
-          });
-          renderEditorImagePreview();
+          const f = files[i];
+          if (isPdfFile(f)) {
+            setPdfProgressText(`📄 Đang nạp trình đọc PDF cho "${f.name}"...`);
+            const pdfRes = await renderPdfFileToPages(f, (cur, total) => {
+              setPdfProgressText(`📄 Đang đọc "${f.name}" — trang ${cur}/${total}...`);
+            });
+            pdfRes.pageDataUrls.forEach((dataUrl) => {
+              tkState.editingImages.push({
+                id: genImageUid(),
+                docKey: '',
+                updatedAt: 0,
+                dataUrl,
+                isNew: true
+              });
+            });
+            pdfPagesTotal += pdfRes.pageDataUrls.length;
+            if (pdfRes.totalNum > pdfRes.renderedNum) {
+              pdfTruncatedNotice = ` (file có ${pdfRes.totalNum} trang, đã đọc ${pdfRes.renderedNum} trang đầu)`;
+            }
+            if (pdfRes.rawPdfDataUrl) {
+              tkState.editingPdfs.push({
+                id: genPdfUid(),
+                name: f.name || 'tai-lieu.pdf',
+                sizeKb: pdfRes.sizeKb,
+                docKey: '',
+                updatedAt: 0,
+                dataUrl: pdfRes.rawPdfDataUrl,
+                isNew: true
+              });
+            }
+            setPdfProgressText('');
+            renderEditorImagePreview();
+          } else {
+            const dataUrl = await compressImageFileToDataUrl(f);
+            tkState.editingImages.push({
+              id: genImageUid(),
+              docKey: '',
+              updatedAt: 0,
+              dataUrl,
+              isNew: true
+            });
+            renderEditorImagePreview();
+          }
         }
         const added = tkState.editingImages.length - prevCount;
         if (added > 0) {
-          showTkToast(`Đã thêm ${added} ảnh nét cao (tổng ${tkState.editingImages.length} ảnh).`, 'success');
+          const msg = pdfPagesTotal > 0
+            ? `Đã đọc xong ${added} trang/ảnh nét cao${pdfTruncatedNotice} (tổng ${tkState.editingImages.length} ảnh).`
+            : `Đã thêm ${added} ảnh nét cao (tổng ${tkState.editingImages.length} ảnh).`;
+          showTkToast(msg, 'success');
         }
       } catch (err) {
-        setEditorError(err && err.message ? err.message : 'Không xử lý được ảnh.');
+        setPdfProgressText('');
+        setEditorError(err && err.message ? err.message : 'Không xử lý được tệp ảnh/PDF.');
       }
     })();
     tkImageProcessingPromise = run;
@@ -1344,6 +1678,17 @@
       dataUrl: getCachedImageUrlByMeta(im) || '',
       isNew: false
     }));
+    const existingPdfs = (item && Array.isArray(item.pdfs)) ? item.pdfs : [];
+    tkState.editingPdfs = existingPdfs.map((pf) => ({
+      id: pf.id,
+      name: pf.name,
+      sizeKb: pf.sizeKb || 0,
+      docKey: pf.docKey,
+      updatedAt: pf.updatedAt || 0,
+      dataUrl: '',
+      isNew: false
+    }));
+    setPdfProgressText('');
 
     const headTitle = document.getElementById('tkEditorModalTitle');
     if (headTitle) headTitle.textContent = item ? 'Chỉnh Sửa Triển Khai' : 'Thêm Triển Khai Mới';
@@ -1450,7 +1795,9 @@
       const itemId = existing ? existing.id : genItemId();
 
       const prevImgs = existing ? getItemImages(existing) : [];
+      const prevPdfs = (existing && Array.isArray(existing.pdfs)) ? existing.pdfs : [];
       const savedImages = [];
+      const savedPdfs = [];
       const uploadJobs = [];
 
       for (let i = 0; i < tkState.editingImages.length; i++) {
@@ -1465,15 +1812,33 @@
         }
       }
 
+      for (let i = 0; i < tkState.editingPdfs.length; i++) {
+        const pf = tkState.editingPdfs[i];
+        if (pf.isNew && pf.dataUrl) {
+          const docKey = `${itemId}_${pf.id}`;
+          const pdfTs = now + i;
+          savedPdfs.push({ id: pf.id, name: pf.name, sizeKb: pf.sizeKb || 0, docKey, updatedAt: pdfTs });
+          uploadJobs.push(savePdfDocToFirebase(docKey, pf.dataUrl, pdfTs));
+        } else if (pf.docKey) {
+          savedPdfs.push({ id: pf.id, name: pf.name, sizeKb: pf.sizeKb || 0, docKey: pf.docKey, updatedAt: pf.updatedAt || now });
+        }
+      }
+
       if (uploadJobs.length) {
         await Promise.all(uploadJobs);
       }
 
-      // Xóa những ảnh cũ đã bị Admin gỡ bỏ
+      // Xóa những ảnh & file PDF cũ đã bị Admin gỡ bỏ
       const keptDocKeys = new Set(savedImages.map((im) => im.docKey));
       prevImgs.forEach((oldIm) => {
         if (oldIm.docKey && !keptDocKeys.has(oldIm.docKey)) {
           deleteImageDocFromFirebase(oldIm.docKey);
+        }
+      });
+      const keptPdfKeys = new Set(savedPdfs.map((pf) => pf.docKey));
+      prevPdfs.forEach((oldPf) => {
+        if (oldPf.docKey && !keptPdfKeys.has(oldPf.docKey)) {
+          deletePdfDocFromFirebase(oldPf.docKey);
         }
       });
 
@@ -1489,6 +1854,7 @@
         pinned,
         visible,
         images: savedImages,
+        pdfs: savedPdfs,
         hasImage: savedImages.length > 0,
         imageUpdatedAt: savedImages.length ? (savedImages[0].updatedAt || now) : 0,
         createdAt: existing ? existing.createdAt : now,
@@ -1538,9 +1904,17 @@
     const imgs = getItemImages(item);
     if (imgs.length) fetchAllItemImagesIfNeeded(item);
 
-    const linksHtml = (item.links && item.links.length)
+    const pdfChipsHtml = (item.pdfs && item.pdfs.length)
+      ? item.pdfs.map((pf) => `
+          <button type="button" class="tk-link-chip tk-pdf-chip" data-tk-dt-pdf-key="${escapeHtml(pf.docKey)}">
+            <span>📄 Tải PDF gốc: ${escapeHtml(pf.name)}${pf.sizeKb ? ` (${pf.sizeKb} KB)` : ''}</span>
+          </button>`).join('')
+      : '';
+
+    const linksHtml = ((item.links && item.links.length) || pdfChipsHtml)
       ? `<div class="tk-card-links">
-           ${item.links.map((l) => `
+           ${pdfChipsHtml}
+           ${(item.links || []).map((l) => `
              <a class="tk-link-chip" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">
                <span>${detectLinkIcon(l.url)} ${escapeHtml(l.label)}</span>
              </a>`).join('')}
@@ -1563,6 +1937,14 @@
     if (imgs.length) {
       renderDetailGallery(item);
     }
+
+    body.querySelectorAll('[data-tk-dt-pdf-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const docKey = btn.getAttribute('data-tk-dt-pdf-key');
+        const pf = Array.isArray(item.pdfs) ? item.pdfs.find((p) => p.docKey === docKey) : null;
+        if (pf) downloadStoredPdf(pf);
+      });
+    });
 
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
@@ -2100,7 +2482,7 @@
       if (!items) return;
       const pastedFiles = [];
       for (let i = 0; i < items.length; i++) {
-        if (items[i].type && items[i].type.startsWith('image/')) {
+        if (items[i].type && (items[i].type.startsWith('image/') || items[i].type === 'application/pdf')) {
           const file = items[i].getAsFile();
           if (file) pastedFiles.push(file);
         }
@@ -2285,6 +2667,7 @@
     openLightbox,
     splitDataUrlIntoChunks,
     compressImageFileToDataUrl,
+    isPdfFile,
     getState: () => ({
       count: tkState.items.length,
       categories: getCategoryList().map((c) => ({ ...c })),
