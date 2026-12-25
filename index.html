@@ -95,7 +95,7 @@
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_APP_VERSION = '20261225_v142';
-        window.__PHANCA_APP_VERSION = '20261225_v146';
+        window.__PHANCA_APP_VERSION = '20261225_v147';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -473,17 +473,45 @@
             </div>
           </a>
 
-          <!-- Ô 4: Chờ thiết kế sau -->
-          <div class="hp-card hp-card-placeholder" aria-disabled="true">
-            <div class="hp-placeholder-inner">
-              <div class="hp-placeholder-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"
-                  fill="none">
-                  <path d="M9 3.5V14.5M3.5 9H14.5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" />
-                </svg></div>
-              <span class="hp-placeholder-badge">Sắp ra mắt</span>
-              <span class="hp-placeholder-sub">Ô trống chờ thiết kế sau</span>
+          <!-- Ô 4: TRA CỨU PMH (liên kết trực tiếp sang tracuuphieumuahang) -->
+          <a href="https://leevu221-lang.github.io/tracuuphieumuahang/" class="hp-card is-royal"
+            aria-label="Mở công cụ Tra Cứu Phiếu Mua Hàng">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Túi mua sắm màu vàng cam phía trái (đồng bộ phong cách ô 4 hàng 2 ảnh mẫu) -->
+                <path d="M62 42C62 28 84 28 84 42" stroke="#d97706" stroke-width="3.6" stroke-linecap="round" />
+                <path d="M69 42C69 32 91 32 91 42" stroke="#b45309" stroke-width="3" stroke-linecap="round" />
+                <polygon points="36,42 108,42 115,134 29,134" fill="#f59e0b" />
+                <polygon points="108,42 118,46 123,130 115,134" fill="#d97706" />
+                <!-- Thẻ Voucher PMH treo trên túi -->
+                <g transform="rotate(14 78 62)">
+                  <rect x="61" y="56" width="28" height="46" rx="4" fill="#1e293b" />
+                  <circle cx="75" cy="63" r="2.8" fill="#fef3c7" />
+                  <text x="75" y="88" text-anchor="middle" fill="#fde047" font-family="Arial Black, sans-serif"
+                    font-size="10" font-weight="900" transform="rotate(-90 75 84)">PMH</text>
+                </g>
+                <path d="M77 42L77 61" stroke="#78350f" stroke-width="1.8" stroke-linecap="round" />
+                <!-- Hộp quà / Phiếu xanh hoàng gia phía trước bên phải -->
+                <rect x="98" y="76" width="66" height="58" rx="4" fill="#1d4ed8" />
+                <rect x="94" y="66" width="74" height="15" rx="3" fill="#2563eb" />
+                <rect x="125" y="66" width="12" height="68" fill="#dbeafe" />
+                <!-- Nơ trắng xanh trên hộp quà -->
+                <path d="M131 66C122 52 109 55 113 64C116 68 125 67 131 66Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.4" />
+                <path d="M131 66C140 52 153 55 149 64C146 68 137 67 131 66Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.4" />
+                <!-- Kính lúp tra cứu nhỏ góc dưới phải -->
+                <circle cx="156" cy="118" r="14" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+                <circle cx="156" cy="118" r="8" fill="#dbeafe" />
+                <line x1="166" y1="128" x2="175" y2="137" stroke="#0f172a" stroke-width="4" stroke-linecap="round" />
+              </svg>
             </div>
-          </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">TRA CỨU PMH</div>
+                <div class="hp-folder-desc">TRA CỨU MÃ PHIẾU MUA HÀNG 10 KÝ TỰ TRỰC TUYẾN</div>
+              </div>
+            </div>
+          </a>
         </div>
       </section>
     </div>
