@@ -213,6 +213,25 @@ html.is-home-portal #sectionHomePortal {
   color: #ffffff;
 }
 
+/* Khi đang mở POP-UP: ẩn thanh 5 tab ngang (chỉ giữ nút Trang Chủ để quay về Portal & Copy link) */
+html.is-active-tab-popup #tabNavSchedule,
+html.is-active-tab-popup #tabNavFlyer,
+html.is-active-tab-popup #tabNav8NTTT,
+html.is-active-tab-popup #tabNavPopup,
+html.is-active-tab-popup #tabNavSticker {
+  display: none !important;
+}
+
+html.is-active-tab-popup .main-tabs-list {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+}
+
+html.single-tab-mode.single-tab-popup .app-nav-tabs-wrapper {
+  display: none !important;
+}
+
 html:not(.single-tab-mode) .brand-group {
   cursor: pointer;
 }
