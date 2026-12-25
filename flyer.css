@@ -150,16 +150,6 @@ html.single-tab-mode .main-tab-btn {
   display: none !important;
 }
 
-html.single-tab-mode.single-tab-schedule #tabNavSchedule,
-html.single-tab-mode.single-tab-flyer #tabNavFlyer,
-html.single-tab-mode.single-tab-8nttt #tabNav8NTTT,
-html.single-tab-mode.single-tab-lottery #tabNavSticker,
-html.single-tab-mode.single-tab-popup #tabNavPopup,
-html.single-tab-mode.single-tab-sticker #tabNavSticker {
-  display: inline-flex !important;
-  cursor: default;
-}
-
 /* Ẩn các section khác ngay từ frame đầu tiên */
 html.single-tab-mode #sectionHomePortal,
 html.single-tab-mode #tabNavHome,
@@ -207,8 +197,10 @@ html.is-home-portal #sectionHomePortal {
   border-radius: 10px;
 }
 
+.main-tab-home-btn svg,
 .main-tab-home-btn i {
   font-size: 1rem;
+  transition: transform 0.16s ease;
 }
 
 .main-tab-home-btn:hover {
@@ -217,27 +209,32 @@ html.is-home-portal #sectionHomePortal {
   color: #ffffff;
 }
 
+.main-tab-home-btn:hover svg,
 .main-tab-home-btn:hover i {
   color: #ffffff;
   transform: translateX(-2px);
 }
 
-/* Khi đang mở POP-UP: ẩn thanh 5 tab ngang (chỉ giữ nút Trang Chủ để quay về Portal & Copy link) */
-html.is-active-tab-popup #tabNavSchedule,
-html.is-active-tab-popup #tabNavFlyer,
-html.is-active-tab-popup #tabNav8NTTT,
-html.is-active-tab-popup #tabNavPopup,
-html.is-active-tab-popup #tabNavSticker {
+/* Ẩn hoàn toàn nút Copy link tab này và dải 5 tab ngang trên tất cả các trang công cụ
+   (chỉ giữ nút mũi tên ← trở về Trang Chủ và các nút công cụ riêng của Tờ Rơi) */
+.btn-copy-tab-link,
+#btnCopyActiveTabLink,
+#tabNavSchedule,
+#tabNavFlyer,
+#tabNav8NTTT,
+#tabNavPopup,
+#tabNavSticker {
   display: none !important;
 }
 
-html.is-active-tab-popup .main-tabs-list {
+.main-tabs-list {
   background: transparent;
   border-color: transparent;
   padding: 0;
 }
 
-html.single-tab-mode.single-tab-popup .app-nav-tabs-wrapper {
+/* Ở chế độ link riêng 1 tab: ẩn luôn thanh điều hướng (trừ Tờ Rơi để giữ nút Quản lý NV & Chia lịch) */
+html.single-tab-mode:not(.single-tab-flyer) .app-nav-tabs-wrapper {
   display: none !important;
 }
 
