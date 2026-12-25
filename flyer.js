@@ -1567,6 +1567,9 @@ function setupFlyerNavTabs() {
     } else if (target === 'trienkhai') {
       if (sectionTrienKhai) sectionTrienKhai.style.display = 'block';
       if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+      if (window.TrienKhaiModule && typeof window.TrienKhaiModule.onOpen === 'function') {
+        window.TrienKhaiModule.onOpen();
+      }
     } else {
       if (tabSchedule) tabSchedule.classList.add('active');
       if (sectionSchedule) sectionSchedule.style.display = 'block';
@@ -1600,11 +1603,6 @@ function setupFlyerNavTabs() {
       const hub = document.getElementById('stPopupHub');
       if (!hub) return true;
       return hub.querySelectorAll('.st-hub-card').length === 0;
-    }
-    if (targetTab === 'trienkhai') {
-      const hub = document.getElementById('trienKhaiHub');
-      if (!hub) return true;
-      return hub.querySelectorAll('.st-hub-card, [data-trienkhai-item]').length === 0;
     }
     return false;
   }

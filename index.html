@@ -59,6 +59,7 @@
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
+  <link rel="stylesheet" href="trienkhai.css?v=20261225_v1">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -101,7 +102,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v152';
+        window.__PHANCA_APP_VERSION = '20261225_v153';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -589,13 +590,14 @@
       allow="clipboard-read; clipboard-write; camera; web-share"></iframe>
   </main>
 
-  <!-- Triển Khai View (/phanca/trienkhai/) -->
+  <!-- Triển Khai View (/phanca/trienkhai/) — Quản lý & Đồng bộ Firebase Realtime -->
   <main class="main-content trienkhai-main" id="sectionTrienKhai" style="display: none;">
-    <section class="st-hub-container" id="trienKhaiHub" aria-label="Triển khai">
-      <div class="st-hub-header">
-        <div class="st-hub-header-left">
-          <div class="st-hub-header-icon is-trienkhai" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+    <div class="tk-wrap" id="trienKhaiHub">
+      <!-- Thanh tiêu đề & Quản trị Admin -->
+      <div class="tk-topbar">
+        <div class="tk-topbar-left">
+          <div class="tk-head-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
               <path
                 d="M4.5 16.5C3 17.76 2.5 20 2.5 20S4.74 19.5 6 18C6.71 17.34 6.7 16.23 5.99 15.53C5.28 14.82 4.17 14.81 4.5 16.5Z"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -608,40 +610,57 @@
                 stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </div>
-          <h2>TRIỂN KHAI</h2>
+          <div class="tk-head-text">
+            <h2 class="tk-head-title">TRIỂN KHAI &amp; KHUYẾN MÃI + THI ĐUA</h2>
+            <div class="tk-sync-meta">
+              <span class="tk-sync-dot" id="tkSyncDot" aria-hidden="true"></span>
+              <span id="tkSyncText">Đang kết nối Firebase...</span>
+            </div>
+          </div>
+        </div>
+        <div class="tk-topbar-right">
+          <button type="button" class="tk-btn tk-btn-primary" id="tkBtnAddTop" style="display: none;">
+            <span>+ Thêm triển khai</span>
+          </button>
+          <button type="button" class="tk-btn tk-btn-admin-lock" id="tkBtnToggleAdmin">
+            <span>Quản trị Admin</span>
+          </button>
         </div>
       </div>
 
-      <div class="st-hub-group is-trienkhai-group">
-        <div class="st-hub-group-head">
-          <div class="st-hub-group-title">
-            <span class="st-hub-group-dot is-trienkhai" aria-hidden="true"></span>
-            <h3>TRIỂN KHAI &amp; KHUYẾN MÃI TUẦN / THÁNG + THI ĐUA</h3>
-            <span class="st-hub-group-count">0 mục</span>
-          </div>
-          <div class="st-hub-group-line" aria-hidden="true"></div>
+      <!-- Thanh thao tác nhanh khi Admin đang mở khóa -->
+      <div class="tk-admin-strip" id="tkAdminStrip">
+        <div class="tk-admin-strip-info">
+          <span>🔓 Chế độ Quản trị đang bật — Mọi thay đổi tự động đồng bộ realtime cho toàn bộ nhân viên</span>
         </div>
-        <div class="st-trienkhai-empty">
-          <div class="st-trienkhai-empty-icon" aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M4.5 16.5C3 17.76 2.5 20 2.5 20S4.74 19.5 6 18C6.71 17.34 6.7 16.23 5.99 15.53C5.28 14.82 4.17 14.81 4.5 16.5Z"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              <path
-                d="M12 15L9 12C10.04 9.5 11.79 7.28 14.08 5.6C16.37 3.92 19.09 2.86 21.5 2.5C21.14 4.91 20.08 7.63 18.4 9.92C16.72 12.21 14.5 13.96 12 15Z"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M9 12H4L6 9.5C7 8.5 8.5 8 10 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round" />
-              <path d="M12 15V20L14.5 18C15.5 17 16 15.5 16 14" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" />
+        <div class="tk-admin-strip-actions">
+          <label class="tk-check-item">
+            <input type="checkbox" id="tkToggleShowHidden" checked>
+            <span>Hiện mục đang ẩn</span>
+          </label>
+          <button type="button" class="tk-btn tk-btn-sm" id="tkBtnChangePin">Đổi PIN</button>
+          <button type="button" class="tk-btn tk-btn-sm" id="tkBtnLockStrip">Khóa Admin</button>
+        </div>
+      </div>
+
+      <!-- Bộ lọc phân loại & tìm kiếm -->
+      <div class="tk-controls">
+        <div class="tk-filter-pills" id="tkFilterPills" role="tablist" aria-label="Lọc nhóm triển khai"></div>
+        <div class="tk-search-wrap">
+          <div class="tk-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.2" />
+              <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
             </svg>
-          </div>
-          <div class="st-trienkhai-empty-title">CHỨC NĂNG ĐANG XÂY DỰNG</div>
-          <div class="st-trienkhai-empty-sub">Mục TRIỂN KHAI hiện chưa có nội dung và đang trong quá trình hoàn thiện.
+            <input type="search" id="tkSearchInput" class="tk-search-input"
+              placeholder="Tìm tên chương trình, nội dung...">
           </div>
         </div>
       </div>
-    </section>
+
+      <!-- Danh sách thẻ Triển Khai -->
+      <div id="tkCardsHost"></div>
+    </div>
   </main>
 
   <!-- Main Application Wrapper (Phân Ca Hành Chính) -->
@@ -6207,11 +6226,144 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Thêm / Sửa Triển Khai (Admin) -->
+  <div id="tkEditorModal" class="tk-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tkEditorModalTitle"
+    aria-hidden="true">
+    <div class="tk-modal-card">
+      <div class="tk-modal-head">
+        <h3 id="tkEditorModalTitle">Thêm Triển Khai Mới</h3>
+        <button type="button" class="tk-modal-close" id="tkBtnCloseEditor" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="tk-modal-body">
+        <div id="tkEditorError" class="tk-form-error"></div>
+
+        <div class="tk-field">
+          <label class="tk-label" for="tkInputTitle">Tiêu đề triển khai <span>*</span></label>
+          <input type="text" id="tkInputTitle" class="tk-input"
+            placeholder="VD: Khuyến mãi cuối tuần T12 — Giảm đến 50% Gia Dụng & TV">
+        </div>
+
+        <div class="tk-field-row">
+          <div class="tk-field">
+            <label class="tk-label" for="tkInputCategory">Phân loại</label>
+            <select id="tkInputCategory" class="tk-select">
+              <option value="km_tuan">KM Tuần</option>
+              <option value="km_thang">KM Tháng</option>
+              <option value="thi_dua">Thi Đua</option>
+              <option value="truyen_thong">Truyền Thông</option>
+            </select>
+          </div>
+          <div class="tk-field">
+            <label class="tk-label" for="tkInputPeriod">Thời gian áp dụng (hiển thị nhanh)</label>
+            <input type="text" id="tkInputPeriod" class="tk-input" placeholder="VD: 25/12 – 31/12/2026">
+          </div>
+        </div>
+
+        <div class="tk-field-row">
+          <div class="tk-field">
+            <label class="tk-label" for="tkInputStartDate">Ngày bắt đầu (tùy chọn)</label>
+            <input type="date" id="tkInputStartDate" class="tk-input">
+          </div>
+          <div class="tk-field">
+            <label class="tk-label" for="tkInputEndDate">Ngày kết thúc (tùy chọn)</label>
+            <input type="date" id="tkInputEndDate" class="tk-input">
+          </div>
+        </div>
+
+        <div class="tk-field">
+          <label class="tk-label" for="tkInputContent">Nội dung / Hướng dẫn triển khai</label>
+          <textarea id="tkInputContent" class="tk-textarea"
+            placeholder="Nhập tóm tắt chương trình, mục tiêu, lưu ý trưng bày hoặc dán link trực tiếp..."></textarea>
+        </div>
+
+        <div class="tk-field">
+          <label class="tk-label">Link tài liệu đính kèm (Google Sheet, Drive, PDF, Canva...)</label>
+          <div id="tkLinksEditorList" class="tk-links-editor"></div>
+          <div>
+            <button type="button" class="tk-btn tk-btn-sm" id="tkBtnAddLinkRow">+ Thêm đường link</button>
+          </div>
+        </div>
+
+        <div class="tk-field">
+          <label class="tk-label" for="tkInputImageFile">Ảnh minh họa / Banner (chọn ảnh hoặc nhấn Ctrl+V để dán)</label>
+          <div class="tk-img-drop">
+            <input type="file" id="tkInputImageFile" accept="image/*">
+            <div class="tk-img-drop-hint">Tự động nén gọn để đồng bộ mượt lên Firebase • Hỗ trợ dán ảnh chụp màn hình (Ctrl+V / Cmd+V)</div>
+            <div id="tkImgPreviewWrap" class="tk-img-preview-wrap"></div>
+          </div>
+        </div>
+
+        <div class="tk-checks-row">
+          <label class="tk-check-item">
+            <input type="checkbox" id="tkInputPinned">
+            <span>📌 Ghim lên đầu danh sách</span>
+          </label>
+          <label class="tk-check-item">
+            <input type="checkbox" id="tkInputVisible" checked>
+            <span>👁️ Hiển thị công khai cho nhân viên</span>
+          </label>
+        </div>
+      </div>
+      <div class="tk-modal-foot">
+        <button type="button" class="tk-btn" id="tkBtnCancelEditor">Hủy</button>
+        <button type="button" class="tk-btn tk-btn-primary" id="tkBtnSaveEditor">Lưu &amp; Đăng ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xem Chi Tiết Triển Khai -->
+  <div id="tkDetailModal" class="tk-modal-backdrop" role="dialog" aria-modal="true" aria-label="Chi tiết triển khai"
+    aria-hidden="true">
+    <div class="tk-modal-card">
+      <div class="tk-modal-head">
+        <h3>CHI TIẾT TRIỂN KHAI</h3>
+        <button type="button" class="tk-modal-close" id="tkBtnCloseDetail" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="tk-modal-body" id="tkDetailBody"></div>
+      <div class="tk-modal-foot">
+        <button type="button" class="tk-btn" id="tkBtnDetailCopyZalo">📋 Copy gửi Zalo</button>
+        <button type="button" class="tk-btn tk-btn-primary" id="tkBtnDoneDetail">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nhập / Đổi Mã PIN Quản Trị Admin -->
+  <div id="tkPinModal" class="tk-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tkPinModalTitle"
+    aria-hidden="true">
+    <div class="tk-modal-card is-narrow">
+      <div class="tk-modal-head">
+        <h3 id="tkPinModalTitle">Mở Khóa Quản Trị Admin</h3>
+        <button type="button" class="tk-modal-close" id="tkBtnClosePin" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="tk-modal-body">
+        <div id="tkPinError" class="tk-form-error"></div>
+        <p id="tkPinModalHint" style="margin:0;font-size:0.82rem;font-weight:700;color:#475569;line-height:1.45;"></p>
+        <div class="tk-field" id="tkPinCurrentWrap">
+          <label class="tk-label" for="tkInputPinCurrent">Mã PIN quản trị</label>
+          <input type="password" id="tkInputPinCurrent" class="tk-input" inputmode="numeric" autocomplete="off"
+            placeholder="Nhập mã PIN...">
+        </div>
+        <div class="tk-field" id="tkPinNewWrap" style="display: none;">
+          <label class="tk-label" for="tkInputPinNew">Mã PIN mới (tối thiểu 4 ký tự)</label>
+          <input type="password" id="tkInputPinNew" class="tk-input" inputmode="numeric" autocomplete="off"
+            placeholder="Nhập mã PIN mới...">
+        </div>
+      </div>
+      <div class="tk-modal-foot">
+        <button type="button" class="tk-btn" id="tkBtnCancelPin">Hủy</button>
+        <button type="button" class="tk-btn tk-btn-primary" id="tkBtnPinSubmit">Mở khóa Admin</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Application Script -->
   <script src="app.js?v=20261029_fb_opt"></script>
 
+  <!-- Triển Khai Module Script (nạp trước flyer.js để sẵn sàng khi mở trực tiếp /phanca/trienkhai/) -->
+  <script src="trienkhai.js?v=20261225_v1"></script>
+
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261225_portal_v6"></script>
+  <script src="flyer.js?v=20261225_portal_v7"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
