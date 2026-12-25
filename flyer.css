@@ -195,12 +195,20 @@ html.is-home-portal #sectionHomePortal {
   display: block !important;
 }
 
-/* Nút Trang Chủ trên thanh điều hướng khi đang ở trong 1 công cụ */
+/* Nút mũi tên trở về Trang Chủ trên thanh điều hướng */
 .main-tab-home-btn {
   background: #ffffff;
   border: 1px solid #cbd5e1;
   color: #0f172a;
-  padding: 8px 14px;
+  width: 40px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+.main-tab-home-btn i {
+  font-size: 1rem;
 }
 
 .main-tab-home-btn:hover {
@@ -211,6 +219,7 @@ html.is-home-portal #sectionHomePortal {
 
 .main-tab-home-btn:hover i {
   color: #ffffff;
+  transform: translateX(-2px);
 }
 
 /* Khi đang mở POP-UP: ẩn thanh 5 tab ngang (chỉ giữ nút Trang Chủ để quay về Portal & Copy link) */

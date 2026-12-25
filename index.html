@@ -45,7 +45,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v3">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v4">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -87,7 +87,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v139';
+        window.__PHANCA_APP_VERSION = '20261225_v140';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -177,9 +177,8 @@
   <div class="app-nav-tabs-wrapper">
     <div class="app-nav-tabs">
       <div class="main-tabs-list">
-        <button type="button" class="main-tab-btn main-tab-home-btn" id="tabNavHome" title="Quay về Trang Chủ Portal">
-          <i class="fa-solid fa-house"></i>
-          <span>TRANG CHỦ</span>
+        <button type="button" class="main-tab-btn main-tab-home-btn" id="tabNavHome" title="Quay về Trang Chủ" aria-label="Quay về Trang Chủ">
+          <i class="fa-solid fa-arrow-left"></i>
         </button>
         <button type="button" class="main-tab-btn active" id="tabNavSchedule">
           <i class="fa-solid fa-calendar-days"></i>
