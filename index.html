@@ -59,7 +59,7 @@
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
-  <link rel="stylesheet" href="trienkhai.css?v=20261225_v4">
+  <link rel="stylesheet" href="trienkhai.css?v=20261225_v5">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -102,7 +102,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v156';
+        window.__PHANCA_APP_VERSION = '20261225_v157';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -638,6 +638,7 @@
             <input type="checkbox" id="tkToggleShowHidden" checked>
             <span>Hiện mục đang ẩn</span>
           </label>
+          <button type="button" class="tk-btn tk-btn-sm" id="tkBtnManageCatsStrip">⚙️ Quản lý nhóm</button>
           <button type="button" class="tk-btn tk-btn-sm" id="tkBtnChangePin">Đổi PIN</button>
           <button type="button" class="tk-btn tk-btn-sm" id="tkBtnLockStrip">Khóa Admin</button>
         </div>
@@ -6348,6 +6349,39 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Quản Lý Nhóm Triển Khai (Admin: Thêm / Đổi tên / Đổi màu / Sắp xếp / Xóa) -->
+  <div id="tkCategoryModal" class="tk-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="tkCategoryModalTitle" aria-hidden="true">
+    <div class="tk-modal-card">
+      <div class="tk-modal-head">
+        <h3 id="tkCategoryModalTitle">Quản Lý Nhóm Triển Khai</h3>
+        <button type="button" class="tk-modal-close" id="tkBtnCloseCat" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="tk-modal-body">
+        <div id="tkCatError" class="tk-form-error"></div>
+
+        <div class="tk-cat-add-box">
+          <label class="tk-label" for="tkInputNewCatName">Thêm nhóm triển khai mới</label>
+          <div class="tk-cat-add-row">
+            <input type="text" id="tkInputNewCatName" class="tk-input"
+              placeholder="VD: CHIẾN GIÁ, CHÍNH SÁCH MỚI, QUÀ TẶNG...">
+            <button type="button" class="tk-btn tk-btn-primary" id="tkBtnAddNewCat">+ Thêm nhóm</button>
+          </div>
+          <div class="tk-swatches" id="tkNewCatSwatches" aria-label="Chọn màu nhóm mới"></div>
+        </div>
+
+        <div class="tk-field">
+          <label class="tk-label">Danh sách nhóm hiện tại (sửa tên trực tiếp, đổi màu, sắp xếp hoặc xóa)</label>
+          <div id="tkCatDraftList" class="tk-cat-list"></div>
+        </div>
+      </div>
+      <div class="tk-modal-foot">
+        <button type="button" class="tk-btn" id="tkBtnCancelCat">Hủy</button>
+        <button type="button" class="tk-btn tk-btn-primary" id="tkBtnSaveCat">Lưu thay đổi nhóm</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Nhập / Đổi Mã PIN Quản Trị Admin -->
   <div id="tkPinModal" class="tk-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tkPinModalTitle"
     aria-hidden="true">
@@ -6381,7 +6415,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Triển Khai Module Script (nạp trước flyer.js để sẵn sàng khi mở trực tiếp /phanca/trienkhai/) -->
-  <script src="trienkhai.js?v=20261225_v3"></script>
+  <script src="trienkhai.js?v=20261225_v4"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261225_portal_v7"></script>

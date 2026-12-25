@@ -19,20 +19,21 @@
   const TK_ADMIN_SESSION_KEY = 'PHANCA_TRIENKHAI_ADMIN_UNLOCKED_V1';
   const TK_DEFAULT_PIN = '43751';
 
-  const TK_CATEGORIES = [
-    { id: 'km_tuan', label: 'KM TUẦN' },
-    { id: 'km_thang', label: 'KM THÁNG' },
-    { id: 'thi_dua', label: 'THI ĐUA' },
-    { id: 'truyen_thong', label: 'TRUYỀN THÔNG' }
+  const TK_DEFAULT_CATEGORIES = [
+    { id: 'km_tuan', label: 'KM TUẦN', color: '#f26500' },
+    { id: 'km_thang', label: 'KM THÁNG', color: '#173fa6' },
+    { id: 'thi_dua', label: 'THI ĐUA', color: '#a80c54' },
+    { id: 'truyen_thong', label: 'TRUYỀN THÔNG', color: '#0d7a4f' }
   ];
 
-  const TK_CAT_MAP = TK_CATEGORIES.reduce((acc, c) => {
-    acc[c.id] = c;
-    return acc;
-  }, {});
+  const TK_COLOR_PALETTE = [
+    '#f26500', '#173fa6', '#a80c54', '#0d7a4f', '#1c9ee8',
+    '#dc2626', '#16a34a', '#7c3aed', '#d97706', '#334155'
+  ];
 
   const tkState = {
     items: [],
+    categories: TK_DEFAULT_CATEGORIES.map((c) => ({ ...c })),
     adminPinHash: '',
     isAdmin: false,
     activeCategory: 'all',
@@ -44,8 +45,78 @@
     editingImageDataUrl: null,
     editingImageRemoved: false,
     detailId: null,
-    pinModalMode: 'unlock' // 'unlock' | 'change'
+    pinModalMode: 'unlock', // 'unlock' | 'change'
+    catDrafts: [],
+    newCatColor: '#1c9ee8'
   };
+
+  function getCategoryList() {
+    return (Array.isArray(tkState.categories) && tkState.categories.length)
+      ? tkState.categories
+      : TK_DEFAULT_CATEGORIES;
+  }
+
+  function getCategoryById(catId) {
+    const list = getCategoryList();
+    return list.find((c) => c.id === catId) || list[0] || TK_DEFAULT_CATEGORIES[0];
+  }
+
+  function normalizeColorHex(rawColor, fallback = '#1c9ee8') {
+    const s = String(rawColor || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : fallback;
+  }
+
+  function normalizeCategoryList(rawList) {
+    if (!Array.isArray(rawList) || !rawList.length) {
+      return TK_DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+    }
+    const seen = new Set();
+    const out = [];
+    rawList.forEach((raw, idx) => {
+      if (!raw || typeof raw !== 'object') return;
+      const label = String(raw.label || '').trim();
+      if (!label) return;
+      let id = String(raw.id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+      if (!id || id === 'all' || seen.has(id)) {
+        id = 'cat_' + Date.now().toString(36) + '_' + idx;
+      }
+      seen.add(id);
+      const def = TK_DEFAULT_CATEGORIES.find((d) => d.id === id);
+      const color = normalizeColorHex(raw.color, def ? def.color : TK_COLOR_PALETTE[out.length % TK_COLOR_PALETTE.length]);
+      out.push({ id, label, color });
+    });
+    return out.length ? out : TK_DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+  }
+
+  function slugifyCatId(label) {
+    const base = String(label || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 28);
+    const prefix = base && base !== 'all' ? base : 'nhom';
+    const existing = new Set(tkState.catDrafts.map((c) => c.id));
+    if (!existing.has(prefix)) return prefix;
+    let n = 2;
+    while (existing.has(`${prefix}_${n}`)) n++;
+    return `${prefix}_${n}`;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = normalizeColorHex(hex, '#1c9ee8').slice(1);
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function catBadgeStyleAttr(cat) {
+    const color = normalizeColorHex(cat && cat.color, '#1c9ee8');
+    return `style="color:${color};background:${hexToRgba(color, 0.1)};border:1px solid ${hexToRgba(color, 0.35)};"`;
+  }
 
   const tkImageCache = new Map(); // id -> dataUrl
   const tkImageFetching = new Set();
@@ -173,7 +244,11 @@
   function normalizeItem(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const id = String(raw.id || '').trim() || genItemId();
-    const category = TK_CAT_MAP[raw.category] ? raw.category : 'km_tuan';
+    const catList = getCategoryList();
+    const rawCat = String(raw.category || '').trim();
+    const category = catList.some((c) => c.id === rawCat)
+      ? rawCat
+      : (catList[0] ? catList[0].id : 'km_tuan');
     const links = Array.isArray(raw.links)
       ? raw.links
           .map((l) => {
@@ -230,8 +305,11 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.items)) {
+        const categories = normalizeCategoryList(parsed.categories);
+        tkState.categories = categories;
         return {
           items: parsed.items.map(normalizeItem).filter((it) => it && it.title),
+          categories,
           adminPinHash: typeof parsed.adminPinHash === 'string' ? parsed.adminPinHash : ''
         };
       }
@@ -243,6 +321,7 @@
     try {
       localStorage.setItem(TK_CACHE_KEY, JSON.stringify({
         items: tkState.items,
+        categories: getCategoryList(),
         adminPinHash: tkState.adminPinHash,
         cachedAt: Date.now()
       }));
@@ -368,6 +447,7 @@
     try {
       await db.collection(getFirestoreCollectionName()).doc(TK_FIRESTORE_DOC).set({
         items: tkState.items,
+        categories: getCategoryList(),
         adminPinHash: tkState.adminPinHash || '',
         updatedAt: Date.now()
       }, { merge: true });
@@ -477,9 +557,13 @@
           (doc) => {
             if (doc && doc.exists) {
               const data = doc.data() || {};
+              tkState.categories = normalizeCategoryList(data.categories);
               tkState.items = Array.isArray(data.items)
                 ? data.items.map(normalizeItem).filter((it) => it && it.title)
                 : [];
+              if (tkState.activeCategory !== 'all' && !tkState.categories.some((c) => c.id === tkState.activeCategory)) {
+                tkState.activeCategory = 'all';
+              }
               tkState.adminPinHash = typeof data.adminPinHash === 'string' ? data.adminPinHash : '';
               writeLocalCache();
             } else {
@@ -575,40 +659,68 @@
     }
   }
 
+  function renderCategorySelectOptions(selectedId) {
+    const sel = document.getElementById('tkInputCategory');
+    if (!sel) return;
+    const cats = getCategoryList();
+    const validSelected = cats.some((c) => c.id === selectedId) ? selectedId : (cats[0] ? cats[0].id : '');
+    sel.innerHTML = cats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join('');
+    sel.value = validSelected;
+  }
+
   function renderFilterPills() {
     const container = document.getElementById('tkFilterPills');
     if (!container) return;
+    const cats = getCategoryList();
+    if (tkState.activeCategory !== 'all' && !cats.some((c) => c.id === tkState.activeCategory)) {
+      tkState.activeCategory = 'all';
+    }
     const base = getVisibleBaseItems();
     const counts = { all: base.length };
-    TK_CATEGORIES.forEach((c) => { counts[c.id] = 0; });
+    cats.forEach((c) => { counts[c.id] = 0; });
     base.forEach((it) => {
       if (counts[it.category] !== undefined) counts[it.category]++;
     });
 
     const pills = [
-      { id: 'all', label: 'Tất cả' },
-      ...TK_CATEGORIES
+      { id: 'all', label: 'Tất cả', color: '#0f172a' },
+      ...cats
     ];
 
-    container.innerHTML = pills.map((p) => {
+    const pillsHtml = pills.map((p) => {
       const isActive = tkState.activeCategory === p.id;
-      return `<button type="button" class="tk-pill${isActive ? ' active' : ''}" data-cat="${p.id}">
+      const activeStyle = isActive && p.id !== 'all'
+        ? ` style="background:${escapeHtml(p.color)};border-color:${escapeHtml(p.color)};"`
+        : '';
+      return `<button type="button" class="tk-pill${isActive ? ' active' : ''}" data-cat="${escapeHtml(p.id)}"${activeStyle}>
         <span>${escapeHtml(p.label)}</span>
         <span class="tk-pill-count">${counts[p.id] || 0}</span>
       </button>`;
     }).join('');
 
-    container.querySelectorAll('.tk-pill').forEach((btn) => {
+    const manageBtnHtml = tkState.isAdmin
+      ? `<button type="button" class="tk-pill tk-pill-manage" id="tkBtnManageCatsInline" title="Thêm, sửa tên hoặc xóa nhóm triển khai">⚙️ Quản lý nhóm</button>`
+      : '';
+
+    container.innerHTML = pillsHtml + manageBtnHtml;
+
+    container.querySelectorAll('.tk-pill[data-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         tkState.activeCategory = btn.getAttribute('data-cat') || 'all';
         renderFilterPills();
         renderCardsGrid();
       });
     });
+
+    const manageBtn = document.getElementById('tkBtnManageCatsInline');
+    if (manageBtn) {
+      manageBtn.addEventListener('click', openCategoryModal);
+    }
   }
 
   function formatZaloShareText(item) {
-    const cat = (TK_CAT_MAP[item.category] && TK_CAT_MAP[item.category].label) || 'TRIỂN KHAI';
+    const catObj = getCategoryById(item.category);
+    const cat = (catObj && catObj.label) || 'TRIỂN KHAI';
     const period = getItemPeriodLabel(item);
     const lines = [
       `🚀 [${cat}] ${item.title.toUpperCase()}`
@@ -692,7 +804,7 @@
     }
 
     const cardsHtml = list.map((item) => {
-      const cat = TK_CAT_MAP[item.category] || TK_CATEGORIES[0];
+      const cat = getCategoryById(item.category);
       const status = computeItemStatus(item);
       const period = getItemPeriodLabel(item);
       const cachedImg = getCachedImageUrl(item);
@@ -728,11 +840,11 @@
 
       return `
         <article class="tk-card${item.pinned ? ' is-pinned' : ''}${!item.visible ? ' is-hidden-draft' : ''}" data-cat="${escapeHtml(item.category)}" data-trienkhai-item="${escapeHtml(item.id)}">
-          <div class="tk-card-accent"></div>
+          <div class="tk-card-accent" style="background:${escapeHtml(cat.color)};"></div>
           ${coverHtml}
           <div class="tk-card-body">
             <div class="tk-badges-row">
-              <span class="tk-badge tk-badge-cat-${escapeHtml(item.category)}">${escapeHtml(cat.label)}</span>
+              <span class="tk-badge" ${catBadgeStyleAttr(cat)}>${escapeHtml(cat.label)}</span>
               ${item.pinned ? `<span class="tk-badge tk-badge-pin">📌 GHIM</span>` : ''}
               <span class="tk-badge tk-badge-status-${status.code}">${escapeHtml(status.label)}</span>
               ${!item.visible ? `<span class="tk-badge tk-badge-hidden">ĐANG ẨN</span>` : ''}
@@ -996,7 +1108,7 @@
     if (headTitle) headTitle.textContent = item ? 'Chỉnh Sửa Triển Khai' : 'Thêm Triển Khai Mới';
 
     document.getElementById('tkInputTitle').value = item ? item.title : '';
-    document.getElementById('tkInputCategory').value = item ? item.category : 'km_tuan';
+    renderCategorySelectOptions(item ? item.category : (tkState.activeCategory !== 'all' ? tkState.activeCategory : ''));
     document.getElementById('tkInputPeriod').value = item ? item.periodText : '';
     document.getElementById('tkInputStartDate').value = item ? item.startDate : '';
     document.getElementById('tkInputEndDate').value = item ? item.endDate : '';
@@ -1160,7 +1272,7 @@
     const body = document.getElementById('tkDetailBody');
     if (!modal || !body) return;
 
-    const cat = TK_CAT_MAP[item.category] || TK_CATEGORIES[0];
+    const cat = getCategoryById(item.category);
     const status = computeItemStatus(item);
     const period = getItemPeriodLabel(item);
     const cachedImg = getCachedImageUrl(item);
@@ -1177,7 +1289,7 @@
 
     body.innerHTML = `
       <div class="tk-badges-row">
-        <span class="tk-badge tk-badge-cat-${escapeHtml(item.category)}">${escapeHtml(cat.label)}</span>
+        <span class="tk-badge" ${catBadgeStyleAttr(cat)}>${escapeHtml(cat.label)}</span>
         ${item.pinned ? `<span class="tk-badge tk-badge-pin">📌 GHIM</span>` : ''}
         <span class="tk-badge tk-badge-status-${status.code}">${escapeHtml(status.label)}</span>
       </div>
@@ -1274,6 +1386,224 @@
     const nextIdx = Math.max(0, Math.min(steps.length - 1, (curIdx === -1 ? 0 : curIdx) + delta));
     tkLightboxState.zoom = steps[nextIdx];
     applyLightboxZoom();
+  }
+
+  // ---------------- CATEGORY MANAGER MODAL (THÊM / ĐỔI TÊN / ĐỔI MÀU / SẮP XẾP / XÓA NHÓM) ----------------
+  function setCategoryError(msg) {
+    const el = document.getElementById('tkCatError');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.classList.add('is-visible');
+    } else {
+      el.textContent = '';
+      el.classList.remove('is-visible');
+    }
+  }
+
+  function renderNewCategorySwatches() {
+    const host = document.getElementById('tkNewCatSwatches');
+    if (!host) return;
+    host.innerHTML = TK_COLOR_PALETTE.map((hex) => `
+      <button type="button" class="tk-swatch-btn${tkState.newCatColor === hex ? ' is-selected' : ''}"
+        data-new-swatch="${hex}" style="background:${hex};" title="Chọn màu ${hex}" aria-label="Màu ${hex}"></button>
+    `).join('');
+    host.querySelectorAll('[data-new-swatch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tkState.newCatColor = btn.getAttribute('data-new-swatch') || '#1c9ee8';
+        renderNewCategorySwatches();
+      });
+    });
+  }
+
+  function renderCategoryDraftRows() {
+    const listEl = document.getElementById('tkCatDraftList');
+    if (!listEl) return;
+    const countById = {};
+    tkState.items.forEach((it) => {
+      countById[it.category] = (countById[it.category] || 0) + 1;
+    });
+
+    listEl.innerHTML = tkState.catDrafts.map((cat, idx) => {
+      const cnt = countById[cat.id] || 0;
+      const canDelete = tkState.catDrafts.length > 1;
+      return `
+        <div class="tk-cat-row" data-cat-idx="${idx}">
+          <div class="tk-cat-color-pick">
+            <input type="color" class="tk-cat-color-input" value="${escapeHtml(cat.color)}" data-cat-color-idx="${idx}" title="Chọn màu nhóm">
+          </div>
+          <input type="text" class="tk-input tk-cat-label-input" value="${escapeHtml(cat.label)}" data-cat-label-idx="${idx}" placeholder="Tên nhóm triển khai...">
+          <span class="tk-cat-item-badge" title="Số triển khai đang thuộc nhóm này">${cnt} mục</span>
+          <div class="tk-cat-row-btns">
+            <button type="button" class="tk-btn tk-btn-sm" data-cat-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Chuyển lên">↑</button>
+            <button type="button" class="tk-btn tk-btn-sm" data-cat-down="${idx}" ${idx === tkState.catDrafts.length - 1 ? 'disabled' : ''} title="Chuyển xuống">↓</button>
+            <button type="button" class="tk-btn tk-btn-sm tk-btn-danger" data-cat-del="${idx}" ${!canDelete ? 'disabled' : ''} title="${canDelete ? 'Xóa nhóm này' : 'Cần giữ lại ít nhất 1 nhóm'}">Xóa</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('[data-cat-label-idx]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.getAttribute('data-cat-label-idx'));
+        if (tkState.catDrafts[idx]) tkState.catDrafts[idx].label = inp.value;
+      });
+    });
+    listEl.querySelectorAll('[data-cat-color-idx]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.getAttribute('data-cat-color-idx'));
+        if (tkState.catDrafts[idx]) tkState.catDrafts[idx].color = normalizeColorHex(inp.value, '#1c9ee8');
+      });
+    });
+    listEl.querySelectorAll('[data-cat-up]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-cat-up'));
+        if (idx > 0) {
+          const tmp = tkState.catDrafts[idx - 1];
+          tkState.catDrafts[idx - 1] = tkState.catDrafts[idx];
+          tkState.catDrafts[idx] = tmp;
+          renderCategoryDraftRows();
+        }
+      });
+    });
+    listEl.querySelectorAll('[data-cat-down]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-cat-down'));
+        if (idx < tkState.catDrafts.length - 1) {
+          const tmp = tkState.catDrafts[idx + 1];
+          tkState.catDrafts[idx + 1] = tkState.catDrafts[idx];
+          tkState.catDrafts[idx] = tmp;
+          renderCategoryDraftRows();
+        }
+      });
+    });
+    listEl.querySelectorAll('[data-cat-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-cat-del'));
+        if (tkState.catDrafts.length <= 1) {
+          setCategoryError('Cần giữ lại ít nhất 1 nhóm triển khai.');
+          return;
+        }
+        const target = tkState.catDrafts[idx];
+        const cnt = countById[target.id] || 0;
+        if (cnt > 0 && typeof window.confirm === 'function') {
+          const ok = window.confirm(`Nhóm "${target.label}" đang có ${cnt} triển khai. Nếu xóa nhóm này, các triển khai bên trong sẽ tự động chuyển sang nhóm đầu tiên còn lại. Bạn chắc chắn muốn xóa?`);
+          if (!ok) return;
+        }
+        tkState.catDrafts.splice(idx, 1);
+        setCategoryError('');
+        renderCategoryDraftRows();
+      });
+    });
+  }
+
+  function addDraftCategoryFromInput() {
+    const inp = document.getElementById('tkInputNewCatName');
+    if (!inp) return;
+    const rawLabel = String(inp.value || '').trim();
+    if (!rawLabel) {
+      setCategoryError('Vui lòng nhập tên nhóm mới.');
+      inp.focus();
+      return;
+    }
+    const label = rawLabel.toUpperCase();
+    if (tkState.catDrafts.some((c) => c.label.trim().toUpperCase() === label)) {
+      setCategoryError(`Nhóm "${label}" đã tồn tại.`);
+      return;
+    }
+    const id = slugifyCatId(label);
+    tkState.catDrafts.push({
+      id,
+      label,
+      color: normalizeColorHex(tkState.newCatColor, '#1c9ee8')
+    });
+    inp.value = '';
+    // Tự xoay sang màu tiếp theo trong bảng màu cho lần thêm kế tiếp
+    const curIdx = TK_COLOR_PALETTE.indexOf(tkState.newCatColor);
+    tkState.newCatColor = TK_COLOR_PALETTE[(curIdx + 1) % TK_COLOR_PALETTE.length];
+    setCategoryError('');
+    renderNewCategorySwatches();
+    renderCategoryDraftRows();
+  }
+
+  function openCategoryModal() {
+    if (!tkState.isAdmin) {
+      openPinModal('unlock');
+      return;
+    }
+    const modal = document.getElementById('tkCategoryModal');
+    if (!modal) return;
+    tkState.catDrafts = getCategoryList().map((c) => ({ ...c }));
+    tkState.newCatColor = TK_COLOR_PALETTE[tkState.catDrafts.length % TK_COLOR_PALETTE.length];
+    const newInp = document.getElementById('tkInputNewCatName');
+    if (newInp) newInp.value = '';
+    setCategoryError('');
+    renderNewCategorySwatches();
+    renderCategoryDraftRows();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    if (newInp) setTimeout(() => newInp.focus(), 50);
+  }
+
+  function closeCategoryModal() {
+    const modal = document.getElementById('tkCategoryModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  async function saveCategoryModalChanges() {
+    // Kiểm tra tên không rỗng & không trùng
+    const cleaned = [];
+    const seenLabels = new Set();
+    for (let i = 0; i < tkState.catDrafts.length; i++) {
+      const c = tkState.catDrafts[i];
+      const lbl = String(c.label || '').trim();
+      if (!lbl) {
+        setCategoryError(`Tên nhóm ở dòng ${i + 1} không được để trống.`);
+        return;
+      }
+      const key = lbl.toUpperCase();
+      if (seenLabels.has(key)) {
+        setCategoryError(`Tên nhóm "${lbl}" bị trùng lặp.`);
+        return;
+      }
+      seenLabels.add(key);
+      cleaned.push({
+        id: c.id,
+        label: lbl,
+        color: normalizeColorHex(c.color, '#1c9ee8')
+      });
+    }
+    if (!cleaned.length) {
+      setCategoryError('Cần có ít nhất 1 nhóm triển khai.');
+      return;
+    }
+
+    const validIds = new Set(cleaned.map((c) => c.id));
+    const fallbackId = cleaned[0].id;
+    let movedCount = 0;
+    tkState.categories = cleaned;
+    tkState.items = tkState.items.map((it) => {
+      if (!validIds.has(it.category)) {
+        movedCount++;
+        return { ...it, category: fallbackId, updatedAt: Date.now() };
+      }
+      return it;
+    });
+    if (tkState.activeCategory !== 'all' && !validIds.has(tkState.activeCategory)) {
+      tkState.activeCategory = 'all';
+    }
+
+    renderAll();
+    const ok = await saveMasterToFirebase();
+    closeCategoryModal();
+    const extra = movedCount > 0 ? ` (đã chuyển ${movedCount} mục sang nhóm "${cleaned[0].label}")` : '';
+    showTkToast(
+      ok
+        ? `Đã lưu danh sách nhóm triển khai lên Firebase${extra}!`
+        : `Đã lưu nhóm tạm trên máy${extra}.`,
+      ok ? 'success' : 'info'
+    );
   }
 
   // ---------------- PIN MODAL ----------------
@@ -1377,6 +1707,9 @@
 
     const btnAddTop = document.getElementById('tkBtnAddTop');
     if (btnAddTop) btnAddTop.addEventListener('click', () => openEditorModal(null));
+
+    const btnManageCatsStrip = document.getElementById('tkBtnManageCatsStrip');
+    if (btnManageCatsStrip) btnManageCatsStrip.addEventListener('click', openCategoryModal);
 
     const btnChangePin = document.getElementById('tkBtnChangePin');
     if (btnChangePin) btnChangePin.addEventListener('click', () => openPinModal('change'));
@@ -1546,9 +1879,36 @@
       });
     }
 
+    // Category manager modal controls
+    const catModal = document.getElementById('tkCategoryModal');
+    const btnCloseCat = document.getElementById('tkBtnCloseCat');
+    const btnCancelCat = document.getElementById('tkBtnCancelCat');
+    const btnSaveCat = document.getElementById('tkBtnSaveCat');
+    const btnAddNewCat = document.getElementById('tkBtnAddNewCat');
+    const inpNewCat = document.getElementById('tkInputNewCatName');
+
+    if (btnAddNewCat) btnAddNewCat.addEventListener('click', addDraftCategoryFromInput);
+    if (inpNewCat) {
+      inpNewCat.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addDraftCategoryFromInput();
+        }
+      });
+    }
+    if (btnSaveCat) btnSaveCat.addEventListener('click', saveCategoryModalChanges);
+    if (btnCloseCat) btnCloseCat.addEventListener('click', closeCategoryModal);
+    if (btnCancelCat) btnCancelCat.addEventListener('click', closeCategoryModal);
+    if (catModal) {
+      catModal.addEventListener('click', (e) => {
+        if (e.target === catModal) closeCategoryModal();
+      });
+    }
+
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (lbModal && lbModal.classList.contains('is-open')) closeLightbox();
+      else if (catModal && catModal.classList.contains('is-open')) closeCategoryModal();
       else if (pinModal && pinModal.classList.contains('is-open')) closePinModal();
       else if (editorModal && editorModal.classList.contains('is-open')) closeEditorModal();
       else if (detailModal && detailModal.classList.contains('is-open')) closeDetailModal();
@@ -1563,6 +1923,7 @@
     loadAdminSessionState();
     const cached = readLocalCache();
     if (cached) {
+      tkState.categories = cached.categories || normalizeCategoryList(null);
       tkState.items = cached.items;
       tkState.adminPinHash = cached.adminPinHash;
     }
@@ -1586,12 +1947,14 @@
   window.TrienKhaiModule = {
     onOpen,
     openEditorModal,
+    openCategoryModal,
     openPinModal,
     openLightbox,
     splitDataUrlIntoChunks,
     compressImageFileToDataUrl,
     getState: () => ({
       count: tkState.items.length,
+      categories: getCategoryList().map((c) => ({ ...c })),
       isAdmin: tkState.isAdmin,
       syncState: tkState.syncState,
       items: tkState.items.slice()
