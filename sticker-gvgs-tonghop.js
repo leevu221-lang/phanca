@@ -781,12 +781,10 @@
     if (!document.fonts || typeof document.fonts.load !== 'function') return;
     const sample = 'TỔNG HỢP SẢN PHẨM GIỜ VÀNG GIÁ SỐC Máy lọc nước ĐMX 0123456789%';
     await Promise.all([
+      document.fonts.load('700 15px "UTM Avo"', sample).catch(() => { }),
+      document.fonts.load('700 29px "UTM Avo"', sample).catch(() => { }),
+      document.fonts.load('400 15px "UTM Avo"', sample).catch(() => { }),
       document.fonts.load('800 15px "Be Vietnam Pro"', sample).catch(() => { }),
-      document.fonts.load('700 15px "Be Vietnam Pro"', sample).catch(() => { }),
-      document.fonts.load('900 16px "Be Vietnam Pro"', sample).catch(() => { }),
-      document.fonts.load('900 30px "Be Vietnam Pro"', sample).catch(() => { }),
-      document.fonts.load('800 15px "Montserrat"', sample).catch(() => { }),
-      document.fonts.load('900 30px "Montserrat"', sample).catch(() => { }),
       document.fonts.ready.catch(() => { })
     ]);
   }
@@ -800,22 +798,22 @@
     const W = 1120;
     const SCALE = 2;
     const HEADER_H = 104;
-    const THEAD_H = 40;
+    const THEAD_H = 42;
     const PAD_X = 12;
     const PAD_Y = 7;
-    const NAME_LINE_H = 20.5;
-    const MIN_ROW_H = 46;
+    const NAME_LINE_H = 21;
+    const MIN_ROW_H = 48;
 
-    const FONT_HEAD = '"Be Vietnam Pro", "Montserrat", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    const FONT_BODY = '"Be Vietnam Pro", "Montserrat", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+    const FONT_HEAD = '"UTM Avo", "Be Vietnam Pro", "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+    const FONT_BODY = '"UTM Avo", "Be Vietnam Pro", "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
 
     const cols = [
-      { key: 'stt',  label: 'STT',          w: 58,  align: 'center', thColor: '#0f172a' },
-      { key: 'code', label: 'MÃ SẢN PHẨM',  w: 188, align: 'left',   thColor: '#0f172a' },
-      { key: 'name', label: 'TÊN SẢN PHẨM', w: 466, align: 'left',   thColor: '#0f172a' },
-      { key: 'ny',   label: 'GIÁ BÁN NY',   w: 148, align: 'right',  thColor: '#0f172a' },
-      { key: 'km',   label: 'GIÁ KM GVGS',  w: 158, align: 'right',  thColor: '#b91c1c' },
-      { key: 'pct',  label: '% GIẢM',       w: 102, align: 'center', thColor: '#15803d' }
+      { key: 'stt',  label: 'STT',          w: 56,  align: 'center', thColor: '#000000' },
+      { key: 'code', label: 'MÃ SẢN PHẨM',  w: 178, align: 'left',   thColor: '#000000' },
+      { key: 'name', label: 'TÊN SẢN PHẨM', w: 482, align: 'left',   thColor: '#000000' },
+      { key: 'ny',   label: 'GIÁ BÁN NY',   w: 148, align: 'right',  thColor: '#000000' },
+      { key: 'km',   label: 'GIÁ KM GVGS',  w: 156, align: 'right',  thColor: '#b91c1c' },
+      { key: 'pct',  label: '% GIẢM',       w: 100, align: 'center', thColor: '#15803d' }
     ];
     let curX = 0;
     cols.forEach(c => {
@@ -826,7 +824,7 @@
     // Bước 1: Đo tên sản phẩm và cố định cùng 1 chiều cao bằng nhau cho TẤT CẢ các dòng
     const measureCanvas = document.createElement('canvas');
     const mctx = measureCanvas.getContext('2d');
-    mctx.font = `800 15px ${FONT_BODY}`;
+    mctx.font = `700 15px ${FONT_BODY}`;
     const nameMaxW = cols[2].w - PAD_X * 2;
     const measuredRows = rows.map(item => {
       const nameLines = wrapCanvasTextLines(mctx, item.name, nameMaxW);
@@ -863,18 +861,18 @@
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = `800 15px ${FONT_HEAD}`;
-    ctx.fillText(dateLine, 30, 22);
+    ctx.font = `700 15px ${FONT_HEAD}`;
+    ctx.fillText(dateLine, 30, 21);
 
-    let titleSize = 30;
-    ctx.font = `900 ${titleSize}px ${FONT_HEAD}`;
+    let titleSize = 29;
+    ctx.font = `700 ${titleSize}px ${FONT_HEAD}`;
     while (titleSize > 20 && ctx.measureText(titleText).width > W - 60) {
       titleSize -= 1;
-      ctx.font = `900 ${titleSize}px ${FONT_HEAD}`;
+      ctx.font = `700 ${titleSize}px ${FONT_HEAD}`;
     }
     ctx.fillText(titleText, 30, 47);
 
-    // 2. Dòng tiêu đề cột màu vàng kem gọn & chữ lớn 16px
+    // 2. Dòng tiêu đề cột màu vàng kem gọn & chữ lớn đậm nét
     const theadY = HEADER_H;
     const thGrad = ctx.createLinearGradient(0, theadY, 0, theadY + THEAD_H);
     thGrad.addColorStop(0, '#fce2a6');
@@ -882,7 +880,7 @@
     ctx.fillStyle = thGrad;
     ctx.fillRect(0, theadY, W, THEAD_H);
 
-    ctx.font = `900 16px ${FONT_BODY}`;
+    ctx.font = `700 15.5px ${FONT_BODY}`;
     ctx.textBaseline = 'middle';
     const thCenterY = theadY + THEAD_H / 2 + 0.5;
     cols.forEach(c => {
@@ -922,20 +920,20 @@
       ctx.textBaseline = 'middle';
 
       // STT
-      ctx.font = `800 14.5px ${FONT_BODY}`;
+      ctx.font = `700 14.5px ${FONT_BODY}`;
       ctx.fillStyle = '#1e293b';
       ctx.textAlign = 'center';
       ctx.fillText(String(item.stt), cols[0].x + cols[0].w / 2, cy);
 
       // MÃ SẢN PHẨM
-      ctx.font = `800 14.5px ${FONT_BODY}`;
+      ctx.font = `700 14.5px ${FONT_BODY}`;
       ctx.fillStyle = '#1d4ed8';
       ctx.textAlign = 'left';
       ctx.fillText(String(item.code || ''), cols[1].x + PAD_X, cy);
 
       // TÊN SẢN PHẨM (tự xuống dòng, căn giữa theo chiều dọc)
-      ctx.font = `800 15px ${FONT_BODY}`;
-      ctx.fillStyle = '#090e1a';
+      ctx.font = `700 15px ${FONT_BODY}`;
+      ctx.fillStyle = '#000000';
       ctx.textAlign = 'left';
       const blockH = nameLines.length * NAME_LINE_H;
       const startY = y + (h - blockH) / 2 + NAME_LINE_H / 2 + 0.5;
@@ -944,19 +942,19 @@
       }
 
       // GIÁ BÁN NY
-      ctx.font = `700 15px ${FONT_BODY}`;
-      ctx.fillStyle = '#1e293b';
+      ctx.font = `700 14.5px ${FONT_BODY}`;
+      ctx.fillStyle = '#334155';
       ctx.textAlign = 'right';
       ctx.fillText(String(item.priceNy || ''), cols[3].x + cols[3].w - PAD_X, cy);
 
       // GIÁ KM GVGS
-      ctx.font = `900 15.5px ${FONT_BODY}`;
+      ctx.font = `700 15.5px ${FONT_BODY}`;
       ctx.fillStyle = '#dc2626';
       ctx.textAlign = 'right';
       ctx.fillText(String(item.priceKm || ''), cols[4].x + cols[4].w - PAD_X, cy);
 
       // % GIẢM
-      ctx.font = `900 15px ${FONT_BODY}`;
+      ctx.font = `700 15px ${FONT_BODY}`;
       ctx.fillStyle = '#15803d';
       ctx.textAlign = 'center';
       ctx.fillText(String(item.discountText || ''), cols[5].x + cols[5].w / 2, cy);

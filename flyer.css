@@ -3327,6 +3327,7 @@ html.single-tab-mode.single-tab-trienkhai #syncStatus {
   padding: 28px 0 64px 0;
   min-height: calc(100vh - 76px);
   background: #ffffff;
+  font-family: 'UTM Avo', 'Be Vietnam Pro', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
   animation: fadeInFlyer 0.25s ease-out;
 }
 
@@ -3343,10 +3344,10 @@ html.single-tab-mode.single-tab-trienkhai #syncStatus {
 
 .hp-section-title {
   margin: 0 0 26px 0;
-  font-size: 1.32rem;
-  font-weight: 900;
-  color: #0f172a;
-  letter-spacing: -0.015em;
+  font-size: 1.34rem;
+  font-weight: 700;
+  color: #000000;
+  letter-spacing: -0.01em;
   text-transform: uppercase;
   line-height: 1.25;
 }
@@ -3495,9 +3496,9 @@ html.single-tab-mode.single-tab-trienkhai #syncStatus {
 
 .hp-folder-title {
   color: #ffffff;
-  font-size: 1.15rem;
-  font-weight: 900;
-  letter-spacing: 0.015em;
+  font-size: 1.18rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   line-height: 1.2;
   min-height: 24px;
   display: flex;
@@ -3517,14 +3518,14 @@ html.single-tab-mode.single-tab-trienkhai #syncStatus {
 
 .hp-folder-desc {
   background: #ffffff;
-  color: #0f172a;
+  color: #000000;
   min-height: 58px;
   padding: 9px 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 700;
   line-height: 1.38;
   text-transform: uppercase;
   letter-spacing: 0.005em;

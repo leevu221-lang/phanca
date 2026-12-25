@@ -20,6 +20,22 @@
 }
 
 @font-face {
+  font-family: 'UTM Avo';
+  src: url('assets/fonts/UTM-Avo-Bold.ttf') format('truetype');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'UTM Avo';
+  src: url('assets/fonts/UTM-Avo-Bold.ttf') format('truetype');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'UTM Impact';
   src: url('assets/fonts/UTM-Impact.ttf') format('truetype');
   font-weight: 400;
@@ -5937,10 +5953,10 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .gvgs-board-date {
-  font-family: 'Be Vietnam Pro', 'Montserrat', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 14.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-family: 'UTM Avo', 'Be Vietnam Pro', 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: #ffffff;
   margin-bottom: 5px;
@@ -5948,9 +5964,9 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .gvgs-board-title {
-  font-family: 'Be Vietnam Pro', 'Montserrat', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 30px;
-  font-weight: 900;
+  font-family: 'UTM Avo', 'Be Vietnam Pro', 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 29px;
+  font-weight: 700;
   letter-spacing: 0.01em;
   text-transform: uppercase;
   color: #ffffff;
@@ -5962,16 +5978,16 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   border-collapse: collapse;
   table-layout: fixed;
   background: #ffffff;
-  font-family: 'Be Vietnam Pro', 'Montserrat', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'UTM Avo', 'Be Vietnam Pro', 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 .gvgs-cg-stt {
-  width: 58px;
+  width: 56px;
 }
 
 .gvgs-cg-code {
-  width: 188px;
+  width: 178px;
 }
 
 .gvgs-cg-name {
@@ -5983,11 +5999,11 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 }
 
 .gvgs-cg-km {
-  width: 158px;
+  width: 156px;
 }
 
 .gvgs-cg-pct {
-  width: 102px;
+  width: 100px;
 }
 
 .gvgs-table thead th {
@@ -5995,11 +6011,11 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   border: 1px solid #d7b97d;
   border-bottom: 1.5px solid #c7a665;
   padding: 7px 10px;
-  font-size: 16px;
-  font-weight: 900;
+  font-size: 15.5px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.015em;
-  color: #0f172a;
+  letter-spacing: 0.01em;
+  color: #000000;
   vertical-align: middle;
   line-height: 1.15;
   white-space: nowrap;
@@ -6050,41 +6066,39 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .gvgs-col-stt {
   text-align: center;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 14.5px;
   color: #1e293b;
 }
 
 .gvgs-col-code {
   text-align: left;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 14.5px;
   color: #1d4ed8;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.005em;
   white-space: nowrap;
 }
 
 .gvgs-col-name {
   text-align: left;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 15px;
-  color: #090e1a;
-  letter-spacing: -0.005em;
+  color: #000000;
 }
 
 .gvgs-col-ny {
   text-align: right;
   font-weight: 700;
-  font-size: 15px;
-  color: #1e293b;
+  font-size: 14.5px;
+  color: #334155;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .gvgs-col-km {
   text-align: right;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 15.5px;
   color: #dc2626;
   font-variant-numeric: tabular-nums;
@@ -6093,7 +6107,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
 .gvgs-col-pct {
   text-align: center;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 15px;
   color: #15803d;
   white-space: nowrap;
@@ -6291,7 +6305,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
   .gvgs-board-card:not(.is-exporting) .gvgs-col-stt {
     font-size: 12.5px;
-    font-weight: 800;
+    font-weight: 700;
     color: #1e293b;
     padding-left: 4px;
     padding-right: 4px;
@@ -6307,7 +6321,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
   .gvgs-board-card:not(.is-exporting) .gvgs-m-code {
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 700;
     color: #1d4ed8;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
@@ -6316,7 +6330,7 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
   .gvgs-board-card:not(.is-exporting) .gvgs-m-pct {
     display: inline-block;
     font-size: 10.5px;
-    font-weight: 900;
+    font-weight: 700;
     color: #15803d;
     background: #dcfce7;
     border: 1px solid #86efac;
@@ -6327,14 +6341,14 @@ html.is-active-tab-sticker .app-header .brand-subtitle {
 
   .gvgs-board-card:not(.is-exporting) .gvgs-name-txt {
     font-size: 13px;
-    font-weight: 800;
-    color: #090e1a;
+    font-weight: 700;
+    color: #000000;
     line-height: 1.32;
   }
 
   .gvgs-board-card:not(.is-exporting) .gvgs-km-txt {
     font-size: 14px;
-    font-weight: 900;
+    font-weight: 700;
     color: #dc2626;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
