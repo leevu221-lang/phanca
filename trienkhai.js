@@ -1078,7 +1078,7 @@
         btnAdmin.title = 'Bấm để khóa lại chế độ Quản trị';
       } else {
         btnAdmin.className = 'tk-btn tk-btn-admin-lock';
-        btnAdmin.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="2.2"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Quản trị Admin</span>`;
+        btnAdmin.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="2.2"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Admin</span>`;
         btnAdmin.title = 'Đăng nhập quyền Quản trị để thêm / sửa / xóa triển khai';
       }
     }
