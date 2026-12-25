@@ -60,7 +60,7 @@
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
-  <link rel="stylesheet" href="trienkhai.css?v=20261225_v5">
+  <link rel="stylesheet" href="trienkhai.css?v=20261225_v6">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -103,7 +103,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v158';
+        window.__PHANCA_APP_VERSION = '20261225_v159';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -6303,10 +6303,12 @@ RẺ HƠN</textarea>
         </div>
 
         <div class="tk-field">
-          <label class="tk-label" for="tkInputImageFile">Ảnh minh họa / Banner (chọn ảnh hoặc nhấn Ctrl+V để dán)</label>
+          <label class="tk-label" for="tkInputImageFile">Ảnh minh họa / Banner (chọn nhiều ảnh cùng lúc hoặc dán Ctrl+V
+            nhiều lần)</label>
           <div class="tk-img-drop">
-            <input type="file" id="tkInputImageFile" accept="image/*">
-            <div class="tk-img-drop-hint">Giữ nguyên độ nét ảnh gốc (tối đa 2600px, hỗ trợ bảng chữ nhỏ cực rõ) • Dán trực tiếp Ctrl+V / Cmd+V</div>
+            <input type="file" id="tkInputImageFile" accept="image/*" multiple>
+            <div class="tk-img-drop-hint">Hỗ trợ nhiều ảnh cho 1 triển khai • Giữ nguyên độ nét ảnh gốc (tối đa 2600px)
+              • Dán trực tiếp Ctrl+V / Cmd+V</div>
             <div id="tkImgPreviewWrap" class="tk-img-preview-wrap"></div>
           </div>
         </div>
@@ -6346,16 +6348,23 @@ RẺ HƠN</textarea>
   </div>
 
   <!-- Fullscreen Zoom Lightbox (Phóng to đọc bảng/chữ nhỏ rõ nét trên cả PC & điện thoại) -->
-  <div id="tkLightboxModal" class="tk-lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Phóng to ảnh triển khai"
-    aria-hidden="true">
+  <div id="tkLightboxModal" class="tk-lightbox-backdrop" role="dialog" aria-modal="true"
+    aria-label="Phóng to ảnh triển khai" aria-hidden="true">
     <div class="tk-lightbox-bar">
       <div class="tk-lightbox-left">
-        <button type="button" class="tk-lb-btn tk-lb-btn-back" id="tkLightboxBack" title="Quay lại chế độ thường">← Quay lại</button>
+        <button type="button" class="tk-lb-btn tk-lb-btn-back" id="tkLightboxBack" title="Quay lại chế độ thường">← Quay
+          lại</button>
         <div class="tk-lightbox-title" id="tkLightboxTitle">Ảnh triển khai</div>
       </div>
       <div class="tk-lightbox-tools">
+        <span class="tk-lightbox-nav" id="tkLightboxNav">
+          <button type="button" class="tk-lb-btn" id="tkLightboxPrev" title="Ảnh trước">◀</button>
+          <span class="tk-lightbox-counter" id="tkLightboxCounter">1 / 1</span>
+          <button type="button" class="tk-lb-btn" id="tkLightboxNext" title="Ảnh sau">▶</button>
+        </span>
         <button type="button" class="tk-lb-btn" id="tkLightboxZoomOut" title="Thu nhỏ">−</button>
-        <button type="button" class="tk-lb-btn" id="tkLightboxZoomFit" title="Vừa màn hình"><span id="tkLightboxZoomLabel">Vừa khung</span></button>
+        <button type="button" class="tk-lb-btn" id="tkLightboxZoomFit" title="Vừa màn hình"><span
+            id="tkLightboxZoomLabel">Vừa khung</span></button>
         <button type="button" class="tk-lb-btn" id="tkLightboxZoomIn" title="Phóng to">+</button>
         <button type="button" class="tk-lb-btn" id="tkLightboxDownload" title="Tải ảnh nét gốc">⬇ Tải ảnh</button>
         <button type="button" class="tk-lb-btn tk-lb-btn-close" id="tkLightboxClose" title="Đóng">✕ Đóng</button>
@@ -6364,6 +6373,7 @@ RẺ HƠN</textarea>
     <div class="tk-lightbox-stage" id="tkLightboxStage">
       <img id="tkLightboxImg" class="tk-lightbox-img" alt="Ảnh phóng to" title="Bấm vào ảnh để phóng to / thu gọn">
     </div>
+    <div class="tk-lightbox-thumbs" id="tkLightboxThumbs"></div>
   </div>
 
   <!-- Modal Quản Lý Nhóm Triển Khai (Admin: Thêm / Đổi tên / Đổi màu / Sắp xếp / Xóa) -->
@@ -6432,7 +6442,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Triển Khai Module Script (nạp trước flyer.js để sẵn sàng khi mở trực tiếp /phanca/trienkhai/) -->
-  <script src="trienkhai.js?v=20261225_v4"></script>
+  <script src="trienkhai.js?v=20261225_v5"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261225_portal_v7"></script>

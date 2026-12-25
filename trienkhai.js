@@ -42,9 +42,9 @@
     syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'error'
     syncMessage: 'Đang kết nối Firebase...',
     editingId: null,
-    editingImageDataUrl: null,
-    editingImageRemoved: false,
+    editingImages: [], // [{ id, docKey, updatedAt, dataUrl, isNew }]
     detailId: null,
+    detailImgIndex: 0,
     pinModalMode: 'unlock', // 'unlock' | 'change'
     catDrafts: [],
     newCatColor: '#1c9ee8'
@@ -118,11 +118,12 @@
     return `style="color:${color};background:${hexToRgba(color, 0.1)};border:1px solid ${hexToRgba(color, 0.35)};"`;
   }
 
-  const tkImageCache = new Map(); // id -> dataUrl
+  const tkImageCache = new Map(); // docKey_updatedAt -> dataUrl
   const tkImageFetching = new Set();
   const tkLightboxState = {
     open: false,
-    dataUrl: '',
+    images: [], // [{ dataUrl, label }]
+    index: 0,
     title: '',
     zoom: 1 // 1 = fit, 1.5, 2, 2.5, 3
   };
@@ -259,6 +260,28 @@
           })
           .filter(Boolean)
       : [];
+    let images = [];
+    if (Array.isArray(raw.images) && raw.images.length) {
+      images = raw.images
+        .map((im, idx) => {
+          if (!im || typeof im !== 'object') return null;
+          const docKey = String(im.docKey || '').trim();
+          if (!docKey) return null;
+          return {
+            id: String(im.id || '').trim() || `img_${idx}`,
+            docKey,
+            updatedAt: Number(im.updatedAt) || 0
+          };
+        })
+        .filter(Boolean);
+    } else if (raw.hasImage) {
+      // Tương thích ngược 100% với bài đã đăng kiểu cũ (1 ảnh dùng docKey = item.id)
+      images = [{
+        id: 'legacy',
+        docKey: id,
+        updatedAt: Number(raw.imageUpdatedAt) || 0
+      }];
+    }
     return {
       id,
       title: String(raw.title || '').trim(),
@@ -270,11 +293,28 @@
       links,
       pinned: Boolean(raw.pinned),
       visible: raw.visible !== false,
-      hasImage: Boolean(raw.hasImage),
-      imageUpdatedAt: Number(raw.imageUpdatedAt) || 0,
+      images,
+      hasImage: images.length > 0,
+      imageUpdatedAt: images.length ? (images[0].updatedAt || 0) : 0,
       createdAt: Number(raw.createdAt) || Date.now(),
       updatedAt: Number(raw.updatedAt) || Date.now()
     };
+  }
+
+  function getItemImages(item) {
+    if (!item) return [];
+    if (Array.isArray(item.images) && item.images.length) return item.images;
+    if (item.hasImage) return [{ id: 'legacy', docKey: item.id, updatedAt: item.imageUpdatedAt || 0 }];
+    return [];
+  }
+
+  function getImageCacheKey(imgMeta) {
+    if (!imgMeta) return '';
+    return `${imgMeta.docKey}_${imgMeta.updatedAt || 0}`;
+  }
+
+  function genImageUid() {
+    return 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   }
 
   function getFirestoreCollectionName() {
@@ -376,18 +416,18 @@
     return full.startsWith('data:image/') ? full : '';
   }
 
-  function fetchItemImageIfNeeded(item) {
-    if (!item || !item.hasImage) return;
-    const cacheKey = `${item.id}_${item.imageUpdatedAt || 0}`;
+  function fetchSingleImageIfNeeded(item, imgMeta) {
+    if (!item || !imgMeta || !imgMeta.docKey) return;
+    const cacheKey = getImageCacheKey(imgMeta);
     if (tkImageCache.has(cacheKey) || tkImageFetching.has(cacheKey)) return;
     if (!getTkDb()) return;
 
     tkImageFetching.add(cacheKey);
-    loadImageDocFromFirebase(item.id)
+    loadImageDocFromFirebase(imgMeta.docKey)
       .then((dataUrl) => {
         if (dataUrl) {
           tkImageCache.set(cacheKey, dataUrl);
-          updateRenderedImageNodes(item.id, dataUrl, item.title);
+          updateRenderedImageNodes(item, imgMeta, dataUrl);
         }
       })
       .catch(() => { })
@@ -396,39 +436,113 @@
       });
   }
 
-  function getCachedImageUrl(item) {
-    if (!item || !item.hasImage) return '';
-    const cacheKey = `${item.id}_${item.imageUpdatedAt || 0}`;
-    return tkImageCache.get(cacheKey) || '';
+  function fetchAllItemImagesIfNeeded(item) {
+    getItemImages(item).forEach((im) => fetchSingleImageIfNeeded(item, im));
   }
 
-  function bindDetailImageActions(slotEl, dataUrl, title) {
-    if (!slotEl || !dataUrl) return;
+  function getCachedImageUrlByMeta(imgMeta) {
+    if (!imgMeta || !imgMeta.docKey) return '';
+    return tkImageCache.get(getImageCacheKey(imgMeta)) || '';
+  }
+
+  function buildItemLightboxEntries(item) {
+    const imgs = getItemImages(item);
+    return imgs.map((im, idx) => ({
+      dataUrl: getCachedImageUrlByMeta(im),
+      label: `Ảnh ${idx + 1}/${imgs.length}`
+    })).filter((e) => Boolean(e.dataUrl));
+  }
+
+  function renderDetailGallery(item) {
+    const slotEl = document.getElementById('tkDetailImgSlot');
+    if (!slotEl || !item) return;
+    const imgs = getItemImages(item);
+    if (!imgs.length) {
+      slotEl.innerHTML = '';
+      return;
+    }
+    if (tkState.detailImgIndex < 0 || tkState.detailImgIndex >= imgs.length) {
+      tkState.detailImgIndex = 0;
+    }
+    const curIdx = tkState.detailImgIndex;
+    const curMeta = imgs[curIdx];
+    const curUrl = getCachedImageUrlByMeta(curMeta);
+    if (!curUrl) fetchSingleImageIfNeeded(item, curMeta);
+
+    const navHtml = imgs.length > 1
+      ? `<button type="button" class="tk-btn tk-btn-sm" data-tk-dt-prev ${curIdx === 0 ? 'disabled' : ''}>◀ Trước</button>
+         <span class="tk-detail-img-counter">Ảnh ${curIdx + 1} / ${imgs.length}</span>
+         <button type="button" class="tk-btn tk-btn-sm" data-tk-dt-next ${curIdx === imgs.length - 1 ? 'disabled' : ''}>Sau ▶</button>`
+      : '';
+
+    const thumbsHtml = imgs.length > 1
+      ? `<div class="tk-detail-thumbs">
+           ${imgs.map((im, i) => {
+             const u = getCachedImageUrlByMeta(im);
+             if (!u) fetchSingleImageIfNeeded(item, im);
+             return `<button type="button" class="tk-detail-thumb${i === curIdx ? ' is-active' : ''}" data-tk-dt-idx="${i}" title="Xem ảnh ${i + 1}">
+               ${u ? `<img src="${u}" alt="Ảnh ${i + 1}">` : `<span>${i + 1}</span>`}
+             </button>`;
+           }).join('')}
+         </div>`
+      : '';
+
     slotEl.innerHTML = `
       <div class="tk-detail-img-wrap">
-        <img class="tk-detail-img" src="${dataUrl}" alt="${escapeHtml(title || 'Ảnh triển khai')}" title="Bấm để phóng to đọc rõ">
+        ${curUrl
+          ? `<img class="tk-detail-img" src="${curUrl}" alt="${escapeHtml(item.title)} — Ảnh ${curIdx + 1}" title="Bấm để phóng to đọc rõ">`
+          : `<div class="tk-card-cover-placeholder" style="height:220px;">Đang tải ảnh nét (${curIdx + 1}/${imgs.length})...</div>`}
         <div class="tk-detail-img-bar">
-          <button type="button" class="tk-btn tk-btn-sm tk-btn-primary" data-tk-zoom-now>🔍 Phóng to toàn màn hình</button>
-          <button type="button" class="tk-btn tk-btn-sm" data-tk-dl-now>⬇ Tải ảnh gốc</button>
+          ${navHtml}
+          ${curUrl ? `<button type="button" class="tk-btn tk-btn-sm tk-btn-primary" data-tk-zoom-now>🔍 Phóng to toàn màn hình</button>` : ''}
+          ${curUrl ? `<button type="button" class="tk-btn tk-btn-sm" data-tk-dl-now>⬇ Tải ảnh này</button>` : ''}
         </div>
+        ${thumbsHtml}
       </div>`;
+
     const imgEl = slotEl.querySelector('.tk-detail-img');
     const zoomBtn = slotEl.querySelector('[data-tk-zoom-now]');
     const dlBtn = slotEl.querySelector('[data-tk-dl-now]');
-    if (imgEl) imgEl.addEventListener('click', () => openLightbox(dataUrl, title));
-    if (zoomBtn) zoomBtn.addEventListener('click', () => openLightbox(dataUrl, title));
-    if (dlBtn) dlBtn.addEventListener('click', () => downloadImageDataUrl(dataUrl, title));
+    const prevBtn = slotEl.querySelector('[data-tk-dt-prev]');
+    const nextBtn = slotEl.querySelector('[data-tk-dt-next]');
+
+    const openCurLightbox = () => {
+      const entries = imgs.map((im, idx) => ({
+        dataUrl: getCachedImageUrlByMeta(im),
+        label: `Ảnh ${idx + 1}/${imgs.length}`
+      }));
+      const validEntries = entries.filter((e) => e.dataUrl);
+      const startPos = Math.max(0, validEntries.findIndex((e) => e.dataUrl === curUrl));
+      openLightbox(validEntries, startPos, item.title);
+    };
+
+    if (imgEl && curUrl) imgEl.addEventListener('click', openCurLightbox);
+    if (zoomBtn && curUrl) zoomBtn.addEventListener('click', openCurLightbox);
+    if (dlBtn && curUrl) dlBtn.addEventListener('click', () => downloadImageDataUrl(curUrl, `${item.title}-${curIdx + 1}`));
+    if (prevBtn) prevBtn.addEventListener('click', () => { tkState.detailImgIndex = Math.max(0, curIdx - 1); renderDetailGallery(item); });
+    if (nextBtn) nextBtn.addEventListener('click', () => { tkState.detailImgIndex = Math.min(imgs.length - 1, curIdx + 1); renderDetailGallery(item); });
+    slotEl.querySelectorAll('[data-tk-dt-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tkState.detailImgIndex = Number(btn.getAttribute('data-tk-dt-idx')) || 0;
+        renderDetailGallery(item);
+      });
+    });
   }
 
-  function updateRenderedImageNodes(itemId, dataUrl, title) {
-    document.querySelectorAll(`[data-tk-img-id="${itemId}"]`).forEach((slot) => {
-      slot.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(title || 'Ảnh minh họa triển khai')}" loading="lazy"><span class="tk-cover-zoom-pill">🔍 Phóng to</span>`;
+  function updateRenderedImageNodes(item, imgMeta, dataUrl) {
+    const imgs = getItemImages(item);
+    const total = imgs.length;
+    const pillTxt = total > 1 ? `🖼️ ${total} ảnh • Bấm xem` : '🔍 Phóng to';
+
+    document.querySelectorAll(`[data-tk-cover-key="${imgMeta.docKey}"]`).forEach((slot) => {
+      slot.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">${pillTxt}</span>`;
     });
-    if (tkState.detailId === itemId) {
-      const detailImgSlot = document.getElementById('tkDetailImgSlot');
-      if (detailImgSlot) {
-        bindDetailImageActions(detailImgSlot, dataUrl, title);
-      }
+    document.querySelectorAll(`[data-tk-thumb-key="${imgMeta.docKey}"]`).forEach((slot) => {
+      slot.innerHTML = `<img src="${dataUrl}" alt="Ảnh nhỏ" loading="lazy">`;
+    });
+
+    if (tkState.detailId === item.id) {
+      renderDetailGallery(item);
     }
   }
 
@@ -807,17 +921,30 @@
       const cat = getCategoryById(item.category);
       const status = computeItemStatus(item);
       const period = getItemPeriodLabel(item);
-      const cachedImg = getCachedImageUrl(item);
-      if (item.hasImage && !cachedImg) {
-        fetchItemImageIfNeeded(item);
-      }
+      const imgs = getItemImages(item);
+      if (imgs.length) fetchAllItemImagesIfNeeded(item);
+      const firstMeta = imgs[0] || null;
+      const firstUrl = firstMeta ? getCachedImageUrlByMeta(firstMeta) : '';
+      const pillTxt = imgs.length > 1 ? `🖼️ ${imgs.length} ảnh • Bấm xem` : '🔍 Phóng to';
 
-      const coverHtml = item.hasImage
-        ? `<div class="tk-card-cover" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-img-id="${escapeHtml(item.id)}" title="Bấm để phóng to ảnh đọc rõ">
-             ${cachedImg
-               ? `<img src="${cachedImg}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">🔍 Phóng to</span>`
-               : `<div class="tk-card-cover-placeholder">Đang tải ảnh nét...</div>`}
+      const miniStripHtml = imgs.length > 1
+        ? `<div class="tk-card-mini-strip">
+             ${imgs.slice(0, 4).map((im, idx) => {
+               const u = getCachedImageUrlByMeta(im);
+               return `<button type="button" class="tk-card-mini-thumb" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-zoom-idx="${idx}" data-tk-thumb-key="${escapeHtml(im.docKey)}" title="Xem ảnh ${idx + 1}/${imgs.length}">
+                 ${u ? `<img src="${u}" alt="Ảnh ${idx + 1}" loading="lazy">` : `<span>${idx + 1}</span>`}
+               </button>`;
+             }).join('')}
+             ${imgs.length > 4 ? `<button type="button" class="tk-card-mini-more" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-zoom-idx="4">+${imgs.length - 4}</button>` : ''}
            </div>`
+        : '';
+
+      const coverHtml = firstMeta
+        ? `<div class="tk-card-cover" data-tk-zoom-card="${escapeHtml(item.id)}" data-tk-zoom-idx="0" data-tk-cover-key="${escapeHtml(firstMeta.docKey)}" title="Bấm để phóng to ảnh đọc rõ">
+             ${firstUrl
+               ? `<img src="${firstUrl}" alt="${escapeHtml(item.title)}" loading="lazy"><span class="tk-cover-zoom-pill">${pillTxt}</span>`
+               : `<div class="tk-card-cover-placeholder">Đang tải ảnh nét...</div>`}
+           </div>${miniStripHtml}`
         : '';
 
       const linksHtml = (item.links && item.links.length)
@@ -872,11 +999,20 @@
     host.querySelectorAll('[data-tk-zoom-card]').forEach((el) => {
       el.addEventListener('click', () => {
         const id = el.getAttribute('data-tk-zoom-card');
+        const idx = Number(el.getAttribute('data-tk-zoom-idx')) || 0;
         const it = tkState.items.find((x) => x.id === id);
         if (!it) return;
-        const url = getCachedImageUrl(it);
-        if (url) openLightbox(url, it.title);
-        else openDetailModal(id);
+        const imgs = getItemImages(it);
+        const targetMeta = imgs[idx] || imgs[0];
+        const targetUrl = targetMeta ? getCachedImageUrlByMeta(targetMeta) : '';
+        const entries = buildItemLightboxEntries(it);
+        if (entries.length && targetUrl) {
+          const startPos = Math.max(0, entries.findIndex((e) => e.dataUrl === targetUrl));
+          openLightbox(entries, startPos, it.title);
+        } else {
+          tkState.detailImgIndex = idx;
+          openDetailModal(id);
+        }
       });
     });
     host.querySelectorAll('[data-tk-copy-zalo]').forEach((btn) => {
@@ -936,11 +1072,12 @@
     if (typeof window.confirm === 'function' && !window.confirm(`Xóa vĩnh viễn triển khai "${it.title}"?`)) {
       return;
     }
+    const imgs = getItemImages(it);
     tkState.items = tkState.items.filter((x) => x.id !== id);
     renderAll();
     const ok = await saveMasterToFirebase();
-    if (it.hasImage) {
-      deleteImageDocFromFirebase(id);
+    if (imgs.length) {
+      imgs.forEach((im) => deleteImageDocFromFirebase(im.docKey));
     }
     if (ok) showTkToast('Đã xóa triển khai.', 'success');
   }
@@ -1045,39 +1182,137 @@
   function renderEditorImagePreview() {
     const wrap = document.getElementById('tkImgPreviewWrap');
     if (!wrap) return;
-    if (tkState.editingImageDataUrl) {
-      const kb = Math.max(1, Math.round((tkState.editingImageDataUrl.length * 0.75) / 1024));
-      const fmt = tkState.editingImageDataUrl.startsWith('data:image/png')
-        ? 'PNG gốc nét cao'
-        : (tkState.editingImageDataUrl.startsWith('data:image/webp') ? 'WebP nét cao' : 'JPEG nét cao');
-      wrap.innerHTML = `
-        <img src="${tkState.editingImageDataUrl}" alt="Xem trước ảnh" title="Bấm để xem phóng to">
-        <div class="tk-img-meta-line" id="tkEditorImgMeta">${fmt} • ~${kb} KB</div>
-        <button type="button" class="tk-btn tk-btn-sm tk-btn-danger" id="tkBtnRemoveImg">Xóa ảnh này</button>`;
-      const prevImg = wrap.querySelector('img');
-      if (prevImg) {
-        prevImg.style.cursor = 'zoom-in';
-        prevImg.addEventListener('click', () => openLightbox(tkState.editingImageDataUrl, 'Xem trước ảnh'));
-        prevImg.addEventListener('load', () => {
-          const metaEl = document.getElementById('tkEditorImgMeta');
-          if (metaEl && prevImg.naturalWidth) {
-            metaEl.textContent = `${prevImg.naturalWidth}×${prevImg.naturalHeight}px • ${fmt} • ~${kb} KB`;
-          }
-        }, { once: true });
-      }
-      const rmBtn = document.getElementById('tkBtnRemoveImg');
-      if (rmBtn) {
-        rmBtn.addEventListener('click', () => {
-          tkState.editingImageDataUrl = null;
-          tkState.editingImageRemoved = true;
-          const fileInput = document.getElementById('tkInputImageFile');
-          if (fileInput) fileInput.value = '';
-          renderEditorImagePreview();
-        });
-      }
-    } else {
+    const list = tkState.editingImages || [];
+    if (!list.length) {
       wrap.innerHTML = '';
+      return;
     }
+
+    const headHtml = `
+      <div class="tk-img-multi-head">
+        <span class="tk-img-meta-line">Đã chọn ${list.length} ảnh (Ảnh 1 làm ảnh bìa)</span>
+        ${list.length > 1 ? `<button type="button" class="tk-btn tk-btn-sm tk-btn-danger" id="tkBtnClearAllImgs">Xóa hết ảnh</button>` : ''}
+      </div>`;
+
+    const tilesHtml = list.map((im, idx) => {
+      const kb = im.dataUrl ? Math.max(1, Math.round((im.dataUrl.length * 0.75) / 1024)) : 0;
+      const fmt = im.dataUrl
+        ? (im.dataUrl.startsWith('data:image/png') ? 'PNG' : (im.dataUrl.startsWith('data:image/webp') ? 'WebP' : 'JPEG'))
+        : '...';
+      return `
+        <div class="tk-img-tile" data-ed-img-idx="${idx}">
+          <div class="tk-img-tile-badge">${idx === 0 ? 'Ảnh 1 (Bìa)' : `Ảnh ${idx + 1}`}</div>
+          <div class="tk-img-tile-thumb" data-ed-zoom="${idx}" title="Bấm để phóng to">
+            ${im.dataUrl ? `<img src="${im.dataUrl}" alt="Ảnh ${idx + 1}">` : `<div class="tk-card-cover-placeholder">Đang tải...</div>`}
+          </div>
+          <div class="tk-img-tile-meta" id="tkEdMeta_${idx}">${im.dataUrl ? `${fmt} • ~${kb} KB` : 'Đang nạp ảnh...'}</div>
+          <div class="tk-img-tile-actions">
+            <button type="button" class="tk-btn tk-btn-sm" data-ed-left="${idx}" ${idx === 0 ? 'disabled' : ''} title="Đưa sang trái">←</button>
+            <button type="button" class="tk-btn tk-btn-sm" data-ed-right="${idx}" ${idx === list.length - 1 ? 'disabled' : ''} title="Đưa sang phải">→</button>
+            <button type="button" class="tk-btn tk-btn-sm tk-btn-danger" data-ed-rm="${idx}" title="Xóa ảnh này">✕</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    wrap.innerHTML = `${headHtml}<div class="tk-img-multi-grid">${tilesHtml}</div>`;
+
+    const clearAllBtn = document.getElementById('tkBtnClearAllImgs');
+    if (clearAllBtn) {
+      clearAllBtn.addEventListener('click', () => {
+        tkState.editingImages = [];
+        const fileInput = document.getElementById('tkInputImageFile');
+        if (fileInput) fileInput.value = '';
+        renderEditorImagePreview();
+      });
+    }
+
+    wrap.querySelectorAll('.tk-img-tile-thumb img').forEach((imgEl, i) => {
+      imgEl.addEventListener('load', () => {
+        const metaEl = document.getElementById(`tkEdMeta_${i}`);
+        const im = tkState.editingImages[i];
+        if (metaEl && imgEl.naturalWidth && im && im.dataUrl) {
+          const kb = Math.max(1, Math.round((im.dataUrl.length * 0.75) / 1024));
+          const fmt = im.dataUrl.startsWith('data:image/png') ? 'PNG' : (im.dataUrl.startsWith('data:image/webp') ? 'WebP' : 'JPEG');
+          metaEl.textContent = `${imgEl.naturalWidth}×${imgEl.naturalHeight} • ${fmt} (${kb} KB)`;
+        }
+      }, { once: true });
+    });
+
+    wrap.querySelectorAll('[data-ed-zoom]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.getAttribute('data-ed-zoom')) || 0;
+        const entries = tkState.editingImages
+          .map((im, i) => ({ dataUrl: im.dataUrl || '', label: `Ảnh ${i + 1}/${tkState.editingImages.length}` }))
+          .filter((e) => e.dataUrl);
+        if (!entries.length) return;
+        const clickedUrl = (tkState.editingImages[idx] && tkState.editingImages[idx].dataUrl) || '';
+        const startPos = Math.max(0, entries.findIndex((e) => e.dataUrl === clickedUrl));
+        openLightbox(entries, startPos, 'Xem trước ảnh');
+      });
+    });
+
+    wrap.querySelectorAll('[data-ed-left]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-ed-left'));
+        if (idx > 0) {
+          const tmp = tkState.editingImages[idx - 1];
+          tkState.editingImages[idx - 1] = tkState.editingImages[idx];
+          tkState.editingImages[idx] = tmp;
+          renderEditorImagePreview();
+        }
+      });
+    });
+
+    wrap.querySelectorAll('[data-ed-right]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-ed-right'));
+        if (idx < tkState.editingImages.length - 1) {
+          const tmp = tkState.editingImages[idx + 1];
+          tkState.editingImages[idx + 1] = tkState.editingImages[idx];
+          tkState.editingImages[idx] = tmp;
+          renderEditorImagePreview();
+        }
+      });
+    });
+
+    wrap.querySelectorAll('[data-ed-rm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-ed-rm'));
+        tkState.editingImages.splice(idx, 1);
+        renderEditorImagePreview();
+      });
+    });
+  }
+
+  async function appendImageFilesToEditor(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && (!f.type || f.type.startsWith('image/')));
+    if (!files.length) return;
+    const prevCount = tkState.editingImages.length;
+    const run = (async () => {
+      try {
+        setEditorError('');
+        for (let i = 0; i < files.length; i++) {
+          const dataUrl = await compressImageFileToDataUrl(files[i]);
+          tkState.editingImages.push({
+            id: genImageUid(),
+            docKey: '',
+            updatedAt: 0,
+            dataUrl,
+            isNew: true
+          });
+          renderEditorImagePreview();
+        }
+        const added = tkState.editingImages.length - prevCount;
+        if (added > 0) {
+          showTkToast(`Đã thêm ${added} ảnh nét cao (tổng ${tkState.editingImages.length} ảnh).`, 'success');
+        }
+      } catch (err) {
+        setEditorError(err && err.message ? err.message : 'Không xử lý được ảnh.');
+      }
+    })();
+    tkImageProcessingPromise = run;
+    await run;
+    if (tkImageProcessingPromise === run) tkImageProcessingPromise = null;
   }
 
   function setEditorError(msg) {
@@ -1101,8 +1336,14 @@
     if (!modal) return;
     const item = editId ? tkState.items.find((x) => x.id === editId) : null;
     tkState.editingId = item ? item.id : null;
-    tkState.editingImageDataUrl = item ? (getCachedImageUrl(item) || null) : null;
-    tkState.editingImageRemoved = false;
+    const existingImgs = item ? getItemImages(item) : [];
+    tkState.editingImages = existingImgs.map((im) => ({
+      id: im.id,
+      docKey: im.docKey,
+      updatedAt: im.updatedAt || 0,
+      dataUrl: getCachedImageUrlByMeta(im) || '',
+      isNew: false
+    }));
 
     const headTitle = document.getElementById('tkEditorModalTitle');
     if (headTitle) headTitle.textContent = item ? 'Chỉnh Sửa Triển Khai' : 'Thêm Triển Khai Mới';
@@ -1131,17 +1372,24 @@
     setEditorError('');
     renderEditorImagePreview();
 
-    // Nếu item có ảnh trên cloud nhưng chưa cache xong -> nạp luôn (hỗ trợ cả ảnh nhiều chunk)
-    if (item && item.hasImage && !tkState.editingImageDataUrl) {
-      loadImageDocFromFirebase(item.id)
-        .then((dataUrl) => {
-          if (dataUrl && tkState.editingId === item.id && !tkState.editingImageRemoved && !tkState.editingImageDataUrl) {
-            tkState.editingImageDataUrl = dataUrl;
-            tkImageCache.set(`${item.id}_${item.imageUpdatedAt || 0}`, dataUrl);
-            renderEditorImagePreview();
-          }
-        })
-        .catch(() => { });
+    // Nạp các ảnh đã có trên cloud nhưng chưa có trong cache vào editor preview
+    if (item && tkState.editingImages.length) {
+      tkState.editingImages.forEach((entry) => {
+        if (!entry.dataUrl && entry.docKey) {
+          loadImageDocFromFirebase(entry.docKey)
+            .then((dataUrl) => {
+              if (dataUrl && tkState.editingId === item.id) {
+                tkImageCache.set(getImageCacheKey(entry), dataUrl);
+                const liveEntry = tkState.editingImages.find((e) => e.docKey === entry.docKey);
+                if (liveEntry && !liveEntry.dataUrl) {
+                  liveEntry.dataUrl = dataUrl;
+                  renderEditorImagePreview();
+                }
+              }
+            })
+            .catch(() => { });
+        }
+      });
     }
 
     modal.classList.add('is-open');
@@ -1201,23 +1449,33 @@
       const existing = tkState.editingId ? tkState.items.find((x) => x.id === tkState.editingId) : null;
       const itemId = existing ? existing.id : genItemId();
 
-      let hasImage = existing ? Boolean(existing.hasImage) : false;
-      let imageUpdatedAt = existing ? (existing.imageUpdatedAt || 0) : 0;
+      const prevImgs = existing ? getItemImages(existing) : [];
+      const savedImages = [];
+      const uploadJobs = [];
 
-      if (tkState.editingImageDataUrl) {
-        const prevUrl = existing ? getCachedImageUrl(existing) : '';
-        if (!existing || tkState.editingImageDataUrl !== prevUrl || !existing.hasImage) {
-          imageUpdatedAt = now;
-          await saveImageDocToFirebase(itemId, tkState.editingImageDataUrl, imageUpdatedAt);
-        }
-        hasImage = true;
-      } else if (tkState.editingImageRemoved) {
-        hasImage = false;
-        imageUpdatedAt = 0;
-        if (existing && existing.hasImage) {
-          await deleteImageDocFromFirebase(itemId);
+      for (let i = 0; i < tkState.editingImages.length; i++) {
+        const entry = tkState.editingImages[i];
+        if (entry.isNew && entry.dataUrl) {
+          const docKey = `${itemId}_${entry.id}`;
+          const imgTs = now + i;
+          savedImages.push({ id: entry.id, docKey, updatedAt: imgTs });
+          uploadJobs.push(saveImageDocToFirebase(docKey, entry.dataUrl, imgTs));
+        } else if (entry.docKey) {
+          savedImages.push({ id: entry.id, docKey: entry.docKey, updatedAt: entry.updatedAt || now });
         }
       }
+
+      if (uploadJobs.length) {
+        await Promise.all(uploadJobs);
+      }
+
+      // Xóa những ảnh cũ đã bị Admin gỡ bỏ
+      const keptDocKeys = new Set(savedImages.map((im) => im.docKey));
+      prevImgs.forEach((oldIm) => {
+        if (oldIm.docKey && !keptDocKeys.has(oldIm.docKey)) {
+          deleteImageDocFromFirebase(oldIm.docKey);
+        }
+      });
 
       const nextItem = normalizeItem({
         id: itemId,
@@ -1230,8 +1488,9 @@
         links,
         pinned,
         visible,
-        hasImage,
-        imageUpdatedAt,
+        images: savedImages,
+        hasImage: savedImages.length > 0,
+        imageUpdatedAt: savedImages.length ? (savedImages[0].updatedAt || now) : 0,
         createdAt: existing ? existing.createdAt : now,
         updatedAt: now
       });
@@ -1263,10 +1522,11 @@
   }
 
   // ---------------- DETAIL MODAL ----------------
-  function openDetailModal(id) {
+  function openDetailModal(id, startImgIdx = 0) {
     const item = tkState.items.find((x) => x.id === id);
     if (!item) return;
     tkState.detailId = id;
+    tkState.detailImgIndex = Number(startImgIdx) || 0;
 
     const modal = document.getElementById('tkDetailModal');
     const body = document.getElementById('tkDetailBody');
@@ -1275,8 +1535,8 @@
     const cat = getCategoryById(item.category);
     const status = computeItemStatus(item);
     const period = getItemPeriodLabel(item);
-    const cachedImg = getCachedImageUrl(item);
-    if (item.hasImage && !cachedImg) fetchItemImageIfNeeded(item);
+    const imgs = getItemImages(item);
+    if (imgs.length) fetchAllItemImagesIfNeeded(item);
 
     const linksHtml = (item.links && item.links.length)
       ? `<div class="tk-card-links">
@@ -1295,14 +1555,13 @@
       </div>
       <h2 class="tk-detail-title">${escapeHtml(item.title)}</h2>
       ${period ? `<div class="tk-card-time">📅 Thời gian áp dụng: ${escapeHtml(period)}</div>` : ''}
-      ${item.hasImage ? `<div id="tkDetailImgSlot"><div class="tk-card-cover-placeholder">Đang tải ảnh nét...</div></div>` : ''}
+      ${imgs.length ? `<div id="tkDetailImgSlot"></div>` : ''}
       ${item.content ? `<div class="tk-detail-content">${linkifyEscapedText(item.content)}</div>` : ''}
       ${linksHtml}
       <div class="tk-detail-meta">Cập nhật lúc ${formatTimestampVn(item.updatedAt || item.createdAt)}</div>`;
 
-    if (item.hasImage && cachedImg) {
-      const detailImgSlot = document.getElementById('tkDetailImgSlot');
-      bindDetailImageActions(detailImgSlot, cachedImg, item.title);
+    if (imgs.length) {
+      renderDetailGallery(item);
     }
 
     modal.classList.add('is-open');
@@ -1356,20 +1615,94 @@
     }
   }
 
-  function openLightbox(dataUrl, title) {
-    const modal = document.getElementById('tkLightboxModal');
+  function renderLightboxCurrentImage() {
     const imgEl = document.getElementById('tkLightboxImg');
     const titleEl = document.getElementById('tkLightboxTitle');
-    if (!modal || !imgEl || !dataUrl) return;
-    tkLightboxState.open = true;
-    tkLightboxState.dataUrl = dataUrl;
-    tkLightboxState.title = title || 'Ảnh triển khai';
+    const navWrap = document.getElementById('tkLightboxNav');
+    const counterEl = document.getElementById('tkLightboxCounter');
+    const prevBtn = document.getElementById('tkLightboxPrev');
+    const nextBtn = document.getElementById('tkLightboxNext');
+    const thumbsBar = document.getElementById('tkLightboxThumbs');
+    const list = tkLightboxState.images || [];
+    if (!imgEl || !list.length) return;
+
+    const idx = Math.max(0, Math.min(list.length - 1, tkLightboxState.index));
+    tkLightboxState.index = idx;
+    const cur = list[idx];
+    imgEl.src = cur.dataUrl;
     tkLightboxState.zoom = 1;
-    imgEl.src = dataUrl;
-    if (titleEl) titleEl.textContent = tkLightboxState.title;
     applyLightboxZoom();
+
+    if (titleEl) {
+      titleEl.textContent = list.length > 1
+        ? `${tkLightboxState.title} (${idx + 1}/${list.length})`
+        : tkLightboxState.title;
+    }
+    if (navWrap) {
+      navWrap.style.display = list.length > 1 ? 'inline-flex' : 'none';
+    }
+    if (counterEl) {
+      counterEl.textContent = `${idx + 1} / ${list.length}`;
+    }
+    if (prevBtn) prevBtn.disabled = idx === 0;
+    if (nextBtn) nextBtn.disabled = idx === list.length - 1;
+
+    if (thumbsBar) {
+      if (list.length > 1) {
+        thumbsBar.style.display = 'flex';
+        thumbsBar.innerHTML = list.map((im, i) => `
+          <button type="button" class="tk-lb-thumb${i === idx ? ' is-active' : ''}" data-lb-idx="${i}" title="Ảnh ${i + 1}">
+            <img src="${im.dataUrl}" alt="Ảnh ${i + 1}">
+          </button>`).join('');
+        thumbsBar.querySelectorAll('[data-lb-idx]').forEach((btn) => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            tkLightboxState.index = Number(btn.getAttribute('data-lb-idx')) || 0;
+            renderLightboxCurrentImage();
+          });
+        });
+      } else {
+        thumbsBar.style.display = 'none';
+        thumbsBar.innerHTML = '';
+      }
+    }
+  }
+
+  function openLightbox(source, startIndexOrTitle, maybeTitle) {
+    const modal = document.getElementById('tkLightboxModal');
+    if (!modal) return;
+    let images = [];
+    let startIdx = 0;
+    let title = 'Ảnh triển khai';
+
+    if (Array.isArray(source)) {
+      images = source.filter((e) => e && e.dataUrl);
+      startIdx = Number(startIndexOrTitle) || 0;
+      title = maybeTitle || 'Ảnh triển khai';
+    } else if (typeof source === 'string' && source) {
+      images = [{ dataUrl: source, label: 'Ảnh 1/1' }];
+      title = typeof startIndexOrTitle === 'string' ? startIndexOrTitle : 'Ảnh triển khai';
+    }
+    if (!images.length) return;
+
+    tkLightboxState.open = true;
+    tkLightboxState.images = images;
+    tkLightboxState.index = Math.max(0, Math.min(images.length - 1, startIdx));
+    tkLightboxState.title = title;
+    tkLightboxState.zoom = 1;
+
+    renderLightboxCurrentImage();
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function stepLightboxImage(delta) {
+    if (!tkLightboxState.open || tkLightboxState.images.length <= 1) return;
+    const next = Math.max(0, Math.min(tkLightboxState.images.length - 1, tkLightboxState.index + delta));
+    if (next !== tkLightboxState.index) {
+      tkLightboxState.index = next;
+      renderLightboxCurrentImage();
+    }
   }
 
   function closeLightbox() {
@@ -1746,51 +2079,29 @@
     const fileInput = document.getElementById('tkInputImageFile');
     if (fileInput) {
       fileInput.addEventListener('change', async (e) => {
-        const file = e.target && e.target.files && e.target.files[0];
-        if (!file) return;
-        const run = (async () => {
-          try {
-            setEditorError('');
-            tkState.editingImageDataUrl = await compressImageFileToDataUrl(file);
-            tkState.editingImageRemoved = false;
-            renderEditorImagePreview();
-          } catch (err) {
-            setEditorError(err && err.message ? err.message : 'Không xử lý được ảnh.');
-          }
-        })();
-        tkImageProcessingPromise = run;
-        await run;
-        if (tkImageProcessingPromise === run) tkImageProcessingPromise = null;
+        const files = e.target && e.target.files;
+        if (!files || !files.length) return;
+        await appendImageFilesToEditor(files);
+        fileInput.value = '';
       });
     }
 
-    // Hỗ trợ dán trực tiếp ảnh chụp màn hình (Ctrl+V / Cmd+V) khi đang mở modal thêm/sửa
+    // Hỗ trợ dán trực tiếp nhiều ảnh chụp màn hình (Ctrl+V / Cmd+V) khi đang mở modal thêm/sửa
     document.addEventListener('paste', async (e) => {
       const editorModal = document.getElementById('tkEditorModal');
       if (!editorModal || !editorModal.classList.contains('is-open')) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
+      const pastedFiles = [];
       for (let i = 0; i < items.length; i++) {
         if (items[i].type && items[i].type.startsWith('image/')) {
           const file = items[i].getAsFile();
-          if (file) {
-            e.preventDefault();
-            const run = (async () => {
-              try {
-                tkState.editingImageDataUrl = await compressImageFileToDataUrl(file);
-                tkState.editingImageRemoved = false;
-                renderEditorImagePreview();
-                showTkToast('Đã dán ảnh nét cao!', 'success');
-              } catch (err) {
-                setEditorError('Không thể xử lý ảnh vừa dán.');
-              }
-            })();
-            tkImageProcessingPromise = run;
-            await run;
-            if (tkImageProcessingPromise === run) tkImageProcessingPromise = null;
-          }
-          break;
+          if (file) pastedFiles.push(file);
         }
+      }
+      if (pastedFiles.length) {
+        e.preventDefault();
+        await appendImageFilesToEditor(pastedFiles);
       }
     });
 
@@ -1855,6 +2166,8 @@
     const lbModal = document.getElementById('tkLightboxModal');
     const lbImg = document.getElementById('tkLightboxImg');
     const lbBtnBack = document.getElementById('tkLightboxBack');
+    const lbBtnPrev = document.getElementById('tkLightboxPrev');
+    const lbBtnNext = document.getElementById('tkLightboxNext');
     const lbBtnIn = document.getElementById('tkLightboxZoomIn');
     const lbBtnOut = document.getElementById('tkLightboxZoomOut');
     const lbBtnFit = document.getElementById('tkLightboxZoomFit');
@@ -1862,10 +2175,20 @@
     const lbBtnClose = document.getElementById('tkLightboxClose');
 
     if (lbBtnBack) lbBtnBack.addEventListener('click', closeLightbox);
+    if (lbBtnPrev) lbBtnPrev.addEventListener('click', () => stepLightboxImage(-1));
+    if (lbBtnNext) lbBtnNext.addEventListener('click', () => stepLightboxImage(1));
     if (lbBtnIn) lbBtnIn.addEventListener('click', () => stepLightboxZoom(1));
     if (lbBtnOut) lbBtnOut.addEventListener('click', () => stepLightboxZoom(-1));
     if (lbBtnFit) lbBtnFit.addEventListener('click', () => { tkLightboxState.zoom = 1; applyLightboxZoom(); });
-    if (lbBtnDl) lbBtnDl.addEventListener('click', () => downloadImageDataUrl(tkLightboxState.dataUrl, tkLightboxState.title));
+    if (lbBtnDl) {
+      lbBtnDl.addEventListener('click', () => {
+        const cur = tkLightboxState.images[tkLightboxState.index];
+        if (cur && cur.dataUrl) {
+          const suffix = tkLightboxState.images.length > 1 ? `-${tkLightboxState.index + 1}` : '';
+          downloadImageDataUrl(cur.dataUrl, `${tkLightboxState.title}${suffix}`);
+        }
+      });
+    }
     if (lbBtnClose) lbBtnClose.addEventListener('click', closeLightbox);
     if (lbImg) {
       lbImg.addEventListener('click', () => {
@@ -1906,6 +2229,10 @@
     }
 
     document.addEventListener('keydown', (e) => {
+      if (lbModal && lbModal.classList.contains('is-open')) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepLightboxImage(-1); return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); stepLightboxImage(1); return; }
+      }
       if (e.key !== 'Escape') return;
       if (lbModal && lbModal.classList.contains('is-open')) closeLightbox();
       else if (catModal && catModal.classList.contains('is-open')) closeCategoryModal();
