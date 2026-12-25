@@ -51,7 +51,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v10">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v11">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -75,7 +75,8 @@
           'popup': 'popup',
           'sticker': 'sticker',
           'tracuuphieumuahang': 'tracuuphieumuahang',
-          'pmh': 'tracuuphieumuahang'
+          'pmh': 'tracuuphieumuahang',
+          'trienkhai': 'trienkhai'
         };
         var directTab = map[token] || null;
         var slugMap = {
@@ -85,7 +86,8 @@
           'lottery': 'phieuboctham',
           'popup': 'popup',
           'sticker': 'sticker',
-          'tracuuphieumuahang': 'tracuuphieumuahang'
+          'tracuuphieumuahang': 'tracuuphieumuahang',
+          'trienkhai': 'trienkhai'
         };
         var directSlug = directTab ? (slugMap[directTab] || '') : '';
         var isHttp = !!(window.location && /^https?:$/i.test(window.location.protocol));
@@ -96,7 +98,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v148';
+        window.__PHANCA_APP_VERSION = '20261225_v149';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -509,6 +511,62 @@
               </div>
             </div>
           </a>
+
+          <!-- Ô 5: TRIỂN KHAI -->
+          <a href="trienkhai/" class="hp-card is-sky" data-portal-tab="trienkhai"
+            aria-label="Mở mục TRIỂN KHAI">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Thẻ khuyến mãi -50% nghiêng phía sau bên phải (hiển thị trọn vẹn -50%) -->
+                <g transform="rotate(10 144 58)">
+                  <rect x="114" y="20" width="60" height="82" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.2" />
+                  <rect x="121" y="30" width="46" height="22" rx="4" fill="#ef4444" />
+                  <text x="144" y="45" text-anchor="middle" fill="#ffffff" font-family="Arial Black, sans-serif"
+                    font-size="11.5" font-weight="900">-50%</text>
+                  <rect x="122" y="60" width="44" height="7" rx="3" fill="#fcd34d" />
+                  <rect x="122" y="73" width="32" height="7" rx="3" fill="#fde68a" />
+                </g>
+                <!-- Bảng kế hoạch triển khai chính -->
+                <rect x="26" y="26" width="88" height="110" rx="9" fill="#ffffff" stroke="#1175b0" stroke-width="2.6" />
+                <!-- Kẹp đầu bảng màu xanh dương -->
+                <rect x="49" y="16" width="42" height="18" rx="6" fill="#1c9ee8" stroke="#1175b0" stroke-width="2" />
+                <circle cx="70" cy="25" r="3" fill="#ffffff" />
+                <!-- Các dòng hạng mục triển khai có dấu tick -->
+                <circle cx="43" cy="54" r="7" fill="#dcfce7" />
+                <path d="M39.8 54L42.1 56.4L46.4 51.8" stroke="#16a34a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="56" y="50" width="46" height="8" rx="4" fill="#bae6fd" />
+
+                <circle cx="43" cy="78" r="7" fill="#dcfce7" />
+                <path d="M39.8 78L42.1 80.4L46.4 75.8" stroke="#16a34a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="56" y="74" width="42" height="8" rx="4" fill="#e2e8f0" />
+
+                <circle cx="43" cy="102" r="7" fill="#e0f2fe" />
+                <circle cx="43" cy="102" r="2.8" fill="#0284c7" />
+                <rect x="56" y="98" width="34" height="8" rx="4" fill="#e2e8f0" />
+
+                <!-- Thanh tiến độ phía dưới bảng -->
+                <rect x="36" y="118" width="66" height="8" rx="4" fill="#e0f2fe" />
+                <rect x="36" y="118" width="46" height="8" rx="4" fill="#1c9ee8" />
+
+                <!-- Cúp thi đua vàng nổi bật góc dưới phải -->
+                <g transform="translate(114, 74)">
+                  <path d="M12 10H48V24C48 35 40 43 30 43C20 43 12 35 12 24V10Z" fill="#f59e0b" stroke="#b45309" stroke-width="2.2" />
+                  <path d="M12 14H5C5 23 8 28 14 29" stroke="#d97706" stroke-width="2.6" stroke-linecap="round" />
+                  <path d="M48 14H55C55 23 52 28 46 29" stroke="#d97706" stroke-width="2.6" stroke-linecap="round" />
+                  <rect x="25" y="43" width="10" height="10" fill="#d97706" />
+                  <rect x="17" y="52" width="26" height="9" rx="3" fill="#b45309" />
+                  <polygon points="30,16 32.6,21.5 38.5,22.2 34.1,26.2 35.3,32 30,29 24.7,32 25.9,26.2 21.5,22.2 27.4,21.5" fill="#fef08a" />
+                </g>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">TRIỂN KHAI</div>
+                <div class="hp-folder-desc">TỔNG HỢP TRIỂN KHAI &amp; TRUYỀN THÔNG KHUYẾN MÃI TUẦN / THÁNG + THI ĐUA</div>
+              </div>
+            </div>
+          </a>
         </div>
       </section>
     </div>
@@ -518,6 +576,48 @@
   <main class="main-content pmh-embed-main" id="sectionTraCuuPmh" style="display: none;">
     <iframe id="iframeTraCuuPmh" class="pmh-embed-iframe" title="Tra Cứu Mã Phiếu Mua Hàng"
       allow="clipboard-read; clipboard-write; camera; web-share"></iframe>
+  </main>
+
+  <!-- Triển Khai View (/phanca/trienkhai/) -->
+  <main class="main-content trienkhai-main" id="sectionTrienKhai" style="display: none;">
+    <section class="st-hub-container" id="trienKhaiHub" aria-label="Triển khai">
+      <div class="st-hub-header">
+        <div class="st-hub-header-left">
+          <div class="st-hub-header-icon is-trienkhai" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M4.5 16.5C3 17.76 2.5 20 2.5 20S4.74 19.5 6 18C6.71 17.34 6.7 16.23 5.99 15.53C5.28 14.82 4.17 14.81 4.5 16.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M12 15L9 12C10.04 9.5 11.79 7.28 14.08 5.6C16.37 3.92 19.09 2.86 21.5 2.5C21.14 4.91 20.08 7.63 18.4 9.92C16.72 12.21 14.5 13.96 12 15Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M9 12H4L6 9.5C7 8.5 8.5 8 10 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M12 15V20L14.5 18C15.5 17 16 15.5 16 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <h2>TRIỂN KHAI</h2>
+        </div>
+      </div>
+
+      <div class="st-hub-group is-trienkhai-group">
+        <div class="st-hub-group-head">
+          <div class="st-hub-group-title">
+            <span class="st-hub-group-dot is-trienkhai" aria-hidden="true"></span>
+            <h3>TRIỂN KHAI &amp; KHUYẾN MÃI TUẦN / THÁNG + THI ĐUA</h3>
+            <span class="st-hub-group-count">0 mục</span>
+          </div>
+          <div class="st-hub-group-line" aria-hidden="true"></div>
+        </div>
+        <div class="st-trienkhai-empty">
+          <div class="st-trienkhai-empty-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path d="M4.5 16.5C3 17.76 2.5 20 2.5 20S4.74 19.5 6 18C6.71 17.34 6.7 16.23 5.99 15.53C5.28 14.82 4.17 14.81 4.5 16.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M12 15L9 12C10.04 9.5 11.79 7.28 14.08 5.6C16.37 3.92 19.09 2.86 21.5 2.5C21.14 4.91 20.08 7.63 18.4 9.92C16.72 12.21 14.5 13.96 12 15Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M9 12H4L6 9.5C7 8.5 8.5 8 10 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M12 15V20L14.5 18C15.5 17 16 15.5 16 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="st-trienkhai-empty-title">Chưa có nội dung triển khai nào</div>
+          <div class="st-trienkhai-empty-sub">Khu vực này đang sẵn sàng để thêm các tài liệu triển khai, khuyến mãi và thi đua.</div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Main Application Wrapper (Phân Ca Hành Chính) -->
@@ -6069,7 +6169,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261225_portal_v4"></script>
+  <script src="flyer.js?v=20261225_portal_v5"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
