@@ -1176,13 +1176,20 @@ const PHANCA_TAB_META = {
     headerTitle: 'STICKER',
     pageTitle: 'IN STICKER',
     description: 'In sticker Tết, Giá Sốc, Gạch Giá, Giảm Sốc %, Điện Thoại, Bảng Tên, Tem Chuyển Hàng & Phiếu Bốc Thăm chuẩn khổ giấy A4 sắc nét.'
+  },
+  tracuuphieumuahang: {
+    slug: 'tracuuphieumuahang',
+    label: 'TRA CỨU PMH',
+    headerTitle: 'TRA CỨU PHIẾU MUA HÀNG',
+    pageTitle: 'TRA CỨU PHIẾU MUA HÀNG',
+    description: 'Hệ thống tra cứu mã phiếu mua hàng 10 ký tự kết nối trực tiếp Google Sheet & Firebase.'
   }
 };
 
 const PHANCA_ROOT_META = {
   headerTitle: 'HỆ THỐNG HỖ TRỢ SIÊU THỊ',
   pageTitle: 'Hệ Thống Hỗ Trợ Siêu Thị',
-  description: 'Trang chủ tổng hợp công cụ hỗ trợ in ấn (Sticker, Tem giá, Biểu mẫu) và vận hành (Phân ca hành chính, Tờ rơi, 8NTTT).'
+  description: 'Trang chủ tổng hợp công cụ hỗ trợ in ấn (Pop-up, Sticker, Biểu mẫu) và vận hành (Phân ca hành chính, Tờ rơi, 8NTTT, Tra cứu PMH).'
 };
 
 let currentPhancaActiveTab = 'home';
@@ -1207,7 +1214,9 @@ function resolveDirectTabFromUrl(hashStr = '', searchStr = '') {
       phieuboctham: 'lottery',
       lottery: 'lottery',
       popup: 'popup',
-      sticker: 'sticker'
+      sticker: 'sticker',
+      tracuuphieumuahang: 'tracuuphieumuahang',
+      pmh: 'tracuuphieumuahang'
     };
     return aliasMap[token] || null;
   } catch (e) {
@@ -1228,7 +1237,7 @@ function getTabDirectLink(tabName) {
       ? window.__PHANCA_APP_ROOT_PATH
       : (window.location.pathname || '/')
           .replace(/\/index\.html$/i, '/')
-          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker)\/?$/i, '/');
+          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang)\/?$/i, '/');
     const baseDir = rawRoot.endsWith('/') ? rawRoot : `${rawRoot}/`;
     if (origin && origin !== 'null') {
       return `${origin}${baseDir}${slug}/`;
@@ -1254,7 +1263,8 @@ function applySingleTabDocumentState(tabName) {
     'single-tab-8nttt',
     'single-tab-lottery',
     'single-tab-popup',
-    'single-tab-sticker'
+    'single-tab-sticker',
+    'single-tab-tracuuphieumuahang'
   ];
   if (root && root.classList) {
     root.classList.remove('single-tab-mode', ...allTabClasses);
@@ -1344,8 +1354,39 @@ function setupFlyerNavTabs() {
   const section8NTTT = document.getElementById('section8NTTT');
   const sectionLottery = document.getElementById('sectionLottery');
   const sectionSticker = document.getElementById('sectionSticker');
+  const sectionTraCuuPmh = document.getElementById('sectionTraCuuPmh');
+  const iframeTraCuuPmh = document.getElementById('iframeTraCuuPmh');
   const navFlyerQuickActions = document.getElementById('navFlyerQuickActions');
   const headerActions = document.querySelector('.header-actions');
+
+  function getPmhForwardQuery(searchStr) {
+    try {
+      const params = new URLSearchParams(searchStr || '');
+      const kept = new URLSearchParams();
+      ['s', 'slug', 'branch', 'sheet', 'name'].forEach((k) => {
+        const val = params.get(k);
+        if (val !== null && val !== '') kept.set(k, val);
+      });
+      const qs = kept.toString();
+      return qs ? `?${qs}` : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function ensureTraCuuPmhIframeLoaded() {
+    if (!iframeTraCuuPmh) return;
+    const isHttp = !!(typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol));
+    const rootHref = (isHttp && typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : '';
+    const pmhQuery = getPmhForwardQuery(typeof window !== 'undefined' && window.location ? window.location.search : '');
+    const targetSrc = `${rootHref}tracuuphieumuahang/app.html${pmhQuery}`;
+    if (iframeTraCuuPmh.getAttribute('data-loaded-src') !== targetSrc) {
+      iframeTraCuuPmh.setAttribute('data-loaded-src', targetSrc);
+      iframeTraCuuPmh.src = targetSrc;
+    }
+  }
 
   function updateCopyLinkButtonTitle(tabName) {
     const btn = document.getElementById('btnCopyActiveTabLink');
@@ -1433,6 +1474,7 @@ function setupFlyerNavTabs() {
     if (root && root.classList) {
       root.classList.toggle('is-home-portal', target === 'home' && !isPhancaSingleTabMode);
       root.classList.toggle('is-active-tab-popup', target === 'popup');
+      root.classList.toggle('is-active-tab-tracuuphieumuahang', target === 'tracuuphieumuahang');
     }
 
     if (tabSchedule) tabSchedule.classList.remove('active');
@@ -1448,6 +1490,7 @@ function setupFlyerNavTabs() {
     if (section8NTTT) section8NTTT.style.display = 'none';
     if (sectionLottery) sectionLottery.style.display = 'none';
     if (sectionSticker) sectionSticker.style.display = 'none';
+    if (sectionTraCuuPmh) sectionTraCuuPmh.style.display = 'none';
 
     if (target === 'home') {
       if (sectionHome) sectionHome.style.display = 'block';
@@ -1506,6 +1549,10 @@ function setupFlyerNavTabs() {
       if (typeof window.renderStickerTab === 'function') {
         window.renderStickerTab();
       }
+    } else if (target === 'tracuuphieumuahang') {
+      if (sectionTraCuuPmh) sectionTraCuuPmh.style.display = 'block';
+      if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+      ensureTraCuuPmhIframeLoaded();
     } else {
       if (tabSchedule) tabSchedule.classList.add('active');
       if (sectionSchedule) sectionSchedule.style.display = 'block';
@@ -1592,8 +1639,11 @@ function setupFlyerNavTabs() {
         ? window.__PHANCA_APP_ROOT_PATH
         : '/';
       const slug = PHANCA_TAB_META[initialDirectTab].slug;
+      const pmhQuery = (initialDirectTab === 'tracuuphieumuahang')
+        ? getPmhForwardQuery(window.location.search || '')
+        : '';
       try {
-        window.history.replaceState({ phancaLockedTab: initialDirectTab }, '', `${rootPath}${slug}/`);
+        window.history.replaceState({ phancaLockedTab: initialDirectTab }, '', `${rootPath}${slug}/${pmhQuery}`);
       } catch (e) {}
     }
   } else {
@@ -1622,7 +1672,7 @@ function setupFlyerNavTabs() {
         return;
       }
       const pathMatch = String(window.location && window.location.pathname || '')
-        .match(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker)\/?$/i);
+        .match(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang)\/?$/i);
       const fromUrl = pathMatch
         ? resolveDirectTabFromUrl('#' + pathMatch[1], '')
         : resolveDirectTabFromUrl(window.location ? window.location.hash : '', window.location ? window.location.search : '');
