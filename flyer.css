@@ -238,6 +238,8 @@ html.is-home-portal #sectionHomePortal {
    (chỉ giữ nút mũi tên ← trở về Trang Chủ và các nút công cụ riêng của Tờ Rơi) */
 .btn-copy-tab-link,
 #btnCopyActiveTabLink,
+#syncStatus,
+.brand-subtitle,
 #tabNavSchedule,
 #tabNavFlyer,
 #tabNav8NTTT,
