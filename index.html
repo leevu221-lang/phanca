@@ -45,7 +45,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v4">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v5">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -87,7 +87,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v140';
+        window.__PHANCA_APP_VERSION = '20261225_v141';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -273,21 +273,7 @@
           <!-- Ô 2: STICKER -->
           <button type="button" class="hp-card is-green" data-portal-tab="sticker" aria-label="Mở công cụ STICKER">
             <div class="hp-illus" aria-hidden="true">
-              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <!-- Tờ giấy A4 phía sau bên phải -->
-                <rect x="86" y="10" width="90" height="134" fill="#ffffff" stroke="#1e293b" stroke-width="2.4" rx="1.5"/>
-                <!-- Bát giác Sticker phía trước bên trái -->
-                <polygon points="56,28 100,28 131,59 131,103 100,134 56,134 25,103 25,59" fill="#ffffff" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
-                <polygon points="59,34 97,34 125,62 125,100 97,128 59,128 31,100 31,62" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
-                <!-- Biểu tượng ngôi sao tròn phía trên -->
-                <circle cx="78" cy="49" r="8.5" fill="#0f172a"/>
-                <polygon points="78,42.8 79.8,46.6 84,47.1 80.9,49.9 81.7,54 78,51.9 74.3,54 75.1,49.9 72,47.1 76.2,46.6" fill="#ffffff"/>
-                <!-- Đường chấm nhẹ giữa -->
-                <line x1="44" y1="86" x2="112" y2="86" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="3.5 3.5"/>
-                <!-- Hai khung nhãn thương hiệu phía dưới -->
-                <rect x="44" y="102" width="31" height="8" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="2.4"/>
-                <rect x="81" y="102" width="31" height="8" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="2.4"/>
-              </svg>
+              <img class="hp-svg hp-illus-img" src="assets/portal-sticker-illus.png?v=20261225_v1" alt="">
             </div>
             <div class="hp-folder">
               <div class="hp-folder-cap" aria-hidden="true"></div>
