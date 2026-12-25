@@ -1173,11 +1173,12 @@ const PHANCA_TAB_META = {
 };
 
 const PHANCA_ROOT_META = {
-  pageTitle: 'Hệ Thống Phân Ca Hành Chính',
-  description: 'Phân ca hành chính tự động, lịch tờ rơi, sơ đồ 8NTTT, phiếu bốc thăm và in sticker A4.'
+  headerTitle: 'HỆ THỐNG HỖ TRỢ SIÊU THỊ',
+  pageTitle: 'Hệ Thống Hỗ Trợ Siêu Thị',
+  description: 'Trang chủ tổng hợp công cụ hỗ trợ in ấn (Sticker, Tem giá, Biểu mẫu) và vận hành (Phân ca hành chính, Tờ rơi, 8NTTT).'
 };
 
-let currentPhancaActiveTab = 'schedule';
+let currentPhancaActiveTab = 'home';
 let isPhancaSingleTabMode = false;
 let lockedPhancaSingleTab = null;
 
@@ -1262,7 +1263,7 @@ function applySingleTabDocumentState(tabName) {
     setDocumentMetaContent('meta[property="og:title"]', meta.pageTitle);
     setDocumentMetaContent('meta[property="og:description"]', meta.description);
   } else {
-    if (brandTitle) brandTitle.textContent = 'PHÂN CA HÀNH CHÍNH';
+    if (brandTitle) brandTitle.textContent = PHANCA_ROOT_META.headerTitle;
     if (typeof document !== 'undefined') {
       document.title = PHANCA_ROOT_META.pageTitle;
     }
@@ -1321,17 +1322,20 @@ function fallbackCopyText(text) {
 }
 
 function setupFlyerNavTabs() {
+  const tabHome = document.getElementById('tabNavHome');
   const tabSchedule = document.getElementById('tabNavSchedule');
   const tabFlyer = document.getElementById('tabNavFlyer');
   const tab8NTTT = document.getElementById('tabNav8NTTT');
   const tabLottery = document.getElementById('tabNavLottery');
   const tabSticker = document.getElementById('tabNavSticker');
+  const sectionHome = document.getElementById('sectionHomePortal');
   const sectionSchedule = document.getElementById('sectionSchedule');
   const sectionFlyer = document.getElementById('sectionFlyer');
   const section8NTTT = document.getElementById('section8NTTT');
   const sectionLottery = document.getElementById('sectionLottery');
   const sectionSticker = document.getElementById('sectionSticker');
   const navFlyerQuickActions = document.getElementById('navFlyerQuickActions');
+  const headerActions = document.querySelector('.header-actions');
 
   function updateCopyLinkButtonTitle(tabName) {
     const btn = document.getElementById('btnCopyActiveTabLink');
@@ -1340,9 +1344,23 @@ function setupFlyerNavTabs() {
     btn.title = `Sao chép link chỉ mở duy nhất tab ${meta.label}: ${getTabDirectLink(tabName)}`;
   }
 
+  function syncActiveBrandHeader(target) {
+    const brandTitle = document.querySelector('.brand-title');
+    if (target === 'home') {
+      if (brandTitle) brandTitle.textContent = PHANCA_ROOT_META.headerTitle;
+      if (typeof document !== 'undefined') document.title = PHANCA_ROOT_META.pageTitle;
+    } else if (PHANCA_TAB_META[target]) {
+      const meta = PHANCA_TAB_META[target];
+      if (brandTitle) brandTitle.textContent = meta.headerTitle;
+      if (typeof document !== 'undefined') document.title = meta.pageTitle;
+    }
+    if (headerActions) {
+      headerActions.style.display = (target === 'schedule') ? '' : 'none';
+    }
+  }
+
   function switchTab(tabName, options = {}) {
-    const target = PHANCA_TAB_META[tabName] ? tabName : 'schedule';
-    const updateUrl = Boolean(options && options.updateUrl);
+    const target = (tabName === 'home') ? 'home' : (PHANCA_TAB_META[tabName] ? tabName : 'home');
     const forceSingle = Boolean(options && options.forceSingle);
 
     // Ở chế độ link riêng 1 tab: khóa chặt chỉ cho hiển thị duy nhất tab đó
@@ -1352,17 +1370,38 @@ function setupFlyerNavTabs() {
 
     currentPhancaActiveTab = target;
 
+    const root = document.documentElement;
+    if (root && root.classList) {
+      root.classList.toggle('is-home-portal', target === 'home' && !isPhancaSingleTabMode);
+    }
+
     if (tabSchedule) tabSchedule.classList.remove('active');
     if (tabFlyer) tabFlyer.classList.remove('active');
     if (tab8NTTT) tab8NTTT.classList.remove('active');
     if (tabLottery) tabLottery.classList.remove('active');
     if (tabSticker) tabSticker.classList.remove('active');
 
+    if (sectionHome) sectionHome.style.display = 'none';
     if (sectionSchedule) sectionSchedule.style.display = 'none';
     if (sectionFlyer) sectionFlyer.style.display = 'none';
     if (section8NTTT) section8NTTT.style.display = 'none';
     if (sectionLottery) sectionLottery.style.display = 'none';
     if (sectionSticker) sectionSticker.style.display = 'none';
+
+    if (target === 'home') {
+      if (sectionHome) sectionHome.style.display = 'block';
+      if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+      syncActiveBrandHeader('home');
+      if (!isPhancaSingleTabMode && typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+        try {
+          const cleanPath = window.location.pathname || '';
+          const cleanSearch = window.location.search || '';
+          window.history.replaceState(null, '', `${cleanPath}${cleanSearch}`);
+        } catch (e) {}
+      }
+      try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
+      return;
+    }
 
     if (target === 'flyer') {
       if (tabFlyer) tabFlyer.classList.add('active');
@@ -1398,6 +1437,9 @@ function setupFlyerNavTabs() {
       if (sectionSticker) sectionSticker.style.display = 'block';
       if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
 
+      if (window.StickerGalleryHub && typeof window.StickerGalleryHub.openView === 'function') {
+        window.StickerGalleryHub.openView('gallery');
+      }
       if (typeof window.renderStickerTab === 'function') {
         window.renderStickerTab();
       }
@@ -1405,43 +1447,54 @@ function setupFlyerNavTabs() {
       if (tabSchedule) tabSchedule.classList.add('active');
       if (sectionSchedule) sectionSchedule.style.display = 'block';
       if (navFlyerQuickActions) {
-        navFlyerQuickActions.style.display = isPhancaSingleTabMode ? 'none' : 'flex';
+        navFlyerQuickActions.style.display = 'none';
       }
     }
 
-    if (!isPhancaSingleTabMode) {
-      try { localStorage.setItem(FLYER_STORAGE_ACTIVE_TAB, target); } catch (e) {}
-      if (updateUrl && typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
-        const cleanBase = `${window.location.pathname || ''}`;
-        const slug = PHANCA_TAB_META[target].slug;
-        try {
-          window.history.replaceState(null, '', `${cleanBase}#${slug}`);
-        } catch (e) {}
-      }
-    }
-
+    syncActiveBrandHeader(target);
     updateCopyLinkButtonTitle(target);
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
   }
+
+  if (tabHome) {
+    tabHome.addEventListener('click', () => switchTab('home'));
+  }
+  const brandGroup = document.querySelector('.brand-group');
+  if (brandGroup) {
+    brandGroup.addEventListener('click', () => {
+      if (!isPhancaSingleTabMode && currentPhancaActiveTab !== 'home') {
+        switchTab('home');
+      }
+    });
+  }
+  document.querySelectorAll('[data-portal-tab]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const targetTab = card.getAttribute('data-portal-tab');
+      if (targetTab && PHANCA_TAB_META[targetTab]) {
+        switchTab(targetTab);
+      }
+    });
+  });
 
   if (tabSchedule) {
-    tabSchedule.addEventListener('click', () => switchTab('schedule', { updateUrl: true }));
+    tabSchedule.addEventListener('click', () => switchTab('schedule'));
   }
   if (tabFlyer) {
-    tabFlyer.addEventListener('click', () => switchTab('flyer', { updateUrl: true }));
+    tabFlyer.addEventListener('click', () => switchTab('flyer'));
   }
   if (tab8NTTT) {
-    tab8NTTT.addEventListener('click', () => switchTab('8nttt', { updateUrl: true }));
+    tab8NTTT.addEventListener('click', () => switchTab('8nttt'));
   }
   if (tabLottery) {
-    tabLottery.addEventListener('click', () => switchTab('lottery', { updateUrl: true }));
+    tabLottery.addEventListener('click', () => switchTab('lottery'));
   }
   if (tabSticker) {
-    tabSticker.addEventListener('click', () => switchTab('sticker', { updateUrl: true }));
+    tabSticker.addEventListener('click', () => switchTab('sticker'));
   }
 
   // Xác định chế độ mở trang:
   // - Mở trực tiếp qua link tab (#phanca, #toroi, #8nttt, #phieuboctham, #sticker hoặc ?tab=...) -> CHỈ HIỆN DUY NHẤT TAB ĐÓ
-  // - Mở link gốc không kèm hash/tab -> Hiện đủ 5 tab để quản lý & chuyển qua lại
+  // - Mở link gốc không kèm hash/tab -> Hiện Trang Chủ Portal (2 nhóm × 4 ô)
   const initialDirectTab = (typeof window !== 'undefined' && window.__PHANCA_INITIAL_DIRECT_TAB !== undefined)
     ? window.__PHANCA_INITIAL_DIRECT_TAB
     : resolveDirectTabFromUrl(
@@ -1474,10 +1527,7 @@ function setupFlyerNavTabs() {
     isPhancaSingleTabMode = false;
     lockedPhancaSingleTab = null;
     applySingleTabDocumentState(null);
-
-    const savedTab = localStorage.getItem(FLYER_STORAGE_ACTIVE_TAB);
-    const initialTab = (savedTab && PHANCA_TAB_META[savedTab]) ? savedTab : 'schedule';
-    switchTab(initialTab, { updateUrl: false });
+    switchTab('home');
   }
 
   // Nếu người dùng tự đổi hash trên thanh địa chỉ, phản hồi ngay lập tức
@@ -1496,10 +1546,14 @@ function setupFlyerNavTabs() {
         isPhancaSingleTabMode = false;
         lockedPhancaSingleTab = null;
         applySingleTabDocumentState(null);
-        switchTab(currentPhancaActiveTab, { updateUrl: false });
+        switchTab('home');
       }
     });
   }
+
+  window.openPhancaHomePortal = () => {
+    if (!isPhancaSingleTabMode) switchTab('home');
+  };
 
   const selectMonth = document.getElementById('selectMonth');
   if (selectMonth) {

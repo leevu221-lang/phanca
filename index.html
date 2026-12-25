@@ -45,7 +45,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261222_lottery_in_sticker">
+  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v1">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v136';
+        window.__PHANCA_APP_VERSION = '20261225_v137';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -93,6 +93,8 @@
             baseEl.href = appRootHref;
             document.head.appendChild(baseEl);
           }
+        } else {
+          document.documentElement.classList.add('is-home-portal');
         }
         // Tự kiểm tra phiên bản mới nhất để tránh trình duyệt (Safari/Zalo/Chrome/Edge) giữ cache HTML cũ
         if (isHttp && typeof window.fetch === 'function') {
@@ -169,10 +171,14 @@
     </div>
   </header>
 
-  <!-- Navigation Tabs (Phân ca hành chính & Tờ rơi) -->
+  <!-- Navigation Tabs (Trang Chủ + Phân ca hành chính, Tờ rơi, 8NTTT, Sticker) -->
   <div class="app-nav-tabs-wrapper">
     <div class="app-nav-tabs">
       <div class="main-tabs-list">
+        <button type="button" class="main-tab-btn main-tab-home-btn" id="tabNavHome" title="Quay về Trang Chủ Portal">
+          <i class="fa-solid fa-house"></i>
+          <span>TRANG CHỦ</span>
+        </button>
         <button type="button" class="main-tab-btn active" id="tabNavSchedule">
           <i class="fa-solid fa-calendar-days"></i>
           <span>PHÂN CA HÀNH CHÍNH</span>
@@ -209,6 +215,205 @@
       </div>
     </div>
   </div>
+
+  <!-- Home Portal Dashboard (Giao diện Trang Chủ 2 nhóm × 4 ô) -->
+  <main class="main-content home-portal-main" id="sectionHomePortal" style="display: none;">
+    <div class="hp-container">
+      <!-- NHÓM 1: TOOL HỖ TRỢ IN ẤN -->
+      <section class="hp-section" aria-labelledby="hpTitlePrint">
+        <h2 class="hp-section-title" id="hpTitlePrint">1. TOOL HỖ TRỢ IN ẤN.</h2>
+        <div class="hp-grid">
+          <!-- Ô 1: STICKER -->
+          <button type="button" class="hp-card is-green" data-portal-tab="sticker" aria-label="Mở công cụ STICKER">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Tờ giấy A4 phía sau bên phải -->
+                <rect x="86" y="10" width="90" height="134" fill="#ffffff" stroke="#1e293b" stroke-width="2.4" rx="1.5"/>
+                <!-- Bát giác Sticker phía trước bên trái -->
+                <polygon points="56,28 100,28 131,59 131,103 100,134 56,134 25,103 25,59" fill="#ffffff" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+                <polygon points="59,34 97,34 125,62 125,100 97,128 59,128 31,100 31,62" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+                <!-- Biểu tượng ngôi sao tròn phía trên -->
+                <circle cx="78" cy="49" r="8.5" fill="#0f172a"/>
+                <polygon points="78,42.8 79.8,46.6 84,47.1 80.9,49.9 81.7,54 78,51.9 74.3,54 75.1,49.9 72,47.1 76.2,46.6" fill="#ffffff"/>
+                <!-- Đường chấm nhẹ giữa -->
+                <line x1="44" y1="86" x2="112" y2="86" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="3.5 3.5"/>
+                <!-- Hai khung nhãn thương hiệu phía dưới -->
+                <rect x="44" y="102" width="31" height="8" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="2.4"/>
+                <rect x="81" y="102" width="31" height="8" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="2.4"/>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">STICKER</div>
+                <div class="hp-folder-desc">TỔNG HỢP TOOL IN STICKER, TEM GIÁ &amp; BIỂU MẪU HÀNH CHÍNH</div>
+              </div>
+            </div>
+          </button>
+
+          <!-- Ô 2: Chờ thiết kế sau -->
+          <div class="hp-card hp-card-placeholder" aria-disabled="true">
+            <div class="hp-placeholder-inner">
+              <div class="hp-placeholder-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3.5V14.5M3.5 9H14.5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+              <span class="hp-placeholder-badge">Sắp ra mắt</span>
+              <span class="hp-placeholder-sub">Ô trống chờ thiết kế sau</span>
+            </div>
+          </div>
+
+          <!-- Ô 3: Chờ thiết kế sau -->
+          <div class="hp-card hp-card-placeholder" aria-disabled="true">
+            <div class="hp-placeholder-inner">
+              <div class="hp-placeholder-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3.5V14.5M3.5 9H14.5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+              <span class="hp-placeholder-badge">Sắp ra mắt</span>
+              <span class="hp-placeholder-sub">Ô trống chờ thiết kế sau</span>
+            </div>
+          </div>
+
+          <!-- Ô 4: Chờ thiết kế sau -->
+          <div class="hp-card hp-card-placeholder" aria-disabled="true">
+            <div class="hp-placeholder-inner">
+              <div class="hp-placeholder-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3.5V14.5M3.5 9H14.5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+              <span class="hp-placeholder-badge">Sắp ra mắt</span>
+              <span class="hp-placeholder-sub">Ô trống chờ thiết kế sau</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="hp-divider" aria-hidden="true">
+
+      <!-- NHÓM 2: TÀI LIỆU HỖ TRỢ VẬN HÀNH -->
+      <section class="hp-section" aria-labelledby="hpTitleOps">
+        <h2 class="hp-section-title" id="hpTitleOps">2. TÀI LIỆU HỖ TRỢ VẬN HÀNH.</h2>
+        <div class="hp-grid">
+          <!-- Ô 1: PHÂN CA HÀNH CHÍNH -->
+          <button type="button" class="hp-card is-berry" data-portal-tab="schedule" aria-label="Mở công cụ PHÂN CA HÀNH CHÍNH">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Bảng lịch phân ca phía sau -->
+                <rect x="44" y="24" width="112" height="106" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2"/>
+                <!-- Thanh tiêu đề bảng lịch -->
+                <path d="M44 34C44 28.4772 48.4772 24 54 24H146C151.523 24 156 28.4772 156 34V50H44V34Z" fill="#a80c54"/>
+                <!-- 2 móc treo lịch -->
+                <rect x="68" y="14" width="10" height="20" rx="5" fill="#475569"/>
+                <rect x="122" y="14" width="10" height="20" rx="5" fill="#475569"/>
+                <!-- Lưới ca KHO / TN bên trong -->
+                <rect x="56" y="60" width="24" height="16" rx="3" fill="#e2e8f0"/>
+                <rect x="88" y="60" width="24" height="16" rx="3" fill="#fbcfe8"/>
+                <rect x="120" y="60" width="24" height="16" rx="3" fill="#e2e8f0"/>
+                <rect x="56" y="83" width="24" height="16" rx="3" fill="#bae6fd"/>
+                <rect x="88" y="83" width="24" height="16" rx="3" fill="#e2e8f0"/>
+                <rect x="120" y="83" width="24" height="16" rx="3" fill="#fbcfe8"/>
+                <rect x="56" y="106" width="56" height="12" rx="3" fill="#cbd5e1"/>
+                <!-- Huy hiệu tick xoay tua góc dưới phải -->
+                <circle cx="144" cy="116" r="22" fill="#ffffff"/>
+                <circle cx="144" cy="116" r="18" fill="#a80c54"/>
+                <path d="M136.5 116.5L141.8 121.8L152.5 110.5" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title is-compact">PHÂN CA HÀNH CHÍNH</div>
+                <div class="hp-folder-desc">LẬP LỊCH PHÂN CA THU NGÂN, KHO &amp; XOAY TUA NHÂN SỰ</div>
+              </div>
+            </div>
+          </button>
+
+          <!-- Ô 2: TỜ RƠI -->
+          <button type="button" class="hp-card is-orange" data-portal-tab="flyer" aria-label="Mở công cụ TỜ RƠI">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Tờ rơi xếp sau -->
+                <rect x="82" y="18" width="76" height="106" rx="7" transform="rotate(6 82 18)" fill="#fed7aa" stroke="#ea580c" stroke-width="2.2"/>
+                <!-- Tờ rơi chính -->
+                <rect x="48" y="24" width="84" height="110" rx="8" fill="#ffffff" stroke="#1e293b" stroke-width="2.6"/>
+                <!-- Header màu cam trên tờ rơi -->
+                <rect x="56" y="33" width="68" height="24" rx="4" fill="#f26500"/>
+                <rect x="66" y="42" width="48" height="6" rx="3" fill="#ffffff"/>
+                <!-- Nội dung khuyến mãi trên tờ rơi -->
+                <rect x="56" y="66" width="32" height="26" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.6"/>
+                <rect x="94" y="66" width="30" height="10" rx="2.5" fill="#cbd5e1"/>
+                <rect x="94" y="82" width="24" height="10" rx="2.5" fill="#e2e8f0"/>
+                <rect x="56" y="101" width="68" height="8" rx="3" fill="#cbd5e1"/>
+                <rect x="56" y="114" width="46" height="8" rx="3" fill="#e2e8f0"/>
+                <!-- Loa thông báo nổi bật góc dưới phải -->
+                <g transform="translate(112, 82)">
+                  <path d="M8 22L36 8V42L8 28V22Z" fill="#f26500" stroke="#9a3412" stroke-width="2.2" stroke-linejoin="round"/>
+                  <rect x="2" y="21" width="9" height="8" rx="2.5" fill="#1e293b"/>
+                  <path d="M12 29L16 42H10L6 29H12Z" fill="#334155"/>
+                  <path d="M43 17C47 21 47 29 43 33" stroke="#f26500" stroke-width="2.8" stroke-linecap="round"/>
+                  <path d="M49 12C55 18 55 32 49 38" stroke="#fb923c" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">TỜ RƠI</div>
+                <div class="hp-folder-desc">PHÂN LỊCH PHÁT TỜ RƠI, QUẢN LÝ NHÂN VIÊN &amp; PG</div>
+              </div>
+            </div>
+          </button>
+
+          <!-- Ô 3: 8NTTT -->
+          <button type="button" class="hp-card is-teal" data-portal-tab="8nttt" aria-label="Mở công cụ 8NTTT">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Tủ lạnh 2 cánh (giống ảnh mẫu 8NTTT) -->
+                <rect x="58" y="14" width="54" height="122" rx="4" fill="#b4becb" stroke="#94a3b8" stroke-width="1.8"/>
+                <line x1="85" y1="14" x2="85" y2="136" stroke="#8592a6" stroke-width="1.6"/>
+                <line x1="58" y1="88" x2="112" y2="88" stroke="#8592a6" stroke-width="1.6"/>
+                <!-- Ngăn lấy nước tủ lạnh -->
+                <rect x="65" y="42" width="12" height="22" rx="2" fill="#475569"/>
+                <rect x="68" y="46" width="6" height="6" rx="1" fill="#94a3b8"/>
+                <!-- Tay nắm tủ lạnh -->
+                <rect x="81" y="54" width="2.5" height="20" rx="1.2" fill="#64748b"/>
+                <rect x="87" y="54" width="2.5" height="20" rx="1.2" fill="#64748b"/>
+                <!-- Máy lạnh treo tường phía trên phải -->
+                <rect x="117" y="44" width="48" height="19" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/>
+                <line x1="122" y1="56" x2="160" y2="56" stroke="#64748b" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="155" cy="49.5" r="2" fill="#0d7a4f"/>
+                <!-- Máy giặt cửa trước phía dưới phải -->
+                <rect x="117" y="68" width="48" height="68" rx="4" fill="#d5dde8" stroke="#94a3b8" stroke-width="1.8"/>
+                <line x1="117" y1="82" x2="165" y2="82" stroke="#94a3b8" stroke-width="1.6"/>
+                <rect x="122" y="72.5" width="13" height="6" rx="1.5" fill="#94a3b8"/>
+                <circle cx="143" cy="75.5" r="3" fill="#475569"/>
+                <circle cx="156" cy="75.5" r="2" fill="#64748b"/>
+                <!-- Lồng giặt tròn -->
+                <circle cx="141" cy="109" r="17.5" fill="#64748b" stroke="#94a3b8" stroke-width="2"/>
+                <circle cx="141" cy="109" r="12" fill="#cbd5e1"/>
+                <path d="M131 112C135 107 146 115 151 109" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>
+                <!-- TV màn hình phẳng phía trước bên trái -->
+                <rect x="30" y="90" width="58" height="39" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+                <rect x="34" y="94" width="50" height="31" rx="1.5" fill="#334155"/>
+                <polygon points="34,94 60,94 44,125 34,125" fill="#475569" opacity="0.45"/>
+                <!-- Chân đế TV -->
+                <rect x="55" y="129" width="8" height="7" fill="#334155"/>
+                <rect x="44" y="135" width="30" height="3.5" rx="1.5" fill="#1e293b"/>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">8NTTT</div>
+                <div class="hp-folder-desc">PHÂN CÔNG TRƯNG BÀY CHUẨN 8 NGUYÊN TẮC THUẬN TIỆN</div>
+              </div>
+            </div>
+          </button>
+
+          <!-- Ô 4: Chờ thiết kế sau -->
+          <div class="hp-card hp-card-placeholder" aria-disabled="true">
+            <div class="hp-placeholder-inner">
+              <div class="hp-placeholder-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3.5V14.5M3.5 9H14.5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+              <span class="hp-placeholder-badge">Sắp ra mắt</span>
+              <span class="hp-placeholder-sub">Ô trống chờ thiết kế sau</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
 
   <!-- Main Application Wrapper (Phân Ca Hành Chính) -->
   <main class="main-content" id="sectionSchedule">
@@ -5237,7 +5442,7 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261222_lottery_in_sticker"></script>
+  <script src="flyer.js?v=20261225_portal_v1"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
