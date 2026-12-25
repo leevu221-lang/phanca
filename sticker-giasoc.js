@@ -939,7 +939,8 @@
     const isHopDongView = viewName === 'hopdong2026';
     const isGvgsTongHopView = viewName === 'gvgstonghop';
     const isBienBanView = viewName === 'bienbancacloai';
-    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isHopDongView || isGvgsTongHopView || isBienBanView || isOctVariant) ? viewName : 'gallery';
+    const isBaoHanhView = viewName === 'baohanhdmx';
+    const target = (viewName === 'tet' || isShipView || isLotteryView || isTthhView || isBaoGiaView || isHopDongView || isGvgsTongHopView || isBienBanView || isBaoHanhView || isOctVariant) ? viewName : 'gallery';
     activeView = target;
 
     const hub = document.getElementById('stGalleryHub');
@@ -952,6 +953,7 @@
     const hopDongWrap = document.getElementById('stDetailHopDong2026Wrap');
     const gvgsWrap = document.getElementById('stDetailGvgsTongHopWrap');
     const bienBanWrap = document.getElementById('stDetailBienBanWrap');
+    const baoHanhWrap = document.getElementById('stDetailBaoHanhWrap');
     const secLottery = document.getElementById('sectionLottery');
 
     if (hub) hub.classList.toggle('hidden', target !== 'gallery');
@@ -964,6 +966,7 @@
     if (hopDongWrap) hopDongWrap.classList.toggle('hidden', !isHopDongView);
     if (gvgsWrap) gvgsWrap.classList.toggle('hidden', !isGvgsTongHopView);
     if (bienBanWrap) bienBanWrap.classList.toggle('hidden', !isBienBanView);
+    if (baoHanhWrap) baoHanhWrap.classList.toggle('hidden', !isBaoHanhView);
     if (secLottery && secLottery.style) secLottery.style.display = isLotteryView ? 'block' : 'none';
 
     if (target === 'tet') {
@@ -996,6 +999,10 @@
       activeEditSlot = null;
       activeInlineEdit = null;
       if (window.BienBanCacLoaiModule) window.BienBanCacLoaiModule.renderBienBanTab();
+    } else if (isBaoHanhView) {
+      activeEditSlot = null;
+      activeInlineEdit = null;
+      if (window.BaoHanhDmxModule) window.BaoHanhDmxModule.renderBaoHanhTab();
     } else if (isLotteryView) {
       activeEditSlot = null;
       activeInlineEdit = null;
@@ -1310,7 +1317,8 @@
       ['stCardOpenBaoGia', 'baogia'],
       ['stCardOpenHopDong2026', 'hopdong2026'],
       ['stCardOpenGvgsTongHop', 'gvgstonghop'],
-      ['stCardOpenBienBanCacLoai', 'bienbancacloai']
+      ['stCardOpenBienBanCacLoai', 'bienbancacloai'],
+      ['stCardOpenBaoHanhDmx', 'baohanhdmx']
     ];
     mapCards.forEach(([id, view]) => {
       const el = document.getElementById(id);
@@ -5064,7 +5072,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In ${escapeHtml(v.crumbTitle)} ${orientTitle} (${perPage} cái/trang × ${pageCount} trang)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v104">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v105">
   <style>
     @page { size: A4 ${pageOrient}; margin: 0; }
     html, body {
@@ -5798,6 +5806,8 @@
           if (window.HopDong2026Module) window.HopDong2026Module.applyHopDongPreviewScale();
         } else if (activeView === 'bienbancacloai') {
           if (window.BienBanCacLoaiModule) window.BienBanCacLoaiModule.applyBienBanPreviewScale();
+        } else if (activeView === 'baohanhdmx') {
+          if (window.BaoHanhDmxModule) window.BaoHanhDmxModule.applyBaoHanhPreviewScale();
         }
       }, delayMs);
     };
@@ -6179,7 +6189,7 @@
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseHref)}">
   <title>In Tem Chuyển Hàng (${total} kiện • ${pageCount} trang A4)</title>
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v104">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v105">
   <style>
     @page { size: A4 portrait; margin: 0; }
     html, body {

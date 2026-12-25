@@ -9776,3 +9776,544 @@ body.gvgs-modal-open {
     border-radius: 12px;
   }
 }
+
+/* ============================================================================
+   PHIẾU BẢO HÀNH ĐMX (NHÓM HÀNH CHÍNH — KHỔ A5 NGANG & 2 PHIẾU NGANG / A4 ĐỨNG)
+   ============================================================================ */
+.bh-workspace {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 12px 32px 12px;
+  box-sizing: border-box;
+}
+
+.bh-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bh-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bh-bar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bh-bar-right {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.bh-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.bh-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.bh-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.72);
+  color: #0f172a;
+}
+
+.bh-mode-btn.is-active {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.45);
+}
+
+.bh-hint-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 7px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.bh-hint-bar i {
+  color: #2563eb;
+  margin-right: 4px;
+}
+
+.bh-preview-stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 20px 14px 28px 14px;
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+  border-radius: 16px;
+  border: 1px solid #cbd5e1;
+}
+
+.bh-scale-wrap {
+  display: block;
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: 0 18px 42px -14px rgba(15, 23, 42, 0.32), 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.bh-sheet-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  background: #ffffff;
+  overflow: hidden;
+  color: #000000;
+  font-family: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif;
+}
+
+.bh-sheet-page.is-a5 {
+  width: 210mm;
+  height: 148mm;
+}
+
+.bh-sheet-page.is-a4-2up {
+  width: 210mm;
+  height: 297mm;
+}
+
+.bh-sheet {
+  position: relative;
+  width: 210mm;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.bh-sheet-a5 {
+  height: 148mm;
+}
+
+.bh-sheet-a4-2up {
+  height: 297mm;
+  display: flex;
+  flex-direction: column;
+}
+
+.bh-slip-half {
+  position: relative;
+  width: 210mm;
+  height: 148mm;
+  flex: 0 0 auto;
+  padding: 10.5mm 13.5mm 0 99mm;
+  background: #ffffff;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.bh-sheet-a4-2up .bh-slip-half {
+  height: 148.5mm;
+}
+
+.bh-cut-divider {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 148.5mm;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.bh-cut-line {
+  display: block;
+  width: 100%;
+  border-top: 0.75pt dashed #94a3b8;
+}
+
+.bh-cut-divider::after {
+  content: '✂ Đường cắt đôi (A4 đứng → 2 phiếu A5 ngang)';
+  position: absolute;
+  left: 10mm;
+  top: -3.2mm;
+  padding: 0.3mm 2.2mm;
+  background: rgba(255, 255, 255, 0.94);
+  color: #64748b;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 7.4pt;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.bh-table-zone {
+  width: 97.5mm;
+}
+
+.bh-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #000000;
+  font-family: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif;
+  font-size: 12pt;
+  line-height: 1.18;
+}
+
+.bh-col-num {
+  width: 9.5mm;
+}
+
+.bh-col-body {
+  width: 88mm;
+}
+
+.bh-td {
+  border: 0.7pt solid #000000;
+  vertical-align: top;
+  color: #000000;
+  padding: 0.5mm 1.2mm 0.6mm 1.5mm;
+  box-sizing: border-box;
+}
+
+.bh-td-num {
+  text-align: center;
+  padding: 0.5mm 0.5mm 0.4mm 0.5mm;
+  font-size: 11.8pt;
+  line-height: 1.18;
+}
+
+.bh-td-num-mid {
+  vertical-align: middle;
+}
+
+.bh-td-num-1 {
+  position: relative;
+  background: #000000;
+  color: #ffffff;
+  text-align: right;
+  padding: 0.45mm 1.4mm 0 0;
+  overflow: hidden;
+}
+
+.bh-cell1-bg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.bh-num-1-txt {
+  position: relative;
+  z-index: 1;
+  color: #ffffff;
+  font-size: 10pt;
+  line-height: 1.15;
+}
+
+.bh-row-1 {
+  height: 10.3mm;
+}
+
+.bh-td-r1 {
+  padding: 0.45mm 1.2mm 0.45mm 1.5mm;
+  line-height: 1.18;
+}
+
+.bh-r1-line1 {
+  white-space: nowrap;
+}
+
+.bh-r1-line2 {
+  padding-left: 20.5mm;
+  white-space: nowrap;
+}
+
+.bh-row-2 {
+  height: 52mm;
+}
+
+.bh-td-r2 {
+  padding: 0.55mm 1.1mm 0.65mm 1.5mm;
+  line-height: 1.19;
+}
+
+.bh-r2-p {
+  margin: 0;
+}
+
+.bh-r2-indent {
+  padding-left: 1.3mm;
+}
+
+.bh-row-3 {
+  height: 7.5mm;
+}
+
+.bh-td-r3 {
+  padding: 0.45mm 1.1mm 0.6mm 1.5mm;
+}
+
+.bh-r3-line {
+  white-space: nowrap;
+}
+
+.bh-row-4 {
+  height: 5.5mm;
+}
+
+.bh-td-r4 {
+  padding: 0.35mm 1mm 0.4mm 1.5mm;
+  vertical-align: middle;
+  white-space: nowrap;
+  letter-spacing: -0.008em;
+}
+
+.bh-row-5 {
+  height: 10.9mm;
+}
+
+.bh-td-r5 {
+  padding: 0.5mm 1.1mm 0.55mm 1.5mm;
+  line-height: 1.18;
+}
+
+.bh-row-6 {
+  height: 19.3mm;
+}
+
+.bh-td-r6 {
+  padding: 3mm 1.2mm 2.5mm 0.3mm;
+  line-height: 1.24;
+}
+
+.bh-r6-hotline {
+  font-size: 12pt;
+  margin-bottom: 3.1mm;
+  white-space: nowrap;
+}
+
+.bh-r6-support {
+  font-size: 11.8pt;
+  display: flex;
+  align-items: baseline;
+  gap: 1.2mm;
+}
+
+.bh-r6-support-lbl {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.bh-row-7 {
+  height: 12.1mm;
+}
+
+.bh-td-r7 {
+  padding: 0.6mm 1.4mm;
+}
+
+/* Ô nhập liệu trực tiếp giữ nguyên mẫu trống 100% ảnh gốc cho tới khi bấm nhập */
+.bh-dot-slot {
+  position: relative;
+  display: inline-block;
+  vertical-align: baseline;
+  text-align: center;
+  border-radius: 2px;
+  transition: background 0.14s ease;
+}
+
+.bh-dot-slot.is-w-warranty {
+  width: 12.5mm;
+}
+
+.bh-dot-slot.is-w-remote {
+  width: 13.5mm;
+}
+
+.bh-dot-slot.is-w-deliv-time {
+  width: 14mm;
+}
+
+.bh-dot-slot.is-w-deliv-date {
+  width: 24.5mm;
+}
+
+.bh-dot-slot:hover {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.bh-dot-slot:focus-within {
+  background: rgba(37, 99, 235, 0.12);
+}
+
+.bh-dot-bg {
+  display: inline-block;
+  width: 100%;
+  text-align: center;
+  color: #000000;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bh-dot-slot.is-filled .bh-dot-bg,
+.bh-dot-slot:focus-within .bh-dot-bg {
+  opacity: 0;
+}
+
+.bh-inline-input {
+  font-family: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif;
+  font-size: inherit;
+  line-height: 1.15;
+  color: #000000;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 0 0.8mm;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.bh-dot-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  font-weight: 700;
+}
+
+.bh-dot-slot.is-filled .bh-dot-input,
+.bh-dot-slot:focus-within .bh-dot-input {
+  border-bottom: 0.8pt dotted #000000;
+}
+
+.bh-support-input {
+  flex: 1 1 auto;
+  min-width: 16mm;
+  width: 100%;
+  font-weight: 700;
+  border-radius: 2px;
+  padding: 0.2mm 1mm;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bh-support-input:hover {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.bh-support-input:focus {
+  background: rgba(37, 99, 235, 0.12);
+  box-shadow: inset 0 -1px 0 #2563eb;
+}
+
+.bh-note-textarea {
+  display: block;
+  width: 100%;
+  height: 10.6mm;
+  resize: none;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif;
+  font-size: 10.8pt;
+  line-height: 1.24;
+  color: #000000;
+  padding: 0.2mm 0.4mm;
+  border-radius: 2px;
+  box-sizing: border-box;
+  transition: background 0.14s ease;
+}
+
+.bh-note-textarea:hover {
+  background: rgba(37, 99, 235, 0.06);
+}
+
+.bh-note-textarea:focus {
+  background: rgba(37, 99, 235, 0.1);
+}
+
+@media screen and (max-width: 768px) {
+  .bh-workspace {
+    padding: 0 8px 24px 8px;
+  }
+
+  .bh-bar-left {
+    flex: 1 1 100%;
+  }
+
+  .bh-mode-switch {
+    display: flex;
+    width: 100%;
+  }
+
+  .bh-mode-btn {
+    flex: 1 1 0;
+    padding: 8px 6px;
+    font-size: 0.74rem;
+    gap: 4px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .bh-hint-bar {
+    font-size: 0.74rem;
+    padding: 6px 10px;
+  }
+
+  .bh-preview-stage {
+    padding: 10px 6px 18px 6px;
+    border-radius: 12px;
+  }
+}
+
+@media screen and (max-height: 520px) {
+  .bh-workspace {
+    padding: 0 8px 20px 8px;
+  }
+}

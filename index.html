@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261220_v8">
-  <link rel="stylesheet" href="sticker-giasoc.css?v=20261224_v104">
+  <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v105">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -85,7 +85,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261224_v130';
+        window.__PHANCA_APP_VERSION = '20261225_v131';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -2315,13 +2315,13 @@
         </div>
       </div>
 
-      <!-- NHÓM 3: HÀNH CHÍNH (BẢNG TÊN, TEM CHUYỂN HÀNG, PHIẾU BỐC THĂM, BIÊN BẢN TTHH, BÁO GIÁ, HỢP ĐỒNG MUA BÁN 2026, TỔNG HỢP GVGS) -->
+      <!-- NHÓM 3: HÀNH CHÍNH (BẢNG TÊN, TEM CHUYỂN HÀNG, PHIẾU BỐC THĂM, BIÊN BẢN TTHH, BÁO GIÁ, HỢP ĐỒNG MUA BÁN 2026, TỔNG HỢP GVGS, BIÊN BẢN CÁC LOẠI, PHIẾU BẢO HÀNH ĐMX) -->
       <div class="st-hub-group is-admin-group" id="stHubGroupHanhChinh" data-hub-group="hanhchinh">
         <div class="st-hub-group-head">
           <div class="st-hub-group-title">
             <span class="st-hub-group-dot is-admin" aria-hidden="true"></span>
             <h3>HÀNH CHÍNH</h3>
-            <span class="st-hub-group-count">7 mẫu</span>
+            <span class="st-hub-group-count">9 mẫu</span>
           </div>
           <div class="st-hub-group-line" aria-hidden="true"></div>
         </div>
@@ -2434,6 +2434,20 @@
               <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
               <div class="st-hub-ribbon-main">
                 <span class="st-hub-ribbon-text">BIÊN BẢN CÁC LOẠI</span>
+              </div>
+              <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
+            </div>
+          </button>
+
+          <!-- Mẫu 29: Phiếu Bảo Hành ĐMX (Khổ A5 ngang & 2 phiếu ngang trên A4 đứng) -->
+          <button type="button" class="st-hub-card card-blue" id="stCardOpenBaoHanhDmx" aria-label="Phiếu Bảo Hành ĐMX">
+            <div class="st-hub-thumb-stage">
+              <img class="st-hub-thumb-img" src="assets/sticker-baohanh-preview.png?v=20261225_v1" alt="Phiếu Bảo Hành ĐMX">
+            </div>
+            <div class="st-hub-ribbon-wrap is-blue">
+              <div class="st-hub-ribbon-topline" aria-hidden="true"></div>
+              <div class="st-hub-ribbon-main">
+                <span class="st-hub-ribbon-text">PHIẾU BẢO HÀNH ĐMX</span>
               </div>
               <div class="st-hub-ribbon-bottom" aria-hidden="true"></div>
             </div>
@@ -3930,6 +3944,52 @@ RẺ HƠN</textarea>
         </section>
       </div>
     </div>
+
+    <!-- 11. CHI TIẾT MẪU PHIẾU BẢO HÀNH ĐMX (KHỔ A5 NGANG & 2 PHIẾU NGANG TRÊN A4 ĐỨNG) -->
+    <div class="st-detail-wrap hidden" id="stDetailBaoHanhWrap">
+      <div class="bh-workspace" id="bhWorkspaceRoot">
+        <section class="bh-editor-card" aria-label="Phiếu bảo hành Điện Máy Xanh">
+          <div class="tthh-action-bar bh-action-bar">
+            <div class="bh-bar-left">
+              <button type="button" class="gs-direct-btn-back st-btn-back-hub" id="stBtnBackFromBaoHanh">
+                <i class="fa-solid fa-arrow-left"></i> Quay lại
+              </button>
+              <div class="bh-mode-switch" role="group" aria-label="Chọn khổ giấy in Phiếu Bảo Hành ĐMX">
+                <button type="button" class="bh-mode-btn is-active" data-bh-mode="a5" aria-pressed="true">
+                  <i class="fa-regular fa-file"></i>
+                  <span>Khổ A5 ngang (1 phiếu)</span>
+                </button>
+                <button type="button" class="bh-mode-btn" data-bh-mode="a4_2up" aria-pressed="false">
+                  <i class="fa-solid fa-copy"></i>
+                  <span>2 phiếu ngang / A4 đứng</span>
+                </button>
+              </div>
+            </div>
+            <div class="tthh-bar-right bh-bar-right">
+              <button type="button" class="gs-direct-btn-sub doc-mobile-zoom-btn" id="stBhBtnZoom" title="Phóng to để dễ xem và nhập liệu trên điện thoại">
+                <i class="fa-solid fa-magnifying-glass-plus"></i> <span>Phóng to</span>
+              </button>
+              <button type="button" class="gs-direct-btn-sub" id="stBhBtnReset" title="Xoá trắng dữ liệu đã nhập để quay về mẫu trống gốc">
+                <i class="fa-solid fa-rotate-left"></i> Xoá trắng
+              </button>
+              <button type="button" class="gs-direct-btn-print tthh-btn-print" id="stBhBtnPrint" title="In trực tiếp khổ giấy A5 ngang">
+                <i class="fa-solid fa-print"></i> In A5 ngang
+              </button>
+            </div>
+          </div>
+
+          <div class="bh-hint-bar">
+            <span><i class="fa-solid fa-circle-info"></i> Mặc định để trống chuẩn ảnh mẫu để in ngay — bấm trực tiếp vào dòng chấm, mục <strong>Hỗ trợ và mua hàng</strong> hoặc mục <strong>7</strong> nếu muốn điền sẵn trước khi in.</span>
+          </div>
+
+          <div class="bh-preview-stage" id="stBhPreviewStage">
+            <div class="bh-scale-wrap" id="stBhScaleWrap">
+              <div class="bh-sheet-page is-a5" id="stBhSheetPage"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
   </main>
 
   <!-- Modal: Xem & Copy Ảnh PNG Tổng Hợp GVGS (Gửi Zalo nhanh) -->
@@ -5161,9 +5221,10 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261220_v10"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261224_v119"></script>
+  <script src="sticker-giasoc.js?v=20261225_v120"></script>
   <script src="sticker-hopdong.js?v=20261223_v7"></script>
   <script src="sticker-gvgs-tonghop.js?v=20261224_v11"></script>
   <script src="sticker-bienban.js?v=20261224_v8"></script>
+  <script src="sticker-baohanh.js?v=20261225_v1"></script>
 </body>
 </html>
