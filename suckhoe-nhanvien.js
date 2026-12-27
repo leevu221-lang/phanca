@@ -827,9 +827,8 @@
               <span class="sk-td-prog-name">${esc(it.name)}</span>
             </div>
           </td>
-          <td class="sk-td-num sk-nv-td-qty" data-label="Số lượng">${it.qty !== null ? fmtInt(it.qty) : '—'}</td>
+          <td class="sk-td-num sk-nv-td-qty ${qtyClass}" data-label="Số lượng">${it.qty !== null ? fmtInt(it.qty) : '—'}</td>
           <td class="sk-td-num sk-nv-td-dt ${dtClass}" data-label="Doanh thu QĐ">${fmtRev(it.dtQd)}</td>
-          <td class="sk-td-num sk-nv-td-loan" data-label="Khoản vay">${loanHtml}</td>
           <td class="sk-td-col-prog sk-nv-td-share" data-label="% Tỉ trọng">
             <div class="sk-td-prog-wrap">
               <div class="sk-td-bar-box">
@@ -945,13 +944,12 @@
                 <th>MÃ NV &amp; HỌ TÊN</th>
                 <th class="sk-td-num">SỐ LƯỢNG</th>
                 <th class="sk-td-num">DOANH THU QĐ</th>
-                <th class="sk-td-num">KHOẢN VAY QĐ</th>
                 <th>% TỈ TRỌNG</th>
                 <th class="sk-td-num">GT TB / SP</th>
               </tr>
             </thead>
             <tbody>
-              ${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
+              ${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1154,11 +1152,10 @@
     ctx.fillText('HẠNG', 56, tblY + 30);
     ctx.fillText('MÃ NV & HỌ TÊN', 132, tblY + 30);
     ctx.textAlign = 'right';
-    ctx.fillText('SỐ LƯỢNG', 735, tblY + 30);
-    ctx.fillText('DOANH THU QĐ', 930, tblY + 30);
-    ctx.fillText('KHOẢN VAY', 1085, tblY + 30);
+    ctx.fillText('SỐ LƯỢNG', 775, tblY + 30);
+    ctx.fillText('DOANH THU QĐ', 975, tblY + 30);
     ctx.textAlign = 'left';
-    ctx.fillText('% TỈ TRỌNG', 1125, tblY + 30);
+    ctx.fillText('% TỈ TRỌNG', 1030, tblY + 30);
     ctx.textAlign = 'right';
     ctx.fillText('GT TB / SP', 1536, tblY + 30);
     ctx.textAlign = 'left';
@@ -1197,22 +1194,19 @@
       }
       ctx.fillStyle = '#000000';
       ctx.font = `700 16.5px ${FONT}`;
-      ctx.fillText(it.name, nx, y + 32, 620 - nx);
+      ctx.fillText(it.name, nx, y + 32, 660 - nx);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = (it.qty !== null && it.qty < 0) ? '#dc2626' : '#334155';
       ctx.font = `700 16.5px ${FONT}`;
-      ctx.fillText(it.qty !== null ? fmtInt(it.qty) : '—', 735, y + 32);
+      ctx.fillText(it.qty !== null ? fmtInt(it.qty) : '—', 775, y + 32);
 
       ctx.fillStyle = (it.dtQd || 0) < 0 ? '#dc2626' : ((it.dtQd || 0) === 0 ? '#94a3b8' : '#0f172a');
-      ctx.fillText(fmtRev(it.dtQd), 930, y + 32);
-
-      ctx.fillStyle = (it.loanQd && it.loanQd > 0) ? '#1d4ed8' : '#94a3b8';
-      ctx.fillText((it.loanQd && it.loanQd > 0) ? fmtRev(it.loanQd) : '0', 1085, y + 32);
+      ctx.fillText(fmtRev(it.dtQd), 975, y + 32);
 
       // Progress bar % tỉ trọng
-      const bx = 1125;
-      const bw = 175;
+      const bx = 1030;
+      const bw = 250;
       rrect(ctx, bx, y + 19, bw, 12, 6);
       ctx.fillStyle = '#e2e8f0';
       ctx.fill();
@@ -1226,7 +1220,7 @@
       ctx.textAlign = 'right';
       ctx.fillStyle = col;
       ctx.font = `700 17px ${FONT}`;
-      ctx.fillText(fmtPct(it.sharePct), 1392, y + 32);
+      ctx.fillText(fmtPct(it.sharePct), 1372, y + 32);
 
       ctx.fillStyle = '#475569';
       ctx.font = `700 15.5px ${FONT}`;
