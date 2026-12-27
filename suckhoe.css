@@ -147,6 +147,15 @@
   color: #1e3a8a;
 }
 
+.sk-btn-paste.is-busy {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+#skBtnPickContest {
+  display: none !important;
+}
+
 .sk-btn-sm {
   padding: 6px 11px;
   font-size: 0.76rem;
@@ -1371,10 +1380,10 @@
     border-radius: 10px;
     gap: 5px;
   }
-  #skNvBtnOpenRoster,
-  #skBtnPickContest {
+  #skNvBtnOpenRoster {
     grid-column: 1 / -1;
   }
+  #skBtnPickContest,
   #skBtnLoadSample {
     display: none !important;
   }

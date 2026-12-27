@@ -2691,37 +2691,105 @@
     return out;
   }
 
+  async function fetchImageUrlAsFile(src, namePrefix = 'clipboard-url') {
+    if (!src) return null;
+    if (src.startsWith('data:image/')) {
+      return dataUrlToImageFile(src, namePrefix);
+    }
+    if (src.startsWith('blob:') || /^https?:\/\//i.test(src)) {
+      try {
+        const resp = await fetch(src, { mode: 'cors' });
+        if (!resp || !resp.ok) return null;
+        const blob = await resp.blob();
+        if (blob && blob.type && blob.type.startsWith('image/') && blob.size > 0) {
+          const ext = (blob.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+          return typeof File === 'function' ? new File([blob], `${namePrefix}.${ext}`, { type: blob.type }) : blob;
+        }
+      } catch (e) { }
+    }
+    return null;
+  }
+
+  async function extractImageFilesFromHtmlString(html, prefix = 'clipboard-html') {
+    const out = [];
+    if (!html) return out;
+    const srcs = [];
+    const seen = new Set();
+    const addSrc = (s) => {
+      const clean = String(s || '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      srcs.push(clean);
+    };
+    try {
+      if (typeof DOMParser === 'function') {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('img[src]').forEach((img) => addSrc(img.getAttribute('src')));
+      }
+    } catch (e) { }
+    if (!srcs.length) {
+      const re = /<img[^>]+src=["']([^"']+)["']/gi;
+      let m;
+      while ((m = re.exec(html)) !== null) addSrc(m[1]);
+    }
+    for (let i = 0; i < srcs.length; i++) {
+      const f = await fetchImageUrlAsFile(srcs[i], `${prefix}-${i + 1}`);
+      if (f) out.push(f);
+    }
+    return out;
+  }
+
   async function readImagesFromSystemClipboard() {
     if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
-      return { status: 'fallback', files: [] };
+      return { status: 'unsupported', files: [] };
     }
     try {
       const clipItems = await navigator.clipboard.read();
       const files = [];
+      const preferredOrder = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/bmp'];
+
       for (let i = 0; i < clipItems.length; i++) {
         const item = clipItems[i];
-        const types = Array.isArray(item.types) ? item.types : [];
-        const imgType = types.find((t) => t === 'image/png')
-          || types.find((t) => t === 'image/jpeg')
-          || types.find((t) => t === 'image/webp')
-          || types.find((t) => String(t).startsWith('image/'));
-        if (imgType) {
-          const blob = await item.getType(imgType);
-          if (blob && blob.size > 0) {
-            const ext = (imgType.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
-            files.push(typeof File === 'function' ? new File([blob], `clipboard-${i + 1}.${ext}`, { type: imgType }) : blob);
-          }
-          continue;
+        const types = item && item.types ? Array.from(item.types) : [];
+        const imgCandidates = [
+          ...preferredOrder.filter((t) => types.includes(t)),
+          ...types.filter((t) => String(t).startsWith('image/') && !preferredOrder.includes(t))
+        ];
+
+        let gotImg = false;
+        for (let tIdx = 0; tIdx < imgCandidates.length; tIdx++) {
+          const imgType = imgCandidates[tIdx];
+          try {
+            const blob = await item.getType(imgType);
+            if (blob && blob.size > 0) {
+              const mime = (blob.type && blob.type.startsWith('image/')) ? blob.type : imgType;
+              const ext = (mime.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+              files.push(typeof File === 'function' ? new File([blob], `clipboard-${i + 1}.${ext}`, { type: mime }) : blob);
+              gotImg = true;
+              break;
+            }
+          } catch (e) { }
         }
+        if (gotImg) continue;
+
         if (types.includes('text/html')) {
           try {
             const htmlBlob = await item.getType('text/html');
             const html = await htmlBlob.text();
-            const re = /<img[^>]+src=["'](data:image\/[^"']+)["']/gi;
-            let m;
-            let idx = 0;
-            while ((m = re.exec(html)) !== null) {
-              const f = dataUrlToImageFile(m[1], `clipboard-html-${++idx}`);
+            const htmlFiles = await extractImageFilesFromHtmlString(html, `clipboard-html-${i + 1}`);
+            if (htmlFiles.length) {
+              files.push(...htmlFiles);
+              continue;
+            }
+          } catch (e) { }
+        }
+
+        if (types.includes('text/plain')) {
+          try {
+            const txtBlob = await item.getType('text/plain');
+            const txt = String(await txtBlob.text() || '').trim();
+            if (txt.startsWith('data:image/')) {
+              const f = dataUrlToImageFile(txt, `clipboard-text-${i + 1}`);
               if (f) files.push(f);
             }
           } catch (e) { }
@@ -2729,8 +2797,68 @@
       }
       return files.length ? { status: 'ok', files } : { status: 'empty', files: [] };
     } catch (err) {
-      return { status: 'fallback', files: [], error: err };
+      const name = err && err.name ? String(err.name) : '';
+      const isDenied = name === 'NotAllowedError' || name === 'SecurityError';
+      return { status: isDenied ? 'denied' : 'fallback', files: [], error: err };
     }
+  }
+
+  function trySilentExecCommandPaste() {
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined' || typeof document.execCommand !== 'function' || !document.body) {
+        resolve([]);
+        return;
+      }
+      let settled = false;
+      const prevFocus = document.activeElement;
+      const trap = document.createElement('div');
+      trap.contentEditable = 'true';
+      trap.setAttribute('aria-hidden', 'true');
+      trap.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;';
+      document.body.appendChild(trap);
+
+      const finish = (files) => {
+        if (settled) return;
+        settled = true;
+        try { trap.remove(); } catch (e) { }
+        try { if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true }); } catch (e) { }
+        resolve(files || []);
+      };
+
+      trap.addEventListener('paste', (e) => {
+        e.stopPropagation();
+        const direct = extractImagesFromClipboardData(e.clipboardData);
+        if (direct.length) {
+          e.preventDefault();
+          finish(direct);
+          return;
+        }
+        setTimeout(async () => {
+          const domFiles = await extractImagesFromEditableDom(trap);
+          finish(domFiles);
+        }, 60);
+      }, { once: true });
+
+      try {
+        trap.focus({ preventScroll: true });
+        const ok = document.execCommand('paste');
+        if (!ok) {
+          setTimeout(async () => {
+            if (settled) return;
+            const domFiles = await extractImagesFromEditableDom(trap);
+            finish(domFiles);
+          }, 50);
+          return;
+        }
+        setTimeout(async () => {
+          if (settled) return;
+          const domFiles = await extractImagesFromEditableDom(trap);
+          finish(domFiles);
+        }, 120);
+      } catch (e) {
+        finish([]);
+      }
+    });
   }
 
   function bindPasteImageControl(opts) {
@@ -2742,6 +2870,7 @@
     const onImages = opts.onImages;
     const notify = opts.notify || showToastMsg;
     let handlingDom = false;
+    let pastingNow = false;
 
     const flashCard = () => {
       if (!uploadCard) return;
@@ -2780,16 +2909,48 @@
 
     buttons.forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const res = await readImagesFromSystemClipboard();
-        if (res.status === 'ok' && res.files.length) {
-          await processFiles(res.files);
-          return;
-        }
-        openCatcher();
-        if (res.status === 'empty') {
-          notify('Chưa thấy ảnh trong bộ nhớ tạm. Hãy copy ảnh trước, hoặc nhấn Ctrl+V / chạm giữ vào khung bên dưới để Dán.', 'info');
-        } else {
-          notify('Nhấn Ctrl+V / Cmd+V (hoặc chạm giữ vào khung bên dưới → chọn Dán) để dán ảnh trực tiếp.', 'info');
+        if (pastingNow) return;
+        pastingNow = true;
+        // Gọi navigator.clipboard.read() NGAY LẬP TỨC trong click gesture để trình duyệt tự động dán ảnh 1 chạm
+        const readPromise = readImagesFromSystemClipboard();
+        btn.classList.add('is-busy');
+        try {
+          const res = await readPromise;
+          if (res.status === 'ok' && res.files.length) {
+            await processFiles(res.files);
+            return;
+          }
+
+          if (res.status === 'empty') {
+            closeCatcher();
+            notify('⚠️ Chưa thấy ảnh trong bộ nhớ tạm — hãy chụp/copy ảnh trước rồi bấm "Dán ảnh" lại.', 'info');
+            return;
+          }
+
+          // Fallback tự động qua execCommand('paste') trước khi phải mở ô dán thủ công
+          const silentFiles = await trySilentExecCommandPaste();
+          if (silentFiles.length) {
+            await processFiles(silentFiles);
+            return;
+          }
+
+          let permState = '';
+          try {
+            if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+              const p = await navigator.permissions.query({ name: 'clipboard-read' });
+              permState = p && p.state ? p.state : '';
+            }
+          } catch (e) { }
+
+          openCatcher();
+          if (permState === 'denied') {
+            notify('🔒 Trình duyệt đang chặn quyền đọc Clipboard. Bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Clipboard để bấm "Dán ảnh" tự dán ngay (hoặc nhấn Ctrl+V / Cmd+V).', 'info');
+          } else {
+            notify('Nhấn Ctrl+V / Cmd+V (hoặc chạm giữ vào khung bên dưới → chọn Dán) để dán ảnh trực tiếp.', 'info');
+          }
+        } finally {
+          pastingNow = false;
+          btn.classList.remove('is-busy');
         }
       });
     });

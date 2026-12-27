@@ -1752,8 +1752,8 @@
     }
     if (emptySub) {
       emptySub.innerHTML = isRt
-        ? 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong>, <strong>"Dán ảnh"</strong> hoặc <strong>"Thêm ảnh BC Thi đua"</strong> chụp màn hình <strong>REALTIME</strong> để theo dõi tiến độ trong ngày.'
-        : 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Thêm ảnh BC Thi đua"</strong> để hệ thống tự động phân tích thành Dashboard Lũy kế và đồng bộ ngay tới tất cả thiết bị.';
+        ? 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Dán ảnh"</strong> chụp màn hình <strong>REALTIME</strong> để theo dõi tiến độ trong ngày.'
+        : 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Dán ảnh"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard Lũy kế và đồng bộ ngay tới tất cả thiết bị.';
     }
   }
 
@@ -4270,6 +4270,10 @@
         uploadCard,
         notify: showSkToast,
         onImages: async (files) => {
+          if (skState.scanning) {
+            showSkToast('⏳ Đang phân tích ảnh trước đó, vui lòng đợi xong rồi dán tiếp...', 'info');
+            return;
+          }
           for (let i = 0; i < files.length; i++) {
             await analyzeUploadedImageFile(files[i], 'auto');
           }
