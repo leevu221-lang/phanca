@@ -1135,11 +1135,15 @@
       srcCanvas.height = Math.round(img.naturalHeight * scale);
       srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
-      // Tự nhận diện nếu người dùng dán ảnh Bảng Thi Đua Nhân Viên (mở rộng chi tiết NV) -> chuyển thẳng sang module Thi đua NV
+      // Tự nhận diện nếu người dùng dán ảnh Bảng Thi Đua Nhân Viên (mở rộng chi tiết NV) -> đưa vào khay nhiều ảnh Thi đua NV
       const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
       if (tdnvMod && typeof tdnvMod.isStaffContestImage === 'function' && tdnvMod.isStaffContestImage(srcCanvas)) {
         setNvProgress(false, '', 0);
         nvState.scanning = false;
+        if (typeof tdnvMod.enqueueImageFiles === 'function') {
+          await tdnvMod.enqueueImageFiles([file], 'Ảnh dán');
+          return null;
+        }
         return await tdnvMod.analyzeStaffContestFile(file);
       }
 
@@ -2771,7 +2775,8 @@
       if (!files || !files.length || typeof onImages !== 'function') return;
       closeCatcher();
       flashCard();
-      notify('📋 Đã nhận ảnh dán — đang phân tích...', 'info');
+      const msg = opts.receivedMsg !== undefined ? opts.receivedMsg : '📋 Đã nhận ảnh dán — đang phân tích...';
+      if (msg) notify(msg, 'info');
       await onImages(files);
     };
 

@@ -3896,16 +3896,25 @@
         e.preventDefault();
         const staffPanel = document.getElementById('skPanelStaff');
         const isStaffTab = skState.activeSubTab === 'staff' || Boolean(staffPanel && staffPanel.classList.contains('is-active'));
-        if (isStaffTab && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.analyzeStaffImageFile === 'function') {
-          if (typeof window.SucKhoeNhanVienModule.closePasteCatcher === 'function') {
-            window.SucKhoeNhanVienModule.closePasteCatcher();
+        if (isStaffTab) {
+          const tdnvMod = window.SucKhoeThiDuaNhanVienModule;
+          const queueActive = Boolean(tdnvMod && typeof tdnvMod.getQueueCount === 'function' && tdnvMod.getQueueCount() > 0);
+          if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function' && (pasted.length > 1 || queueActive)) {
+            if (typeof tdnvMod.closePasteCatcher === 'function') tdnvMod.closePasteCatcher();
+            if (typeof tdnvMod.flashUploadCard === 'function') tdnvMod.flashUploadCard();
+            await tdnvMod.enqueueImageFiles(pasted, 'Ảnh dán');
+            return;
           }
-          if (typeof window.SucKhoeNhanVienModule.flashUploadCard === 'function') {
-            window.SucKhoeNhanVienModule.flashUploadCard();
+          if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.analyzeStaffImageFile === 'function') {
+            if (typeof window.SucKhoeNhanVienModule.closePasteCatcher === 'function') {
+              window.SucKhoeNhanVienModule.closePasteCatcher();
+            }
+            if (typeof window.SucKhoeNhanVienModule.flashUploadCard === 'function') {
+              window.SucKhoeNhanVienModule.flashUploadCard();
+            }
+            await window.SucKhoeNhanVienModule.analyzeStaffImageFile(pasted[0]);
+            return;
           }
-          showSkToast('📋 Đã nhận ảnh dán — đang phân tích bảng nhân viên...', 'info');
-          await window.SucKhoeNhanVienModule.analyzeStaffImageFile(pasted[0]);
-          return;
         }
         if (storePasteCtrl) {
           storePasteCtrl.closeCatcher();
