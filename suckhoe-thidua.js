@@ -141,6 +141,12 @@
     if (!Number.isFinite(projPct)) projPct = cumPct;
     const gap = (Number.isFinite(actual) && Number.isFinite(target)) ? Math.round((target - actual) * 100) / 100 : null;
     const status = classifyStatus(projPct);
+    const origTargetRaw = (raw.origTarget === null || raw.origTarget === undefined || raw.origTarget === '') ? null : Number(raw.origTarget);
+    const origTarget = (Number.isFinite(origTargetRaw) && origTargetRaw > 0)
+      ? origTargetRaw
+      : (Number.isFinite(target) && target > 0 ? target : null);
+    const origProjRaw = (raw.origProjPct === null || raw.origProjPct === undefined || raw.origProjPct === '') ? null : Number(raw.origProjPct);
+    const origProjPct = Number.isFinite(origProjRaw) ? origProjRaw : (Number.isFinite(projPct) ? projPct : null);
 
     return {
       name,
@@ -148,12 +154,85 @@
       star: Boolean(raw.star),
       actual: Number.isFinite(actual) ? actual : null,
       target: Number.isFinite(target) ? target : null,
+      origTarget,
+      origProjPct,
       cumPct,
       projPct,
       gap,
       status,
       rank: String(raw.rank || '—').trim() || '—'
     };
+  }
+
+  function estimateContestProjFactor(items) {
+    const ratios = [];
+    (items || []).forEach((it) => {
+      if (it && it.cumPct > 0 && it.projPct > 0) {
+        const r = it.projPct / it.cumPct;
+        if (r >= 0.9 && r <= 3.5) ratios.push(r);
+      }
+    });
+    if (!ratios.length) return 1;
+    ratios.sort((a, b) => a - b);
+    return ratios[Math.floor(ratios.length / 2)];
+  }
+
+  function computeAdjustedContestItem(item, nextTargetVal, fallbackFactor = 1) {
+    if (!item) return null;
+    const nt = Number(nextTargetVal);
+    if (!Number.isFinite(nt) || nt <= 0) return { ...item };
+
+    const baseTarget = (Number.isFinite(item.origTarget) && item.origTarget > 0)
+      ? item.origTarget
+      : (Number.isFinite(item.target) && item.target > 0 ? item.target : nt);
+    const baseProj = Number.isFinite(item.origProjPct)
+      ? item.origProjPct
+      : (Number.isFinite(item.projPct) ? item.projPct : null);
+
+    const actual = Number.isFinite(item.actual) ? item.actual : null;
+    const cumPct = (actual !== null && nt > 0)
+      ? Math.round(((actual / nt) * 100) * 10) / 10
+      : item.cumPct;
+
+    let projPct = null;
+    if (baseProj !== null && baseTarget > 0) {
+      projPct = Math.round((baseProj * (baseTarget / nt)) * 10) / 10;
+    } else if (cumPct !== null) {
+      projPct = Math.round((cumPct * (fallbackFactor || 1)) * 10) / 10;
+    }
+
+    const gap = actual !== null ? Math.round((nt - actual) * 100) / 100 : null;
+    const status = classifyStatus(projPct);
+    return {
+      ...item,
+      target: item.unit === 'SL' ? Math.round(nt * 100) / 100 : Math.round(nt * 100) / 100,
+      origTarget: baseTarget,
+      origProjPct: baseProj,
+      cumPct,
+      projPct,
+      gap,
+      status
+    };
+  }
+
+  function applyTargetAdjustments(newTargetsByIdx) {
+    if (!tdState.contest || !Array.isArray(tdState.contest.items)) return null;
+    const factor = estimateContestProjFactor(tdState.contest.items);
+    const updatedItems = tdState.contest.items.map((it, idx) => {
+      const hasOverride = newTargetsByIdx && Object.prototype.hasOwnProperty.call(newTargetsByIdx, idx);
+      if (!hasOverride) return it;
+      const val = Number(newTargetsByIdx[idx]);
+      if (!Number.isFinite(val) || val <= 0) return it;
+      return computeAdjustedContestItem(it, val, factor);
+    });
+    tdState.contest = normalizeContestData({
+      ...tdState.contest,
+      updatedAt: Date.now(),
+      sourceMode: 'target_adjusted',
+      items: updatedItems
+    });
+    renderContestSection();
+    return tdState.contest;
   }
 
   function normalizeContestData(raw) {
@@ -707,7 +786,12 @@
             </div>
           </td>
           <td class="sk-td-num">${fmtVal(it.actual, it.unit)}</td>
-          <td class="sk-td-num sk-td-target">${fmtVal(it.target, it.unit)}</td>
+          <td class="sk-td-num sk-td-target">
+            ${fmtVal(it.target, it.unit)}
+            ${(it.origTarget && it.target !== null && Math.abs(it.target - it.origTarget) >= 0.005)
+              ? `<span class="sk-td-target-orig" title="Target gốc trước khi điều chỉnh">Gốc: ${fmtVal(it.origTarget, it.unit)}</span>`
+              : ''}
+          </td>
           <td class="sk-td-num">${gapHtml}</td>
           <td class="sk-td-col-prog">
             <div class="sk-td-prog-wrap">
@@ -759,6 +843,7 @@
           </div>
           <div class="sk-td-header-actions">
             <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdBtnExportCombined">🖼️ Xuất Mục 1 &amp; 5</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnAdjustTarget">🎯 Chỉnh Target ngành hàng</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdBtnExportPng">📸 Xuất PNG Thi đua</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnCopyZalo">📋 Copy Zalo</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnEdit">✏️ Sửa bảng</button>
@@ -876,6 +961,7 @@
       });
     }
     const btnCombined = document.getElementById('skTdBtnExportCombined');
+    const btnAdjTarget = document.getElementById('skTdBtnAdjustTarget');
     const btnPng = document.getElementById('skTdBtnExportPng');
     const btnCopy = document.getElementById('skTdBtnCopyZalo');
     const btnEdit = document.getElementById('skTdBtnEdit');
@@ -884,6 +970,13 @@
       btnCombined.addEventListener('click', () => {
         if (window.SucKhoeModule && typeof window.SucKhoeModule.exportCombined1And5Png === 'function') {
           window.SucKhoeModule.exportCombined1And5Png();
+        }
+      });
+    }
+    if (btnAdjTarget) {
+      btnAdjTarget.addEventListener('click', () => {
+        if (window.SucKhoeModule && typeof window.SucKhoeModule.openTargetAdjustModal === 'function') {
+          window.SucKhoeModule.openTargetAdjustModal('m5');
         }
       });
     }
@@ -1167,15 +1260,36 @@
   function collectContestEditDraftFromDom() {
     const rows = document.querySelectorAll('#skTdEditRows .sk-td-ed-row');
     if (!rows.length) return;
+    const prevDraft = tdState.editDraftItems || [];
+    const fallbackFactor = estimateContestProjFactor(prevDraft);
     const out = [];
-    rows.forEach((row) => {
+    rows.forEach((row, idx) => {
+      const prev = prevDraft[idx] || {};
       const name = String(row.querySelector('[data-td-f="name"]').value || '').trim();
       const unit = row.querySelector('[data-td-f="unit"]').value || 'DT';
       const star = Boolean(row.querySelector('[data-td-f="star"]').checked);
       const actual = parseTableNum(row.querySelector('[data-td-f="actual"]').value);
       const target = parseTableNum(row.querySelector('[data-td-f="target"]').value);
-      const projPct = parseTableNum(row.querySelector('[data-td-f="projPct"]').value);
-      out.push({ name, unit, star, actual, target, projPct, rank: '—' });
+      let projPct = parseTableNum(row.querySelector('[data-td-f="projPct"]').value);
+
+      const targetChanged = target !== null && prev.target !== null && Math.abs(target - prev.target) >= 0.005;
+      const projUnchanged = projPct !== null && prev.projPct !== null && Math.abs(projPct - prev.projPct) < 0.05;
+      if (targetChanged && projUnchanged && target > 0) {
+        const adj = computeAdjustedContestItem({ ...prev, actual, unit }, target, fallbackFactor);
+        if (adj && adj.projPct !== null) projPct = adj.projPct;
+      }
+
+      out.push({
+        name,
+        unit,
+        star,
+        actual,
+        target,
+        origTarget: prev.origTarget || target,
+        origProjPct: prev.origProjPct !== undefined ? prev.origProjPct : projPct,
+        projPct,
+        rank: prev.rank || '—'
+      });
     });
     tdState.editDraftItems = out;
   }
@@ -1303,6 +1417,9 @@
     parseContestFromColumnArrays,
     analyzeContestImageCanvas,
     computeContestAnalytics,
+    estimateContestProjFactor,
+    computeAdjustedContestItem,
+    applyTargetAdjustments,
     renderContestSection,
     formatContestZaloText,
     exportContestPng,

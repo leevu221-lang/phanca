@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v4">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v5">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v172';
+        window.__PHANCA_APP_VERSION = '20261227_v173';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -6872,6 +6872,99 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Điều Chỉnh Target DT (Mục 1) & Target Ngành Hàng (Mục 5) -->
+  <div id="skTargetAdjustModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="skTargetAdjustTitle" aria-hidden="true">
+    <div class="sk-modal-card" style="max-width: 980px;">
+      <div class="sk-modal-head">
+        <h3 id="skTargetAdjustTitle">🎯 Điều Chỉnh Target DT (Mục 1) &amp; Ngành Hàng (Mục 5)</h3>
+        <button type="button" class="sk-modal-close" id="skTaBtnClose" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <!-- PHẦN A: TARGET DOANH THU MỤC 1 -->
+        <section class="sk-ta-panel" id="skTaSec1Wrap">
+          <div class="sk-ta-panel-head">
+            <h4 class="sk-ta-panel-title"><span class="sk-sec-dot"></span>Mục 1 — Target Doanh Thu Siêu Thị</h4>
+            <span class="sk-ta-badge" id="skTaM1StatusBadge">Đang tính...</span>
+          </div>
+          <div class="sk-ta-m1-grid" id="skTaM1Content">
+            <div class="sk-ta-m1-left">
+              <div class="sk-ta-meta-strip" id="skTaM1Meta"></div>
+              <div class="sk-field">
+                <label class="sk-label" for="skTaTargetDtInput">Target Doanh Thu mới (triệu đồng)</label>
+                <div class="sk-ta-input-row">
+                  <input type="text" inputmode="decimal" id="skTaTargetDtInput" class="sk-input sk-ta-big-input"
+                    placeholder="VD: 5500">
+                  <button type="button" class="sk-btn sk-btn-sm" id="skTaBtnResetM1" title="Khôi phục Target DT gốc">↺ Gốc</button>
+                </div>
+              </div>
+              <div class="sk-ta-preset-row">
+                <span class="sk-ta-preset-lbl">Nhanh theo gốc:</span>
+                <button type="button" class="sk-ta-chip" data-ta-dt-pct="-10">-10%</button>
+                <button type="button" class="sk-ta-chip" data-ta-dt-pct="-5">-5%</button>
+                <button type="button" class="sk-ta-chip" data-ta-dt-pct="5">+5%</button>
+                <button type="button" class="sk-ta-chip" data-ta-dt-pct="10">+10%</button>
+                <button type="button" class="sk-ta-chip" data-ta-dt-pct="15">+15%</button>
+                <button type="button" class="sk-ta-chip" data-ta-dt-pct="20">+20%</button>
+              </div>
+            </div>
+            <div class="sk-ta-m1-preview" id="skTaM1LivePreview"></div>
+          </div>
+          <div class="sk-ta-empty-note" id="skTaM1Empty" style="display:none;">
+            Chưa có dữ liệu KPI Mục 1. Hãy tải ảnh KPI hoặc nạp dữ liệu mẫu để điều chỉnh Target Doanh Thu.
+          </div>
+        </section>
+
+        <!-- PHẦN B: TARGET NGÀNH HÀNG MỤC 5 -->
+        <section class="sk-ta-panel" id="skTaSec5Wrap">
+          <div class="sk-ta-panel-head">
+            <h4 class="sk-ta-panel-title"><span class="sk-sec-dot is-amber"></span>Mục 5 — Target Ngành Hàng / Chương Trình Thi Đua</h4>
+            <div class="sk-ta-live-pills" id="skTaM5LiveStats"></div>
+          </div>
+          <div id="skTaM5Content">
+            <div class="sk-ta-m5-toolbar">
+              <input type="search" id="skTaM5Search" class="sk-input sk-ta-search"
+                placeholder="🔍 Tìm nhanh ngành hàng (VD: Tivi, Máy lạnh, Bảo hiểm...)">
+              <div class="sk-ta-preset-row">
+                <span class="sk-ta-preset-lbl">Hàng loạt (theo gốc):</span>
+                <button type="button" class="sk-ta-chip" data-ta-cat-pct="-10">-10%</button>
+                <button type="button" class="sk-ta-chip" data-ta-cat-pct="-5">-5%</button>
+                <button type="button" class="sk-ta-chip" data-ta-cat-pct="5">+5%</button>
+                <button type="button" class="sk-ta-chip" data-ta-cat-pct="10">+10%</button>
+                <button type="button" class="sk-ta-chip is-reset" id="skTaBtnResetM5">↺ Gốc Mục 5</button>
+              </div>
+            </div>
+            <div class="sk-ta-table-scroll">
+              <table class="sk-ta-table">
+                <thead>
+                  <tr>
+                    <th>NGÀNH HÀNG / CHƯƠNG TRÌNH</th>
+                    <th class="sk-td-num">THỰC HIỆN</th>
+                    <th class="sk-td-num">TARGET GỐC</th>
+                    <th class="sk-ta-col-inp">TARGET MỚI</th>
+                    <th class="sk-td-num">CÒN THIẾU / VƯỢT</th>
+                    <th class="sk-td-num">% DỰ KIẾN HT</th>
+                  </tr>
+                </thead>
+                <tbody id="skTaM5Rows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="sk-ta-empty-note" id="skTaM5Empty" style="display:none;">
+            Chưa có bảng BC Thi đua Mục 5. Hãy tải ảnh BC Thi đua hoặc nạp dữ liệu mẫu để điều chỉnh Target ngành hàng.
+          </div>
+        </section>
+      </div>
+      <div class="sk-modal-foot sk-ta-foot">
+        <button type="button" class="sk-btn" id="skTaBtnResetAll" title="Đưa cả Target DT Mục 1 và tất cả Target ngành hàng Mục 5 về giá trị gốc">↺ Khôi phục tất cả Target gốc</button>
+        <div class="sk-ta-foot-right">
+          <button type="button" class="sk-btn" id="skTaBtnCancel">Hủy</button>
+          <button type="button" class="sk-btn sk-btn-primary" id="skTaBtnSave">💾 Lưu &amp; Áp dụng Target</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Xem Trước & Sao Chép Ảnh PNG Qua Zalo (Không tự động lưu về máy) -->
   <div id="skPngPreviewModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
     aria-labelledby="skPngPreviewTitle" aria-hidden="true">
@@ -6899,8 +6992,8 @@ RẺ HƠN</textarea>
 
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
-  <script src="suckhoe-thidua.js?v=20261227_v4"></script>
-  <script src="suckhoe.js?v=20261227_v5"></script>
+  <script src="suckhoe-thidua.js?v=20261227_v5"></script>
+  <script src="suckhoe.js?v=20261227_v6"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

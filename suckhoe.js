@@ -589,6 +589,9 @@
       dtDuKien: numOrNull(raw.dtDuKien),
       htTargetDtPct: numOrNull(raw.htTargetDtPct),
       targetDt: numOrNull(raw.targetDt),
+      origTargetDt: (numOrNull(raw.origTargetDt) !== null && numOrNull(raw.origTargetDt) > 0)
+        ? numOrNull(raw.origTargetDt)
+        : ((numOrNull(raw.targetDt) !== null && numOrNull(raw.targetDt) > 0) ? numOrNull(raw.targetDt) : null),
       ttTb3tPct: numOrNull(raw.ttTb3tPct),
       tb3tVal: numOrNull(raw.tb3tVal),
       ssgPct: numOrNull(raw.ssgPct),
@@ -1308,6 +1311,7 @@
 
         <div class="sk-hero-actions">
           <button type="button" class="sk-btn sk-btn-primary" id="skBtnExportCombinedPng">🖼️ Xuất ảnh Mục 1 &amp; 5</button>
+          <button type="button" class="sk-btn" id="skBtnAdjustTarget">🎯 Điều chỉnh Target</button>
           <button type="button" class="sk-btn sk-btn-blue" id="skBtnExportPng">📸 Xuất ảnh Dashboard</button>
           <button type="button" class="sk-btn" id="skBtnCopyZalo">📋 Copy báo cáo Zalo</button>
           <button type="button" class="sk-btn" id="skBtnEditMetrics">✏️ Chỉnh số liệu</button>
@@ -1318,6 +1322,7 @@
       <!-- KHU VỰC 1: DOANH THU & LỢI NHUẬN CHÍNH -->
       <div class="sk-sec-head">
         <h3 class="sk-sec-title"><span class="sk-sec-dot"></span>1. Tổng quan Doanh thu &amp; Lợi nhuận</h3>
+        <button type="button" class="sk-btn sk-btn-sm" id="skBtnQuickTargetM1">🎯 Chỉnh Target DT</button>
       </div>
 
       <section class="sk-kpi-grid-4">
@@ -1351,6 +1356,9 @@
           </div>
           <div class="sk-kpi-sub">
             Dự kiến <strong>${fmtInt(m.dtDuKien)}</strong> / Target <strong>${fmtInt(m.targetDt)} tr</strong>
+            ${(m.origTargetDt && m.targetDt !== null && Math.abs(m.targetDt - m.origTargetDt) >= 0.5)
+              ? `<br><span class="sk-target-adj-badge">🎯 Đã chỉnh (Gốc: ${fmtInt(m.origTargetDt)} tr)</span>`
+              : ''}
             ${analysis.dtDiffTarget !== null ? `<br>Chênh lệch: <strong>${analysis.dtDiffTarget >= 0 ? '+' : ''}${fmtInt(analysis.dtDiffTarget)} tr</strong>` : ''}
           </div>
         </article>
@@ -1500,11 +1508,15 @@
       </section>`;
 
     const btnCombined = document.getElementById('skBtnExportCombinedPng');
+    const btnAdjTarget = document.getElementById('skBtnAdjustTarget');
+    const btnQuickTargetM1 = document.getElementById('skBtnQuickTargetM1');
     const btnExport = document.getElementById('skBtnExportPng');
     const btnCopy = document.getElementById('skBtnCopyZalo');
     const btnEdit = document.getElementById('skBtnEditMetrics');
     const btnSrc = document.getElementById('skBtnViewSource');
     if (btnCombined) btnCombined.addEventListener('click', exportCombined1And5Png);
+    if (btnAdjTarget) btnAdjTarget.addEventListener('click', () => openTargetAdjustModal('m1'));
+    if (btnQuickTargetM1) btnQuickTargetM1.addEventListener('click', () => openTargetAdjustModal('m1'));
     if (btnExport) btnExport.addEventListener('click', exportDashboardPng);
     if (btnCopy) btnCopy.addEventListener('click', copyZaloReport);
     if (btnEdit) btnEdit.addEventListener('click', openEditModal);
@@ -2519,14 +2531,30 @@
 
   function submitEditModal() {
     const prev = skState.current || {};
+    const nextDtDuKien = getNumVal('skEdDtDuKien');
+    const nextTargetDt = getNumVal('skEdTargetDt');
+    let nextHtTargetDtPct = getNumVal('skEdHtTargetDtPct');
+
+    const targetOrProjChanged = (
+      (nextTargetDt !== null && prev.targetDt !== null && Math.abs(nextTargetDt - prev.targetDt) >= 0.01) ||
+      (nextDtDuKien !== null && prev.dtDuKien !== null && Math.abs(nextDtDuKien - prev.dtDuKien) >= 0.01)
+    );
+    const htPctUnchanged = (
+      nextHtTargetDtPct !== null && prev.htTargetDtPct !== null && Math.abs(nextHtTargetDtPct - prev.htTargetDtPct) < 0.05
+    );
+    if (targetOrProjChanged && htPctUnchanged && nextDtDuKien !== null && nextTargetDt !== null && nextTargetDt > 0) {
+      nextHtTargetDtPct = Math.round(((nextDtDuKien / nextTargetDt) * 100) * 10) / 10;
+    }
+
     const updated = selfHealMetrics({
       ...prev,
       storeName: String((document.getElementById('skEdStoreName') || {}).value || 'SIÊU THỊ ĐIỆN MÁY XANH').trim(),
       reportDate: String((document.getElementById('skEdReportDate') || {}).value || '').trim(),
       dtQuyDoi: getNumVal('skEdDtQuyDoi'),
-      dtDuKien: getNumVal('skEdDtDuKien'),
-      targetDt: getNumVal('skEdTargetDt'),
-      htTargetDtPct: getNumVal('skEdHtTargetDtPct'),
+      dtDuKien: nextDtDuKien,
+      targetDt: nextTargetDt,
+      origTargetDt: prev.origTargetDt || prev.targetDt || nextTargetDt,
+      htTargetDtPct: nextHtTargetDtPct,
       dtKhoanVay: getNumVal('skEdDtKhoanVay'),
       ttTb3tPct: getNumVal('skEdTtTb3tPct'),
       tb3tVal: getNumVal('skEdTb3tVal'),
@@ -2556,6 +2584,395 @@
     closeEditModal();
     syncActiveStoreToCloud();
     showSkToast(`Đã cập nhật & đồng bộ số liệu mã ST ${skState.storeCode}!`, 'success');
+  }
+
+  // ---------------- MODAL ĐIỀU CHỈNH TARGET DT (MỤC 1) & TARGET NGÀNH HÀNG (MỤC 5) ----------------
+  const taState = {
+    hasM1: false,
+    hasM5: false,
+    m1DtQuyDoi: null,
+    m1DtDuKien: null,
+    m1OrigTargetDt: null,
+    m1OldTargetDt: null,
+    m1OldHtPct: null,
+    m1DraftTargetDt: null,
+    m5Items: [],
+    m5FallbackFactor: 1,
+    m5Search: ''
+  };
+
+  function stripVnSimple(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+  }
+
+  function fmtTaInputVal(val, unit) {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) return '';
+    const num = Number(val);
+    if (unit === 'SL' && Math.abs(num - Math.round(num)) < 0.001) return String(Math.round(num));
+    if (Math.abs(num - Math.round(num)) < 0.001) return String(Math.round(num));
+    return String(Math.round(num * 100) / 100);
+  }
+
+  function renderTaM1LivePreview() {
+    const metaEl = document.getElementById('skTaM1Meta');
+    const prevEl = document.getElementById('skTaM1LivePreview');
+    const badgeEl = document.getElementById('skTaM1StatusBadge');
+    const inpEl = document.getElementById('skTaTargetDtInput');
+    if (!taState.hasM1) return;
+
+    const dtProj = taState.m1DtDuKien;
+    const orig = taState.m1OrigTargetDt;
+    const nextT = taState.m1DraftTargetDt;
+    const valid = nextT !== null && Number.isFinite(nextT) && nextT > 0;
+
+    if (metaEl) {
+      metaEl.innerHTML = `
+        <span>DT Lũy kế: <strong>${fmtInt(taState.m1DtQuyDoi)} tr</strong></span>
+        <span>•</span>
+        <span>DT Dự kiến: <strong>${fmtInt(dtProj)} tr</strong></span>
+        ${orig ? `<span>•</span><span>Target gốc: <strong>${fmtInt(orig)} tr</strong></span>` : ''}`;
+    }
+
+    if (inpEl) {
+      const isMod = valid && orig !== null && Math.abs(nextT - orig) >= 0.5;
+      inpEl.classList.toggle('is-modified', isMod);
+    }
+
+    if (!valid || dtProj === null) {
+      if (badgeEl) {
+        badgeEl.className = 'sk-ta-badge';
+        badgeEl.textContent = valid ? 'Chưa có DT dự kiến' : 'Nhập số > 0';
+      }
+      if (prevEl) {
+        prevEl.className = 'sk-ta-m1-preview';
+        prevEl.innerHTML = `<div class="sk-ta-prev-lbl">Mô phỏng % HT Target DT</div>
+          <div class="sk-ta-prev-pct">—</div>
+          <div class="sk-ta-prev-sub">Nhập Target DT hợp lệ (&gt; 0) để xem % hoàn thành mới ngay lập tức.</div>`;
+      }
+      return;
+    }
+
+    const newPct = Math.round(((dtProj / nextT) * 100) * 10) / 10;
+    const diff = Math.round(dtProj - nextT);
+    const deltaPctVsOrig = (orig && orig > 0) ? Math.round((((nextT - orig) / orig) * 100) * 10) / 10 : 0;
+    const tone = newPct >= 100 ? 'is-good' : (newPct >= 88 ? 'is-warn' : 'is-bad');
+
+    if (badgeEl) {
+      badgeEl.className = `sk-ta-badge ${tone}`;
+      badgeEl.textContent = newPct >= 100
+        ? `Vượt target (${fmtDec(newPct)}%)`
+        : `Chưa đạt (${fmtDec(newPct)}%)`;
+    }
+    if (prevEl) {
+      prevEl.className = `sk-ta-m1-preview ${tone}`;
+      const changedPct = taState.m1OldHtPct !== null && Math.abs(newPct - taState.m1OldHtPct) >= 0.05;
+      prevEl.innerHTML = `
+        <div class="sk-ta-prev-lbl">% HT Target DT sau điều chỉnh</div>
+        <div class="sk-ta-prev-pct ${tone}">${fmtDec(newPct)}%</div>
+        <div class="sk-ta-prev-sub">
+          ${changedPct ? `Trước đó: <strong>${fmtDec(taState.m1OldHtPct)}%</strong> → Mới: <strong>${fmtDec(newPct)}%</strong><br>` : ''}
+          Chênh lệch DT dự kiến: <strong>${diff >= 0 ? `Vượt +${fmtInt(diff)} tr` : `Thiếu ${fmtInt(Math.abs(diff))} tr`}</strong>
+          ${orig && Math.abs(deltaPctVsOrig) >= 0.1 ? `<br>So Target gốc: <strong>${deltaPctVsOrig > 0 ? '+' : ''}${fmtDec(deltaPctVsOrig)}%</strong> (${fmtInt(orig)} → ${fmtInt(nextT)} tr)` : ''}
+        </div>`;
+    }
+  }
+
+  function computeTaDraftItemLive(it) {
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    if (tdMod && typeof tdMod.computeAdjustedContestItem === 'function') {
+      return tdMod.computeAdjustedContestItem(it, it.draftTarget, taState.m5FallbackFactor);
+    }
+    const nt = Number(it.draftTarget);
+    const valid = Number.isFinite(nt) && nt > 0;
+    const cumPct = (valid && it.actual !== null) ? Math.round(((it.actual / nt) * 100) * 10) / 10 : it.cumPct;
+    const baseT = it.origTarget || it.target || nt;
+    const baseP = it.origProjPct !== null && it.origProjPct !== undefined ? it.origProjPct : it.projPct;
+    const projPct = (valid && baseT > 0 && baseP !== null) ? Math.round((baseP * (baseT / nt)) * 10) / 10 : it.projPct;
+    const gap = (valid && it.actual !== null) ? Math.round((nt - it.actual) * 100) / 100 : it.gap;
+    const status = projPct >= 100 ? 'pass' : (projPct >= 80 ? 'near' : 'miss');
+    return { ...it, target: nt, cumPct, projPct, gap, status };
+  }
+
+  function renderTaM5LiveStats() {
+    const el = document.getElementById('skTaM5LiveStats');
+    if (!el) return;
+    if (!taState.hasM5) {
+      el.innerHTML = '';
+      return;
+    }
+    let pass = 0, near = 0, miss = 0, modified = 0;
+    taState.m5Items.forEach((it) => {
+      const sim = computeTaDraftItemLive(it);
+      if (sim.status === 'pass') pass++;
+      else if (sim.status === 'near') near++;
+      else miss++;
+      if (it.origTarget && it.draftTarget !== null && Math.abs(it.draftTarget - it.origTarget) >= 0.005) {
+        modified++;
+      }
+    });
+    el.innerHTML = `
+      <span class="sk-ta-lpill is-pass">✓ Đạt: ${pass}</span>
+      <span class="sk-ta-lpill is-near">● Cận đích: ${near}</span>
+      <span class="sk-ta-lpill is-miss">✕ Chưa đạt: ${miss}</span>
+      ${modified > 0 ? `<span class="sk-target-adj-badge">Đã chỉnh ${modified} NH</span>` : ''}`;
+  }
+
+  function updateTaM5RowCellsInPlace(trEl, it) {
+    if (!trEl || !it) return;
+    const sim = computeTaDraftItemLive(it);
+    const isMod = Boolean(it.origTarget && it.draftTarget !== null && Math.abs(it.draftTarget - it.origTarget) >= 0.005);
+    trEl.classList.toggle('is-row-changed', isMod);
+    const inp = trEl.querySelector('.sk-ta-cat-input');
+    if (inp) inp.classList.toggle('is-modified', isMod);
+
+    const gapTd = trEl.querySelector('[data-ta-cell="gap"]');
+    if (gapTd) {
+      if (sim.gap === null) {
+        gapTd.innerHTML = '<span class="sk-td-gap-muted">—</span>';
+      } else if (sim.gap > 0) {
+        gapTd.innerHTML = `<span class="sk-td-gap ${sim.status === 'miss' ? 'is-miss' : 'is-near'}">Thiếu ${fmtContestValLocal(sim.gap, it.unit)}</span>`;
+      } else {
+        gapTd.innerHTML = `<span class="sk-td-gap is-pass">Vượt +${fmtContestValLocal(Math.abs(sim.gap), it.unit)}</span>`;
+      }
+    }
+
+    const projTd = trEl.querySelector('[data-ta-cell="proj"]');
+    if (projTd) {
+      const tone = sim.status === 'pass' ? 'is-pass' : (sim.status === 'near' ? 'is-near' : 'is-miss');
+      const changedP = it.origProjPct !== null && sim.projPct !== null && Math.abs(sim.projPct - it.origProjPct) >= 0.05;
+      projTd.innerHTML = `<span class="sk-ta-proj-badge ${tone}">
+        ${changedP ? `<span class="sk-ta-proj-old">${fmtContestPctLocal(it.origProjPct)}</span>` : ''}
+        <span>${fmtContestPctLocal(sim.projPct)}</span>
+      </span>`;
+    }
+  }
+
+  function getFilteredTaM5Items() {
+    const q = stripVnSimple(taState.m5Search || '').trim();
+    if (!q) return taState.m5Items;
+    return taState.m5Items.filter((it) => stripVnSimple(it.name).includes(q));
+  }
+
+  function renderTaM5Table() {
+    const tbody = document.getElementById('skTaM5Rows');
+    if (!tbody) return;
+    if (!taState.hasM5) {
+      tbody.innerHTML = '';
+      renderTaM5LiveStats();
+      return;
+    }
+
+    const visible = getFilteredTaM5Items();
+    if (!visible.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b;">Không tìm thấy ngành hàng phù hợp.</td></tr>`;
+      renderTaM5LiveStats();
+      return;
+    }
+
+    tbody.innerHTML = visible.map((it) => {
+      const sim = computeTaDraftItemLive(it);
+      const isMod = Boolean(it.origTarget && it.draftTarget !== null && Math.abs(it.draftTarget - it.origTarget) >= 0.005);
+      const tone = sim.status === 'pass' ? 'is-pass' : (sim.status === 'near' ? 'is-near' : 'is-miss');
+      const gapHtml = sim.gap === null
+        ? '<span class="sk-td-gap-muted">—</span>'
+        : (sim.gap > 0
+            ? `<span class="sk-td-gap ${sim.status === 'miss' ? 'is-miss' : 'is-near'}">Thiếu ${fmtContestValLocal(sim.gap, it.unit)}</span>`
+            : `<span class="sk-td-gap is-pass">Vượt +${fmtContestValLocal(Math.abs(sim.gap), it.unit)}</span>`);
+      const changedP = it.origProjPct !== null && sim.projPct !== null && Math.abs(sim.projPct - it.origProjPct) >= 0.05;
+      return `
+        <tr class="${it.star ? 'is-star-row' : ''}${isMod ? ' is-row-changed' : ''}" data-ta-idx="${it.idx}">
+          <td>
+            <div class="sk-td-prog-cell">
+              ${it.star ? `<span class="sk-td-star" title="Trọng điểm">★</span>` : `<span class="sk-td-dot ${tone}"></span>`}
+              <span class="sk-td-prog-name">${escapeHtml(it.name)}</span>
+              <span class="sk-td-unit-tag${it.unit === 'SL' ? ' is-sl' : ''}">${escapeHtml(it.unit)}</span>
+            </div>
+          </td>
+          <td class="sk-td-num">${fmtContestValLocal(it.actual, it.unit)}</td>
+          <td class="sk-td-num sk-td-target">${fmtContestValLocal(it.origTarget, it.unit)}</td>
+          <td style="text-align:right;">
+            <input type="text" inputmode="decimal" class="sk-input sk-ta-cat-input${isMod ? ' is-modified' : ''}"
+              data-ta-cat-input="${it.idx}" value="${escapeHtml(fmtTaInputVal(it.draftTarget, it.unit))}"
+              aria-label="Target mới cho ${escapeHtml(it.name)}">
+          </td>
+          <td class="sk-td-num" data-ta-cell="gap">${gapHtml}</td>
+          <td class="sk-td-num" data-ta-cell="proj">
+            <span class="sk-ta-proj-badge ${tone}">
+              ${changedP ? `<span class="sk-ta-proj-old">${fmtContestPctLocal(it.origProjPct)}</span>` : ''}
+              <span>${fmtContestPctLocal(sim.projPct)}</span>
+            </span>
+          </td>
+        </tr>`;
+    }).join('');
+
+    tbody.querySelectorAll('[data-ta-cat-input]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.getAttribute('data-ta-cat-input'));
+        const item = taState.m5Items.find((x) => x.idx === idx);
+        if (!item) return;
+        const parsed = parseFormattedNumber(inp.value);
+        if (parsed !== null && parsed > 0) {
+          item.draftTarget = parsed;
+        }
+        const tr = inp.closest('tr');
+        updateTaM5RowCellsInPlace(tr, item);
+        renderTaM5LiveStats();
+      });
+    });
+
+    renderTaM5LiveStats();
+  }
+
+  function openTargetAdjustModal(focusSection = 'm1') {
+    const modal = document.getElementById('skTargetAdjustModal');
+    if (!modal) return;
+
+    const m = skState.current ? selfHealMetrics(skState.current) : null;
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    const contest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest() : null;
+    const hasM1 = Boolean(m);
+    const hasM5 = Boolean(contest && Array.isArray(contest.items) && contest.items.length);
+
+    if (!hasM1 && !hasM5) {
+      showSkToast('Chưa có dữ liệu Mục 1 hoặc Mục 5 để điều chỉnh Target.', 'info');
+      return;
+    }
+
+    taState.hasM1 = hasM1;
+    taState.hasM5 = hasM5;
+    taState.m5Search = '';
+    const searchEl = document.getElementById('skTaM5Search');
+    if (searchEl) searchEl.value = '';
+
+    if (hasM1) {
+      taState.m1DtQuyDoi = m.dtQuyDoi;
+      taState.m1DtDuKien = m.dtDuKien;
+      taState.m1OrigTargetDt = (m.origTargetDt !== null && m.origTargetDt > 0) ? m.origTargetDt : m.targetDt;
+      taState.m1OldTargetDt = m.targetDt;
+      taState.m1OldHtPct = m.htTargetDtPct;
+      taState.m1DraftTargetDt = m.targetDt;
+      const dtInp = document.getElementById('skTaTargetDtInput');
+      if (dtInp) dtInp.value = fmtTaInputVal(m.targetDt, 'DT');
+    }
+
+    if (hasM5) {
+      taState.m5FallbackFactor = (tdMod && typeof tdMod.estimateContestProjFactor === 'function')
+        ? tdMod.estimateContestProjFactor(contest.items)
+        : 1;
+      taState.m5Items = contest.items.map((it, idx) => ({
+        ...it,
+        idx,
+        origTarget: (it.origTarget && it.origTarget > 0) ? it.origTarget : it.target,
+        origProjPct: (it.origProjPct !== null && it.origProjPct !== undefined) ? it.origProjPct : it.projPct,
+        draftTarget: it.target
+      }));
+    } else {
+      taState.m5Items = [];
+    }
+
+    const m1Content = document.getElementById('skTaM1Content');
+    const m1Empty = document.getElementById('skTaM1Empty');
+    const m5Content = document.getElementById('skTaM5Content');
+    const m5Empty = document.getElementById('skTaM5Empty');
+    if (m1Content) m1Content.style.display = hasM1 ? '' : 'none';
+    if (m1Empty) m1Empty.style.display = hasM1 ? 'none' : 'block';
+    if (m5Content) m5Content.style.display = hasM5 ? '' : 'none';
+    if (m5Empty) m5Empty.style.display = hasM5 ? 'none' : 'block';
+
+    renderTaM1LivePreview();
+    renderTaM5Table();
+
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+
+    setTimeout(() => {
+      if (focusSection === 'm5' && hasM5) {
+        const sec5 = document.getElementById('skTaSec5Wrap');
+        if (sec5 && typeof sec5.scrollIntoView === 'function') {
+          sec5.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        const firstCatInp = document.querySelector('#skTaM5Rows .sk-ta-cat-input');
+        if (firstCatInp) firstCatInp.focus();
+      } else if (hasM1) {
+        const dtInp = document.getElementById('skTaTargetDtInput');
+        if (dtInp) {
+          dtInp.focus();
+          dtInp.select();
+        }
+      }
+    }, 60);
+  }
+
+  function closeTargetAdjustModal() {
+    const modal = document.getElementById('skTargetAdjustModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  async function submitTargetAdjustModal() {
+    let changedM1 = false;
+    let changedM5Count = 0;
+
+    if (taState.hasM1 && skState.current) {
+      const dtInp = document.getElementById('skTaTargetDtInput');
+      const parsedDt = parseFormattedNumber(dtInp ? dtInp.value : taState.m1DraftTargetDt);
+      if (parsedDt === null || parsedDt <= 0) {
+        showSkToast('Vui lòng nhập Target Doanh Thu (Mục 1) lớn hơn 0.', 'error');
+        if (dtInp) dtInp.focus();
+        return;
+      }
+      const prev = selfHealMetrics(skState.current);
+      const nextHtPct = (prev.dtDuKien !== null && parsedDt > 0)
+        ? Math.round(((prev.dtDuKien / parsedDt) * 100) * 10) / 10
+        : prev.htTargetDtPct;
+      if (prev.targetDt === null || Math.abs(parsedDt - prev.targetDt) >= 0.01) {
+        changedM1 = true;
+      }
+      skState.current = selfHealMetrics({
+        ...prev,
+        targetDt: parsedDt,
+        origTargetDt: taState.m1OrigTargetDt || prev.origTargetDt || prev.targetDt || parsedDt,
+        htTargetDtPct: nextHtPct,
+        updatedAt: Date.now(),
+        sourceMode: 'target_adjusted'
+      });
+    }
+
+    if (taState.hasM5) {
+      const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+      const overrides = {};
+      for (let i = 0; i < taState.m5Items.length; i++) {
+        const it = taState.m5Items[i];
+        const v = Number(it.draftTarget);
+        if (!Number.isFinite(v) || v <= 0) {
+          showSkToast(`Target của "${it.name}" cần là số lớn hơn 0.`, 'error');
+          return;
+        }
+        overrides[it.idx] = v;
+        if (it.target === null || Math.abs(v - it.target) >= 0.005) {
+          changedM5Count++;
+        }
+      }
+      if (tdMod && typeof tdMod.applyTargetAdjustments === 'function') {
+        tdMod.applyTargetAdjustments(overrides);
+      }
+    }
+
+    renderDashboard();
+    closeTargetAdjustModal();
+    await syncActiveStoreToCloud();
+
+    const parts = [];
+    if (changedM1) parts.push(`Target DT: ${fmtInt(skState.current.targetDt)} tr`);
+    if (changedM5Count > 0) parts.push(`${changedM5Count} ngành hàng Mục 5`);
+    const detail = parts.length ? ` (${parts.join(' • ')})` : '';
+    showSkToast(`Đã lưu & đồng bộ Target mới${detail} cho mã ST ${skState.storeCode}!`, 'success');
   }
 
   function openSourceModal() {
@@ -3148,9 +3565,11 @@
       const editModal = document.getElementById('skEditModal');
       const tdEditModal = document.getElementById('skContestEditModal');
       const chgModal = document.getElementById('skChangePassModal');
+      const taModal = document.getElementById('skTargetAdjustModal');
       if ((editModal && editModal.classList.contains('is-open')) ||
           (tdEditModal && tdEditModal.classList.contains('is-open')) ||
-          (chgModal && chgModal.classList.contains('is-open'))) return;
+          (chgModal && chgModal.classList.contains('is-open')) ||
+          (taModal && taModal.classList.contains('is-open'))) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       const pasted = [];
@@ -3194,6 +3613,100 @@
       });
     }
 
+    // Target Adjust Modal (Mục 1 & Mục 5) controls
+    const taModal = document.getElementById('skTargetAdjustModal');
+    const taBtnClose = document.getElementById('skTaBtnClose');
+    const taBtnCancel = document.getElementById('skTaBtnCancel');
+    const taBtnSave = document.getElementById('skTaBtnSave');
+    const taBtnResetAll = document.getElementById('skTaBtnResetAll');
+    const taBtnResetM1 = document.getElementById('skTaBtnResetM1');
+    const taBtnResetM5 = document.getElementById('skTaBtnResetM5');
+    const taDtInp = document.getElementById('skTaTargetDtInput');
+    const taM5Search = document.getElementById('skTaM5Search');
+
+    if (taBtnClose) taBtnClose.addEventListener('click', closeTargetAdjustModal);
+    if (taBtnCancel) taBtnCancel.addEventListener('click', closeTargetAdjustModal);
+    if (taBtnSave) taBtnSave.addEventListener('click', submitTargetAdjustModal);
+    if (taModal) {
+      taModal.addEventListener('click', (e) => {
+        if (e.target === taModal) closeTargetAdjustModal();
+      });
+    }
+    if (taDtInp) {
+      taDtInp.addEventListener('input', () => {
+        taState.m1DraftTargetDt = parseFormattedNumber(taDtInp.value);
+        renderTaM1LivePreview();
+      });
+    }
+    if (taBtnResetM1) {
+      taBtnResetM1.addEventListener('click', () => {
+        if (!taState.hasM1 || !taState.m1OrigTargetDt) return;
+        taState.m1DraftTargetDt = taState.m1OrigTargetDt;
+        if (taDtInp) taDtInp.value = fmtTaInputVal(taState.m1OrigTargetDt, 'DT');
+        renderTaM1LivePreview();
+      });
+    }
+    document.querySelectorAll('[data-ta-dt-pct]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!taState.hasM1) return;
+        const pct = Number(btn.getAttribute('data-ta-dt-pct'));
+        const base = taState.m1OrigTargetDt || taState.m1DraftTargetDt;
+        if (!base || !Number.isFinite(pct)) return;
+        const nextVal = Math.max(1, Math.round(base * (1 + pct / 100)));
+        taState.m1DraftTargetDt = nextVal;
+        if (taDtInp) taDtInp.value = fmtTaInputVal(nextVal, 'DT');
+        renderTaM1LivePreview();
+      });
+    });
+    if (taM5Search) {
+      taM5Search.addEventListener('input', () => {
+        taState.m5Search = taM5Search.value || '';
+        renderTaM5Table();
+      });
+    }
+    document.querySelectorAll('[data-ta-cat-pct]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!taState.hasM5) return;
+        const pct = Number(btn.getAttribute('data-ta-cat-pct'));
+        if (!Number.isFinite(pct)) return;
+        const targets = getFilteredTaM5Items();
+        targets.forEach((it) => {
+          const base = it.origTarget || it.target;
+          if (!base || base <= 0) return;
+          const rawNext = base * (1 + pct / 100);
+          it.draftTarget = it.unit === 'SL'
+            ? Math.max(1, Math.round(rawNext))
+            : Math.max(0.01, Math.round(rawNext * 100) / 100);
+        });
+        renderTaM5Table();
+      });
+    });
+    if (taBtnResetM5) {
+      taBtnResetM5.addEventListener('click', () => {
+        if (!taState.hasM5) return;
+        taState.m5Items.forEach((it) => {
+          if (it.origTarget > 0) it.draftTarget = it.origTarget;
+        });
+        renderTaM5Table();
+      });
+    }
+    if (taBtnResetAll) {
+      taBtnResetAll.addEventListener('click', () => {
+        if (taState.hasM1 && taState.m1OrigTargetDt) {
+          taState.m1DraftTargetDt = taState.m1OrigTargetDt;
+          if (taDtInp) taDtInp.value = fmtTaInputVal(taState.m1OrigTargetDt, 'DT');
+          renderTaM1LivePreview();
+        }
+        if (taState.hasM5) {
+          taState.m5Items.forEach((it) => {
+            if (it.origTarget > 0) it.draftTarget = it.origTarget;
+          });
+          renderTaM5Table();
+        }
+        showSkToast('Đã đưa toàn bộ bản nháp Target Mục 1 & 5 về giá trị gốc (bấm Lưu để áp dụng).', 'info');
+      });
+    }
+
     // PNG Preview & Copy modal controls
     const pngModal = document.getElementById('skPngPreviewModal');
     const btnClosePng = document.getElementById('skPngBtnClose');
@@ -3213,7 +3726,9 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       const chgModalEl = document.getElementById('skChangePassModal');
+      const taModalEl = document.getElementById('skTargetAdjustModal');
       if (pngModal && pngModal.classList.contains('is-open')) closePngPreviewModal();
+      else if (taModalEl && taModalEl.classList.contains('is-open')) closeTargetAdjustModal();
       else if (chgModalEl && chgModalEl.classList.contains('is-open')) closeChangePasswordModal();
       else if (editModal && editModal.classList.contains('is-open')) closeEditModal();
       else if (srcModal && srcModal.classList.contains('is-open')) closeSourceModal();
@@ -3286,6 +3801,7 @@
     analyzeUploadedImageFile,
     exportDashboardPng,
     exportCombined1And5Png,
+    openTargetAdjustModal,
     openPngPreview: openPngPreviewModal,
     copyPreviewPngToClipboard,
     loadData: (obj) => {
