@@ -2405,15 +2405,264 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .sk-nv-toolbar-right .sk-ta-search {
-  max-width: 210px;
+  width: 195px;
+  max-width: 195px;
 }
 
 .sk-nv-td-dt {
   font-weight: 700;
+}
+
+.sk-td-table tbody td.sk-nv-td-target {
+  font-weight: 700;
+  color: #1e3a8a;
+  white-space: nowrap;
+}
+
+.sk-nv-custom-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.62rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.sk-nv-ht-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sk-nv-ht-pill.is-pass {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sk-nv-ht-pill.is-near {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.sk-nv-ht-pill.is-miss {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.sk-nv-ht-pill.is-none {
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.sk-td-seg.is-muted {
+  background: #cbd5e1;
+}
+
+.sk-td-seg-legend span.is-muted {
+  color: #64748b;
+}
+
+.sk-nv-target-link-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: #eff6ff;
+  border: 1.5px solid #bfdbfe;
+  color: #1e3a8a;
+  font-size: 0.79rem;
+  font-weight: 400;
+}
+
+.sk-nv-target-link-banner strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sk-nv-target-link-banner.is-warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+/* Modal Phân Bổ Target QĐ Nhân Viên */
+.sk-nv-alloc-banner {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sk-nv-alloc-stat {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sk-nv-alloc-stat.is-primary {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.sk-nv-alloc-stat.is-blue {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.sk-nv-alloc-stat-lbl {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+}
+
+.sk-nv-alloc-stat-val {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sk-nv-alloc-stat.is-primary .sk-nv-alloc-stat-val { color: #15803d; }
+.sk-nv-alloc-stat.is-blue .sk-nv-alloc-stat-val { color: #1d4ed8; }
+
+.sk-nv-alloc-stat-sub {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.sk-nv-alloc-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1.5px solid #fcd34d;
+}
+
+.sk-nv-alloc-fb-text {
+  font-size: 0.79rem;
+  font-weight: 400;
+  color: #78350f;
+  flex: 1 1 280px;
+}
+
+.sk-nv-alloc-fb-text strong {
+  font-weight: 700;
+  color: #78350f;
+}
+
+.sk-nv-alloc-fb-inp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sk-nv-alloc-fb-inp-row .sk-input {
+  width: 150px;
+  text-align: right;
+}
+
+.sk-nv-alloc-fb-unit {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+.sk-nv-alloc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sk-nv-alloc-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sk-nv-alloc-scroll {
+  max-height: 410px;
+}
+
+.sk-nv-alloc-table tbody tr.is-excluded {
+  opacity: 0.56;
+  background: #f8fafc;
+}
+
+.sk-nv-alloc-chk {
+  width: 18px;
+  height: 18px;
+  accent-color: #15803d;
+  cursor: pointer;
+}
+
+.sk-nv-alloc-inp {
+  width: 140px;
+  padding: 6px 9px;
+  text-align: right;
+  font-size: 0.82rem;
+  border-radius: 8px;
+}
+
+.sk-nv-alloc-inp:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.sk-nv-alloc-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.sk-nv-alloc-hint strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sk-nv-alloc-balance {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.sk-nv-alloc-balance.is-warn {
+  color: #b45309;
+}
+
+.sk-nv-alloc-balance.is-bad {
+  color: #dc2626;
 }
 
 @media (max-width: 720px) {
@@ -2446,12 +2695,13 @@
   }
   .sk-nv-toolbar-right {
     width: 100%;
+    flex-wrap: wrap;
   }
   .sk-nv-toolbar-right .sk-ta-search,
   .sk-td-toolbar .sk-td-sort {
+    width: 100%;
     max-width: none;
     flex: 1 1 140px;
-    width: 100%;
   }
 
   /* Chuyển bảng Nhân viên & bảng BC Thi đua sang dạng thẻ gọn đẹp không cần cuộn ngang trên mobile */
@@ -2509,7 +2759,7 @@
     padding: 16px 8px;
   }
 
-  /* Layout thẻ Mobile cho Bảng Doanh Thu Quy Đổi Nhân Viên (2 ô dưới cân đối: Số lượng | GT TB/SP) */
+  /* Layout thẻ Mobile cho Bảng Doanh Thu Quy Đổi Nhân Viên (2 ô dưới cân đối: Target QĐ | % HT Target) */
   .sk-td-table.sk-nv-table tbody tr {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -2545,8 +2795,8 @@
     grid-row: 2;
     min-width: 0 !important;
   }
-  .sk-nv-td-qty,
-  .sk-nv-td-avg {
+  .sk-nv-td-target,
+  .sk-nv-td-ht {
     grid-row: 3;
     background: #f8fafc;
     border: 1px solid #e2e8f0 !important;
@@ -2555,18 +2805,28 @@
     text-align: center !important;
     font-size: 0.82rem !important;
   }
-  .sk-nv-td-qty::before,
-  .sk-nv-td-avg::before {
+  .sk-nv-td-target::before,
+  .sk-nv-td-ht::before {
     content: attr(data-label);
     display: block;
     font-size: 0.64rem;
     font-weight: 700;
     color: #64748b;
     text-transform: uppercase;
-    margin-bottom: 2px;
+    margin-bottom: 3px;
   }
-  .sk-nv-td-qty { grid-column: 1 / 4; }
-  .sk-nv-td-avg { grid-column: 4 / 7; }
+  .sk-nv-td-target { grid-column: 1 / 4; }
+  .sk-nv-td-ht { grid-column: 4 / 7; }
+  .sk-nv-td-ht .sk-nv-ht-pill {
+    padding: 2px 8px;
+    font-size: 0.78rem;
+  }
+  .sk-nv-alloc-banner {
+    grid-template-columns: 1fr;
+  }
+  .sk-nv-alloc-inp {
+    width: 108px;
+  }
 
   /* Layout thẻ Mobile cho Bảng BC Thi Đua (Mục 5) */
   .sk-contest-table .sk-td-col-name {

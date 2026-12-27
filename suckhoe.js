@@ -3776,11 +3776,13 @@
       const chgModal = document.getElementById('skChangePassModal');
       const taModal = document.getElementById('skTargetAdjustModal');
       const nvModal = document.getElementById('skStaffEditModal');
+      const nvAllocModal = document.getElementById('skStaffTargetModal');
       if ((editModal && editModal.classList.contains('is-open')) ||
           (tdEditModal && tdEditModal.classList.contains('is-open')) ||
           (chgModal && chgModal.classList.contains('is-open')) ||
           (taModal && taModal.classList.contains('is-open')) ||
-          (nvModal && nvModal.classList.contains('is-open'))) return;
+          (nvModal && nvModal.classList.contains('is-open')) ||
+          (nvAllocModal && nvAllocModal.classList.contains('is-open'))) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       const pasted = [];
@@ -3971,8 +3973,10 @@
       const chgModalEl = document.getElementById('skChangePassModal');
       const taModalEl = document.getElementById('skTargetAdjustModal');
       const nvModalEl = document.getElementById('skStaffEditModal');
+      const nvAllocEl = document.getElementById('skStaffTargetModal');
       if (pngModal && pngModal.classList.contains('is-open')) closePngPreviewModal();
       else if (taModalEl && taModalEl.classList.contains('is-open')) closeTargetAdjustModal();
+      else if (nvAllocEl && nvAllocEl.classList.contains('is-open') && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.closeTargetAllocModal === 'function') window.SucKhoeNhanVienModule.closeTargetAllocModal();
       else if (nvModalEl && nvModalEl.classList.contains('is-open') && window.SucKhoeNhanVienModule) window.SucKhoeNhanVienModule.closeEditModal();
       else if (chgModalEl && chgModalEl.classList.contains('is-open')) closeChangePasswordModal();
       else if (editModal && editModal.classList.contains('is-open')) closeEditModal();

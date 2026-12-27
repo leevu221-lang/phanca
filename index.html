@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v12">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v13">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v180';
+        window.__PHANCA_APP_VERSION = '20261227_v181';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -7129,6 +7129,66 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Phân Bổ Target QĐ Nhân Viên (Liên kết trực tiếp Target DT từ Tab Sức Khoẻ Siêu Thị) -->
+  <div id="skStaffTargetModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="skStaffTargetTitle" aria-hidden="true">
+    <div class="sk-modal-card" style="max-width: 920px;">
+      <div class="sk-modal-head">
+        <h3 id="skStaffTargetTitle">🎯 Phân Bổ Target QĐ Nhân Viên</h3>
+        <button type="button" class="sk-modal-close" id="skNvAllocBtnClose" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <div id="skNvAllocSummaryBox" class="sk-nv-alloc-banner"></div>
+
+        <div id="skNvAllocFallbackWrap" class="sk-nv-alloc-fallback" style="display:none;">
+          <div class="sk-nv-alloc-fb-text">
+            <strong>Chưa có Target DT từ tab Sức Khoẻ Siêu Thị.</strong> Bạn có thể tải ảnh KPI ở tab 1 hoặc nhập tạm Target DT siêu thị tại đây (triệu đồng):
+          </div>
+          <div class="sk-nv-alloc-fb-inp-row">
+            <input type="text" inputmode="numeric" id="skNvAllocFallbackInput" class="sk-input"
+              placeholder="VD: 4896 hoặc 5000">
+            <span id="skNvAllocFallbackPreview" class="sk-nv-alloc-fb-unit"></span>
+          </div>
+        </div>
+
+        <div class="sk-nv-alloc-toolbar">
+          <div class="sk-nv-alloc-chips">
+            <button type="button" class="sk-ta-chip" id="skNvAllocBtnMainSellers">⚡ NV bán chính (≥ 20 tr)</button>
+            <button type="button" class="sk-ta-chip" id="skNvAllocBtnSelectAll">✓ Chọn tất cả</button>
+            <button type="button" class="sk-ta-chip is-reset" id="skNvAllocBtnResetCustom">↺ Chia đều lại (xóa chỉnh tay)</button>
+          </div>
+          <input type="search" id="skNvAllocSearch" class="sk-input sk-ta-search"
+            placeholder="🔍 Tìm mã NV hoặc tên...">
+        </div>
+
+        <div class="sk-ta-table-scroll sk-nv-alloc-scroll">
+          <table class="sk-ta-table sk-nv-alloc-table">
+            <thead>
+              <tr>
+                <th style="width:46px;text-align:center;">GIAO</th>
+                <th>MÃ NV &amp; HỌ TÊN</th>
+                <th class="sk-td-num">DT QĐ</th>
+                <th class="sk-ta-col-inp">TARGET QĐ RIÊNG (tr)</th>
+                <th class="sk-td-num">% HT TARGET</th>
+              </tr>
+            </thead>
+            <tbody id="skNvAllocRows"></tbody>
+          </table>
+        </div>
+        <p class="sk-nv-alloc-hint">
+          Mẹo: Để trống ô <strong>Target QĐ riêng</strong> để hệ thống tự chia đều phần Target còn lại của siêu thị cho các nhân viên được tick chọn. Khi bạn kéo thanh trượt đổi Target DT bên tab <strong>Sức Khoẻ Siêu Thị</strong>, Target QĐ của nhân viên sẽ tự động cập nhật theo!
+        </p>
+      </div>
+      <div class="sk-modal-foot sk-ta-foot">
+        <div id="skNvAllocBalancePill" class="sk-nv-alloc-balance"></div>
+        <div class="sk-ta-foot-right">
+          <button type="button" class="sk-btn" id="skNvAllocBtnCancel">Hủy</button>
+          <button type="button" class="sk-btn sk-btn-primary" id="skNvAllocBtnSave">💾 Lưu phân bổ Target NV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Xem Trước & Sao Chép Ảnh PNG Qua Zalo (Không tự động lưu về máy) -->
   <div id="skPngPreviewModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
     aria-labelledby="skPngPreviewTitle" aria-hidden="true">
@@ -7157,8 +7217,8 @@ RẺ HƠN</textarea>
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261227_v6"></script>
-  <script src="suckhoe-nhanvien.js?v=20261227_v4"></script>
-  <script src="suckhoe.js?v=20261227_v11"></script>
+  <script src="suckhoe-nhanvien.js?v=20261227_v5"></script>
+  <script src="suckhoe.js?v=20261227_v12"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>
