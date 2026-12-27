@@ -235,13 +235,34 @@
     return tdState.contest;
   }
 
+  function cleanStorePath(raw) {
+    const s = String(raw || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    const chars = Array.from(s);
+    const ascii = chars
+      .map((ch) => (ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()[0] || ' '))
+      .join('');
+    const cutPatterns = [
+      /(?:\s*[-–—·•|]\s*|\s+)luoi\b/,
+      /(?:\s*[-–—·•|]\s*|\s+)\d+\s*chuong\s*trinh\b/,
+      /(?:\s*[-–—·•|]\s*|\s+)chuong\s*trinh\s+thuc\s*hien\b/,
+      /(?:\s*[-–—·•|]\s*|\s+)(?:thuc\s*hien\s+target|hang\s+vung)\b/
+    ];
+    let cutIdx = chars.length;
+    cutPatterns.forEach((re) => {
+      const m = re.exec(ascii);
+      if (m && m.index < cutIdx) cutIdx = m.index;
+    });
+    return chars.slice(0, cutIdx).join('').replace(/[-–—·•|,:\s]+$/g, '').trim();
+  }
+
   function normalizeContestData(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const items = Array.isArray(raw.items) ? raw.items.map(normalizeContestItem).filter(Boolean) : [];
     if (!items.length) return null;
     return {
       title: String(raw.title || 'BC THI ĐUA · LŨY KẾ').trim().toLocaleUpperCase('vi-VN'),
-      storePath: String(raw.storePath || '').trim(),
+      storePath: cleanStorePath(raw.storePath),
       capturedAt: String(raw.capturedAt || '').trim(),
       updatedAt: Number(raw.updatedAt) || Date.now(),
       sourceMode: String(raw.sourceMode || 'ocr'),
@@ -523,10 +544,10 @@
     let storePath = '';
     const storeM = flat.match(/[›>»]\s*([^·•|\n]+)/);
     if (storeM) {
-      storePath = storeM[1].trim();
+      storePath = cleanStorePath(storeM[1]);
     } else {
       const codeM = flat.match(/([A-ZĐ]{2,5}_[A-Z0-9_]+(?:\s*-\s*[^·•\n]+)?)/);
-      if (codeM) storePath = codeM[1].trim();
+      if (codeM) storePath = cleanStorePath(codeM[1]);
     }
 
     return { title, storePath, capturedAt };

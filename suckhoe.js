@@ -613,9 +613,31 @@
     return parsedPct;
   }
 
+  function cleanStoreNameLabel(rawName) {
+    const s = String(rawName || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (!s) return 'SIÊU THỊ ĐIỆN MÁY XANH';
+    const chars = Array.from(s);
+    const ascii = chars
+      .map((ch) => (ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()[0] || ' '))
+      .join('');
+    const cutPatterns = [
+      /(?:\s*[-–—·•|]\s*|\s+)luoi\b/,
+      /(?:\s*[-–—·•|]\s*|\s+)\d+\s*chuong\s*trinh\b/,
+      /(?:\s*[-–—·•|]\s*|\s+)chuong\s*trinh\s+thuc\s*hien\b/,
+      /(?:\s*[-–—·•|]\s*|\s+)(?:thuc\s*hien\s+target|hang\s+vung)\b/
+    ];
+    let cutIdx = chars.length;
+    cutPatterns.forEach((re) => {
+      const m = re.exec(ascii);
+      if (m && m.index < cutIdx) cutIdx = m.index;
+    });
+    const cleaned = chars.slice(0, cutIdx).join('').replace(/[-–—·•|,:\s]+$/g, '').trim();
+    return (cleaned || 'SIÊU THỊ ĐIỆN MÁY XANH').toLocaleUpperCase('vi-VN');
+  }
+
   function selfHealMetrics(raw) {
     const m = {
-      storeName: String(raw.storeName || 'SIÊU THỊ ĐIỆN MÁY XANH').trim().toLocaleUpperCase('vi-VN'),
+      storeName: cleanStoreNameLabel(raw.storeName),
       reportDate: String(raw.reportDate || '').trim(),
       dtQuyDoi: numOrNull(raw.dtQuyDoi),
       dtKhoanVay: numOrNull(raw.dtKhoanVay),
