@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v1">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v2">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -106,7 +106,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261227_v167';
+        window.__PHANCA_APP_VERSION = '20261227_v168';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -687,13 +687,15 @@
               </svg>
             </div>
             <div>
-              <h3 class="sk-upload-title">Tải ảnh chụp màn hình chỉ số siêu thị</h3>
-              <p class="sk-upload-desc">Chọn ảnh từ điện thoại / máy tính, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> để dán trực tiếp — hệ thống sẽ tự tách từng ô KPI và dựng Dashboard.</p>
+              <h3 class="sk-upload-title">Tải ảnh Chỉ số KPI hoặc Bảng BC Thi đua</h3>
+              <p class="sk-upload-desc">Chọn 1 hoặc cả 2 ảnh cùng lúc, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — hệ thống tự nhận diện ảnh KPI (11 thẻ) &amp; bảng BC Thi đua (lọc sạch watermark) để dựng Dashboard.</p>
             </div>
           </div>
           <div class="sk-upload-btns">
-            <input type="file" id="skInputFile" class="sk-file-hidden" accept="image/*">
-            <button type="button" class="sk-btn sk-btn-primary" id="skBtnPickImage">📷 Chọn ảnh phân tích</button>
+            <input type="file" id="skInputFile" class="sk-file-hidden" accept="image/*" multiple>
+            <input type="file" id="skInputContestFile" class="sk-file-hidden" accept="image/*">
+            <button type="button" class="sk-btn sk-btn-primary" id="skBtnPickImage">📷 Chọn ảnh KPI / Thi đua</button>
+            <button type="button" class="sk-btn sk-btn-blue" id="skBtnPickContest">🏆 Thêm ảnh BC Thi đua</button>
             <button type="button" class="sk-btn" id="skBtnLoadSample">⚡ Dữ liệu mẫu</button>
           </div>
         </div>
@@ -724,6 +726,9 @@
 
       <!-- Dynamic Dashboard Container -->
       <div class="sk-dashboard" id="skDashboardHost"></div>
+
+      <!-- Dynamic Contest (BC Thi Đua) Table Container -->
+      <div class="sk-contest-host" id="skContestHost"></div>
     </div>
   </main>
 
@@ -6726,12 +6731,49 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Chỉnh Sửa Bảng BC Thi Đua -->
+  <div id="skContestEditModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="skContestEditModalTitle" aria-hidden="true">
+    <div class="sk-modal-card" style="max-width: 880px;">
+      <div class="sk-modal-head">
+        <h3 id="skContestEditModalTitle">Chỉnh Sửa Bảng BC Thi Đua</h3>
+        <button type="button" class="sk-modal-close" id="skTdBtnCloseEdit" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <div class="sk-form-grid-3">
+          <div class="sk-field">
+            <label class="sk-label" for="skTdEdTitle">Tiêu đề báo cáo</label>
+            <input type="text" id="skTdEdTitle" class="sk-input" placeholder="BC THI ĐUA · THÁNG 12/2026">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skTdEdStore">Siêu thị</label>
+            <input type="text" id="skTdEdStore" class="sk-input" placeholder="ĐML_CMA_LVL - 155A Nguyễn Tất Thành">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skTdEdCaptured">Thời điểm chụp</label>
+            <input type="text" id="skTdEdCaptured" class="sk-input" placeholder="07:46 27/12/2026">
+          </div>
+        </div>
+        <div class="sk-form-section-lbl">Danh sách chương trình (★ | Tên | ĐV | Thực hiện | Target | % Dự kiến)</div>
+        <div id="skTdEditRows" class="sk-td-ed-list"></div>
+        <div>
+          <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnAddRow">+ Thêm dòng chương trình</button>
+        </div>
+      </div>
+      <div class="sk-modal-foot">
+        <button type="button" class="sk-btn" id="skTdBtnCancelEdit">Hủy</button>
+        <button type="button" class="sk-btn sk-btn-primary" id="skTdBtnSaveEdit">Lưu bảng Thi đua</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Application Script -->
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261225_v9"></script>
-  <script src="suckhoe.js?v=20261227_v1"></script>
+  <script src="suckhoe-thidua.js?v=20261227_v1"></script>
+  <script src="suckhoe.js?v=20261227_v2"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v9"></script>

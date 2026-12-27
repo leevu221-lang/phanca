@@ -1,0 +1,1307 @@
+/* ==========================================================================
+   MODULE PHỤ TRỢ: PHÂN TÍCH BẢNG BC THI ĐUA SIÊU THỊ (suckhoe-thidua.js)
+   - Tự phát hiện ảnh bảng BC Thi đua (kể cả có watermark chéo 43751 / Linh Vũ)
+   - Lọc sạch watermark nền xám nhạt trước khi OCR -> nhận diện theo từng cột
+     (CHƯƠNG TRÌNH | THỰC HIỆN | TARGET | % DỰ KIẾN | HẠNG VÙNG) chỉ với 6 lần gọi
+   - Tự phát hiện dấu sao Trọng điểm (★) trực tiếp theo màu vàng của điểm ảnh
+   - Tự tính % Lũy kế, mức Còn thiếu / Vượt đích 100%, và tự kiểm tra chéo
+     % Dự kiến theo hệ số nhân ngày tháng
+   - Dựng bảng Dashboard Thi đua có bộ lọc, sắp xếp, gợi ý ưu tiên kéo đích,
+     chỉnh sửa nhanh, copy báo cáo Zalo & xuất ảnh PNG 1600px sắc nét
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const SK_CONTEST_LOCAL_KEY = 'PHANCA_SUCKHOE_CONTEST_V1';
+
+  const SK_SAMPLE_CONTEST = {
+    title: 'BC THI ĐUA · THÁNG 12/2026 · LŨY KẾ',
+    storePath: 'ĐML_CMA_LVL - 155A Nguyễn Tất Thành',
+    capturedAt: '07:46 27/12/2026',
+    updatedAt: Date.now(),
+    sourceMode: 'sample',
+    items: [
+      { name: 'T12 - Tivi TCL', unit: 'DT', star: true, actual: 117.08, target: 290.00, cumPct: 40.4, projPct: 47.5, rank: '—' },
+      { name: 'T12 - CE Samsung', unit: 'DT', star: true, actual: 248.47, target: 531.00, cumPct: 46.8, projPct: 55.0, rank: '—' },
+      { name: 'T12 - Điện thoại OPPO', unit: 'DT', star: true, actual: 181.90, target: 189.52, cumPct: 96.0, projPct: 112.9, rank: '—' },
+      { name: 'T12 - Điện thoại Vivo & Realme', unit: 'DT', star: false, actual: 73.04, target: 238.07, cumPct: 30.7, projPct: 36.1, rank: '—' },
+      { name: 'T12 - Loa', unit: 'DT', star: false, actual: 3.22, target: 10.37, cumPct: 31.1, projPct: 36.5, rank: '—' },
+      { name: 'T12 - Máy giặt, Máy sấy, Máy rửa chén', unit: 'DT', star: false, actual: 290.45, target: 710.41, cumPct: 40.9, projPct: 48.1, rank: '—' },
+      { name: 'T12 - Điện tử', unit: 'DT', star: false, actual: 463.86, target: 888.00, cumPct: 52.2, projPct: 61.4, rank: '—' },
+      { name: 'T12 - Laptop', unit: 'DT', star: false, actual: 70.15, target: 131.04, cumPct: 53.5, projPct: 63.0, rank: '—' },
+      { name: 'T12 - Vay tiền mặt & Mở thẻ', unit: 'DT', star: false, actual: 14.00, target: 25.01, cumPct: 56.0, projPct: 65.8, rank: '—' },
+      { name: 'T12 - Máy lọc nước', unit: 'DT', star: false, actual: 154.55, target: 274.75, cumPct: 56.3, projPct: 66.2, rank: '—' },
+      { name: 'T12 - Đèn NLMT', unit: 'SL', star: false, actual: 23, target: 38, cumPct: 60.5, projPct: 72.2, rank: '—' },
+      { name: 'T12 - Sim + VAS', unit: 'DT', star: false, actual: 6.59, target: 10.59, cumPct: 62.2, projPct: 73.2, rank: '—' },
+      { name: 'T12 - Bảo hiểm NCC', unit: 'DT', star: false, actual: 217.09, target: 338.54, cumPct: 64.1, projPct: 75.4, rank: '—' },
+      { name: 'T12 - Trả chậm (Không tính HC) & Ví ...', unit: 'DT', star: false, actual: 633.59, target: 831.38, cumPct: 76.2, projPct: 89.6, rank: '—' },
+      { name: 'T12 - Tablet & Điện thoại Android', unit: 'DT', star: false, actual: 664.15, target: 861.15, cumPct: 77.1, projPct: 90.7, rank: '—' },
+      { name: 'T12 - Bảo hiểm tổng', unit: 'DT', star: false, actual: 759.16, target: 964.29, cumPct: 78.7, projPct: 92.6, rank: '—' },
+      { name: 'T12 - Trả chậm Home Credit', unit: 'DT', star: false, actual: 1249.18, target: 1439.64, cumPct: 86.8, projPct: 102.1, rank: '—' },
+      { name: 'T12 - Tủ lạnh, Tủ đông, Tủ mát', unit: 'DT', star: false, actual: 771.76, target: 748.68, cumPct: 103.1, projPct: 121.3, rank: '—' },
+      { name: 'T12 - Đồng hồ & Smartwatch', unit: 'DT', star: false, actual: 38.96, target: 31.79, cumPct: 122.6, projPct: 144.1, rank: '—' },
+      { name: 'T12 - Máy Lạnh', unit: 'SL', star: false, actual: 97, target: 59, cumPct: 164.4, projPct: 196.0, rank: '—' },
+      { name: 'T12 - Hút bụi / Máy Lọc KK / Hút Ẩm / ...', unit: 'DT', star: false, actual: 213.99, target: 99.99, cumPct: 214.0, projPct: 251.7, rank: '—' }
+    ]
+  };
+
+  const tdState = {
+    contest: null,
+    sourceImageUrl: '',
+    rawOcrDump: '',
+    filter: 'all', // 'all' | 'star' | 'pass' | 'near' | 'miss'
+    sortBy: 'default', // 'default' | 'proj_asc' | 'proj_desc' | 'gap_desc'
+    editDraftItems: []
+  };
+
+  function esc(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToastMsg(msg, type = 'info') {
+    if (typeof window.showToast === 'function') window.showToast(msg, type);
+  }
+
+  function stripVn(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D');
+  }
+
+  function parseTableNum(raw) {
+    if (raw === null || raw === undefined) return null;
+    let s = String(raw)
+      .replace(/[Oo]/g, '0')
+      .replace(/[lI|]/g, '1')
+      .replace(/\s+/g, '')
+      .replace(/[−–—]/g, '-')
+      .replace(/%/g, '');
+    if (!s || s === '-' || s === '.') return null;
+    if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+      s = s.replace(/,/g, '');
+    } else if (/^[+-]?\d+,\d{1,2}$/.test(s)) {
+      s = s.replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function fmtVal(n, unit) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    const num = Number(n);
+    if (unit === 'SL' && Math.abs(num - Math.round(num)) < 0.001) {
+      return Math.round(num).toLocaleString('en-US');
+    }
+    if (Math.abs(num - Math.round(num)) < 0.001 && Math.abs(num) >= 1000) {
+      return Math.round(num).toLocaleString('en-US');
+    }
+    return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtPct(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    const num = Number(n);
+    return `${Math.round(num * 10) / 10}%`;
+  }
+
+  function classifyStatus(projPct) {
+    if (projPct === null || projPct === undefined || !Number.isFinite(Number(projPct))) return 'miss';
+    const p = Number(projPct);
+    if (p >= 100) return 'pass';
+    if (p >= 80) return 'near';
+    return 'miss';
+  }
+
+  function normalizeContestItem(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = String(raw.name || '').trim();
+    if (!name) return null;
+    const unit = String(raw.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT';
+    const actual = (raw.actual === null || raw.actual === undefined || raw.actual === '') ? null : Number(raw.actual);
+    const target = (raw.target === null || raw.target === undefined || raw.target === '') ? null : Number(raw.target);
+    let cumPct = (raw.cumPct === null || raw.cumPct === undefined || raw.cumPct === '') ? null : Number(raw.cumPct);
+    let projPct = (raw.projPct === null || raw.projPct === undefined || raw.projPct === '') ? null : Number(raw.projPct);
+
+    if (Number.isFinite(actual) && Number.isFinite(target) && target > 0) {
+      cumPct = Math.round(((actual / target) * 100) * 10) / 10;
+    } else if (!Number.isFinite(cumPct)) {
+      cumPct = null;
+    }
+
+    if (!Number.isFinite(projPct)) projPct = cumPct;
+    const gap = (Number.isFinite(actual) && Number.isFinite(target)) ? Math.round((target - actual) * 100) / 100 : null;
+    const status = classifyStatus(projPct);
+
+    return {
+      name,
+      unit,
+      star: Boolean(raw.star),
+      actual: Number.isFinite(actual) ? actual : null,
+      target: Number.isFinite(target) ? target : null,
+      cumPct,
+      projPct,
+      gap,
+      status,
+      rank: String(raw.rank || '—').trim() || '—'
+    };
+  }
+
+  function normalizeContestData(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const items = Array.isArray(raw.items) ? raw.items.map(normalizeContestItem).filter(Boolean) : [];
+    if (!items.length) return null;
+    return {
+      title: String(raw.title || 'BC THI ĐUA · LŨY KẾ').trim().toLocaleUpperCase('vi-VN'),
+      storePath: String(raw.storePath || '').trim(),
+      capturedAt: String(raw.capturedAt || '').trim(),
+      updatedAt: Number(raw.updatedAt) || Date.now(),
+      sourceMode: String(raw.sourceMode || 'ocr'),
+      items
+    };
+  }
+
+  // ---------------- PHÁT HIỆN BẢNG BC THI ĐUA & TÁCH DÒNG / CỘT / DẤU SAO ★ ----------------
+  function detectContestTableGeometry(canvas) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const d = ctx.getImageData(0, 0, w, h).data;
+
+    function pxAt(x, y) {
+      const idx = (y * w + x) * 4;
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      return { r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b, sat: Math.max(r, g, b) - Math.min(r, g, b) };
+    }
+
+    // 1. Tìm dải thanh tiêu đề xám nhạt liên tục (cao >= 20px, y trong khoảng 4%..22% chiều cao)
+    // Tránh nhầm với đường kẻ ngang 1px giữa các dòng bảng!
+    let tableStartY = Math.round(h * 0.115);
+    const yStartScan = Math.round(h * 0.04);
+    const yEndScan = Math.round(h * 0.22);
+    let inGrayBand = false;
+    let grayBandStart = 0;
+    let foundHeaderBand = null;
+    for (let y = yStartScan; y <= yEndScan; y++) {
+      let grayCnt = 0;
+      let tot = 0;
+      for (let x = Math.round(w * 0.04); x < Math.round(w * 0.96); x += 8) {
+        tot++;
+        const p = pxAt(x, y);
+        if (p.lum >= 220 && p.lum <= 246 && p.sat <= 14) grayCnt++;
+      }
+      const isGrayRow = (grayCnt / Math.max(1, tot)) > 0.55;
+      if (isGrayRow && !inGrayBand) {
+        inGrayBand = true;
+        grayBandStart = y;
+      } else if (!isGrayRow && inGrayBand) {
+        if (y - grayBandStart >= 18) {
+          foundHeaderBand = [grayBandStart, y];
+          break;
+        }
+        inGrayBand = false;
+      }
+    }
+    if (!foundHeaderBand && inGrayBand && (yEndScan - grayBandStart >= 18)) {
+      foundHeaderBand = [grayBandStart, yEndScan];
+    }
+    if (foundHeaderBand) {
+      tableStartY = foundHeaderBand[1] + 2;
+    }
+
+    // 2. Quét mật độ chữ đậm (lọc sạch watermark lum > 155) ở cột tên bên trái (x = 4%..33%)
+    const xL0 = Math.round(w * 0.04);
+    const xL1 = Math.round(w * 0.33);
+    const darkCounts = new Uint16Array(h);
+    for (let y = tableStartY; y < h - 4; y++) {
+      let cnt = 0;
+      for (let x = xL0; x < xL1; x += 2) {
+        const p = pxAt(x, y);
+        if (p.lum < 155) cnt++;
+      }
+      darkCounts[y] = cnt;
+    }
+
+    const rawBands = [];
+    let inB = false;
+    let s = 0;
+    for (let y = tableStartY; y < h - 4; y++) {
+      if (darkCounts[y] >= 3 && !inB) {
+        inB = true;
+        s = y;
+      } else if (darkCounts[y] < 3 && inB) {
+        rawBands.push([s, y]);
+        inB = false;
+      }
+    }
+    if (inB) rawBands.push([s, h - 4]);
+
+    const merged = [];
+    rawBands.forEach((b) => {
+      if (merged.length && b[0] - merged[merged.length - 1][1] <= 12) {
+        merged[merged.length - 1][1] = b[1];
+      } else {
+        merged.push([b[0], b[1]]);
+      }
+    });
+
+    // Giữ các dòng chữ thật (chiều cao >= 7px)
+    const rowCenters = merged
+      .filter((b) => (b[1] - b[0]) >= 7 && (b[1] - b[0]) <= 46)
+      .map((b) => ({
+        y0: b[0],
+        y1: b[1],
+        cy: Math.round((b[0] + b[1]) / 2)
+      }));
+
+    // 3. Kiểm tra màu thanh tiến độ (đỏ / cam / xanh lá) ở vùng x = 57%..80% + sao vàng ★ ở x = 3%..9%
+    let coloredBarRows = 0;
+    const rows = rowCenters.map((rc) => {
+      let goldPx = 0;
+      let greenPx = 0;
+      let amberPx = 0;
+      let redPx = 0;
+      const yA = Math.max(0, rc.cy - 14);
+      const yB = Math.min(h - 1, rc.cy + 18);
+
+      for (let y = yA; y <= yB; y += 2) {
+        for (let x = Math.round(w * 0.03); x < Math.round(w * 0.085); x++) {
+          const p = pxAt(x, y);
+          if (p.r > 185 && p.g > 130 && p.b < 95) goldPx++;
+        }
+        for (let x = Math.round(w * 0.58); x < Math.round(w * 0.79); x += 3) {
+          const p = pxAt(x, y);
+          if (p.sat < 65) continue;
+          if (p.g > p.r + 25 && p.g > p.b + 15) greenPx++;
+          else if (p.r > 185 && p.g > 110 && p.g < 210 && p.b < 80) amberPx++;
+          else if (p.r > 175 && p.g < 105 && p.b < 110) redPx++;
+        }
+      }
+
+      const barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 6)
+        ? 'green'
+        : ((amberPx >= redPx && amberPx >= 6) ? 'amber' : (redPx >= 6 ? 'red' : 'none'));
+      if (barColor !== 'none') coloredBarRows++;
+
+      return {
+        ...rc,
+        star: goldPx >= 10,
+        barColor
+      };
+    });
+
+    // 4. Tìm ranh giới các cột X tự động dựa trên vùng chữ đậm ở các dòng dữ liệu
+    const colMap = {
+      name: { x0: Math.round(w * 0.025), x1: Math.round(w * 0.355) },
+      actual: { x0: Math.round(w * 0.36), x1: Math.round(w * 0.475) },
+      target: { x0: Math.round(w * 0.48), x1: Math.round(w * 0.582) },
+      projected: { x0: Math.round(w * 0.79), x1: Math.round(w * 0.90) },
+      rank: { x0: Math.round(w * 0.90), x1: Math.round(w * 0.99) }
+    };
+
+    return {
+      width: w,
+      height: h,
+      headerBottomY: tableStartY,
+      rows,
+      coloredBarRows,
+      colMap
+    };
+  }
+
+  function isContestTableImage(canvas) {
+    if (!canvas) return false;
+    const geom = detectContestTableGeometry(canvas);
+    // Bảng BC Thi đua luôn có >= 4 dòng chương trình VÀ >= 3 dòng có thanh tiến độ màu đỏ/vàng/xanh
+    return geom.rows.length >= 4 && geom.coloredBarRows >= 3;
+  }
+
+  // ---------------- TẠO ẢNH CỘT SẠCH WATERMARK (XÓA 100% CHỮ MỜ 43751 / LINH VŨ) ----------------
+  function renderWatermarkFreeStripCanvas(srcCanvas, rect, scale = 1.8) {
+    const pad = 20;
+    const sw = Math.max(10, Math.round(rect.x1 - rect.x0));
+    const sh = Math.max(10, Math.round(rect.y1 - rect.y0));
+    const outW = Math.round(sw * scale) + pad * 2;
+    const outH = Math.round(sh * scale) + pad * 2;
+
+    const c = document.createElement('canvas');
+    c.width = outW;
+    c.height = outH;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(srcCanvas, rect.x0, rect.y0, sw, sh, pad, pad, Math.round(sw * scale), Math.round(sh * scale));
+
+    const img = ctx.getImageData(0, 0, outW, outH);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC - minC;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      // Xóa tuyệt đối watermark xám nhạt (lum > 170 và độ bão hòa thấp < 38)
+      // Giữ chữ đen bảng (lum <= 170) và chữ % đỏ/cam/xanh lá (sat >= 42 && lum <= 212) thành mực đen sắc nét
+      const isColoredInk = sat >= 42 && lum <= 212;
+      const isDarkInk = lum <= 168;
+
+      if (isColoredInk) {
+        d[i] = d[i + 1] = d[i + 2] = 20;
+      } else if (isDarkInk) {
+        const v = Math.max(0, Math.min(255, Math.round((lum - 45) * 1.9)));
+        d[i] = d[i + 1] = d[i + 2] = v;
+      } else {
+        d[i] = d[i + 1] = d[i + 2] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return { canvas: c, pad, scale, originY: rect.y0 };
+  }
+
+  // Khớp từng dòng OCR (theo tọa độ y trung tâm) về đúng hàng trong bảng
+  function matchLinesToRows(lines, rowMetaList, stripMeta) {
+    const out = new Array(rowMetaList.length).fill('');
+    if (!Array.isArray(lines) || !rowMetaList.length) return out;
+    const avgRowGap = rowMetaList.length > 1
+      ? (rowMetaList[rowMetaList.length - 1].cy - rowMetaList[0].cy) / (rowMetaList.length - 1)
+      : 50;
+    const maxDist = Math.max(22, avgRowGap * 0.55);
+
+    lines.forEach((ln) => {
+      if (!ln || !ln.text || !ln.bbox) return;
+      const txt = String(ln.text).trim();
+      if (!txt) return;
+      const centerInStrip = (ln.bbox.y0 + ln.bbox.y1) / 2;
+      const origY = stripMeta.originY + (centerInStrip - stripMeta.pad) / stripMeta.scale;
+
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      rowMetaList.forEach((rm, idx) => {
+        const dist = Math.abs(rm.cy - origY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+      if (bestIdx !== -1 && bestDist <= maxDist) {
+        out[bestIdx] = out[bestIdx] ? `${out[bestIdx]} ${txt}` : txt;
+      }
+    });
+    return out;
+  }
+
+  function cleanProgramNameAndUnit(rawName) {
+    let s = String(rawName || '').trim();
+    // Bỏ ký tự +, ★, *, bullet ở đầu dòng
+    s = s.replace(/^[+\-*•★☆■□·.\s]+/, '').trim();
+    let unit = 'DT';
+    const unitMatch = s.match(/\b(DT|SL)\s*$/i);
+    if (unitMatch) {
+      unit = unitMatch[1].toUpperCase();
+      s = s.slice(0, unitMatch.index).trim();
+    } else if (/\bSL\b/.test(s)) {
+      unit = 'SL';
+      s = s.replace(/\bSL\b/g, '').trim();
+    } else {
+      s = s.replace(/\bDT\b\s*$/i, '').trim();
+    }
+    s = s.replace(/\s{2,}/g, ' ').trim();
+    return { name: s, unit };
+  }
+
+  function parseContestHeader(headerText) {
+    const raw = String(headerText || '').trim();
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const flat = lines.join(' ');
+    const norm = stripVn(flat);
+
+    let title = 'BC THI ĐUA · LŨY KẾ';
+    const monthM = norm.match(/Thang\s*(\d{1,2}\/\d{4})/i);
+    if (monthM) {
+      title = `BC THI ĐUA · THÁNG ${monthM[1]} · LŨY KẾ`;
+    }
+
+    let capturedAt = '';
+    const capM = flat.match(/(\d{1,2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{4})/);
+    if (capM) capturedAt = capM[1];
+
+    let storePath = '';
+    const storeM = flat.match(/[›>»]\s*([^·•|\n]+)/);
+    if (storeM) {
+      storePath = storeM[1].trim();
+    } else {
+      const codeM = flat.match(/([A-ZĐ]{2,5}_[A-Z0-9_]+(?:\s*-\s*[^·•\n]+)?)/);
+      if (codeM) storePath = codeM[1].trim();
+    }
+
+    return { title, storePath, capturedAt };
+  }
+
+  // Tự sửa % dự kiến bị OCR đọc thiếu dấu chấm (VD: 475% thay vì 47.5%) bằng hệ số nhân trung vị của cả bảng
+  function reconcileContestProjection(items) {
+    const ratios = [];
+    items.forEach((it) => {
+      if (it.cumPct && it.cumPct > 5 && it.projPct && it.projPct > 5) {
+        const r = it.projPct / it.cumPct;
+        if (r >= 0.95 && r <= 3.5) ratios.push(r);
+      }
+    });
+    if (!ratios.length) return items;
+    ratios.sort((a, b) => a - b);
+    const medianRatio = ratios[Math.floor(ratios.length / 2)];
+
+    return items.map((it) => {
+      if (!it.cumPct || it.cumPct <= 0) return it;
+      const expected = Math.round(it.cumPct * medianRatio * 10) / 10;
+      let nextProj = it.projPct;
+      if (nextProj === null) {
+        nextProj = expected;
+      } else if (Math.abs(nextProj / 10 - expected) <= 3.5 && Math.abs(nextProj - expected) > 15) {
+        nextProj = Math.round((nextProj / 10) * 10) / 10;
+      } else if (Math.abs(nextProj - expected) > Math.max(25, expected * 0.35)) {
+        // Nếu OCR đọc lệch hẳn do nhiễu -> dùng mốc nội suy toán học chính xác
+        nextProj = expected;
+      }
+      return normalizeContestItem({ ...it, projPct: nextProj });
+    }).filter(Boolean);
+  }
+
+  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr }) {
+    const head = parseContestHeader(headerText);
+    const rawItems = [];
+    for (let i = 0; i < rowMeta.length; i++) {
+      const { name, unit } = cleanProgramNameAndUnit(nameArr[i] || '');
+      if (!name || name.length < 2) continue;
+      const actual = parseTableNum(actualArr[i]);
+      const target = parseTableNum(targetArr[i]);
+      const projPct = parseTableNum(projArr[i]);
+      const rawRank = String(rankArr && rankArr[i] || '').trim();
+      const rank = /^\d{1,3}(?:\/\d{1,3})?$/.test(rawRank) ? rawRank : '—';
+      const item = normalizeContestItem({
+        name,
+        unit,
+        star: Boolean(rowMeta[i] && rowMeta[i].star),
+        actual,
+        target,
+        projPct,
+        rank
+      });
+      if (item) rawItems.push(item);
+    }
+
+    const reconciled = reconcileContestProjection(rawItems);
+    return normalizeContestData({
+      title: head.title,
+      storePath: head.storePath,
+      capturedAt: head.capturedAt,
+      updatedAt: Date.now(),
+      sourceMode: 'ocr',
+      items: reconciled
+    });
+  }
+
+  async function analyzeContestImageCanvas(srcCanvas, dataUrl, callbacks) {
+    const onProgress = (callbacks && callbacks.onProgress) || (() => { });
+    const ensureTesseract = callbacks && callbacks.ensureTesseract;
+    if (!ensureTesseract) throw new Error('Thiếu bộ nạp OCR.');
+
+    tdState.sourceImageUrl = dataUrl || '';
+    const geom = detectContestTableGeometry(srcCanvas);
+    const rowCount = geom.rows.length;
+    onProgress(`Phát hiện bảng BC Thi đua (${rowCount} chương trình) • Đang lọc watermark & nạp OCR...`, 16);
+
+    const Tesseract = await ensureTesseract();
+    let worker = null;
+    try {
+      worker = await Tesseract.createWorker('vie+eng', 1, {
+        logger: (m) => {
+          if (m && m.status === 'loading language traineddata' && typeof m.progress === 'number') {
+            onProgress('Đang tải gói Tiếng Việt OCR...', 18 + Math.round(m.progress * 12));
+          }
+        }
+      });
+    } catch (e) {
+      worker = await Tesseract.createWorker('eng');
+    }
+
+    let headerText = '';
+    let nameArr = [];
+    let actualArr = [];
+    let targetArr = [];
+    let projArr = [];
+    let rankArr = [];
+
+    try {
+      const yTop = Math.max(0, (geom.rows[0] ? geom.rows[0].y0 : geom.headerBottomY) - 14);
+      const yBot = Math.min(geom.height, (geom.rows[rowCount - 1] ? geom.rows[rowCount - 1].y1 : geom.height) + 18);
+
+      // 1. Header
+      onProgress('Đang đọc tiêu đề & thông tin siêu thị (1/5)...', 32);
+      const headStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: 0, y0: 0, x1: geom.width, y1: Math.max(60, geom.headerBottomY) }, 1.6);
+      const headRes = await worker.recognize(headStrip.canvas);
+      headerText = (headRes && headRes.data && headRes.data.text) || '';
+
+      // 2. Cột Chương trình (có dấu tiếng Việt)
+      onProgress(`Đang đọc tên ${rowCount} chương trình thi đua (2/5)...`, 48);
+      const nameStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.name.x0, y0: yTop, x1: geom.colMap.name.x1, y1: yBot }, 1.85);
+      const nameRes = await worker.recognize(nameStrip.canvas);
+      nameArr = matchLinesToRows(nameRes && nameRes.data && nameRes.data.lines, geom.rows, nameStrip);
+
+      // 3. Cột Thực hiện
+      onProgress('Đang đọc cột Thực hiện (3/5)...', 64);
+      const actStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.actual.x0, y0: yTop, x1: geom.colMap.actual.x1, y1: yBot }, 2.0);
+      const actRes = await worker.recognize(actStrip.canvas);
+      actualArr = matchLinesToRows(actRes && actRes.data && actRes.data.lines, geom.rows, actStrip);
+
+      // 4. Cột Target
+      onProgress('Đang đọc cột Target (4/5)...', 78);
+      const tgStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.target.x0, y0: yTop, x1: geom.colMap.target.x1, y1: yBot }, 2.0);
+      const tgRes = await worker.recognize(tgStrip.canvas);
+      targetArr = matchLinesToRows(tgRes && tgRes.data && tgRes.data.lines, geom.rows, tgStrip);
+
+      // 5. Cột % Dự kiến hoàn thành
+      onProgress('Đang đọc % Dự kiến hoàn thành (5/5)...', 90);
+      const pjStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.projected.x0, y0: yTop, x1: geom.colMap.projected.x1, y1: yBot }, 2.0);
+      const pjRes = await worker.recognize(pjStrip.canvas);
+      projArr = matchLinesToRows(pjRes && pjRes.data && pjRes.data.lines, geom.rows, pjStrip);
+
+      // 6. Cột Hạng vùng (nhanh)
+      const rkStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.rank.x0, y0: yTop, x1: geom.colMap.rank.x1, y1: yBot }, 1.6);
+      const rkRes = await worker.recognize(rkStrip.canvas);
+      rankArr = matchLinesToRows(rkRes && rkRes.data && rkRes.data.lines, geom.rows, rkStrip);
+    } finally {
+      if (worker && typeof worker.terminate === 'function') {
+        try { await worker.terminate(); } catch (e) { }
+      }
+    }
+
+    tdState.rawOcrDump = [
+      `[HEADER]\n${headerText.trim()}`,
+      ...geom.rows.map((r, i) => `${i + 1}. ${r.star ? '★ ' : ''}${nameArr[i] || '?'} | TH: ${actualArr[i] || '?'} | TG: ${targetArr[i] || '?'} | DK: ${projArr[i] || '?'}`)
+    ].join('\n');
+
+    const parsed = parseContestFromColumnArrays({
+      headerText,
+      rowMeta: geom.rows,
+      nameArr,
+      actualArr,
+      targetArr,
+      projArr,
+      rankArr
+    });
+
+    if (!parsed || !parsed.items.length) {
+      throw new Error('Không đọc được dòng thi đua nào từ ảnh. Vui lòng thử ảnh rõ nét hơn.');
+    }
+
+    tdState.contest = parsed;
+    tdState.filter = 'all';
+    tdState.sortBy = 'default';
+    saveContestLocal();
+    return parsed;
+  }
+
+  // ---------------- PHÂN TÍCH TỔNG HỢP BẢNG THI ĐUA ----------------
+  function computeContestAnalytics(contest) {
+    const items = (contest && contest.items) || [];
+    const total = items.length;
+    const passItems = items.filter((i) => i.status === 'pass');
+    const nearItems = items.filter((i) => i.status === 'near');
+    const missItems = items.filter((i) => i.status === 'miss');
+    const starItems = items.filter((i) => i.star);
+    const starPass = starItems.filter((i) => i.status === 'pass');
+    const starMiss = starItems.filter((i) => i.status !== 'pass');
+    const deepRed = missItems.filter((i) => i.projPct !== null && i.projPct < 50).sort((a, b) => (a.projPct || 0) - (b.projPct || 0));
+    const topLeaders = [...passItems].sort((a, b) => (b.projPct || 0) - (a.projPct || 0)).slice(0, 3);
+    const nearSorted = [...nearItems].sort((a, b) => (b.projPct || 0) - (a.projPct || 0));
+
+    const passRate = total > 0 ? Math.round((passItems.length / total) * 1000) / 10 : 0;
+    const potentialPass = passItems.length + nearItems.length;
+
+    return {
+      total,
+      passCount: passItems.length,
+      nearCount: nearItems.length,
+      missCount: missItems.length,
+      starCount: starItems.length,
+      starPass,
+      starMiss,
+      nearSorted,
+      topLeaders,
+      deepRed,
+      passRate,
+      potentialPass
+    };
+  }
+
+  function getFilteredSortedContestItems(contest) {
+    let list = ((contest && contest.items) || []).slice();
+    if (tdState.filter === 'star') list = list.filter((i) => i.star);
+    else if (tdState.filter === 'pass') list = list.filter((i) => i.status === 'pass');
+    else if (tdState.filter === 'near') list = list.filter((i) => i.status === 'near');
+    else if (tdState.filter === 'miss') list = list.filter((i) => i.status === 'miss');
+
+    if (tdState.sortBy === 'proj_asc') {
+      list.sort((a, b) => (a.projPct ?? 999) - (b.projPct ?? 999));
+    } else if (tdState.sortBy === 'proj_desc') {
+      list.sort((a, b) => (b.projPct ?? -1) - (a.projPct ?? -1));
+    } else if (tdState.sortBy === 'gap_desc') {
+      list.sort((a, b) => (b.gap ?? -999999) - (a.gap ?? -999999));
+    }
+    return list;
+  }
+
+  // ---------------- DỰNG GIAO DIỆN DASHBOARD BC THI ĐUA ----------------
+  function renderContestSection(hostEl) {
+    const targetHost = hostEl || document.getElementById('skContestHost');
+    if (!targetHost) return;
+    if (!tdState.contest || !tdState.contest.items.length) {
+      targetHost.innerHTML = '';
+      targetHost.classList.remove('is-visible');
+      return;
+    }
+
+    targetHost.classList.add('is-visible');
+    const c = tdState.contest;
+    const stats = computeContestAnalytics(c);
+    const rows = getFilteredSortedContestItems(c);
+
+    const passW = stats.total ? ((stats.passCount / stats.total) * 100).toFixed(1) : '0';
+    const nearW = stats.total ? ((stats.nearCount / stats.total) * 100).toFixed(1) : '0';
+    const missW = stats.total ? ((stats.missCount / stats.total) * 100).toFixed(1) : '0';
+
+    const rowsHtml = rows.map((it) => {
+      const tone = it.status === 'pass' ? 'is-pass' : (it.status === 'near' ? 'is-near' : 'is-miss');
+      const barW = Math.min(100, Math.max(4, it.cumPct || 0));
+      let gapHtml = '<span class="sk-td-gap-muted">—</span>';
+      if (it.gap !== null) {
+        if (it.gap > 0) {
+          gapHtml = `<span class="sk-td-gap ${it.status === 'miss' ? 'is-miss' : 'is-near'}">Thiếu ${fmtVal(it.gap, it.unit)}</span>`;
+        } else {
+          gapHtml = `<span class="sk-td-gap is-pass">Vượt +${fmtVal(Math.abs(it.gap), it.unit)}</span>`;
+        }
+      }
+      return `
+        <tr class="${it.star ? 'is-star-row' : ''}">
+          <td class="sk-td-col-name">
+            <div class="sk-td-prog-cell">
+              ${it.star ? `<span class="sk-td-star" title="Chương trình trọng điểm">★</span>` : `<span class="sk-td-dot ${tone}"></span>`}
+              <span class="sk-td-prog-name">${esc(it.name)}</span>
+              <span class="sk-td-unit-tag${it.unit === 'SL' ? ' is-sl' : ''}">${esc(it.unit)}</span>
+            </div>
+          </td>
+          <td class="sk-td-num">${fmtVal(it.actual, it.unit)}</td>
+          <td class="sk-td-num sk-td-target">${fmtVal(it.target, it.unit)}</td>
+          <td class="sk-td-num">${gapHtml}</td>
+          <td class="sk-td-col-prog">
+            <div class="sk-td-prog-wrap">
+              <div class="sk-td-bar-box">
+                <div class="sk-td-bar-top">
+                  <span>Lũy kế: <strong>${fmtPct(it.cumPct)}</strong></span>
+                </div>
+                <div class="sk-td-bar-track">
+                  <div class="sk-td-bar-fill ${tone}" style="width:${barW.toFixed(1)}%;"></div>
+                </div>
+              </div>
+              <span class="sk-td-proj-val ${tone}">${fmtPct(it.projPct)}</span>
+            </div>
+          </td>
+          <td class="sk-td-rank">${esc(it.rank)}</td>
+        </tr>`;
+    }).join('');
+
+    const nearActionHtml = stats.nearSorted.length
+      ? stats.nearSorted.map((i) => `<strong>${esc(i.name)}</strong> (${fmtPct(i.projPct)}, thiếu <strong>${fmtVal(i.gap, i.unit)}</strong>)`).join(' • ')
+      : 'Không có chương trình nào ở vùng cận đích.';
+
+    const starActionHtml = stats.starCount > 0
+      ? `Đạt <strong>${stats.starPass.length}/${stats.starCount}</strong> chương trình trọng điểm.${stats.starMiss.length ? ' Cần đẩy gấp: ' + stats.starMiss.map((i) => `<strong>${esc(i.name)}</strong> (${fmtPct(i.projPct)}, thiếu ${fmtVal(i.gap, i.unit)})`).join(' • ') : ' Toàn bộ nhóm trọng điểm đều đã về đích!'}`
+      : 'Chưa đánh dấu chương trình trọng điểm (★).';
+
+    const topActionHtml = stats.topLeaders.length
+      ? stats.topLeaders.map((i) => `<strong>${esc(i.name)}</strong> (${fmtPct(i.projPct)})`).join(' • ')
+      : 'Chưa có chương trình đạt ≥ 100%.';
+
+    const deepRedHtml = stats.deepRed.length
+      ? stats.deepRed.slice(0, 5).map((i) => `<strong>${esc(i.name)}</strong> (${fmtPct(i.projPct)})`).join(' • ')
+      : 'Không có chương trình nào dưới 50%.';
+
+    targetHost.innerHTML = `
+      <div class="sk-sec-head" style="margin-top:6px;">
+        <h3 class="sk-sec-title"><span class="sk-sec-dot is-amber"></span>5. Phân tích Bảng Thi Đua Siêu Thị (BC Thi đua)</h3>
+      </div>
+
+      <section class="sk-td-card">
+        <div class="sk-td-header">
+          <div class="sk-td-header-left">
+            <h4 class="sk-td-title">🏆 ${esc(c.title)}</h4>
+            <div class="sk-td-sub">
+              ${c.storePath ? `<span>🏬 ${esc(c.storePath)}</span>` : ''}
+              ${c.capturedAt ? `<span>🕒 Chụp lúc ${esc(c.capturedAt)}</span>` : ''}
+              <span>📊 ${stats.total} chương trình</span>
+            </div>
+          </div>
+          <div class="sk-td-header-actions">
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdBtnExportPng">📸 Xuất PNG Thi đua</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdBtnCopyZalo">📋 Copy Zalo</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnEdit">✏️ Sửa bảng</button>
+            ${tdState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdBtnSource">🖼️ Ảnh gốc</button>` : ''}
+          </div>
+        </div>
+
+        <!-- 4 Ô Tóm Tắt Thi Đua -->
+        <div class="sk-td-summary-grid">
+          <div class="sk-td-stat">
+            <span class="sk-td-stat-lbl">Tổng chương trình</span>
+            <span class="sk-td-stat-val">${stats.total}</span>
+            <span class="sk-td-stat-sub">★ ${stats.starCount} trọng điểm (${stats.starPass.length} đạt)</span>
+          </div>
+          <div class="sk-td-stat is-pass">
+            <span class="sk-td-stat-lbl">Đạt đích (≥ 100%)</span>
+            <span class="sk-td-stat-val">${stats.passCount}</span>
+            <span class="sk-td-stat-sub">Chiếm ${stats.passRate}% tổng CT</span>
+          </div>
+          <div class="sk-td-stat is-near">
+            <span class="sk-td-stat-lbl">Cận đích (80–99%)</span>
+            <span class="sk-td-stat-val">${stats.nearCount}</span>
+            <span class="sk-td-stat-sub">Kéo về đạt → ${stats.potentialPass}/${stats.total} CT</span>
+          </div>
+          <div class="sk-td-stat is-miss">
+            <span class="sk-td-stat-lbl">Chưa đạt (&lt; 80%)</span>
+            <span class="sk-td-stat-val">${stats.missCount}</span>
+            <span class="sk-td-stat-sub">${stats.deepRed.length} CT dưới 50%</span>
+          </div>
+        </div>
+
+        <!-- Thanh phân bổ tỷ lệ Đạt / Cận đích / Chưa đạt -->
+        <div class="sk-td-seg-wrap">
+          <div class="sk-td-seg-bar">
+            <div class="sk-td-seg is-pass" style="width:${passW}%;" title="Đạt: ${stats.passCount}"></div>
+            <div class="sk-td-seg is-near" style="width:${nearW}%;" title="Cận đích: ${stats.nearCount}"></div>
+            <div class="sk-td-seg is-miss" style="width:${missW}%;" title="Chưa đạt: ${stats.missCount}"></div>
+          </div>
+          <div class="sk-td-seg-legend">
+            <span class="is-pass">● Đạt: ${stats.passCount} (${passW}%)</span>
+            <span class="is-near">● Cận đích: ${stats.nearCount} (${nearW}%)</span>
+            <span class="is-miss">● Chưa đạt: ${stats.missCount} (${missW}%)</span>
+          </div>
+        </div>
+
+        <!-- Bộ lọc & sắp xếp -->
+        <div class="sk-td-toolbar">
+          <div class="sk-td-pills">
+            <button type="button" class="sk-td-pill${tdState.filter === 'all' ? ' is-active' : ''}" data-td-filter="all">Tất cả (${stats.total})</button>
+            <button type="button" class="sk-td-pill${tdState.filter === 'star' ? ' is-active' : ''}" data-td-filter="star">★ Trọng điểm (${stats.starCount})</button>
+            <button type="button" class="sk-td-pill is-pass${tdState.filter === 'pass' ? ' is-active' : ''}" data-td-filter="pass">✓ Đạt (${stats.passCount})</button>
+            <button type="button" class="sk-td-pill is-near${tdState.filter === 'near' ? ' is-active' : ''}" data-td-filter="near">● Cận đích (${stats.nearCount})</button>
+            <button type="button" class="sk-td-pill is-miss${tdState.filter === 'miss' ? ' is-active' : ''}" data-td-filter="miss">✕ Chưa đạt (${stats.missCount})</button>
+          </div>
+          <select id="skTdSortSelect" class="sk-td-sort" aria-label="Sắp xếp bảng thi đua">
+            <option value="default"${tdState.sortBy === 'default' ? ' selected' : ''}>Thứ tự gốc</option>
+            <option value="proj_asc"${tdState.sortBy === 'proj_asc' ? ' selected' : ''}>% Dự kiến: Thấp → Cao</option>
+            <option value="proj_desc"${tdState.sortBy === 'proj_desc' ? ' selected' : ''}>% Dự kiến: Cao → Thấp</option>
+            <option value="gap_desc"${tdState.sortBy === 'gap_desc' ? ' selected' : ''}>Còn thiếu nhiều nhất</option>
+          </select>
+        </div>
+
+        <!-- Bảng chi tiết từng chương trình -->
+        <div class="sk-td-table-scroll">
+          <table class="sk-td-table">
+            <thead>
+              <tr>
+                <th>CHƯƠNG TRÌNH</th>
+                <th class="sk-td-num">THỰC HIỆN</th>
+                <th class="sk-td-num">TARGET</th>
+                <th class="sk-td-num">CÒN THIẾU / VƯỢT</th>
+                <th>% LŨY KẾ &amp; DỰ KIẾN HT</th>
+                <th class="sk-td-rank">HẠNG</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">Không có chương trình nào thuộc bộ lọc này.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Gợi ý ưu tiên kéo thi đua -->
+        <div class="sk-insights-list" style="margin-top:4px;">
+          <div class="sk-insight-item is-warn">
+            <span class="sk-insight-ico">🔥</span>
+            <div class="sk-insight-body"><strong>Ưu tiên kéo về đích (Cận đích 80–99%):</strong> ${nearActionHtml}</div>
+          </div>
+          <div class="sk-insight-item ${stats.starMiss.length ? 'is-risk' : 'is-good'}">
+            <span class="sk-insight-ico">⭐</span>
+            <div class="sk-insight-body"><strong>Nhóm Trọng điểm (★):</strong> ${starActionHtml}</div>
+          </div>
+          <div class="sk-insight-item is-good">
+            <span class="sk-insight-ico">🏆</span>
+            <div class="sk-insight-body"><strong>Top vượt đích cao nhất:</strong> ${topActionHtml}</div>
+          </div>
+          <div class="sk-insight-item is-risk">
+            <span class="sk-insight-ico">⚠️</span>
+            <div class="sk-insight-body"><strong>Nhóm đỏ sâu (&lt; 50% dự kiến):</strong> ${deepRedHtml}</div>
+          </div>
+        </div>
+      </section>`;
+
+    // Gắn sự kiện tương tác trong bảng Thi đua
+    targetHost.querySelectorAll('[data-td-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tdState.filter = btn.getAttribute('data-td-filter') || 'all';
+        renderContestSection(targetHost);
+      });
+    });
+    const sortSel = document.getElementById('skTdSortSelect');
+    if (sortSel) {
+      sortSel.addEventListener('change', () => {
+        tdState.sortBy = sortSel.value || 'default';
+        renderContestSection(targetHost);
+      });
+    }
+    const btnPng = document.getElementById('skTdBtnExportPng');
+    const btnCopy = document.getElementById('skTdBtnCopyZalo');
+    const btnEdit = document.getElementById('skTdBtnEdit');
+    const btnSrc = document.getElementById('skTdBtnSource');
+    if (btnPng) btnPng.addEventListener('click', exportContestPng);
+    if (btnCopy) btnCopy.addEventListener('click', copyContestZalo);
+    if (btnEdit) btnEdit.addEventListener('click', openContestEditModal);
+    if (btnSrc) btnSrc.addEventListener('click', openContestSourceModal);
+  }
+
+  // ---------------- COPY BÁO CÁO THI ĐUA ZALO ----------------
+  function formatContestZaloText(c) {
+    if (!c) return '';
+    const s = computeContestAnalytics(c);
+    const lines = [
+      `🏆 ${c.title}${c.storePath ? ` — ${c.storePath}` : ''}`,
+      `📊 Tổng: ${s.total} CT | ✅ Đạt: ${s.passCount} | 🟡 Cận đích: ${s.nearCount} | 🔴 Chưa đạt: ${s.missCount}`,
+      ``
+    ];
+    if (s.starMiss.length) {
+      lines.push(`⭐ TRỌNG ĐIỂM CẦN ĐẨY GẤP:`);
+      s.starMiss.forEach((i) => {
+        lines.push(`• ★ ${i.name}: ${fmtPct(i.projPct)} (${fmtVal(i.actual, i.unit)}/${fmtVal(i.target, i.unit)} — thiếu ${fmtVal(i.gap, i.unit)})`);
+      });
+      lines.push('');
+    }
+    if (s.nearSorted.length) {
+      lines.push(`🔥 CẬN ĐÍCH (80–99%) — KÉO NHANH VỀ ĐÍCH:`);
+      s.nearSorted.forEach((i) => {
+        lines.push(`• ${i.name}: ${fmtPct(i.projPct)} (thiếu ${fmtVal(i.gap, i.unit)})`);
+      });
+      lines.push('');
+    }
+    if (s.topLeaders.length) {
+      lines.push(`✅ TOP VƯỢT ĐÍCH:`);
+      s.topLeaders.forEach((i) => {
+        lines.push(`• ${i.star ? '★ ' : ''}${i.name}: ${fmtPct(i.projPct)}`);
+      });
+    }
+    return lines.join('\n').trim();
+  }
+
+  function copyContestZalo() {
+    if (!tdState.contest) return;
+    const txt = formatContestZaloText(tdState.contest);
+    const ok = () => showToastMsg('Đã copy báo cáo BC Thi đua để dán vào Zalo!', 'success');
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(txt).then(ok).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        ok();
+      });
+    } else ok();
+  }
+
+  // ---------------- XUẤT ẢNH PNG BẢNG THI ĐUA SẮC NÉT (1600px CANVAS, UTM AVO BOLD) ----------------
+  function rrect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  async function exportContestPng() {
+    if (!tdState.contest || !tdState.contest.items.length) return;
+    const c = tdState.contest;
+    const s = computeContestAnalytics(c);
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) { }
+    }
+
+    const W = 1600;
+    const rowH = 54;
+    const headerH = 276;
+    const tableHeadH = 50;
+    const footerH = 120;
+    const H = headerH + tableHeadH + c.items.length * rowH + footerH;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, W, H);
+
+    // Header banner
+    const grad = ctx.createLinearGradient(36, 28, W - 36, 178);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e3a8a');
+    rrect(ctx, 36, 28, W - 72, 134, 20);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 30px ${FONT}`;
+    ctx.fillText(`🏆 ${c.title}`, 64, 82);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = `700 18px ${FONT}`;
+    ctx.fillText(`${c.storePath || 'SIÊU THỊ ĐIỆN MÁY XANH'}${c.capturedAt ? `   •   Chụp lúc ${c.capturedAt}` : ''}`, 64, 122);
+
+    // 4 Stat Pills
+    const statY = 178;
+    const statW = (W - 72 - 54) / 4;
+    const statCards = [
+      { lbl: 'TỔNG CHƯƠNG TRÌNH', val: `${s.total} CT (★ ${s.starCount})`, bg: '#ffffff', fg: '#0f172a', bd: '#cbd5e1' },
+      { lbl: 'ĐẠT ĐÍCH (≥ 100%)', val: `${s.passCount} CT (${s.passRate}%)`, bg: '#f0fdf4', fg: '#15803d', bd: '#86efac' },
+      { lbl: 'CẬN ĐÍCH (80–99%)', val: `${s.nearCount} CT (dễ kéo)`, bg: '#fffbeb', fg: '#b45309', bd: '#fcd34d' },
+      { lbl: 'CHƯA ĐẠT (< 80%)', val: `${s.missCount} CT`, bg: '#fef2f2', fg: '#dc2626', bd: '#fca5a5' }
+    ];
+    statCards.forEach((st, i) => {
+      const x = 36 + i * (statW + 18);
+      rrect(ctx, x, statY, statW, 78, 14);
+      ctx.fillStyle = st.bg;
+      ctx.fill();
+      ctx.strokeStyle = st.bd;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#475569';
+      ctx.font = `700 14px ${FONT}`;
+      ctx.fillText(st.lbl, x + 20, statY + 28);
+      ctx.fillStyle = st.fg;
+      ctx.font = `700 24px ${FONT}`;
+      ctx.fillText(st.val, x + 20, statY + 60);
+    });
+
+    // Table Container
+    const tblY = headerH;
+    const tblH = tableHeadH + c.items.length * rowH;
+    rrect(ctx, 36, tblY, W - 72, tblH, 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Table Header
+    ctx.fillStyle = '#e2e8f0';
+    rrect(ctx, 36, tblY, W - 72, tableHeadH, 14);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 16px ${FONT}`;
+    ctx.fillText('CHƯƠNG TRÌNH', 62, tblY + 31);
+    ctx.textAlign = 'right';
+    ctx.fillText('THỰC HIỆN', 760, tblY + 31);
+    ctx.fillText('TARGET', 920, tblY + 31);
+    ctx.fillText('CÒN THIẾU / VƯỢT', 1140, tblY + 31);
+    ctx.textAlign = 'left';
+    ctx.fillText('% DỰ KIẾN HT', 1180, tblY + 31);
+    ctx.textAlign = 'right';
+    ctx.fillText('HẠNG', 1536, tblY + 31);
+    ctx.textAlign = 'left';
+
+    c.items.forEach((it, idx) => {
+      const y = tblY + tableHeadH + idx * rowH;
+      if (idx % 2 === 1) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(38, y, W - 76, rowH);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(38, y);
+      ctx.lineTo(W - 38, y);
+      ctx.stroke();
+
+      const color = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#d97706' : '#dc2626');
+      ctx.fillStyle = it.star ? '#d97706' : color;
+      ctx.font = `700 18px ${FONT}`;
+      ctx.fillText(it.star ? '★' : '●', 56, y + 34);
+
+      ctx.fillStyle = '#000000';
+      ctx.font = `700 17px ${FONT}`;
+      ctx.fillText(`${it.name} [${it.unit}]`.slice(0, 46), 84, y + 34);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 17px ${FONT}`;
+      ctx.fillText(fmtVal(it.actual, it.unit), 760, y + 34);
+      ctx.fillStyle = '#475569';
+      ctx.fillText(fmtVal(it.target, it.unit), 920, y + 34);
+
+      const gapStr = it.gap !== null
+        ? (it.gap > 0 ? `Thiếu ${fmtVal(it.gap, it.unit)}` : `Vượt +${fmtVal(Math.abs(it.gap), it.unit)}`)
+        : '—';
+      ctx.fillStyle = it.gap !== null ? (it.gap > 0 ? (it.status === 'near' ? '#b45309' : '#dc2626') : '#15803d') : '#94a3b8';
+      ctx.fillText(gapStr, 1140, y + 34);
+
+      // Progress bar
+      const bx = 1180;
+      const bw = 185;
+      rrect(ctx, bx, y + 21, bw, 14, 7);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+      const fw = Math.min(bw, Math.max(8, Math.round((Math.min(100, it.cumPct || 0) / 100) * bw)));
+      rrect(ctx, bx, y + 21, fw, 14, 7);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = color;
+      ctx.font = `700 18px ${FONT}`;
+      ctx.fillText(fmtPct(it.projPct), 1466, y + 34);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = `700 16px ${FONT}`;
+      ctx.fillText(it.rank || '—', 1536, y + 34);
+      ctx.textAlign = 'left';
+    });
+
+    // Footer tip
+    const fy = tblY + tblH + 26;
+    ctx.fillStyle = '#334155';
+    ctx.font = `700 17px ${FONT}`;
+    const nearTip = s.nearSorted.length
+      ? `🔥 Ưu tiên kéo Cận đích (${s.nearCount}): ${s.nearSorted.map((i) => `${i.name} (${fmtPct(i.projPct)})`).join('  •  ')}`
+      : `✅ Đã tổng hợp ${s.total} chương trình thi đua (${s.passCount} đạt đích).`;
+    ctx.fillText(nearTip.slice(0, 125), 42, fy + 26);
+
+    const aEl = document.createElement('a');
+    aEl.href = canvas.toDataURL('image/png');
+    aEl.download = 'bc-thi-dua-sieu-thi.png';
+    document.body.appendChild(aEl);
+    aEl.click();
+    setTimeout(() => { if (aEl.parentNode) aEl.parentNode.removeChild(aEl); }, 400);
+    showToastMsg('Đã xuất ảnh PNG bảng BC Thi đua sắc nét!', 'success');
+  }
+
+  // ---------------- MODAL CHỈNH SỬA BẢNG THI ĐUA & XEM ẢNH GỐC ----------------
+  function renderContestEditRows() {
+    const listEl = document.getElementById('skTdEditRows');
+    if (!listEl) return;
+    listEl.innerHTML = tdState.editDraftItems.map((it, idx) => `
+      <div class="sk-td-ed-row" data-td-ed-idx="${idx}">
+        <label class="sk-td-ed-star" title="Trọng điểm ★">
+          <input type="checkbox" data-td-f="star" ${it.star ? 'checked' : ''}>
+          <span>★</span>
+        </label>
+        <input type="text" class="sk-input" data-td-f="name" value="${esc(it.name)}" placeholder="Tên chương trình">
+        <select class="sk-input sk-td-ed-unit" data-td-f="unit">
+          <option value="DT"${it.unit === 'DT' ? ' selected' : ''}>DT</option>
+          <option value="SL"${it.unit === 'SL' ? ' selected' : ''}>SL</option>
+        </select>
+        <input type="text" class="sk-input sk-td-ed-num" data-td-f="actual" value="${it.actual ?? ''}" placeholder="Thực hiện">
+        <input type="text" class="sk-input sk-td-ed-num" data-td-f="target" value="${it.target ?? ''}" placeholder="Target">
+        <input type="text" class="sk-input sk-td-ed-num" data-td-f="projPct" value="${it.projPct ?? ''}" placeholder="% DK">
+        <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" data-td-ed-del="${idx}" title="Xóa dòng">✕</button>
+      </div>`).join('');
+
+    listEl.querySelectorAll('[data-td-ed-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        collectContestEditDraftFromDom();
+        const i = Number(btn.getAttribute('data-td-ed-del'));
+        tdState.editDraftItems.splice(i, 1);
+        renderContestEditRows();
+      });
+    });
+  }
+
+  function collectContestEditDraftFromDom() {
+    const rows = document.querySelectorAll('#skTdEditRows .sk-td-ed-row');
+    if (!rows.length) return;
+    const out = [];
+    rows.forEach((row) => {
+      const name = String(row.querySelector('[data-td-f="name"]').value || '').trim();
+      const unit = row.querySelector('[data-td-f="unit"]').value || 'DT';
+      const star = Boolean(row.querySelector('[data-td-f="star"]').checked);
+      const actual = parseTableNum(row.querySelector('[data-td-f="actual"]').value);
+      const target = parseTableNum(row.querySelector('[data-td-f="target"]').value);
+      const projPct = parseTableNum(row.querySelector('[data-td-f="projPct"]').value);
+      out.push({ name, unit, star, actual, target, projPct, rank: '—' });
+    });
+    tdState.editDraftItems = out;
+  }
+
+  function openContestEditModal() {
+    const modal = document.getElementById('skContestEditModal');
+    if (!modal || !tdState.contest) return;
+    const c = tdState.contest;
+    const tIn = document.getElementById('skTdEdTitle');
+    const sIn = document.getElementById('skTdEdStore');
+    const cIn = document.getElementById('skTdEdCaptured');
+    if (tIn) tIn.value = c.title || '';
+    if (sIn) sIn.value = c.storePath || '';
+    if (cIn) cIn.value = c.capturedAt || '';
+    tdState.editDraftItems = c.items.map((x) => ({ ...x }));
+    renderContestEditRows();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeContestEditModal() {
+    const modal = document.getElementById('skContestEditModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function saveContestEditModal() {
+    collectContestEditDraftFromDom();
+    const title = String((document.getElementById('skTdEdTitle') || {}).value || 'BC THI ĐUA · LŨY KẾ').trim();
+    const storePath = String((document.getElementById('skTdEdStore') || {}).value || '').trim();
+    const capturedAt = String((document.getElementById('skTdEdCaptured') || {}).value || '').trim();
+    const next = normalizeContestData({
+      title,
+      storePath,
+      capturedAt,
+      updatedAt: Date.now(),
+      sourceMode: 'edited',
+      items: tdState.editDraftItems
+    });
+    if (!next) {
+      showToastMsg('Cần ít nhất 1 chương trình có tên hợp lệ.', 'error');
+      return;
+    }
+    tdState.contest = next;
+    saveContestLocal();
+    renderContestSection();
+    closeContestEditModal();
+    showToastMsg('Đã cập nhật bảng BC Thi đua!', 'success');
+  }
+
+  function openContestSourceModal() {
+    const modal = document.getElementById('skSourceModal');
+    const imgEl = document.getElementById('skSourceImgEl');
+    const rawEl = document.getElementById('skOcrRawText');
+    if (!modal) return;
+    if (imgEl) imgEl.src = tdState.sourceImageUrl || '';
+    if (rawEl) rawEl.textContent = tdState.rawOcrDump || 'Chưa có dữ liệu OCR bảng Thi đua.';
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function saveContestLocal() {
+    try {
+      if (!tdState.contest) return;
+      localStorage.setItem(SK_CONTEST_LOCAL_KEY, JSON.stringify(tdState.contest));
+    } catch (e) { }
+  }
+
+  function readContestLocal() {
+    try {
+      const raw = localStorage.getItem(SK_CONTEST_LOCAL_KEY);
+      if (!raw) return null;
+      return normalizeContestData(JSON.parse(raw));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function bindContestModalEvents() {
+    const modal = document.getElementById('skContestEditModal');
+    const btnClose = document.getElementById('skTdBtnCloseEdit');
+    const btnCancel = document.getElementById('skTdBtnCancelEdit');
+    const btnSave = document.getElementById('skTdBtnSaveEdit');
+    const btnAddRow = document.getElementById('skTdBtnAddRow');
+    if (btnClose) btnClose.addEventListener('click', closeContestEditModal);
+    if (btnCancel) btnCancel.addEventListener('click', closeContestEditModal);
+    if (btnSave) btnSave.addEventListener('click', saveContestEditModal);
+    if (btnAddRow) {
+      btnAddRow.addEventListener('click', () => {
+        collectContestEditDraftFromDom();
+        tdState.editDraftItems.push({ name: '', unit: 'DT', star: false, actual: 0, target: 100, projPct: 0, rank: '—' });
+        renderContestEditRows();
+      });
+    }
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeContestEditModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal && modal.classList.contains('is-open')) {
+        closeContestEditModal();
+      }
+    });
+  }
+
+  function init() {
+    const cached = readContestLocal();
+    if (cached) tdState.contest = cached;
+    bindContestModalEvents();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.SucKhoeThiDuaModule = {
+    SK_SAMPLE_CONTEST,
+    detectContestTableGeometry,
+    isContestTableImage,
+    renderWatermarkFreeStripCanvas,
+    parseContestFromColumnArrays,
+    analyzeContestImageCanvas,
+    computeContestAnalytics,
+    renderContestSection,
+    formatContestZaloText,
+    exportContestPng,
+    loadSample: () => {
+      tdState.contest = normalizeContestData({ ...SK_SAMPLE_CONTEST, updatedAt: Date.now(), sourceMode: 'sample' });
+      tdState.filter = 'all';
+      tdState.sortBy = 'default';
+      saveContestLocal();
+      renderContestSection();
+      return tdState.contest;
+    },
+    setContest: (data) => {
+      tdState.contest = normalizeContestData(data);
+      tdState.filter = 'all';
+      tdState.sortBy = 'default';
+      if (tdState.contest) saveContestLocal();
+      renderContestSection();
+      return tdState.contest;
+    },
+    getContest: () => tdState.contest
+  };
+})();

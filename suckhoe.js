@@ -899,16 +899,15 @@
     });
   }
 
-  async function analyzeUploadedImageFile(file) {
+  async function analyzeUploadedImageFile(file, forcedMode = 'auto') {
     if (!file || skState.scanning) return;
     skState.scanning = true;
-    setProgressUI(true, 'Đang nạp ảnh & tách từng ô chỉ số KPI...', 8);
+    setProgressUI(true, 'Đang nạp ảnh & nhận diện loại báo cáo...', 8);
 
     try {
       const { img, dataUrl } = await fileToImageElement(file);
-      skState.sourceImageUrl = dataUrl;
 
-      // Vẽ ảnh gốc ra canvas để tách bounding box từng thẻ KPI
+      // Vẽ ảnh gốc ra canvas
       const srcCanvas = document.createElement('canvas');
       const maxW = 1600;
       const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
@@ -917,6 +916,30 @@
       const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
       sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
+      // Kiểm tra xem ảnh là bảng BC Thi đua hay ảnh 11 thẻ chỉ số KPI
+      const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+      const isContest = tdMod && (
+        forcedMode === 'contest' ||
+        (forcedMode === 'auto' && typeof tdMod.isContestTableImage === 'function' && tdMod.isContestTableImage(srcCanvas))
+      );
+
+      if (isContest) {
+        const parsedContest = await tdMod.analyzeContestImageCanvas(srcCanvas, dataUrl, {
+          ensureTesseract: ensureTesseractLoaded,
+          onProgress: (msg, pct) => setProgressUI(true, msg, pct)
+        });
+        if (parsedContest && parsedContest.storePath && skState.current && (!skState.current.storeName || skState.current.storeName === 'SIÊU THỊ ĐIỆN MÁY XANH')) {
+          skState.current.storeName = parsedContest.storePath.toLocaleUpperCase('vi-VN');
+          saveLocalLastReport();
+        }
+        renderDashboard();
+        setProgressUI(false, '', 100);
+        const cnt = parsedContest && parsedContest.items ? parsedContest.items.length : 0;
+        showSkToast(`Phân tích xong bảng BC Thi đua (${cnt} chương trình)!`, 'success');
+        return;
+      }
+
+      skState.sourceImageUrl = dataUrl;
       const boxes = detectKpiCardBoxes(srcCanvas);
       setProgressUI(true, `Đã tách ${boxes.length} ô KPI • Đang khởi tạo bộ đọc OCR...`, 18);
 
@@ -1113,6 +1136,9 @@
         if (!found) return;
         skState.current = selfHealMetrics(found);
         skState.activeSavedId = found.id;
+        if (window.SucKhoeThiDuaModule && found.contest) {
+          window.SucKhoeThiDuaModule.setContest(found.contest);
+        }
         saveLocalLastReport();
         renderDashboard();
       });
@@ -1123,13 +1149,20 @@
     const uploadCard = document.getElementById('skUploadCard');
     const emptyEl = document.getElementById('skEmptyState');
     const dashEl = document.getElementById('skDashboardHost');
+    const contestHost = document.getElementById('skContestHost');
     if (!dashEl) return;
 
     renderHistoryBar();
 
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    if (tdMod && typeof tdMod.renderContestSection === 'function') {
+      tdMod.renderContestSection(contestHost);
+    }
+    const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest());
+
     if (!skState.current) {
-      if (uploadCard) uploadCard.classList.remove('is-compact');
-      if (emptyEl) emptyEl.style.display = 'flex';
+      if (uploadCard) uploadCard.classList.toggle('is-compact', hasContest);
+      if (emptyEl) emptyEl.style.display = hasContest ? 'none' : 'flex';
       dashEl.classList.remove('is-visible');
       dashEl.innerHTML = '';
       return;
@@ -1894,10 +1927,17 @@
         if (!doc || !doc.exists) return;
         const data = doc.data() || {};
         if (Array.isArray(data.reports)) {
-          skState.savedReports = data.reports.map((r) => ({ id: r.id || ('sk_' + (r.updatedAt || Date.now())), ...selfHealMetrics(r) }));
+          skState.savedReports = data.reports.map((r) => ({
+            id: r.id || ('sk_' + (r.updatedAt || Date.now())),
+            ...selfHealMetrics(r),
+            contest: r.contest || null
+          }));
           if (!skState.current && skState.savedReports.length) {
             skState.current = selfHealMetrics(skState.savedReports[0]);
             skState.activeSavedId = skState.savedReports[0].id;
+            if (window.SucKhoeThiDuaModule && skState.savedReports[0].contest && !window.SucKhoeThiDuaModule.getContest()) {
+              window.SucKhoeThiDuaModule.setContest(skState.savedReports[0].contest);
+            }
           }
           renderDashboard();
         }
@@ -1906,8 +1946,9 @@
   }
 
   async function publishCurrentToFirebase() {
-    if (!skState.current) {
-      showSkToast('Vui lòng tải ảnh chỉ số hoặc nhập số liệu trước khi lưu.', 'info');
+    const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest) ? window.SucKhoeThiDuaModule.getContest() : null;
+    if (!skState.current && !contestObj) {
+      showSkToast('Vui lòng tải ảnh chỉ số hoặc bảng BC Thi đua trước khi lưu.', 'info');
       return;
     }
     const isAdminUnlocked = (() => {
@@ -1929,7 +1970,8 @@
     }
     const entry = {
       id: 'sk_' + Date.now().toString(36),
-      ...selfHealMetrics(skState.current),
+      ...(skState.current ? selfHealMetrics(skState.current) : selfHealMetrics({ storeName: (contestObj && contestObj.storePath) || 'SIÊU THỊ ĐIỆN MÁY XANH' })),
+      contest: contestObj || null,
       updatedAt: Date.now()
     };
     const nextList = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 15);
@@ -1950,7 +1992,9 @@
   // ---------------- BIND EVENTS & INIT ----------------
   function bindEvents() {
     const fileInput = document.getElementById('skInputFile');
+    const contestFileInput = document.getElementById('skInputContestFile');
     const btnPick = document.getElementById('skBtnPickImage');
+    const btnPickContest = document.getElementById('skBtnPickContest');
     const btnSample = document.getElementById('skBtnLoadSample');
     const btnSampleEmpty = document.getElementById('skBtnEmptySample');
     const btnPublish = document.getElementById('skBtnPublishCloud');
@@ -1959,27 +2003,47 @@
     if (btnPick && fileInput) {
       btnPick.addEventListener('click', () => fileInput.click());
     }
+    if (btnPickContest && contestFileInput) {
+      btnPickContest.addEventListener('click', () => contestFileInput.click());
+    }
     if (fileInput) {
       fileInput.addEventListener('change', async (e) => {
+        const files = Array.from((e.target && e.target.files) || []);
+        for (let i = 0; i < files.length; i++) {
+          await analyzeUploadedImageFile(files[i], 'auto');
+        }
+        fileInput.value = '';
+      });
+    }
+    if (contestFileInput) {
+      contestFileInput.addEventListener('change', async (e) => {
         const f = e.target && e.target.files && e.target.files[0];
         if (!f) return;
-        await analyzeUploadedImageFile(f);
-        fileInput.value = '';
+        await analyzeUploadedImageFile(f, 'contest');
+        contestFileInput.value = '';
       });
     }
 
     const loadSample = () => {
-      skState.current = selfHealMetrics({ ...SK_SAMPLE_DATA, updatedAt: Date.now(), sourceMode: 'sample' });
+      skState.current = selfHealMetrics({
+        ...SK_SAMPLE_DATA,
+        storeName: 'ĐML_CMA_LVL - 155A NGUYỄN TẤT THÀNH',
+        updatedAt: Date.now(),
+        sourceMode: 'sample'
+      });
       skState.activeSavedId = null;
       saveLocalLastReport();
+      if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.loadSample === 'function') {
+        window.SucKhoeThiDuaModule.loadSample();
+      }
       renderDashboard();
-      showSkToast('Đã nạp dữ liệu mẫu vào Dashboard!', 'success');
+      showSkToast('Đã nạp dữ liệu mẫu (11 KPI + 21 chương trình BC Thi đua)!', 'success');
     };
     if (btnSample) btnSample.addEventListener('click', loadSample);
     if (btnSampleEmpty) btnSampleEmpty.addEventListener('click', loadSample);
     if (btnPublish) btnPublish.addEventListener('click', publishCurrentToFirebase);
 
-    // Drag & drop ảnh trực tiếp vào vùng tải ảnh
+    // Drag & drop 1 hoặc nhiều ảnh (tự phân loại KPI & BC Thi đua)
     if (uploadCard) {
       ['dragenter', 'dragover'].forEach((evt) => {
         uploadCard.addEventListener(evt, (e) => {
@@ -1994,9 +2058,9 @@
         });
       });
       uploadCard.addEventListener('drop', async (e) => {
-        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (f && f.type && f.type.startsWith('image/')) {
-          await analyzeUploadedImageFile(f);
+        const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter((f) => f && f.type && f.type.startsWith('image/'));
+        for (let i = 0; i < files.length; i++) {
+          await analyzeUploadedImageFile(files[i], 'auto');
         }
       });
     }
@@ -2006,17 +2070,21 @@
       const sec = document.getElementById('sectionSucKhoeSieuThi');
       if (!sec || sec.style.display === 'none') return;
       const editModal = document.getElementById('skEditModal');
-      if (editModal && editModal.classList.contains('is-open')) return;
+      const tdEditModal = document.getElementById('skContestEditModal');
+      if ((editModal && editModal.classList.contains('is-open')) || (tdEditModal && tdEditModal.classList.contains('is-open'))) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
+      const pasted = [];
       for (let i = 0; i < items.length; i++) {
         if (items[i].type && items[i].type.startsWith('image/')) {
           const f = items[i].getAsFile();
-          if (f) {
-            e.preventDefault();
-            await analyzeUploadedImageFile(f);
-            return;
-          }
+          if (f) pasted.push(f);
+        }
+      }
+      if (pasted.length) {
+        e.preventDefault();
+        for (let i = 0; i < pasted.length; i++) {
+          await analyzeUploadedImageFile(pasted[i], 'auto');
         }
       }
     });
