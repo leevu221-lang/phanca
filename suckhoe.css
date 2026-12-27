@@ -1371,8 +1371,12 @@
     border-radius: 10px;
     gap: 5px;
   }
-  #skNvBtnOpenRoster {
+  #skNvBtnOpenRoster,
+  #skBtnPickContest {
     grid-column: 1 / -1;
+  }
+  #skBtnLoadSample {
+    display: none !important;
   }
 
   /* Tab 1 KPI Grid 2x2 sắc nét + Ops Grid 2 cột (thẻ 3 tràn ngang) */
