@@ -4259,6 +4259,23 @@
   font-weight: 700;
 }
 
+.sk-tdnv-row-stt {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sk-tdnv-entry-row.is-zero-entry .sk-tdnv-row-stt {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
 .sk-tdnv-entry-nums {
   display: inline-flex;
   align-items: center;

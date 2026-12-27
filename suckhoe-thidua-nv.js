@@ -1936,11 +1936,12 @@
                     </div>
                   </div>
                   <div class="sk-tdnv-staff-entries">
-                    ${rec.entries.map((e) => {
+                    ${rec.entries.map((e, eIdx) => {
                       const eTone = e.status === 'pass' ? 'is-pass' : (e.status === 'near' ? 'is-near' : 'is-miss');
                       return `
-                        <div class="sk-tdnv-entry-row">
+                        <div class="sk-tdnv-entry-row${e.isZeroMissing ? ' is-zero-entry' : ''}">
                           <div class="sk-tdnv-entry-name">
+                            <span class="sk-tdnv-row-stt">${eIdx + 1}</span>
                             ${e.star ? '<span class="sk-td-star">★</span>' : '<span class="sk-td-dot ' + eTone + '"></span>'}
                             <span>${esc(e.progName)}</span>
                             <span class="sk-td-unit-tag${e.unit === 'SL' ? ' is-sl' : ''}">${esc(e.unit)}</span>
@@ -1986,6 +1987,7 @@
               return `
                 <div class="sk-tdnv-entry-row${st.isZeroMissing ? ' is-zero-entry' : ''}">
                   <div class="sk-tdnv-entry-name">
+                    <span class="sk-tdnv-row-stt">${sIdx + 1}</span>
                     ${st.code ? `<span class="sk-nv-code-pill">${esc(st.code)}</span>` : `<span class="sk-td-dot ${stTone}"></span>`}
                     <span class="sk-tdnv-prog-staff-name">${esc(st.name)}</span>
                     ${(stats.hasRoster && !st.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : ''}
@@ -2279,19 +2281,23 @@
     }
     if (!progsToDraw.length) return;
 
+    const singleProg = onlyProgKey && progsToDraw.length === 1 ? progsToDraw[0] : null;
     const flatRows = [];
-    progsToDraw.forEach((p) => {
-      flatRows.push({ type: 'program', prog: p });
+    progsToDraw.forEach((p, pIdx) => {
       const includeStaff = Boolean((p.isExpanded || (p.staff && p.staff.length)) && (onlyProgKey || tdnvState.expandedKeys[p.key]));
+      const progStt = singleProg ? '' : (includeStaff ? `#${pIdx + 1}` : String(pIdx + 1));
+      flatRows.push({ type: 'program', prog: p, sttLabel: progStt, hasChildren: includeStaff });
       if (includeStaff) {
         const zeros = tdnvState.showZeroStaff ? (stats.zeroByProgKey.get(p.key) || []) : [];
-        [...(p.staff || []), ...zeros].forEach((st) => flatRows.push({ type: 'staff', prog: p, staff: st }));
+        [...(p.staff || []), ...zeros].forEach((st, stIdx) => {
+          flatRows.push({ type: 'staff', prog: p, staff: st, sttLabel: String(stIdx + 1) });
+        });
       }
     });
 
     const DPR = 2;
     const padX = 20;
-    const tblPadL = 16;
+    const tblPadL = 14;
     const tblPadR = 16;
     const mCanvas = document.createElement('canvas');
     const mctx = mCanvas.getContext('2d');
@@ -2301,6 +2307,7 @@
     };
 
     const headFont = `700 13.5px ${FONT}`;
+    const sttFont = `700 13.5px ${FONT}`;
     const progFont = `700 15.5px ${FONT}`;
     const staffFont = `700 15px ${FONT}`;
     const codeFont = `700 12.5px ${FONT}`;
@@ -2309,12 +2316,15 @@
     const cumFont = `700 11.5px ${FONT}`;
     const footFont = `700 13px ${FONT}`;
 
+    let maxSttW = measureW('STT', headFont);
     let maxNameW = measureW('CHƯƠNG TRÌNH / NHÂN VIÊN', headFont);
     let maxActW = measureW('THỰC HIỆN', headFont);
     let maxTgtW = measureW('TARGET', headFont);
     let maxRankW = measureW('HẠNG', headFont);
 
     flatRows.forEach((row) => {
+      const wStt = measureW(row.sttLabel || '', sttFont);
+      if (wStt > maxSttW) maxSttW = wStt;
       if (row.type === 'program') {
         const p = row.prog;
         const wN = 24 + measureW(p.name, progFont) + 34;
@@ -2339,6 +2349,7 @@
       }
     });
 
+    const colSttW = Math.max(32, maxSttW + 6);
     const colNameW = Math.min(400, Math.max(240, maxNameW));
     const colActW = Math.max(76, maxActW);
     const colTgtW = Math.max(76, maxTgtW);
@@ -2347,17 +2358,19 @@
     const colProgW = Math.max(measureW('% DỰ KIẾN HT', headFont), barW + 12 + pctValW);
     const colRankW = Math.max(58, maxRankW);
 
+    const g0 = 12;
     const g1 = 22;
     const g2 = 20;
     const g3 = 22;
     const g4 = 18;
 
-    const tableW = tblPadL + colNameW + g1 + colActW + g2 + colTgtW + g3 + colProgW + g4 + colRankW + tblPadR;
-    const W = Math.max(720, tableW + padX * 2);
+    const tableW = tblPadL + colSttW + g0 + colNameW + g1 + colActW + g2 + colTgtW + g3 + colProgW + g4 + colRankW + tblPadR;
+    const W = Math.max(740, tableW + padX * 2);
     const innerW = W - padX * 2;
     const finalColNameW = colNameW + Math.max(0, innerW - tableW);
 
-    const xName = padX + tblPadL;
+    const xSttCenter = padX + tblPadL + colSttW / 2;
+    const xName = padX + tblPadL + colSttW + g0;
     const xActRight = xName + finalColNameW + g1 + colActW;
     const xTgtRight = xActRight + g2 + colTgtW;
     const xProgLeft = xTgtRight + g3;
@@ -2379,12 +2392,11 @@
       return lines;
     };
 
-    const singleProg = onlyProgKey && progsToDraw.length === 1 ? progsToDraw[0] : null;
+    const singleProgZeros = singleProg ? (stats.zeroByProgKey.get(singleProg.key) || []) : [];
     const footNotes = [];
     if (singleProg) {
-      const zeros = stats.zeroByProgKey.get(singleProg.key) || [];
-      if (zeros.length) {
-        footNotes.push({ color: '#dc2626', text: `⚠️ Chưa phát sinh số (0): ${zeros.map((z) => z.name).join(', ')}` });
+      if (singleProgZeros.length) {
+        footNotes.push({ color: '#dc2626', text: `⚠️ Chưa phát sinh số (0): ${singleProgZeros.map((z) => z.name).join(', ')}` });
       }
     } else {
       if (stats.topStars.length) {
@@ -2435,11 +2447,14 @@
     ctx.font = `700 18.5px ${FONT}`;
     ctx.fillText(titleStr, padX + 20, bannerTop + 36, innerW - 40);
 
+    const singleProgShownCount = singleProg
+      ? (singleProg.staff.length + (tdnvState.showZeroStaff ? singleProgZeros.length : 0))
+      : 0;
     const subStr = [
       storeCode ? `MÃ ST: ${storeCode}` : '',
       d.capturedAt ? `Chụp lúc ${d.capturedAt}` : '',
       singleProg
-        ? `TH: ${fmtVal(singleProg.actual, singleProg.unit)} / Target: ${fmtVal(singleProg.target, singleProg.unit)} • DK ${fmtPct(singleProg.projPct)} • ${singleProg.staff.length} NV`
+        ? `TH: ${fmtVal(singleProg.actual, singleProg.unit)} / Target: ${fmtVal(singleProg.target, singleProg.unit)} • DK ${fmtPct(singleProg.projPct)} • ${singleProgShownCount} NV${(tdnvState.showZeroStaff && singleProgZeros.length) ? ` (${singleProgZeros.length} 0s)` : ''}`
         : `${progsToDraw.length} chương trình • Đạt ${fmtPct(stats.cellPassRate)} lượt NV`
     ].filter(Boolean).join('  •  ');
     ctx.fillStyle = '#cbd5e1';
@@ -2459,6 +2474,9 @@
     ctx.fillRect(padX, tblY, innerW, tableHeadH);
     ctx.fillStyle = '#0f172a';
     ctx.font = headFont;
+    ctx.textAlign = 'center';
+    ctx.fillText('STT', xSttCenter, tblY + 25);
+    ctx.textAlign = 'left';
     ctx.fillText('CHƯƠNG TRÌNH / NHÂN VIÊN', xName, tblY + 25);
     ctx.textAlign = 'right';
     ctx.fillText('THỰC HIỆN', xActRight, tblY + 25);
@@ -2488,6 +2506,17 @@
       ctx.moveTo(padX, cy);
       ctx.lineTo(W - padX, cy);
       ctx.stroke();
+
+      // Cột STT
+      if (row.sttLabel) {
+        ctx.textAlign = 'center';
+        ctx.font = sttFont;
+        ctx.fillStyle = isProg
+          ? (row.hasChildren ? '#1e3a8a' : '#334155')
+          : (item.isZeroMissing ? '#dc2626' : '#334155');
+        ctx.fillText(row.sttLabel, xSttCenter, cy + (isProg ? 28 : 25));
+        ctx.textAlign = 'left';
+      }
 
       const toneColor = item.status === 'pass' ? '#15803d' : (item.status === 'near' ? '#d97706' : '#dc2626');
 
