@@ -129,11 +129,100 @@
     return 'miss';
   }
 
+  const CANONICAL_CONTEST_PROGRAMS = [
+    { name: 'CE Samsung', unit: 'DT', match: (k, c) => c.includes('cesamsung') || (k.includes('ce') && k.includes('samsung')) },
+    { name: 'Điện thoại OPPO', unit: 'DT', match: (k, c) => k.includes('oppo') },
+    { name: 'Tivi TCL', unit: 'DT', match: (k, c) => k.includes('tcl') },
+    { name: 'Bảo hiểm NCC', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('ncc') },
+    { name: 'Bảo hiểm tổng', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('tong') },
+    { name: 'Điện thoại Vivo & Realme', unit: 'DT', match: (k, c) => k.includes('vivo') || k.includes('realme') },
+    { name: 'Trả chậm Home Credit', unit: 'DT', match: (k, c) => k.includes('home') && k.includes('credit') },
+    { name: 'Trả chậm (Không tính HC) & Ví trả sau', unit: 'DT', match: (k, c) => (k.includes('tra cham') && (k.includes('khong') || k.includes('hc') || k.includes('vi') || c.includes('vitra'))) || c.includes('khongtinhhc') },
+    { name: 'Tủ lạnh, Tủ đông, Tủ mát', unit: 'DT', match: (k, c) => k.includes('tu lanh') && (k.includes('tu dong') || k.includes('tu mat')) },
+    { name: 'Máy giặt, Máy sấy, Máy rửa chén', unit: 'DT', match: (k, c) => (k.includes('may giat') && (k.includes('say') || k.includes('rua') || k.includes('chen'))) || c.includes('maygiatmaysay') },
+    { name: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: (k, c) => k.includes('vay') && (k.includes('tien mat') || k.includes('mo the')) },
+    { name: 'Đồng hồ & Smartwatch', unit: 'DT', match: (k, c) => k.includes('smartwatch') || (k.includes('dong') && k.includes('watch')) },
+    { name: 'Tablet & Điện thoại Android', unit: 'DT', match: (k, c) => k.includes('tablet') && k.includes('android') },
+    { name: 'Đèn NLMT', unit: 'SL', match: (k, c) => k.includes('nlmt') || c.includes('dennlmt') },
+    { name: 'Máy lọc nước', unit: 'DT', match: (k, c) => (k.includes('may') && k.includes('loc') && (k.includes('nuoc') || k.includes('nuec') || k.includes('nuo'))) || c.includes('maylocnu') },
+    { name: 'Sim + VAS', unit: 'DT', match: (k, c) => k.includes('sim') && k.includes('vas') },
+    { name: 'Hút bụi / Máy Lọc KK / Hút Ẩm / Tạo Ẩm', unit: 'DT', match: (k, c) => k.includes('hut bui') || (k.includes('loc kk') && (k.includes('hut am') || k.includes('tao am'))) },
+    { name: 'Máy Lạnh', unit: 'SL', match: (k, c) => /^may\s*lanh$/.test(k) || c === 'maylanh' },
+    { name: 'Điện tử', unit: 'DT', match: (k, c) => /^dien\s*tu$/.test(k) || c === 'dientu' },
+    { name: 'Laptop', unit: 'DT', match: (k, c) => /^laptop$/.test(k) || c === 'laptop' },
+    { name: 'Loa', unit: 'DT', match: (k, c) => /^loa$/.test(k) || c === 'loa' }
+  ];
+
+  function cleanProgramNameAndUnit(rawName, existingUnit = '') {
+    let s = String(rawName || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    // 1. Lọc nhiễu đầu dòng sinh ra từ dấu +, sao vàng ★ bị OCR đọc nhầm (<7?, <7, S7, #, ®, @, *)
+    s = s.replace(/^(?:[+\-*•★☆■□·.#®@©<>?\/\\|]+\s*|(?:<7\??|S7|57|87)\s+)+/i, '').trim();
+    s = s.replace(/^[+\-*•★☆■□·.#®@©<>?\/\\|\s]+/, '').trim();
+
+    // 2. Tách tiền tố tháng (VD: "T12 - ", "T12-", "T12 ") nếu có để chuẩn hóa phần tên ngành hàng bên trong
+    let monthPrefix = '';
+    const mPref = s.match(/^(T\d{1,2})\s*[-–—:]?\s*(.+)$/i);
+    if (mPref && mPref[2] && mPref[2].trim().length >= 2) {
+      monthPrefix = mPref[1].toUpperCase();
+      s = mPref[2].trim();
+    }
+
+    // 3. Xác định đơn vị DT / SL và xóa lỗi OCR khung viền pill ở cuối tên (or, br, oT, ot, DI, D1, pr, Dpr, ort, b1, si...)
+    let unit = String(existingUnit || '').toUpperCase() === 'SL' ? 'SL' : 'DT';
+    const explicitUnit = s.match(/\b(DT|SL)\s*$/i);
+    if (explicitUnit) {
+      unit = explicitUnit[1].toUpperCase();
+      s = s.slice(0, explicitUnit.index).trim();
+    } else if (/\bSL\b/.test(s) || /\b(?:si|s1|5l)\s*$/i.test(s)) {
+      unit = 'SL';
+      s = s.replace(/\b(?:SL|si|s1|5l)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
+    } else {
+      // Xóa lặp lại tối đa 2 lần các ký tự nhiễu pill [DT] ở cuối
+      for (let pass = 0; pass < 2; pass++) {
+        const next = s.replace(/(?:\s+|\.)(?:DT|oT|ot|0T|or|br|0r|DI|D1|pr|Dpr|ort|b1|Dr|pt|bt|pT)\s*$/i, '').trim();
+        if (next === s) break;
+        s = next;
+      }
+    }
+    s = s.replace(/[.,\s]+$/, '').replace(/\s{2,}/g, ' ').trim();
+
+    // 4. Chuẩn hóa chính tả tiếng Việt chuẩn ĐMX/TGDĐ theo từ điển 21 ngành hàng
+    const key = stripVn(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const compact = key.replace(/\s+/g, '');
+    const matched = CANONICAL_CONTEST_PROGRAMS.find((entry) => entry.match(key, compact));
+    if (matched) {
+      s = matched.name;
+      if (!existingUnit) unit = matched.unit;
+      else if (matched.unit === 'SL') unit = 'SL';
+    } else {
+      // Sửa lỗi chính tả OCR tiếng Việt phổ biến cho các chương trình mới ngoài từ điển
+      s = s
+        .replace(/\bTủ\s+dong\b/gi, 'Tủ đông')
+        .replace(/\bTủ\s+mat\b/gi, 'Tủ mát')
+        .replace(/\bMay\s+loc\s+nu[eéôo]c\b/gi, 'Máy lọc nước')
+        .replace(/\bMay\s+lanh\b/gi, 'Máy Lạnh')
+        .replace(/\bBao\s+hiem\b/gi, 'Bảo hiểm')
+        .replace(/\bTra\s+cham\b/gi, 'Trả chậm')
+        .replace(/\bH[uú]t\s+Am\b/g, 'Hút Ẩm')
+        .replace(/\(\s*Tao\s+Am\b/gi, '/ Tạo Ẩm')
+        .replace(/\bTao\s+Am\b/gi, 'Tạo Ẩm')
+        .replace(/\bVi\s*tra\s*sau\b/gi, 'Ví trả sau')
+        .replace(/\bĐồng\s+hd\b/gi, 'Đồng hồ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+
+    const finalName = monthPrefix ? `${monthPrefix} - ${s}` : s;
+    return { name: finalName, unit };
+  }
+
   function normalizeContestItem(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const name = String(raw.name || '').trim();
-    if (!name) return null;
-    const unit = String(raw.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT';
+    const rawName = String(raw.name || '').trim();
+    if (!rawName) return null;
+    const cleaned = cleanProgramNameAndUnit(rawName, raw.unit);
+    const name = cleaned.name || rawName;
+    const unit = cleaned.unit;
     const actual = (raw.actual === null || raw.actual === undefined || raw.actual === '') ? null : Number(raw.actual);
     const target = (raw.target === null || raw.target === undefined || raw.target === '') ? null : Number(raw.target);
     let cumPct = (raw.cumPct === null || raw.cumPct === undefined || raw.cumPct === '') ? null : Number(raw.cumPct);
@@ -602,8 +691,8 @@
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
       // Xóa tuyệt đối watermark xám nhạt (lum > 170 và độ bão hòa thấp < 38)
-      // Ở cột tên: xóa luôn biểu tượng sao vàng ★ (đã nhận diện bằng màu pixel trước đó) để OCR không đọc nhầm thành # / ®
-      const isGoldStar = stripGoldStars && r > 180 && g > 125 && b < 105;
+      // Ở cột tên: xóa toàn bộ biểu tượng sao vàng/cam ★ (kể cả viền đổ bóng ấm r-b >= 40) để OCR không sinh <7?, S7, #
+      const isGoldStar = stripGoldStars && r > 125 && g > 70 && b < 120 && (r - b) >= 40;
       const isColoredInk = !isGoldStar && sat >= 42 && lum <= 212;
       const isDarkInk = !isGoldStar && lum <= 168;
 
@@ -657,26 +746,6 @@
       }
     });
     return out;
-  }
-
-  function cleanProgramNameAndUnit(rawName) {
-    let s = String(rawName || '').trim();
-    // Bỏ ký tự +, ★, *, #, ®, bullet do icon đầu dòng sinh ra
-    s = s.replace(/^[+\-*•★☆■□·.#®@©\s]+/, '').trim();
-    let unit = 'DT';
-    const unitMatch = s.match(/\b(DT|SL)\s*$/i);
-    if (unitMatch) {
-      unit = unitMatch[1].toUpperCase();
-      s = s.slice(0, unitMatch.index).trim();
-    } else if (/\bSL\b/.test(s) || /\b(?:si|s1|5l)\s*$/i.test(s)) {
-      unit = 'SL';
-      s = s.replace(/\b(?:SL|si|s1|5l)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
-    } else {
-      // Lọc lỗi OCR khung viền pill [DT] ở cuối tên (VD: oT, ot, 0T, DI, D1, pr, Dpr, ort, b1)
-      s = s.replace(/\s+(?:DT|oT|ot|0T|DI|D1|pr|Dpr|ort|b1|Dr)\s*$/i, '').trim();
-    }
-    s = s.replace(/[.\s]+$/, '').replace(/\s{2,}/g, ' ').trim();
-    return { name: s, unit };
   }
 
   function parseContestHeader(headerText, preferredPeriod) {
