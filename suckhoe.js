@@ -2421,7 +2421,10 @@
       ctx.fillRect(36, tblY, W - 72, tableHeadH);
       ctx.fillStyle = '#0f172a';
       ctx.font = `700 15.5px ${FONT}`;
-      ctx.fillText('CHƯƠNG TRÌNH', 62, tblY + 30);
+      ctx.textAlign = 'center';
+      ctx.fillText('STT', 68, tblY + 30);
+      ctx.textAlign = 'left';
+      ctx.fillText('CHƯƠNG TRÌNH', 102, tblY + 30);
       ctx.textAlign = 'right';
       ctx.fillText('THỰC HIỆN', 760, tblY + 30);
       ctx.fillText('TARGET', 920, tblY + 30);
@@ -2447,14 +2450,20 @@
         ctx.lineTo(W - 36, y);
         ctx.stroke();
 
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#64748b';
+        ctx.font = `700 15.5px ${FONT}`;
+        ctx.fillText(String(idx + 1), 68, y + 33);
+        ctx.textAlign = 'left';
+
         const color = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#d97706' : '#dc2626');
         ctx.fillStyle = it.star ? '#eab308' : color;
         ctx.font = `700 18px ${FONT}`;
-        ctx.fillText(it.star ? '★' : '●', 56, y + 33);
+        ctx.fillText(it.star ? '★' : '●', 100, y + 33);
 
         ctx.fillStyle = '#000000';
         ctx.font = `700 16.5px ${FONT}`;
-        ctx.fillText(`${it.name} [${it.unit}]`, 84, y + 33, 550);
+        ctx.fillText(`${it.name} [${it.unit}]`, 126, y + 33, 515);
 
         ctx.textAlign = 'right';
         ctx.fillStyle = '#0f172a';

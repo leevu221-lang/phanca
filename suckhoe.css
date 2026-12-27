@@ -1709,6 +1709,15 @@
   display: none;
 }
 
+.sk-ct-th-stt,
+.sk-td-stt-col {
+  width: 46px;
+  text-align: center !important;
+  color: #64748b;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .sk-td-table thead th {
   background: #f1f5f9;
   color: #0f172a;
@@ -3467,18 +3476,25 @@
     font-size: 0.67rem;
   }
 
-  /* Bảng BC Thi Đua (Mục 5 — 5 cột vừa khít 100% màn hình mobile 360px+) */
+  /* Bảng BC Thi Đua (Mục 5 — 6 cột gồm STT vừa khít 100% màn hình mobile 360px+) */
   .sk-contest-table .sk-td-rank {
     display: none !important;
   }
-  .sk-ct-th-name { width: 33%; padding-left: 6px !important; }
-  .sk-ct-th-actual { width: 16.5%; }
-  .sk-ct-th-target { width: 16.5%; }
-  .sk-ct-th-gap { width: 17%; }
-  .sk-ct-th-prog { width: 17%; text-align: right !important; padding-right: 6px !important; }
+  .sk-ct-th-stt { width: 7%; text-align: center !important; padding-left: 3px !important; padding-right: 1px !important; }
+  .sk-ct-th-name { width: 30%; padding-left: 4px !important; }
+  .sk-ct-th-actual { width: 15.5%; }
+  .sk-ct-th-target { width: 15.5%; }
+  .sk-ct-th-gap { width: 16%; }
+  .sk-ct-th-prog { width: 16%; text-align: right !important; padding-right: 5px !important; }
 
+  .sk-contest-table .sk-td-stt-col {
+    width: auto;
+    font-size: 0.63rem;
+    padding-left: 3px !important;
+    padding-right: 1px !important;
+  }
   .sk-contest-table .sk-td-col-name {
-    padding-left: 6px !important;
+    padding-left: 4px !important;
   }
   .sk-contest-table .sk-td-col-name .sk-td-prog-cell {
     display: grid;

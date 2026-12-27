@@ -786,7 +786,7 @@
     const nearW = stats.total ? ((stats.nearCount / stats.total) * 100).toFixed(1) : '0';
     const missW = stats.total ? ((stats.missCount / stats.total) * 100).toFixed(1) : '0';
 
-    const rowsHtml = rows.map((it) => {
+    const rowsHtml = rows.map((it, idx) => {
       const tone = it.status === 'pass' ? 'is-pass' : (it.status === 'near' ? 'is-near' : 'is-miss');
       const barW = Math.min(100, Math.max(4, it.cumPct || 0));
       let gapHtml = '<span class="sk-td-gap-muted">—</span>';
@@ -799,6 +799,7 @@
       }
       return `
         <tr class="${it.star ? 'is-star-row' : ''}">
+          <td class="sk-td-stt-col">${idx + 1}</td>
           <td class="sk-td-col-name">
             <div class="sk-td-prog-cell">
               ${it.star ? `<span class="sk-td-star" title="Chương trình trọng điểm">★</span>` : `<span class="sk-td-dot ${tone}"></span>`}
@@ -932,16 +933,17 @@
           <table class="sk-td-table sk-contest-table">
             <thead>
               <tr>
+                <th class="sk-ct-th-stt"><span class="sk-th-desk">STT</span><span class="sk-th-mob">#</span></th>
                 <th class="sk-ct-th-name">CHƯƠNG TRÌNH</th>
                 <th class="sk-td-num sk-ct-th-actual"><span class="sk-th-desk">THỰC HIỆN</span><span class="sk-th-mob">TH</span></th>
                 <th class="sk-td-num sk-ct-th-target">TARGET</th>
-                <th class="sk-td-num sk-ct-th-gap"><span class="sk-th-desk">CÒN THIẾU / VƯỢT</span><span class="sk-th-mob">THIẾU/VƯỢT</span></th>
+                <th class="sk-td-num sk-ct-th-gap"><span class="sk-th-desk">CÒN THIẾU / VƯỢT</span><span class="sk-th-mob">THIẾU/DƯ</span></th>
                 <th class="sk-ct-th-prog"><span class="sk-th-desk">% LŨY KẾ &amp; DỰ KIẾN HT</span><span class="sk-th-mob">% DK</span></th>
                 <th class="sk-td-rank">HẠNG</th>
               </tr>
             </thead>
             <tbody>
-              ${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">Không có chương trình nào thuộc bộ lọc này.</td></tr>`}
+              ${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b;">Không có chương trình nào thuộc bộ lọc này.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1074,8 +1076,16 @@
     if (!tdState.contest || !tdState.contest.items.length) return;
     const c = tdState.contest;
     const s = computeContestAnalytics(c);
-    if (document.fonts && document.fonts.ready) {
-      try { await document.fonts.ready; } catch (e) { }
+    if (document.fonts) {
+      try {
+        const sample = 'BC THI ĐUA · THÁNG 12/2026 · STT CHƯƠNG TRÌNH 100%';
+        await Promise.all([
+          document.fonts.load('700 16px "UTM Avo"', sample),
+          document.fonts.load('700 24px "UTM Avo"', sample),
+          document.fonts.load('700 30px "UTM Avo"', sample),
+          document.fonts.ready
+        ]);
+      } catch (e) { }
     }
 
     const W = 1600;
@@ -1151,7 +1161,10 @@
     ctx.fill();
     ctx.fillStyle = '#0f172a';
     ctx.font = `700 16px ${FONT}`;
-    ctx.fillText('CHƯƠNG TRÌNH', 62, tblY + 31);
+    ctx.textAlign = 'center';
+    ctx.fillText('STT', 68, tblY + 31);
+    ctx.textAlign = 'left';
+    ctx.fillText('CHƯƠNG TRÌNH', 102, tblY + 31);
     ctx.textAlign = 'right';
     ctx.fillText('THỰC HIỆN', 760, tblY + 31);
     ctx.fillText('TARGET', 920, tblY + 31);
@@ -1174,14 +1187,20 @@
       ctx.lineTo(W - 38, y);
       ctx.stroke();
 
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#64748b';
+      ctx.font = `700 15.5px ${FONT}`;
+      ctx.fillText(String(idx + 1), 68, y + 34);
+      ctx.textAlign = 'left';
+
       const color = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#d97706' : '#dc2626');
       ctx.fillStyle = it.star ? '#d97706' : color;
       ctx.font = `700 18px ${FONT}`;
-      ctx.fillText(it.star ? '★' : '●', 56, y + 34);
+      ctx.fillText(it.star ? '★' : '●', 100, y + 34);
 
       ctx.fillStyle = '#000000';
       ctx.font = `700 17px ${FONT}`;
-      ctx.fillText(`${it.name} [${it.unit}]`.slice(0, 46), 84, y + 34);
+      ctx.fillText(`${it.name} [${it.unit}]`, 126, y + 34, 520);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#0f172a';
