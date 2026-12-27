@@ -1279,9 +1279,9 @@
         ? `<span class="sk-nv-ht-pill ${htTone}" title="${esc(htTooltip)}">${fmtPct(it.htTargetPct)}</span>`
         : `<span class="sk-nv-ht-pill is-none">—</span>`;
 
-      const roleChipHtml = it.role
-        ? `<span class="sk-nv-role-chip ${getRoleChipClass(it.role)}">${esc(it.role)}</span>`
-        : ((stats.hasRoster && !it.inRoster) ? `<span class="sk-nv-role-chip is-outside">Ngoài DS</span>` : '');
+      const roleChipHtml = (stats.hasRoster && !it.inRoster)
+        ? `<span class="sk-nv-role-chip is-outside">Ngoài DS</span>`
+        : '';
 
       return `
         <tr class="${isNeg ? 'is-neg-row' : ''}">
@@ -1661,7 +1661,7 @@
       if (it.code) {
         rowNameW += Math.max(uniformCodePillW, measureW(it.code, codeFont) + 14) + 8;
       }
-      const rTxt = it.role || ((s.hasRoster && !it.inRoster) ? 'Ngoài DS' : '');
+      const rTxt = (s.hasRoster && !it.inRoster) ? 'Ngoài DS' : '';
       if (rTxt) rowNameW += measureW(rTxt, roleFont) + 14 + 8;
       rowNameW += measureW(it.name, nameFont);
       if (rowNameW > maxNameContentW) maxNameContentW = rowNameW;
@@ -1904,16 +1904,14 @@
         ctx.textAlign = 'left';
         nx += cw + 8;
       }
-      const roleTagTxt = it.role || ((s.hasRoster && !it.inRoster) ? 'Ngoài DS' : '');
+      const roleTagTxt = (s.hasRoster && !it.inRoster) ? 'Ngoài DS' : '';
       if (roleTagTxt) {
         ctx.font = roleFont;
         const rw = Math.ceil(ctx.measureText(roleTagTxt).width) + 14;
-        const rBg = it.role === 'Quản lý' ? '#fef3c7' : (it.role === 'TVBH' ? '#ecfdf5' : (it.role === 'Thu ngân' ? '#f3e8ff' : (it.role === 'Kho' ? '#e0f2fe' : (it.role === 'PG' ? '#fce7f3' : '#fff7ed'))));
-        const rFg = it.role === 'Quản lý' ? '#b45309' : (it.role === 'TVBH' ? '#047857' : (it.role === 'Thu ngân' ? '#7e22ce' : (it.role === 'Kho' ? '#0369a1' : (it.role === 'PG' ? '#be185d' : '#c2410c'))));
         rrect(ctx, nx, y + 11, rw, 22, 6);
-        ctx.fillStyle = rBg;
+        ctx.fillStyle = '#fff7ed';
         ctx.fill();
-        ctx.fillStyle = rFg;
+        ctx.fillStyle = '#c2410c';
         ctx.fillText(roleTagTxt, nx + 7, y + 26);
         nx += rw + 8;
       }

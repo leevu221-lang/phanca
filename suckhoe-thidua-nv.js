@@ -1787,7 +1787,6 @@
                   <div class="sk-tdnv-staff-card-head">
                     <div class="sk-tdnv-staff-ident">
                       ${rec.code ? `<span class="sk-nv-code-pill">${esc(rec.code)}</span>` : ''}
-                      ${rec.role ? `<span class="sk-nv-role-chip is-tvbh">${esc(rec.role)}</span>` : ''}
                       <strong class="sk-tdnv-staff-name">${esc(rec.name)}</strong>
                     </div>
                     <span class="sk-nv-ht-pill ${cardTone}">Đạt ${rec.passCount}/${rec.entries.length} CT</span>
