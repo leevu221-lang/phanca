@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v26">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v27">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v203';
+        window.__PHANCA_APP_VERSION = '20261227_v204';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -748,7 +748,7 @@
               <h2 class="sk-head-title">SỨC KHOẺ SIÊU THỊ</h2>
               <div class="sk-store-meta-row">
                 <span class="sk-store-pill">🏬 MÃ ST: <span id="skActiveStoreCode"></span></span>
-                <span class="sk-sync-pill"><span class="sk-sync-dot" id="skSyncDot"></span><span
+                <span class="sk-sync-pill" hidden style="display:none;"><span class="sk-sync-dot" id="skSyncDot"></span><span
                     id="skSyncStatusLabel">Đang kết nối...</span></span>
               </div>
             </div>

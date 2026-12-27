@@ -2087,7 +2087,7 @@
 }
 
 .sk-sync-pill {
-  display: inline-flex;
+  display: none !important;
   align-items: center;
   gap: 6px;
   font-size: 0.74rem;
