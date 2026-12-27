@@ -1190,13 +1190,20 @@ const PHANCA_TAB_META = {
     headerTitle: 'TRIỂN KHAI',
     pageTitle: 'TRIỂN KHAI',
     description: 'Tổng hợp triển khai & truyền thông khuyến mãi tuần / tháng và chương trình thi đua.'
+  },
+  suckhoesieuthi: {
+    slug: 'suckhoesieuthi',
+    label: 'SỨC KHOẺ SIÊU THỊ',
+    headerTitle: 'SỨC KHOẺ SIÊU THỊ',
+    pageTitle: 'SỨC KHOẺ SIÊU THỊ',
+    description: 'Theo dõi chỉ số vận hành & sức khoẻ siêu thị.'
   }
 };
 
 const PHANCA_ROOT_META = {
   headerTitle: 'HỆ THỐNG HỖ TRỢ SIÊU THỊ',
   pageTitle: 'Hệ Thống Hỗ Trợ Siêu Thị',
-  description: 'Trang chủ tổng hợp công cụ hỗ trợ in ấn (Pop-up, Sticker, Biểu mẫu) và vận hành (Phân ca hành chính, Tờ rơi, 8NTTT, Tra cứu PMH, Triển khai).'
+  description: 'Trang chủ tổng hợp công cụ hỗ trợ in ấn (Pop-up, Sticker, Biểu mẫu) và vận hành (Phân ca hành chính, Tờ rơi, 8NTTT, Tra cứu PMH, Triển khai, Sức khoẻ siêu thị).'
 };
 
 let currentPhancaActiveTab = 'home';
@@ -1224,7 +1231,8 @@ function resolveDirectTabFromUrl(hashStr = '', searchStr = '') {
       sticker: 'sticker',
       tracuuphieumuahang: 'tracuuphieumuahang',
       pmh: 'tracuuphieumuahang',
-      trienkhai: 'trienkhai'
+      trienkhai: 'trienkhai',
+      suckhoesieuthi: 'suckhoesieuthi'
     };
     return aliasMap[token] || null;
   } catch (e) {
@@ -1245,7 +1253,7 @@ function getTabDirectLink(tabName) {
       ? window.__PHANCA_APP_ROOT_PATH
       : (window.location.pathname || '/')
           .replace(/\/index\.html$/i, '/')
-          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai)\/?$/i, '/');
+          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi)\/?$/i, '/');
     const baseDir = rawRoot.endsWith('/') ? rawRoot : `${rawRoot}/`;
     if (origin && origin !== 'null') {
       return `${origin}${baseDir}${slug}/`;
@@ -1273,7 +1281,8 @@ function applySingleTabDocumentState(tabName) {
     'single-tab-popup',
     'single-tab-sticker',
     'single-tab-tracuuphieumuahang',
-    'single-tab-trienkhai'
+    'single-tab-trienkhai',
+    'single-tab-suckhoesieuthi'
   ];
   if (root && root.classList) {
     root.classList.remove('single-tab-mode', ...allTabClasses);
@@ -1365,6 +1374,7 @@ function setupFlyerNavTabs() {
   const sectionSticker = document.getElementById('sectionSticker');
   const sectionTraCuuPmh = document.getElementById('sectionTraCuuPmh');
   const sectionTrienKhai = document.getElementById('sectionTrienKhai');
+  const sectionSucKhoeSieuThi = document.getElementById('sectionSucKhoeSieuThi');
   const iframeTraCuuPmh = document.getElementById('iframeTraCuuPmh');
   const navFlyerQuickActions = document.getElementById('navFlyerQuickActions');
   const headerActions = document.querySelector('.header-actions');
@@ -1502,6 +1512,7 @@ function setupFlyerNavTabs() {
     if (sectionSticker) sectionSticker.style.display = 'none';
     if (sectionTraCuuPmh) sectionTraCuuPmh.style.display = 'none';
     if (sectionTrienKhai) sectionTrienKhai.style.display = 'none';
+    if (sectionSucKhoeSieuThi) sectionSucKhoeSieuThi.style.display = 'none';
 
     if (target === 'home') {
       if (sectionHome) sectionHome.style.display = 'block';
@@ -1570,6 +1581,9 @@ function setupFlyerNavTabs() {
       if (window.TrienKhaiModule && typeof window.TrienKhaiModule.onOpen === 'function') {
         window.TrienKhaiModule.onOpen();
       }
+    } else if (target === 'suckhoesieuthi') {
+      if (sectionSucKhoeSieuThi) sectionSucKhoeSieuThi.style.display = 'block';
+      if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
     } else {
       if (tabSchedule) tabSchedule.classList.add('active');
       if (sectionSchedule) sectionSchedule.style.display = 'block';
@@ -1753,7 +1767,7 @@ function setupFlyerNavTabs() {
         return;
       }
       const pathMatch = String(window.location && window.location.pathname || '')
-        .match(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai)\/?$/i);
+        .match(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi)\/?$/i);
       const fromUrl = pathMatch
         ? resolveDirectTabFromUrl('#' + pathMatch[1], '')
         : resolveDirectTabFromUrl(window.location ? window.location.hash : '', window.location ? window.location.search : '');

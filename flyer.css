@@ -276,7 +276,8 @@ html.single-tab-mode.single-tab-lottery #sectionSticker,
 html.single-tab-mode.single-tab-popup #sectionSticker,
 html.single-tab-mode.single-tab-sticker #sectionSticker,
 html.single-tab-mode.single-tab-tracuuphieumuahang #sectionTraCuuPmh,
-html.single-tab-mode.single-tab-trienkhai #sectionTrienKhai {
+html.single-tab-mode.single-tab-trienkhai #sectionTrienKhai,
+html.single-tab-mode.single-tab-suckhoesieuthi #sectionSucKhoeSieuThi {
   display: block !important;
 }
 
@@ -359,7 +360,8 @@ html.single-tab-mode:not(.single-tab-flyer) #navFlyerQuickActions {
 html.single-tab-mode.single-tab-lottery #syncStatus,
 html.single-tab-mode.single-tab-popup #syncStatus,
 html.single-tab-mode.single-tab-sticker #syncStatus,
-html.single-tab-mode.single-tab-trienkhai #syncStatus {
+html.single-tab-mode.single-tab-trienkhai #syncStatus,
+html.single-tab-mode.single-tab-suckhoesieuthi #syncStatus {
   display: none !important;
 }
 

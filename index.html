@@ -55,7 +55,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261225_portal_v14">
+  <link rel="stylesheet" href="flyer.css?v=20261227_portal_v15">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -81,7 +81,8 @@
           'sticker': 'sticker',
           'tracuuphieumuahang': 'tracuuphieumuahang',
           'pmh': 'tracuuphieumuahang',
-          'trienkhai': 'trienkhai'
+          'trienkhai': 'trienkhai',
+          'suckhoesieuthi': 'suckhoesieuthi'
         };
         var directTab = map[token] || null;
         var slugMap = {
@@ -92,7 +93,8 @@
           'popup': 'popup',
           'sticker': 'sticker',
           'tracuuphieumuahang': 'tracuuphieumuahang',
-          'trienkhai': 'trienkhai'
+          'trienkhai': 'trienkhai',
+          'suckhoesieuthi': 'suckhoesieuthi'
         };
         var directSlug = directTab ? (slugMap[directTab] || '') : '';
         var isHttp = !!(window.location && /^https?:$/i.test(window.location.protocol));
@@ -103,7 +105,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261225_v165';
+        window.__PHANCA_APP_VERSION = '20261227_v166';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -596,8 +598,73 @@
               </div>
             </div>
           </a>
+
+          <!-- Ô 6: SỨC KHOẺ SIÊU THỊ -->
+          <a href="suckhoesieuthi/" class="hp-card is-green" data-portal-tab="suckhoesieuthi" data-portal-empty="true"
+            aria-label="Mở mục SỨC KHOẺ SIÊU THỊ">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Thân siêu thị -->
+                <rect x="30" y="54" width="112" height="80" rx="10" fill="#ffffff" stroke="#146121"
+                  stroke-width="2.6" />
+                <!-- Mái hiên siêu thị xanh lá -->
+                <path d="M24 56L34 30H138L148 56H24Z" fill="#208b32" stroke="#146121" stroke-width="2.4"
+                  stroke-linejoin="round" />
+                <path d="M46 30L42 56M68 30L66 56M90 30L90 56M112 30L114 56M134 30L138 56" stroke="#bbf7d0"
+                  stroke-width="2" stroke-linecap="round" />
+                <!-- Mép lượn mái hiên -->
+                <path d="M24 56C24 62 34 62 38 56C42 62 52 62 56 56C60 62 70 62 74 56C78 62 88 62 92 56C96 62 106 62 110 56C114 62 124 62 128 56C132 62 142 62 148 56"
+                  fill="#dcfce7" stroke="#146121" stroke-width="2" stroke-linejoin="round" />
+                <!-- Khung biểu đồ chỉ số sức khoẻ bên trong -->
+                <rect x="42" y="70" width="88" height="54" rx="6" fill="#f0fdf4" stroke="#86efac" stroke-width="1.6" />
+                <!-- Các cột tăng trưởng KPI -->
+                <rect x="52" y="102" width="14" height="16" rx="3" fill="#86efac" />
+                <rect x="72" y="92" width="14" height="26" rx="3" fill="#4ade80" />
+                <rect x="92" y="80" width="14" height="38" rx="3" fill="#208b32" />
+                <!-- Đường xu hướng đi lên -->
+                <path d="M54 96L74 84L98 76L118 72" stroke="#15803d" stroke-width="2.4" stroke-linecap="round"
+                  stroke-linejoin="round" />
+                <path d="M111 70L119 72L115 79" stroke="#15803d" stroke-width="2.4" stroke-linecap="round"
+                  stroke-linejoin="round" />
+                <!-- Nền chân -->
+                <line x1="20" y1="134" x2="152" y2="134" stroke="#146121" stroke-width="2.6" stroke-linecap="round" />
+                <!-- Trái tim nhịp tim sức khoẻ nổi bật góc phải -->
+                <g transform="translate(116, 68)">
+                  <path
+                    d="M32 62C32 62 6 45 6 24C6 13.5 14 6 23.5 6C28.8 6 31.2 8.8 32 10.6C32.8 8.8 35.2 6 40.5 6C50 6 58 13.5 58 24C58 45 32 62 32 62Z"
+                    fill="#ef4444" stroke="#991b1b" stroke-width="2.4" stroke-linejoin="round" />
+                  <!-- Nhịp EKG trắng sắc nét -->
+                  <path d="M14 31H23L27 21L32.5 41L37 27L40.5 31H50" stroke="#ffffff" stroke-width="2.8"
+                    stroke-linecap="round" stroke-linejoin="round" />
+                </g>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">SỨC KHOẺ SIÊU THỊ</div>
+                <div class="hp-folder-desc">THEO DÕI CHỈ SỐ VẬN HÀNH &amp; SỨC KHOẺ SIÊU THỊ</div>
+              </div>
+            </div>
+          </a>
         </div>
       </section>
+    </div>
+  </main>
+
+  <!-- Sức Khoẻ Siêu Thị View (/phanca/suckhoesieuthi/) -->
+  <main class="main-content trienkhai-main" id="sectionSucKhoeSieuThi" style="display: none;">
+    <div class="tk-wrap">
+      <div class="st-trienkhai-empty" style="border-color: #86efac;">
+        <div class="st-trienkhai-empty-icon" style="background: #dcfce7; color: #15803d;" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+            <path d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="st-trienkhai-empty-title">CHỨC NĂNG ĐANG XÂY DỰNG</div>
+        <div class="st-trienkhai-empty-sub">Mục SỨC KHOẺ SIÊU THỊ hiện chưa có nội dung và đang trong quá trình hoàn thiện. Vui lòng quay lại sau!</div>
+      </div>
     </div>
   </main>
 
@@ -6447,7 +6514,7 @@ RẺ HƠN</textarea>
   <script src="trienkhai.js?v=20261225_v9"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261225_portal_v7"></script>
+  <script src="flyer.js?v=20261227_portal_v8"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
