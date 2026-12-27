@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v7">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v8">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v175';
+        window.__PHANCA_APP_VERSION = '20261227_v176';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -641,7 +641,8 @@
                 <path d="M46 30L42 56M68 30L66 56M90 30L90 56M112 30L114 56M134 30L138 56" stroke="#bbf7d0"
                   stroke-width="2" stroke-linecap="round" />
                 <!-- Mép lượn mái hiên -->
-                <path d="M24 56C24 62 34 62 38 56C42 62 52 62 56 56C60 62 70 62 74 56C78 62 88 62 92 56C96 62 106 62 110 56C114 62 124 62 128 56C132 62 142 62 148 56"
+                <path
+                  d="M24 56C24 62 34 62 38 56C42 62 52 62 56 56C60 62 70 62 74 56C78 62 88 62 92 56C96 62 106 62 110 56C114 62 124 62 128 56C132 62 142 62 148 56"
                   fill="#dcfce7" stroke="#146121" stroke-width="2" stroke-linejoin="round" />
                 <!-- Khung biểu đồ chỉ số sức khoẻ bên trong -->
                 <rect x="42" y="70" width="88" height="54" rx="6" fill="#f0fdf4" stroke="#86efac" stroke-width="1.6" />
@@ -689,12 +690,16 @@
           <div class="sk-login-head">
             <div class="sk-login-badge-icon" aria-hidden="true">
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
-                <path d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-                <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path
+                  d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z"
+                  stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </div>
             <h2 class="sk-login-title">ĐĂNG NHẬP SỨC KHOẺ SIÊU THỊ</h2>
-            <p class="sk-login-sub">Dữ liệu KPI &amp; BC Thi đua được lưu riêng theo từng mã siêu thị và đồng bộ tức thì trên tất cả thiết bị.</p>
+            <p class="sk-login-sub">Dữ liệu KPI &amp; BC Thi đua được lưu riêng theo từng mã siêu thị và đồng bộ tức thì
+              trên tất cả thiết bị.</p>
           </div>
 
           <div id="skLoginError" class="sk-form-err" role="alert"></div>
@@ -702,19 +707,25 @@
           <form id="skLoginForm" class="sk-login-form" autocomplete="on">
             <div class="sk-field">
               <label class="sk-label" for="skLoginCode">Mã siêu thị</label>
-              <input type="text" id="skLoginCode" class="sk-input" placeholder="VD: 1841" autocomplete="username" required>
+              <input type="text" id="skLoginCode" class="sk-input" placeholder="VD: 1841" autocomplete="username"
+                required>
             </div>
             <div class="sk-field">
               <label class="sk-label" for="skLoginPass">Mật khẩu</label>
               <div class="sk-pass-wrap">
-                <input type="password" id="skLoginPass" class="sk-input" placeholder="Mặc định trùng Mã siêu thị (VD: 1841)" autocomplete="current-password" required>
-                <button type="button" class="sk-pass-eye" id="skBtnTogglePassVis" aria-label="Hiện/Ẩn mật khẩu">👁️</button>
+                <input type="password" id="skLoginPass" class="sk-input"
+                  placeholder="Mặc định trùng Mã siêu thị (VD: 1841)" autocomplete="current-password" required>
+                <button type="button" class="sk-pass-eye" id="skBtnTogglePassVis"
+                  aria-label="Hiện/Ẩn mật khẩu">👁️</button>
               </div>
             </div>
             <div class="sk-login-tip">
-              💡 <strong>Lần đầu đăng nhập:</strong> Mật khẩu mặc định trùng với <strong>Mã siêu thị</strong> (VD: mã <strong>1841</strong> → mật khẩu <strong>1841</strong>). Sau khi vào hệ thống bạn có thể bấm <strong>Đổi mật khẩu</strong> bất kỳ lúc nào.
+              💡 <strong>Lần đầu đăng nhập:</strong> Mật khẩu mặc định trùng với <strong>Mã siêu thị</strong> (VD: mã
+              <strong>1841</strong> → mật khẩu <strong>1841</strong>). Sau khi vào hệ thống bạn có thể bấm <strong>Đổi
+                mật khẩu</strong> bất kỳ lúc nào.
             </div>
-            <button type="submit" class="sk-btn sk-btn-primary" id="skBtnLoginSubmit" style="width:100%;padding:11px 16px;font-size:0.9rem;">🔓 Đăng nhập &amp; Đồng bộ</button>
+            <button type="submit" class="sk-btn sk-btn-primary" id="skBtnLoginSubmit"
+              style="width:100%;padding:11px 16px;font-size:0.9rem;">🔓 Đăng nhập &amp; Đồng bộ</button>
           </form>
         </div>
       </section>
@@ -726,22 +737,29 @@
           <div class="sk-topbar-left">
             <div class="sk-head-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-                <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path
+                  d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z"
+                  stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </div>
             <div>
               <h2 class="sk-head-title">SỨC KHOẺ SIÊU THỊ</h2>
               <div class="sk-store-meta-row">
                 <span class="sk-store-pill">🏬 MÃ ST: <span id="skActiveStoreCode"></span></span>
-                <span class="sk-sync-pill"><span class="sk-sync-dot" id="skSyncDot"></span><span id="skSyncStatusLabel">Đang kết nối...</span></span>
+                <span class="sk-sync-pill"><span class="sk-sync-dot" id="skSyncDot"></span><span
+                    id="skSyncStatusLabel">Đang kết nối...</span></span>
               </div>
             </div>
           </div>
           <div class="sk-topbar-actions">
-            <button type="button" class="sk-btn sk-btn-sm" id="skBtnSaveHistory" title="Lưu chụp một mốc lịch sử của siêu thị này">💾 Lưu lịch sử</button>
-            <button type="button" class="sk-btn sk-btn-sm" id="skBtnChangePass" title="Đổi mật khẩu đăng nhập cho mã siêu thị này">🔑 Đổi mật khẩu</button>
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skBtnLogoutStore" title="Đăng xuất để chuyển sang mã siêu thị khác">🚪 Đăng xuất</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skBtnSaveHistory"
+              title="Lưu chụp một mốc lịch sử của siêu thị này">💾 Lưu lịch sử</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skBtnChangePass"
+              title="Đổi mật khẩu đăng nhập cho mã siêu thị này">🔑 Đổi mật khẩu</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skBtnLogoutStore"
+              title="Đăng xuất để chuyển sang mã siêu thị khác">🚪 Đăng xuất</button>
           </div>
         </div>
 
@@ -751,14 +769,18 @@
             <div class="sk-upload-left">
               <div class="sk-upload-icon" aria-hidden="true">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-                  <polyline points="17 8 12 3 7 8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-                  <line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="2.1"
+                    stroke-linecap="round" stroke-linejoin="round" />
+                  <polyline points="17 8 12 3 7 8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
+                    stroke-linejoin="round" />
+                  <line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
+                    stroke-linejoin="round" />
                 </svg>
               </div>
               <div>
                 <h3 class="sk-upload-title">Tải ảnh Chỉ số KPI hoặc Bảng BC Thi đua</h3>
-                <p class="sk-upload-desc">Chọn 1 hoặc cả 2 ảnh cùng lúc, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — kết quả tự đồng bộ ngay lên mọi thiết bị đang đăng nhập cùng mã siêu thị.</p>
+                <p class="sk-upload-desc">Chọn 1 hoặc cả 2 ảnh cùng lúc, kéo thả vào đây hoặc nhấn <strong>Ctrl+V /
+                    Cmd+V</strong> — kết quả tự đồng bộ ngay lên mọi thiết bị đang đăng nhập cùng mã siêu thị.</p>
               </div>
             </div>
             <div class="sk-upload-btns">
@@ -790,7 +812,9 @@
         <!-- Empty State -->
         <div class="sk-empty-state" id="skEmptyState">
           <h3 class="sk-empty-title">SIÊU THỊ NÀY CHƯA CÓ DỮ LIỆU PHÂN TÍCH</h3>
-          <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Thêm ảnh BC Thi đua"</strong> để hệ thống tự động phân tích thành Dashboard và đồng bộ ngay tới tất cả thiết bị của siêu thị.</p>
+          <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Thêm ảnh BC Thi
+              đua"</strong> để hệ thống tự động phân tích thành Dashboard và đồng bộ ngay tới tất cả thiết bị của siêu
+            thị.</p>
           <button type="button" class="sk-btn sk-btn-primary" id="skBtnEmptySample">⚡ Xem thử Dashboard mẫu</button>
         </div>
 
@@ -6839,8 +6863,8 @@ RẺ HƠN</textarea>
   </div>
 
   <!-- Modal Đổi Mật Khẩu Mã Siêu Thị -->
-  <div id="skChangePassModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
-    aria-labelledby="skChgPassTitle" aria-hidden="true">
+  <div id="skChangePassModal" class="sk-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="skChgPassTitle"
+    aria-hidden="true">
     <div class="sk-modal-card is-narrow">
       <div class="sk-modal-head">
         <h3 id="skChgPassTitle">Đổi Mật Khẩu Siêu Thị</h3>
@@ -6891,24 +6915,31 @@ RẺ HƠN</textarea>
             <div class="sk-ta-m1-left">
               <div class="sk-ta-meta-strip" id="skTaM1Meta"></div>
               <div class="sk-field">
-                <label class="sk-label" for="skTaTargetDtInput">Target Doanh Thu mới (VD: 999 = 999 tr • 1000 = 1,000 tỷ)</label>
+                <label class="sk-label" for="skTaTargetDtInput">Target Doanh Thu mới (VD: 999 = 999 tr • 1000 = 1,000
+                  tỷ)</label>
                 <div class="sk-ta-input-row">
                   <div class="sk-ta-unit-field">
                     <input type="text" inputmode="numeric" id="skTaTargetDtInput" class="sk-input sk-ta-big-input"
                       placeholder="VD: 5,000">
                     <span id="skTaTargetDtUnit" class="sk-ta-unit-suffix" aria-hidden="true">tỷ</span>
                   </div>
-                  <button type="button" class="sk-btn sk-btn-sm" id="skTaBtnResetM1" title="Khôi phục Target DT gốc">↺ Gốc</button>
+                  <button type="button" class="sk-btn sk-btn-sm" id="skTaBtnResetM1" title="Khôi phục Target DT gốc">↺
+                    Gốc</button>
                 </div>
               </div>
-              <div class="sk-ta-preset-row">
-                <span class="sk-ta-preset-lbl">Nhanh theo gốc:</span>
-                <button type="button" class="sk-ta-chip" data-ta-dt-pct="-10">-10%</button>
-                <button type="button" class="sk-ta-chip" data-ta-dt-pct="-5">-5%</button>
-                <button type="button" class="sk-ta-chip" data-ta-dt-pct="5">+5%</button>
-                <button type="button" class="sk-ta-chip" data-ta-dt-pct="10">+10%</button>
-                <button type="button" class="sk-ta-chip" data-ta-dt-pct="15">+15%</button>
-                <button type="button" class="sk-ta-chip" data-ta-dt-pct="20">+20%</button>
+              <div class="sk-ta-slider-box">
+                <div class="sk-ta-slider-top">
+                  <label class="sk-ta-preset-lbl" for="skTaDtSlider">Kéo chỉnh nhanh theo gốc:</label>
+                  <span class="sk-ta-slider-val" id="skTaDtSliderVal">0%</span>
+                </div>
+                <input type="range" id="skTaDtSlider" class="sk-ta-range" min="-50" max="100" step="1" value="0"
+                  aria-label="Thanh trượt điều chỉnh Target Doanh Thu theo % gốc">
+                <div class="sk-ta-slider-ticks" aria-hidden="true">
+                  <span style="left:0%;transform:none;">-50%</span>
+                  <span style="left:33.33%;">0% (Gốc)</span>
+                  <span style="left:66.67%;">+50%</span>
+                  <span style="left:100%;transform:translateX(-100%);">+100%</span>
+                </div>
               </div>
             </div>
             <div class="sk-ta-m1-preview" id="skTaM1LivePreview"></div>
@@ -6921,19 +6952,23 @@ RẺ HƠN</textarea>
         <!-- PHẦN B: TARGET NGÀNH HÀNG MỤC 5 -->
         <section class="sk-ta-panel" id="skTaSec5Wrap">
           <div class="sk-ta-panel-head">
-            <h4 class="sk-ta-panel-title"><span class="sk-sec-dot is-amber"></span>Mục 5 — Target Ngành Hàng / Chương Trình Thi Đua</h4>
+            <h4 class="sk-ta-panel-title"><span class="sk-sec-dot is-amber"></span>Mục 5 — Target Ngành Hàng / Chương
+              Trình Thi Đua</h4>
             <div class="sk-ta-live-pills" id="skTaM5LiveStats"></div>
           </div>
           <div id="skTaM5Content">
             <div class="sk-ta-m5-toolbar">
               <input type="search" id="skTaM5Search" class="sk-input sk-ta-search"
                 placeholder="🔍 Tìm nhanh ngành hàng (VD: Tivi, Máy lạnh, Bảo hiểm...)">
-              <div class="sk-ta-preset-row">
-                <span class="sk-ta-preset-lbl">Hàng loạt (theo gốc):</span>
-                <button type="button" class="sk-ta-chip" data-ta-cat-pct="-10">-10%</button>
-                <button type="button" class="sk-ta-chip" data-ta-cat-pct="-5">-5%</button>
-                <button type="button" class="sk-ta-chip" data-ta-cat-pct="5">+5%</button>
-                <button type="button" class="sk-ta-chip" data-ta-cat-pct="10">+10%</button>
+              <div class="sk-ta-slider-inline">
+                <div class="sk-ta-slider-inline-col">
+                  <div class="sk-ta-slider-top">
+                    <label class="sk-ta-preset-lbl" for="skTaCatSlider">Hàng loạt theo gốc:</label>
+                    <span class="sk-ta-slider-val" id="skTaCatSliderVal">0%</span>
+                  </div>
+                  <input type="range" id="skTaCatSlider" class="sk-ta-range" min="-50" max="100" step="1" value="0"
+                    aria-label="Thanh trượt điều chỉnh hàng loạt Target ngành hàng theo % gốc">
+                </div>
                 <button type="button" class="sk-ta-chip is-reset" id="skTaBtnResetM5">↺ Gốc Mục 5</button>
               </div>
             </div>
@@ -6959,7 +6994,9 @@ RẺ HƠN</textarea>
         </section>
       </div>
       <div class="sk-modal-foot sk-ta-foot">
-        <button type="button" class="sk-btn" id="skTaBtnResetAll" title="Đưa cả Target DT Mục 1 và tất cả Target ngành hàng Mục 5 về giá trị gốc">↺ Khôi phục tất cả Target gốc</button>
+        <button type="button" class="sk-btn" id="skTaBtnResetAll"
+          title="Đưa cả Target DT Mục 1 và tất cả Target ngành hàng Mục 5 về giá trị gốc">↺ Khôi phục tất cả Target
+          gốc</button>
         <div class="sk-ta-foot-right">
           <button type="button" class="sk-btn" id="skTaBtnCancel">Hủy</button>
           <button type="button" class="sk-btn sk-btn-primary" id="skTaBtnSave">💾 Lưu &amp; Áp dụng Target</button>
@@ -6996,7 +7033,7 @@ RẺ HƠN</textarea>
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261227_v5"></script>
-  <script src="suckhoe.js?v=20261227_v8"></script>
+  <script src="suckhoe.js?v=20261227_v9"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

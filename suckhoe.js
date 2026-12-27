@@ -2652,18 +2652,55 @@
     return String(Math.round(num * 100) / 100);
   }
 
+  function updateTaSliderVisual(sliderEl, valEl, actualPct, syncThumb = true) {
+    if (!sliderEl) return;
+    const min = Number(sliderEl.min) || -50;
+    const max = Number(sliderEl.max) || 100;
+    const span = Math.max(1, max - min);
+    const pctNum = (actualPct !== null && actualPct !== undefined && Number.isFinite(Number(actualPct)))
+      ? Number(actualPct)
+      : 0;
+    const clamped = Math.max(min, Math.min(max, Math.round(pctNum)));
+    if (syncThumb) sliderEl.value = String(clamped);
+
+    const zeroFrac = ((0 - min) / span) * 100;
+    const curFrac = ((clamped - min) / span) * 100;
+    const lo = Math.min(zeroFrac, curFrac).toFixed(2);
+    const hi = Math.max(zeroFrac, curFrac).toFixed(2);
+    const fillCol = pctNum < -0.05 ? '#f59e0b' : '#16a34a';
+    sliderEl.style.setProperty(
+      '--sk-sl-bg',
+      `linear-gradient(to right, #cbd5e1 0%, #cbd5e1 ${lo}%, ${fillCol} ${lo}%, ${fillCol} ${hi}%, #cbd5e1 ${hi}%, #cbd5e1 100%)`
+    );
+    sliderEl.classList.toggle('is-neg', pctNum < -0.05);
+
+    if (valEl) {
+      const rounded1 = Math.round(pctNum * 10) / 10;
+      const disp = Math.abs(rounded1) < 0.05
+        ? '0%'
+        : `${rounded1 > 0 ? '+' : ''}${Math.abs(rounded1 - Math.round(rounded1)) < 0.05 ? Math.round(rounded1) : rounded1.toFixed(1)}%`;
+      valEl.textContent = disp;
+      valEl.classList.toggle('is-pos', rounded1 > 0.05);
+      valEl.classList.toggle('is-neg', rounded1 < -0.05);
+    }
+  }
+
   function renderTaM1LivePreview() {
     const metaEl = document.getElementById('skTaM1Meta');
     const prevEl = document.getElementById('skTaM1LivePreview');
     const badgeEl = document.getElementById('skTaM1StatusBadge');
     const inpEl = document.getElementById('skTaTargetDtInput');
     const unitEl = document.getElementById('skTaTargetDtUnit');
+    const sliderEl = document.getElementById('skTaDtSlider');
+    const sliderValEl = document.getElementById('skTaDtSliderVal');
     if (!taState.hasM1) return;
 
     const dtProj = taState.m1DtDuKien;
     const orig = taState.m1OrigTargetDt;
     const nextT = taState.m1DraftTargetDt;
     const valid = nextT !== null && Number.isFinite(nextT) && nextT > 0;
+    const rawDeltaPct = (valid && orig && orig > 0) ? (((nextT - orig) / orig) * 100) : 0;
+    updateTaSliderVisual(sliderEl, sliderValEl, rawDeltaPct, true);
 
     if (unitEl) {
       if (!valid) {
@@ -2934,6 +2971,12 @@
 
     renderTaM1LivePreview();
     renderTaM5Table();
+    updateTaSliderVisual(
+      document.getElementById('skTaCatSlider'),
+      document.getElementById('skTaCatSliderVal'),
+      0,
+      true
+    );
 
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
@@ -3670,6 +3713,10 @@
     const taBtnResetM1 = document.getElementById('skTaBtnResetM1');
     const taBtnResetM5 = document.getElementById('skTaBtnResetM5');
     const taDtInp = document.getElementById('skTaTargetDtInput');
+    const taDtSlider = document.getElementById('skTaDtSlider');
+    const taDtSliderVal = document.getElementById('skTaDtSliderVal');
+    const taCatSlider = document.getElementById('skTaCatSlider');
+    const taCatSliderVal = document.getElementById('skTaCatSliderVal');
     const taM5Search = document.getElementById('skTaM5Search');
 
     if (taBtnClose) taBtnClose.addEventListener('click', closeTargetAdjustModal);
@@ -3700,6 +3747,19 @@
         renderTaM1LivePreview();
       });
     }
+    if (taDtSlider) {
+      taDtSlider.addEventListener('input', () => {
+        if (!taState.hasM1) return;
+        const pct = Number(taDtSlider.value);
+        const base = taState.m1OrigTargetDt || taState.m1DraftTargetDt;
+        if (!base || !Number.isFinite(pct)) return;
+        const nextVal = Math.max(1, Math.round(base * (1 + pct / 100)));
+        taState.m1DraftTargetDt = nextVal;
+        if (taDtInp) taDtInp.value = fmtInt(nextVal);
+        renderTaM1LivePreview();
+        updateTaSliderVisual(taDtSlider, taDtSliderVal, pct, false);
+      });
+    }
     if (taBtnResetM1) {
       taBtnResetM1.addEventListener('click', () => {
         if (!taState.hasM1 || !taState.m1OrigTargetDt) return;
@@ -3708,29 +3768,18 @@
         renderTaM1LivePreview();
       });
     }
-    document.querySelectorAll('[data-ta-dt-pct]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!taState.hasM1) return;
-        const pct = Number(btn.getAttribute('data-ta-dt-pct'));
-        const base = taState.m1OrigTargetDt || taState.m1DraftTargetDt;
-        if (!base || !Number.isFinite(pct)) return;
-        const nextVal = Math.max(1, Math.round(base * (1 + pct / 100)));
-        taState.m1DraftTargetDt = nextVal;
-        if (taDtInp) taDtInp.value = fmtInt(nextVal);
-        renderTaM1LivePreview();
-      });
-    });
     if (taM5Search) {
       taM5Search.addEventListener('input', () => {
         taState.m5Search = taM5Search.value || '';
         renderTaM5Table();
       });
     }
-    document.querySelectorAll('[data-ta-cat-pct]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+    if (taCatSlider) {
+      taCatSlider.addEventListener('input', () => {
         if (!taState.hasM5) return;
-        const pct = Number(btn.getAttribute('data-ta-cat-pct'));
+        const pct = Number(taCatSlider.value);
         if (!Number.isFinite(pct)) return;
+        updateTaSliderVisual(taCatSlider, taCatSliderVal, pct, false);
         const targets = getFilteredTaM5Items();
         targets.forEach((it) => {
           const base = it.origTarget || it.target;
@@ -3739,16 +3788,23 @@
           it.draftTarget = it.unit === 'SL'
             ? Math.max(1, Math.round(rawNext))
             : Math.max(0.01, Math.round(rawNext * 100) / 100);
+          const tr = document.querySelector(`#skTaM5Rows tr[data-ta-idx="${it.idx}"]`);
+          if (tr) {
+            const rowInp = tr.querySelector('.sk-ta-cat-input');
+            if (rowInp) rowInp.value = fmtTaInputVal(it.draftTarget, it.unit);
+            updateTaM5RowCellsInPlace(tr, it);
+          }
         });
-        renderTaM5Table();
+        renderTaM5LiveStats();
       });
-    });
+    }
     if (taBtnResetM5) {
       taBtnResetM5.addEventListener('click', () => {
         if (!taState.hasM5) return;
         taState.m5Items.forEach((it) => {
           if (it.origTarget > 0) it.draftTarget = it.origTarget;
         });
+        updateTaSliderVisual(taCatSlider, taCatSliderVal, 0, true);
         renderTaM5Table();
       });
     }
@@ -3763,6 +3819,7 @@
           taState.m5Items.forEach((it) => {
             if (it.origTarget > 0) it.draftTarget = it.origTarget;
           });
+          updateTaSliderVisual(taCatSlider, taCatSliderVal, 0, true);
           renderTaM5Table();
         }
         showSkToast('Đã đưa toàn bộ bản nháp Target Mục 1 & 5 về giá trị gốc (bấm Lưu để áp dụng).', 'info');
