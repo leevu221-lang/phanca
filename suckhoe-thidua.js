@@ -925,8 +925,8 @@
           </table>
         </div>
 
-        <!-- Gợi ý ưu tiên kéo thi đua -->
-        <div class="sk-insights-list" style="margin-top:4px;">
+        <!-- Gợi ý ưu tiên kéo thi đua (đã ẩn theo yêu cầu) -->
+        <div class="sk-insights-list sk-td-insights-hidden" style="display:none !important;" hidden>
           <div class="sk-insight-item is-warn">
             <span class="sk-insight-ico">🔥</span>
             <div class="sk-insight-body"><strong>Ưu tiên kéo về đích (Cận đích 80–99%):</strong> ${nearActionHtml}</div>
