@@ -1393,12 +1393,7 @@
             </div>
           </div>
           <div class="sk-td-header-actions">
-            <button type="button" class="sk-btn sk-btn-sm" id="skNvDashBtnRoster" hidden style="display:none;">⚙️ Cấu hình DS NV${stats.hasRoster ? ` (${stats.rosterCount})` : ''}</button>
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skNvBtnAllocTarget" hidden style="display:none;">🎯 Phân bổ Target NV</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skNvBtnExportPng">📸 Xuất ảnh DT QĐ NV</button>
-            <button type="button" class="sk-btn sk-btn-sm" id="skNvBtnCopyZalo" hidden style="display:none;">📋 Copy Zalo</button>
-            <button type="button" class="sk-btn sk-btn-sm" id="skNvBtnEditAll" hidden style="display:none;">✏️ Sửa / Dán bảng NV</button>
-            ${nvState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skNvBtnViewSource" hidden style="display:none;">🖼️ Ảnh gốc</button>` : ''}
           </div>
         </div>
 
