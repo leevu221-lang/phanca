@@ -1773,3 +1773,55 @@
   background: #fee2e2;
   color: #dc2626;
 }
+
+/* Modal Xem Trước & Sao Chép Ảnh PNG Qua Zalo */
+.sk-png-banner {
+  padding: 10px 13px;
+  border-radius: 11px;
+  font-size: 0.81rem;
+  font-weight: 700;
+  line-height: 1.45;
+  border: 1.5px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.sk-png-banner.is-success {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.sk-png-banner.is-warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.sk-png-stage {
+  background: #0f172a;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  max-height: 62vh;
+  overflow: auto;
+}
+
+.sk-png-preview-img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  -webkit-touch-callout: default;
+  user-select: auto;
+}
+
+.sk-btn.is-copied {
+  background: #16a34a !important;
+  border-color: #15803d !important;
+  color: #ffffff !important;
+}

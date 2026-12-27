@@ -1104,13 +1104,24 @@
       : `✅ Đã tổng hợp ${s.total} chương trình thi đua (${s.passCount} đạt đích).`;
     ctx.fillText(nearTip.slice(0, 125), 42, fy + 26);
 
-    const aEl = document.createElement('a');
-    aEl.href = canvas.toDataURL('image/png');
-    aEl.download = 'bc-thi-dua-sieu-thi.png';
-    document.body.appendChild(aEl);
-    aEl.click();
-    setTimeout(() => { if (aEl.parentNode) aEl.parentNode.removeChild(aEl); }, 400);
-    showToastMsg('Đã xuất ảnh PNG bảng BC Thi đua sắc nét!', 'success');
+    const dataUrl = canvas.toDataURL('image/png');
+    const blob = await new Promise((resolve) => {
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob((b) => resolve(b || null), 'image/png');
+      } else {
+        resolve(null);
+      }
+    });
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+      window.SucKhoeModule.openPngPreview({
+        title: `Xem Trước Ảnh ${c.title || 'BC Thi Đua'}`,
+        fileName: 'bc-thi-dua-sieu-thi.png',
+        dataUrl,
+        blob
+      });
+    } else {
+      showToastMsg('Không mở được khung xem trước ảnh.', 'error');
+    }
   }
 
   // ---------------- MODAL CHỈNH SỬA BẢNG THI ĐUA & XEM ẢNH GỐC ----------------

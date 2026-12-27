@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v3">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v4">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v170';
+        window.__PHANCA_APP_VERSION = '20261227_v171';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -6872,13 +6872,35 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Xem Trước & Sao Chép Ảnh PNG Qua Zalo (Không tự động lưu về máy) -->
+  <div id="skPngPreviewModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="skPngPreviewTitle" aria-hidden="true">
+    <div class="sk-modal-card" style="max-width: 980px;">
+      <div class="sk-modal-head">
+        <h3 id="skPngPreviewTitle">Xem Trước &amp; Sao Chép Ảnh</h3>
+        <button type="button" class="sk-modal-close" id="skPngBtnClose" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <div id="skPngStatusBanner" class="sk-png-banner is-info" role="status" aria-live="polite"></div>
+        <div class="sk-png-stage">
+          <img id="skPngPreviewImg" class="sk-png-preview-img" alt="Ảnh xem trước để sao chép qua Zalo">
+        </div>
+      </div>
+      <div class="sk-modal-foot">
+        <button type="button" class="sk-btn" id="skPngBtnDownload">⬇️ Lưu ảnh về máy</button>
+        <button type="button" class="sk-btn sk-btn-primary" id="skPngBtnCopy">📋 Sao chép ảnh (dán Zalo)</button>
+        <button type="button" class="sk-btn" id="skPngBtnDone">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Application Script -->
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
-  <script src="suckhoe-thidua.js?v=20261227_v2"></script>
-  <script src="suckhoe.js?v=20261227_v3"></script>
+  <script src="suckhoe-thidua.js?v=20261227_v3"></script>
+  <script src="suckhoe.js?v=20261227_v4"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

@@ -1647,8 +1647,8 @@
     ctx.fillText(`DASHBOARD SỨC KHOẺ — ${m.storeName}`, 250, 132);
 
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = `400 19px ${FONT}`;
-    ctx.fillText(a.summaryLine.slice(0, 105), 250, 168);
+    ctx.font = `400 18px ${FONT}`;
+    ctx.fillText(a.summaryLine, 250, 168, W - 320);
 
     ctx.fillStyle = '#86efac';
     ctx.font = `700 17px ${FONT}`;
@@ -1833,19 +1833,138 @@
       const plain = ins.html.replace(/<[^>]+>/g, '');
       const iy = botY + 70 + idx * 28;
       ctx.fillStyle = '#0f172a';
-      ctx.font = `400 16px ${FONT}`;
-      ctx.fillText(`${ins.icon}  ${plain.slice(0, 128)}`, 66, iy);
+      ctx.font = `400 15.5px ${FONT}`;
+      ctx.fillText(`${ins.icon}  ${plain}`, 66, iy, W - 140);
     });
 
     const dataUrl = canvas.toDataURL('image/png');
     const safeDate = (m.reportDate || 'hom-nay').replace(/[^0-9a-zA-Z]+/g, '-');
+    const blob = await new Promise((resolve) => {
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob((b) => resolve(b || dataUrlToPngBlob(dataUrl)), 'image/png');
+      } else {
+        resolve(dataUrlToPngBlob(dataUrl));
+      }
+    });
+    openPngPreviewModal({
+      title: `Xem Trước Ảnh Dashboard — ${m.storeName}`,
+      fileName: `suc-khoe-sieu-thi-${safeDate}.png`,
+      dataUrl,
+      blob
+    });
+  }
+
+  // ---------------- MODAL XEM TRƯỚC & SAO CHÉP ẢNH PNG QUA ZALO (KHÔNG AUTO TẢI) ----------------
+  const skPngPreviewState = {
+    dataUrl: '',
+    blob: null,
+    fileName: 'suc-khoe-sieu-thi.png',
+    resetTimer: null
+  };
+
+  function dataUrlToPngBlob(dataUrl) {
+    try {
+      const parts = String(dataUrl || '').split(',');
+      if (parts.length < 2) return null;
+      const bin = atob(parts[1]);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: 'image/png' });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setPngPreviewBanner(text, tone = 'info') {
+    const el = document.getElementById('skPngStatusBanner');
+    if (!el) return;
+    el.className = `sk-png-banner is-${tone}`;
+    el.textContent = text;
+  }
+
+  function resetPngCopyBtnVisual() {
+    const btn = document.getElementById('skPngBtnCopy');
+    if (!btn) return;
+    btn.classList.remove('is-copied');
+    btn.textContent = '📋 Sao chép ảnh (dán Zalo)';
+  }
+
+  function openPngPreviewModal({ title, fileName, dataUrl, blob }) {
+    const modal = document.getElementById('skPngPreviewModal');
+    const titleEl = document.getElementById('skPngPreviewTitle');
+    const imgEl = document.getElementById('skPngPreviewImg');
+    if (!modal || !imgEl) return;
+
+    skPngPreviewState.dataUrl = dataUrl || '';
+    skPngPreviewState.blob = blob || dataUrlToPngBlob(dataUrl);
+    skPngPreviewState.fileName = fileName || 'suc-khoe-sieu-thi.png';
+    if (skPngPreviewState.resetTimer) {
+      clearTimeout(skPngPreviewState.resetTimer);
+      skPngPreviewState.resetTimer = null;
+    }
+    resetPngCopyBtnVisual();
+
+    if (titleEl) titleEl.textContent = title || 'Xem Trước & Sao Chép Ảnh';
+    imgEl.src = skPngPreviewState.dataUrl;
+    setPngPreviewBanner('💡 Bấm "Sao chép ảnh (dán Zalo)" bên dưới, hoặc chuột phải / nhấn giữ trực tiếp vào ảnh để sao chép dán qua Zalo.', 'info');
+
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closePngPreviewModal() {
+    const modal = document.getElementById('skPngPreviewModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  async function copyPreviewPngToClipboard() {
+    const blob = skPngPreviewState.blob || dataUrlToPngBlob(skPngPreviewState.dataUrl);
+    if (!blob) {
+      setPngPreviewBanner('Chưa có ảnh để sao chép. Vui lòng thử xuất lại.', 'warn');
+      return false;
+    }
+    const canCopy = Boolean(
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function' &&
+      typeof ClipboardItem !== 'undefined'
+    );
+    if (!canCopy) {
+      setPngPreviewBanner('ℹ️ Trình duyệt không hỗ trợ copy tự động — bạn hãy nhấn giữ (điện thoại) hoặc chuột phải (máy tính) vào ảnh bên dưới rồi chọn "Sao chép ảnh" để dán qua Zalo.', 'warn');
+      showSkToast('Hãy nhấn giữ / chuột phải vào ảnh rồi chọn Sao chép ảnh!', 'info');
+      return false;
+    }
+    try {
+      const item = new ClipboardItem({ 'image/png': blob });
+      await navigator.clipboard.write([item]);
+      const btn = document.getElementById('skPngBtnCopy');
+      if (btn) {
+        if (skPngPreviewState.resetTimer) clearTimeout(skPngPreviewState.resetTimer);
+        btn.classList.add('is-copied');
+        btn.textContent = '✅ Đã copy! Dán vào Zalo ngay';
+        skPngPreviewState.resetTimer = setTimeout(resetPngCopyBtnVisual, 2600);
+      }
+      setPngPreviewBanner('✅ Đã sao chép ảnh thành công! Mở Zalo và bấm Ctrl+V / Dán để gửi ngay.', 'success');
+      showSkToast('Đã sao chép ảnh! Dán trực tiếp vào Zalo ngay.', 'success');
+      return true;
+    } catch (err) {
+      setPngPreviewBanner('ℹ️ Không copy tự động được trên trình duyệt này — hãy nhấn giữ hoặc chuột phải vào ảnh rồi chọn "Sao chép ảnh" để dán qua Zalo.', 'warn');
+      showSkToast('Hãy nhấn giữ / chuột phải vào ảnh rồi chọn Sao chép ảnh!', 'info');
+      return false;
+    }
+  }
+
+  function downloadPreviewPngManually() {
+    if (!skPngPreviewState.dataUrl) return;
     const aEl = document.createElement('a');
-    aEl.href = dataUrl;
-    aEl.download = `suc-khoe-sieu-thi-${safeDate}.png`;
+    aEl.href = skPngPreviewState.dataUrl;
+    aEl.download = skPngPreviewState.fileName || 'suc-khoe-sieu-thi.png';
     document.body.appendChild(aEl);
     aEl.click();
     setTimeout(() => { if (aEl.parentNode) aEl.parentNode.removeChild(aEl); }, 400);
-    showSkToast('Đã xuất ảnh PNG Dashboard Sức Khoẻ Siêu Thị!', 'success');
+    showSkToast('Đã tải ảnh về máy!', 'success');
   }
 
   // ---------------- MODALS: CHỈNH SỐ LIỆU & XEM ẢNH GỐC ----------------
@@ -2580,10 +2699,27 @@
       });
     }
 
+    // PNG Preview & Copy modal controls
+    const pngModal = document.getElementById('skPngPreviewModal');
+    const btnClosePng = document.getElementById('skPngBtnClose');
+    const btnDonePng = document.getElementById('skPngBtnDone');
+    const btnCopyPng = document.getElementById('skPngBtnCopy');
+    const btnDlPng = document.getElementById('skPngBtnDownload');
+    if (btnClosePng) btnClosePng.addEventListener('click', closePngPreviewModal);
+    if (btnDonePng) btnDonePng.addEventListener('click', closePngPreviewModal);
+    if (btnCopyPng) btnCopyPng.addEventListener('click', copyPreviewPngToClipboard);
+    if (btnDlPng) btnDlPng.addEventListener('click', downloadPreviewPngManually);
+    if (pngModal) {
+      pngModal.addEventListener('click', (e) => {
+        if (e.target === pngModal) closePngPreviewModal();
+      });
+    }
+
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       const chgModalEl = document.getElementById('skChangePassModal');
-      if (chgModalEl && chgModalEl.classList.contains('is-open')) closeChangePasswordModal();
+      if (pngModal && pngModal.classList.contains('is-open')) closePngPreviewModal();
+      else if (chgModalEl && chgModalEl.classList.contains('is-open')) closeChangePasswordModal();
       else if (editModal && editModal.classList.contains('is-open')) closeEditModal();
       else if (srcModal && srcModal.classList.contains('is-open')) closeSourceModal();
     });
@@ -2654,6 +2790,8 @@
     computeHealthAnalysis,
     analyzeUploadedImageFile,
     exportDashboardPng,
+    openPngPreview: openPngPreviewModal,
+    copyPreviewPngToClipboard,
     loadData: (obj) => {
       skState.current = selfHealMetrics(obj);
       renderDashboard();
