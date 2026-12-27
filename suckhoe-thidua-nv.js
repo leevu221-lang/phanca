@@ -25,6 +25,7 @@
     search: '',
     showZeroStaff: false,
     expandedKeys: {}, // { normName: boolean }
+    lastExpandedKey: '',
     sourceImageUrl: '',
     rawOcrDump: '',
     scanning: false,
@@ -33,6 +34,7 @@
 
   let tdnvPasteCtrl = null;
   let queueSeq = 0;
+  let autoAnalyzeTimer = null;
 
   function esc(val) {
     return String(val == null ? '' : val)
@@ -1056,29 +1058,43 @@
     wrap.classList.toggle('is-open', total > 0);
     if (!total) {
       grid.innerHTML = '';
+      if (btnRun) btnRun.style.display = 'none';
       return;
     }
 
-    const pendingCnt = tdnvState.queue.filter((q) => q.status === 'pending' || q.status === 'error').length;
+    const pendingCnt = tdnvState.queue.filter((q) => q.status === 'pending').length;
+    const scanningCnt = tdnvState.queue.filter((q) => q.status === 'scanning').length;
+    const errorCnt = tdnvState.queue.filter((q) => q.status === 'error').length;
     const doneCnt = tdnvState.queue.filter((q) => q.status === 'done' || q.status === 'routed').length;
+    const btnClearQueue = document.getElementById('skTdNvQueueClear');
+    if (btnClearQueue) btnClearQueue.disabled = tdnvState.scanning;
 
     if (titleEl) {
-      titleEl.textContent = `🖼️ Khay nhiều ảnh (${total} ảnh${doneCnt > 0 ? ` • ${doneCnt} đã quét` : ''}${pendingCnt > 0 ? ` • ${pendingCnt} chờ phân tích` : ''})`;
+      if (tdnvState.scanning || scanningCnt > 0 || pendingCnt > 0) {
+        titleEl.textContent = `⚙️ Đang tự động phân tích (${doneCnt}/${total} ảnh xong${pendingCnt > 0 ? ` • ${pendingCnt} chờ nối tiếp` : ''})`;
+      } else if (errorCnt > 0) {
+        titleEl.textContent = `🖼️ Khay nhiều ảnh (${total} ảnh • ${doneCnt} đã quét • ${errorCnt} lỗi)`;
+      } else {
+        titleEl.textContent = `✅ Đã tự động phân tích (${doneCnt}/${total} ảnh)`;
+      }
     }
     if (btnRun) {
-      btnRun.disabled = tdnvState.scanning;
-      if (tdnvState.scanning) {
-        btnRun.textContent = '⚙️ Đang phân tích thông minh...';
-      } else if (pendingCnt > 0) {
-        btnRun.textContent = `🧠 Phân tích thông minh (${pendingCnt} ảnh)`;
+      if (!tdnvState.scanning && errorCnt > 0) {
+        btnRun.style.display = '';
+        btnRun.disabled = false;
+        btnRun.textContent = `🔄 Quét lại (${errorCnt} ảnh lỗi)`;
       } else {
-        btnRun.textContent = `🔄 Phân tích lại (${total} ảnh)`;
+        btnRun.style.display = 'none';
       }
     }
     if (hintEl) {
-      hintEl.textContent = pendingCnt > 0
-        ? '💡 Bạn có thể tiếp tục chọn/dán thêm nhiều ảnh chụp các chương trình khác nhau, sau đó bấm Phân tích thông minh để tự ghép nối & đánh giá.'
-        : '✅ Đã phân tích xong toàn bộ ảnh trong khay. Bạn có thể dán thêm ảnh chương trình mới để tự động ghép bổ sung.';
+      if (tdnvState.scanning || scanningCnt > 0 || pendingCnt > 0) {
+        hintEl.textContent = '⚡ Hệ thống đang tự động quét, ghép nối & phân tích thông minh — bạn vẫn có thể chọn/dán thêm ảnh mới để tự chạy nối tiếp.';
+      } else if (errorCnt > 0) {
+        hintEl.textContent = `⚠️ Có ${errorCnt} ảnh gặp lỗi nhận diện — bấm "Quét lại" hoặc xóa ảnh lỗi khỏi khay.`;
+      } else {
+        hintEl.textContent = '✅ Đã tự động phân tích xong toàn bộ ảnh. Chọn hoặc dán thêm ảnh mới bất cứ lúc nào để tự ghép bổ sung.';
+      }
     }
 
     grid.innerHTML = tdnvState.queue.map((item, idx) => {
@@ -1123,7 +1139,8 @@
     });
   }
 
-  async function enqueueImageFiles(files, sourcePrefix = '') {
+  async function enqueueImageFiles(files, sourcePrefix = '', opts = {}) {
+    const autoAnalyze = opts.autoAnalyze !== false;
     const list = Array.from(files || []).filter((f) => f && (!f.type || String(f.type).startsWith('image/')));
     if (!list.length) return 0;
 
@@ -1164,11 +1181,18 @@
       try { wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
     }
     if (added > 0) {
-      const pendingTotal = tdnvState.queue.filter((q) => q.status === 'pending' || q.status === 'error').length;
-      showToastMsg(
-        `🖼️ Đã thêm ${added} ảnh vào khay (${pendingTotal} ảnh chờ) — bạn có thể thêm/dán tiếp hoặc bấm "Phân tích thông minh"!`,
-        'success'
-      );
+      if (autoAnalyze) {
+        if (tdnvState.scanning) {
+          showToastMsg(`🖼️ Đã nối thêm ${added} ảnh — hệ thống sẽ tự động phân tích tiếp ngay!`, 'info');
+        } else {
+          showToastMsg(`⚡ Đã thêm ${added} ảnh — đang tự động phân tích thông minh...`, 'info');
+          if (autoAnalyzeTimer) clearTimeout(autoAnalyzeTimer);
+          autoAnalyzeTimer = setTimeout(() => {
+            autoAnalyzeTimer = null;
+            analyzeQueuedImages(false);
+          }, 80);
+        }
+      }
     } else if (skippedDup > 0) {
       showToastMsg('Ảnh này đã có sẵn trong khay hàng đợi.', 'info');
     }
@@ -1194,18 +1218,25 @@
 
   async function analyzeQueuedImages(reanalyzeAll = false) {
     if (tdnvState.scanning) return null;
-    let targets = tdnvState.queue.filter((q) => q.status === 'pending' || q.status === 'error');
-    if (!targets.length && tdnvState.queue.length) {
-      reanalyzeAll = true;
+    if (reanalyzeAll && tdnvState.queue.length) {
+      tdnvState.lastExpandedKey = '';
       tdnvState.queue.forEach((q) => {
         q.status = 'pending';
         q.detail = '⏳ Chờ quét lại';
       });
-      targets = [...tdnvState.queue];
+    } else if (!tdnvState.queue.some((q) => q.status === 'pending')) {
+      const errItems = tdnvState.queue.filter((q) => q.status === 'error');
+      if (errItems.length) {
+        errItems.forEach((q) => {
+          q.status = 'pending';
+          q.detail = '⏳ Chờ quét lại';
+        });
+      }
     }
-    if (!targets.length) {
-      showToastMsg('Chưa có ảnh nào trong khay hàng đợi.', 'info');
-      return null;
+
+    const initialPending = tdnvState.queue.filter((q) => q.status === 'pending').length;
+    if (!initialPending) {
+      return tdnvState.data;
     }
 
     const ensureTesseract = window.SucKhoeModule && window.SucKhoeModule.ensureTesseractLoaded;
@@ -1216,18 +1247,19 @@
 
     tdnvState.scanning = true;
     renderQueueUi();
-    setTdNvProgress(true, `Đang khởi tạo bộ đọc OCR cho ${targets.length} ảnh...`, 8);
+    setTdNvProgress(true, `Đang khởi tạo bộ đọc OCR cho ${initialPending} ảnh...`, 8);
 
     let workerVie = null;
     let workerNum = null;
     const allRawDumps = [];
     let accData = reanalyzeAll ? null : tdnvState.data;
-    let lastExpandedKey = '';
+    let lastExpandedKey = reanalyzeAll ? '' : (tdnvState.lastExpandedKey || '');
     let totalStitched = 0;
     let totalDedup = 0;
     let successContestImgs = 0;
     let routedRevenueImgs = 0;
     let failedImgs = 0;
+    let processedCount = 0;
 
     try {
       const Tesseract = await ensureTesseract();
@@ -1243,15 +1275,22 @@
         await workerNum.setParameters({ tessedit_char_whitelist: '0123456789.,-%()ST /—' });
       }
 
-      for (let i = 0; i < targets.length; i++) {
-        const qItem = targets[i];
+      // Vòng lặp động: tự động quét nối tiếp mọi ảnh mới được thêm/dán trong lúc đang chạy
+      while (true) {
+        const qItem = tdnvState.queue.find((q) => q.status === 'pending');
+        if (!qItem) break;
+
+        processedCount++;
+        const remainingAfter = tdnvState.queue.filter((q) => q.status === 'pending').length - 1;
+        const liveTotal = processedCount + Math.max(0, remainingAfter);
+
         qItem.status = 'scanning';
-        qItem.detail = `⚙️ Đang quét ảnh ${i + 1}/${targets.length}...`;
+        qItem.detail = `⚙️ Đang quét ảnh ${processedCount}/${liveTotal}...`;
         renderQueueUi();
 
-        const basePct = 20 + Math.round((i / targets.length) * 74);
-        const spanPct = Math.max(8, Math.round(74 / targets.length));
-        setTdNvProgress(true, `Ảnh ${i + 1}/${targets.length}: Đang nhận diện cấu trúc bảng...`, basePct);
+        const basePct = 20 + Math.round(((processedCount - 1) / Math.max(1, liveTotal)) * 74);
+        const spanPct = Math.max(8, Math.round(74 / Math.max(1, liveTotal)));
+        setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal}: Đang nhận diện cấu trúc bảng...`, basePct);
 
         try {
           const im = await new Promise((resolve, reject) => {
@@ -1275,7 +1314,7 @@
             renderQueueUi();
             await nvMod.analyzeStaffTableCanvas(srcCanvas, qItem.dataUrl, {
               ensureTesseract,
-              onProgress: (msg, p) => setTdNvProgress(true, `Ảnh ${i + 1}/${targets.length} (DT QĐ NV): ${msg}`, basePct + Math.round((p / 100) * spanPct))
+              onProgress: (msg, p) => setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal} (DT QĐ NV): ${msg}`, basePct + Math.round((p / 100) * spanPct))
             });
             qItem.status = 'routed';
             qItem.detail = '✓ Tự nhận diện → DT QĐ NV';
@@ -1286,10 +1325,10 @@
 
           const scanned = await scanSingleCanvasWithWorkers(srcCanvas, workerVie, workerNum, (b, tot) => {
             const pNow = basePct + Math.round((b / tot) * spanPct);
-            setTdNvProgress(true, `Ảnh ${i + 1}/${targets.length}: Quét lô ${b}/${tot}...`, pNow);
+            setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal}: Quét lô ${b}/${tot}...`, pNow);
           });
 
-          allRawDumps.push(`=== ẢNH #${i + 1}: ${qItem.name} ===\n${scanned.rawDump}`);
+          allRawDumps.push(`=== ẢNH #${processedCount}: ${qItem.name} ===\n${scanned.rawDump}`);
           tdnvState.sourceImageUrl = qItem.dataUrl;
 
           if (!scanned.data && !scanned.orphanStaff.length) {
@@ -1299,6 +1338,7 @@
           const mergedRes = mergeContestDataSmart(accData, scanned.data, scanned.orphanStaff, lastExpandedKey);
           accData = mergedRes.data;
           lastExpandedKey = mergedRes.lastExpandedKey;
+          tdnvState.lastExpandedKey = lastExpandedKey;
           totalStitched += mergedRes.stitchedCount;
           totalDedup += mergedRes.dedupCount;
           successContestImgs++;
@@ -1309,7 +1349,18 @@
           qItem.detail = mergedRes.stitchedCount > 0
             ? `✓ ${newExpCnt} CT • ${newStaffCnt} NV (+nối ${mergedRes.stitchedCount})`
             : `✓ ${newExpCnt} CT • ${newStaffCnt} NV`;
-          renderQueueUi();
+
+          // Hiển thị kết quả tăng dần ngay sau mỗi ảnh xong để người dùng xem tức thì
+          if (accData) {
+            tdnvState.data = accData;
+            accData.programs.forEach((p) => {
+              if (p.staff && p.staff.length) tdnvState.expandedKeys[p.key] = true;
+            });
+            tdnvState.filter = accData.programs.some((p) => p.staff && p.staff.length) ? 'expanded' : 'all';
+            render();
+          } else {
+            renderQueueUi();
+          }
         } catch (imgErr) {
           failedImgs++;
           qItem.status = 'error';
@@ -1320,17 +1371,8 @@
 
       if (allRawDumps.length) tdnvState.rawOcrDump = allRawDumps.join('\n\n');
 
-      if (accData) {
-        tdnvState.data = accData;
-        accData.programs.forEach((p) => {
-          if (p.staff && p.staff.length) tdnvState.expandedKeys[p.key] = true;
-        });
-        tdnvState.filter = accData.programs.some((p) => p.staff && p.staff.length) ? 'expanded' : 'all';
-        render();
-      }
-
       setTdNvProgress(false, '', 100);
-      if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+      if ((successContestImgs > 0 || routedRevenueImgs > 0) && window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
         await window.SucKhoeModule.syncNow();
       }
 
@@ -1344,7 +1386,7 @@
 
       showToastMsg(
         parts.length
-          ? `🧠 Phân tích thông minh hoàn tất: ${parts.join(' • ')} & đã đồng bộ!`
+          ? `🧠 Tự động phân tích hoàn tất: ${parts.join(' • ')} & đã đồng bộ!`
           : 'Không có dữ liệu mới nào được phân tích.',
         failedImgs > 0 && successContestImgs === 0 && routedRevenueImgs === 0 ? 'error' : 'success'
       );
@@ -1358,12 +1400,16 @@
       }
       tdnvState.scanning = false;
       renderQueueUi();
+      // Nếu người dùng vừa dán thêm ảnh đúng khoảnh khắc đồng bộ kết thúc -> tự quét tiếp ngay
+      if (tdnvState.queue.some((q) => q.status === 'pending')) {
+        setTimeout(() => { analyzeQueuedImages(false); }, 60);
+      }
     }
   }
 
   async function analyzeStaffContestFile(file) {
     if (!file) return null;
-    await enqueueImageFiles([file], 'Ảnh dán');
+    await enqueueImageFiles([file], 'Ảnh dán', { autoAnalyze: false });
     return await analyzeQueuedImages(false);
   }
 
@@ -1986,6 +2032,7 @@
         tdnvState.data = null;
         tdnvState.queue = [];
         tdnvState.expandedKeys = {};
+        tdnvState.lastExpandedKey = '';
         tdnvState.sourceImageUrl = '';
         render();
         if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
@@ -2590,6 +2637,7 @@
       tdnvState.data = null;
       tdnvState.queue = [];
       tdnvState.expandedKeys = {};
+      tdnvState.lastExpandedKey = '';
       tdnvState.sourceImageUrl = '';
       render();
     },
