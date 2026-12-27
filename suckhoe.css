@@ -1930,6 +1930,27 @@
   gap: 8px;
 }
 
+.sk-ta-unit-field {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+
+.sk-ta-unit-field .sk-ta-big-input {
+  padding-right: 48px;
+}
+
+.sk-ta-unit-suffix {
+  position: absolute;
+  right: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #15803d;
+  pointer-events: none;
+  user-select: none;
+}
+
 .sk-ta-big-input {
   font-size: 1.05rem;
   padding: 10px 13px;

@@ -139,6 +139,25 @@
     return Math.round(Number(n)).toLocaleString('en-US');
   }
 
+  // Định dạng đơn vị tỷ theo chuẩn Việt Nam (5000 triệu -> "5,000", 4896 -> "4,896", 444 -> "0,444")
+  function fmtTy(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    const num = Math.round(Number(n));
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    const whole = Math.floor(abs / 1000);
+    const frac = String(abs % 1000).padStart(3, '0');
+    return `${sign}${whole.toLocaleString('en-US')},${frac}`;
+  }
+
+  function formatTargetDtDigits(rawVal) {
+    const digits = String(rawVal == null ? '' : rawVal).replace(/\D/g, '');
+    if (!digits) return { formatted: '', num: null };
+    const num = Number(digits);
+    if (!Number.isFinite(num) || num <= 0) return { formatted: digits, num: null };
+    return { formatted: num.toLocaleString('en-US'), num };
+  }
+
   function fmtDec(n, digits = 1) {
     if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
     const num = Number(n);
@@ -1355,11 +1374,11 @@
               style="width:${m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0}%;"></div>
           </div>
           <div class="sk-kpi-sub">
-            Dự kiến <strong>${fmtInt(m.dtDuKien)}</strong> / Target <strong>${fmtInt(m.targetDt)} tr</strong>
+            Dự kiến <strong>${fmtTy(m.dtDuKien)}</strong> / Target <strong>${fmtTy(m.targetDt)} tỷ</strong>
             ${(m.origTargetDt && m.targetDt !== null && Math.abs(m.targetDt - m.origTargetDt) >= 0.5)
-              ? `<br><span class="sk-target-adj-badge">🎯 Đã chỉnh (Gốc: ${fmtInt(m.origTargetDt)} tr)</span>`
+              ? `<br><span class="sk-target-adj-badge">🎯 Đã chỉnh (Gốc: ${fmtTy(m.origTargetDt)} tỷ)</span>`
               : ''}
-            ${analysis.dtDiffTarget !== null ? `<br>Chênh lệch: <strong>${analysis.dtDiffTarget >= 0 ? '+' : ''}${fmtInt(analysis.dtDiffTarget)} tr</strong>` : ''}
+            ${analysis.dtDiffTarget !== null ? `<br>Chênh lệch: <strong>${analysis.dtDiffTarget >= 0 ? '+' : ''}${fmtTy(analysis.dtDiffTarget)} tỷ</strong>` : ''}
           </div>
         </article>
 
@@ -2062,8 +2081,8 @@
           valColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#15803d' : '#dc2626',
           barPct: m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0,
           barColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : '#dc2626',
-          sub1: `Dự kiến ${fmtInt(m.dtDuKien)} / Target ${fmtInt(m.targetDt)} tr`,
-          sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${a.dtDiffTarget >= 0 ? '+' : ''}${fmtInt(a.dtDiffTarget)} tr` : ''
+          sub1: `Dự kiến ${fmtTy(m.dtDuKien)} / Target ${fmtTy(m.targetDt)} tỷ`,
+          sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${a.dtDiffTarget >= 0 ? '+' : ''}${fmtTy(a.dtDiffTarget)} tỷ` : ''
         },
         {
           accent: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#16a34a' : '#d97706',
@@ -2632,10 +2651,10 @@
 
     if (metaEl) {
       metaEl.innerHTML = `
-        <span>DT Lũy kế: <strong>${fmtInt(taState.m1DtQuyDoi)} tr</strong></span>
+        <span>DT Lũy kế: <strong>${fmtTy(taState.m1DtQuyDoi)} tỷ</strong></span>
         <span>•</span>
-        <span>DT Dự kiến: <strong>${fmtInt(dtProj)} tr</strong></span>
-        ${orig ? `<span>•</span><span>Target gốc: <strong>${fmtInt(orig)} tr</strong></span>` : ''}`;
+        <span>DT Dự kiến: <strong>${fmtTy(dtProj)} tỷ</strong></span>
+        ${orig ? `<span>•</span><span>Target gốc: <strong>${fmtTy(orig)} tỷ</strong></span>` : ''}`;
     }
 
     if (inpEl) {
@@ -2652,7 +2671,7 @@
         prevEl.className = 'sk-ta-m1-preview';
         prevEl.innerHTML = `<div class="sk-ta-prev-lbl">Mô phỏng % HT Target DT</div>
           <div class="sk-ta-prev-pct">—</div>
-          <div class="sk-ta-prev-sub">Nhập Target DT hợp lệ (&gt; 0) để xem % hoàn thành mới ngay lập tức.</div>`;
+          <div class="sk-ta-prev-sub">Gõ số target (VD: <strong>5000</strong> → <strong>5,000 tỷ</strong>) để xem % hoàn thành mới ngay lập tức.</div>`;
       }
       return;
     }
@@ -2676,8 +2695,8 @@
         <div class="sk-ta-prev-pct ${tone}">${fmtDec(newPct)}%</div>
         <div class="sk-ta-prev-sub">
           ${changedPct ? `Trước đó: <strong>${fmtDec(taState.m1OldHtPct)}%</strong> → Mới: <strong>${fmtDec(newPct)}%</strong><br>` : ''}
-          Chênh lệch DT dự kiến: <strong>${diff >= 0 ? `Vượt +${fmtInt(diff)} tr` : `Thiếu ${fmtInt(Math.abs(diff))} tr`}</strong>
-          ${orig && Math.abs(deltaPctVsOrig) >= 0.1 ? `<br>So Target gốc: <strong>${deltaPctVsOrig > 0 ? '+' : ''}${fmtDec(deltaPctVsOrig)}%</strong> (${fmtInt(orig)} → ${fmtInt(nextT)} tr)` : ''}
+          Target mới: <strong>${fmtTy(nextT)} tỷ</strong> • ${diff >= 0 ? `Vượt <strong>+${fmtTy(diff)} tỷ</strong>` : `Thiếu <strong>${fmtTy(Math.abs(diff))} tỷ</strong>`}
+          ${orig && Math.abs(deltaPctVsOrig) >= 0.1 ? `<br>So Target gốc: <strong>${deltaPctVsOrig > 0 ? '+' : ''}${fmtDec(deltaPctVsOrig)}%</strong> (${fmtTy(orig)} → ${fmtTy(nextT)} tỷ)` : ''}
         </div>`;
     }
   }
@@ -2857,7 +2876,7 @@
       taState.m1OldHtPct = m.htTargetDtPct;
       taState.m1DraftTargetDt = m.targetDt;
       const dtInp = document.getElementById('skTaTargetDtInput');
-      if (dtInp) dtInp.value = fmtTaInputVal(m.targetDt, 'DT');
+      if (dtInp) dtInp.value = m.targetDt !== null ? fmtInt(m.targetDt) : '';
     }
 
     if (hasM5) {
@@ -2921,7 +2940,7 @@
 
     if (taState.hasM1 && skState.current) {
       const dtInp = document.getElementById('skTaTargetDtInput');
-      const parsedDt = parseFormattedNumber(dtInp ? dtInp.value : taState.m1DraftTargetDt);
+      const parsedDt = formatTargetDtDigits(dtInp ? dtInp.value : taState.m1DraftTargetDt).num;
       if (parsedDt === null || parsedDt <= 0) {
         showSkToast('Vui lòng nhập Target Doanh Thu (Mục 1) lớn hơn 0.', 'error');
         if (dtInp) dtInp.focus();
@@ -2969,7 +2988,7 @@
     await syncActiveStoreToCloud();
 
     const parts = [];
-    if (changedM1) parts.push(`Target DT: ${fmtInt(skState.current.targetDt)} tr`);
+    if (changedM1) parts.push(`Target DT: ${fmtTy(skState.current.targetDt)} tỷ`);
     if (changedM5Count > 0) parts.push(`${changedM5Count} ngành hàng Mục 5`);
     const detail = parts.length ? ` (${parts.join(' • ')})` : '';
     showSkToast(`Đã lưu & đồng bộ Target mới${detail} cho mã ST ${skState.storeCode}!`, 'success');
@@ -3634,7 +3653,21 @@
     }
     if (taDtInp) {
       taDtInp.addEventListener('input', () => {
-        taState.m1DraftTargetDt = parseFormattedNumber(taDtInp.value);
+        const raw = taDtInp.value;
+        const selStart = typeof taDtInp.selectionStart === 'number' ? taDtInp.selectionStart : raw.length;
+        const digitsBefore = raw.slice(0, selStart).replace(/\D/g, '').length;
+        const { formatted, num } = formatTargetDtDigits(raw);
+        taState.m1DraftTargetDt = num;
+        if (taDtInp.value !== formatted) {
+          taDtInp.value = formatted;
+          let pos = 0;
+          let seen = 0;
+          while (pos < formatted.length && seen < digitsBefore) {
+            if (/\d/.test(formatted[pos])) seen++;
+            pos++;
+          }
+          try { taDtInp.setSelectionRange(pos, pos); } catch (e) { }
+        }
         renderTaM1LivePreview();
       });
     }
@@ -3642,7 +3675,7 @@
       taBtnResetM1.addEventListener('click', () => {
         if (!taState.hasM1 || !taState.m1OrigTargetDt) return;
         taState.m1DraftTargetDt = taState.m1OrigTargetDt;
-        if (taDtInp) taDtInp.value = fmtTaInputVal(taState.m1OrigTargetDt, 'DT');
+        if (taDtInp) taDtInp.value = fmtInt(taState.m1OrigTargetDt);
         renderTaM1LivePreview();
       });
     }
@@ -3654,7 +3687,7 @@
         if (!base || !Number.isFinite(pct)) return;
         const nextVal = Math.max(1, Math.round(base * (1 + pct / 100)));
         taState.m1DraftTargetDt = nextVal;
-        if (taDtInp) taDtInp.value = fmtTaInputVal(nextVal, 'DT');
+        if (taDtInp) taDtInp.value = fmtInt(nextVal);
         renderTaM1LivePreview();
       });
     });
@@ -3694,7 +3727,7 @@
       taBtnResetAll.addEventListener('click', () => {
         if (taState.hasM1 && taState.m1OrigTargetDt) {
           taState.m1DraftTargetDt = taState.m1OrigTargetDt;
-          if (taDtInp) taDtInp.value = fmtTaInputVal(taState.m1OrigTargetDt, 'DT');
+          if (taDtInp) taDtInp.value = fmtInt(taState.m1OrigTargetDt);
           renderTaM1LivePreview();
         }
         if (taState.hasM5) {
