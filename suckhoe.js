@@ -420,6 +420,69 @@
     return c;
   }
 
+  // Cắt riêng dải số lớn ở giữa thẻ KPI (y = 35%..69%, x = 4%..88%) để đọc số to đậm (252, 439, 6,673) bằng PSM 7
+  function renderCardValueBandCanvas(sourceCanvas, box) {
+    const cropX = Math.max(0, Math.round(box.x + box.w * 0.04));
+    const cropY = Math.max(0, Math.round(box.y + box.h * 0.35));
+    const cropW = Math.max(20, Math.min(sourceCanvas.width - cropX, Math.round(box.w * 0.84)));
+    const cropH = Math.max(16, Math.min(sourceCanvas.height - cropY, Math.round(box.h * 0.34)));
+
+    const pad = 26;
+    const scale = Math.min(3.0, Math.max(1.8, 520 / Math.max(1, cropW)));
+    const outW = Math.round(cropW * scale) + pad * 2;
+    const outH = Math.round(cropH * scale) + pad * 2;
+
+    const c = document.createElement('canvas');
+    c.width = outW;
+    c.height = outH;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(sourceCanvas, cropX, cropY, cropW, cropH, pad, pad, Math.round(cropW * scale), Math.round(cropH * scale));
+
+    const img = ctx.getImageData(0, 0, outW, outH);
+    const d = img.data;
+    let minY = outH;
+    let maxY = -1;
+    let inkPx = 0;
+
+    for (let y = pad; y < outH - pad; y++) {
+      for (let x = pad; x < outW - pad; x++) {
+        const i = (y * outW + x) * 4;
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const isColored = sat >= 42 && lum <= 212;
+        const isDark = lum <= 180;
+        if (isColored || isDark) {
+          const v = isColored ? 20 : Math.max(0, Math.min(255, Math.round((lum - 55) * 1.9)));
+          d[i] = d[i + 1] = d[i + 2] = v;
+          if (v < 140) {
+            inkPx++;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        } else {
+          d[i] = d[i + 1] = d[i + 2] = 255;
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    // Chiều cao mực thực tế trên ảnh gốc (gạch ngang "—" chỉ cao <= 6px, số thật cao >= 16px)
+    const origInkH = maxY >= minY ? ((maxY - minY + 1) / scale) : 0;
+    const minRealDigitH = Math.max(13, box.h * 0.085);
+    return {
+      canvas: c,
+      hasTallDigits: inkPx >= 40 && origInkH >= minRealDigitH,
+      origInkH
+    };
+  }
+
   // ---------------- BỘ PHÂN TÍCH SỐ LIỆU KPI & TỰ KIỂM TRA CHÉO ----------------
   function extractFirstPercent(str) {
     const m = String(str || '').match(/([+-]?\s*\d{1,4}(?:[.,]\d{1,2})?)\s*%/);
@@ -439,6 +502,18 @@
   }
 
   function extractCardPrimaryRevenue(lines) {
+    // Ưu tiên tuyệt đối giá trị từ dải số lớn giữa thẻ (__VAL__:252 / __VAL__:439 / __VAL__:6,673)
+    const valTagLine = lines.find((l) => /^__VAL__:/.test(l));
+    if (valTagLine) {
+      const rawTag = valTagLine.replace(/^__VAL__:/, '').trim();
+      if (rawTag && !rawTag.includes('%')) {
+        const cleaned = rawTag.replace(/\s+/g, '');
+        const tagNum = parseFormattedNumber(cleaned);
+        if (tagNum !== null && tagNum >= 0) return tagNum;
+      }
+    }
+
+    const contentLines = lines.filter((l) => !/^__VAL__:/.test(l));
     const cleanNumLine = (line) => {
       const stripped = String(line || '')
         .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
@@ -460,18 +535,19 @@
       return null;
     };
 
-    for (let i = 1; i < lines.length; i++) {
-      const n = stripDiacritics(lines[i]).toLowerCase();
+    for (let i = 1; i < contentLines.length; i++) {
+      const n = stripDiacritics(contentLines[i]).toLowerCase();
       if (n.includes('khoan vay') || n.includes('giai ngan')) continue;
-      const v = cleanNumLine(lines[i]);
+      const v = cleanNumLine(contentLines[i]);
       if (v !== null) return v;
     }
 
-    const safeText = lines
-      .filter((l, i) => {
-        if (i === 0) return true;
+    // KHÔNG bao giờ lấy số rác từ dòng 0 (tiêu đề + biểu tượng [đ] dễ bị OCR đọc thành số 8!)
+    const safeText = contentLines
+      .slice(1)
+      .filter((l) => {
         const n = stripDiacritics(l).toLowerCase();
-        return !n.includes('khoan vay') && !n.includes('giai ngan');
+        return !n.includes('khoan vay') && !n.includes('giai ngan') && !n.includes('khung gio');
       })
       .join(' ')
       .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
@@ -485,8 +561,13 @@
   function parseSingleCardIntoMetrics(rawText, metrics) {
     const text = String(rawText || '').trim();
     if (!text) return;
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const allLines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const valTagLine = allLines.find((l) => /^__VAL__:/.test(l)) || '';
+    const valTagText = valTagLine ? valTagLine.replace(/^__VAL__:/, '').trim() : '';
+    const lines = allLines.filter((l) => !/^__VAL__:/.test(l));
+    if (!lines.length) return;
     const flat = lines.join(' ');
+    const flatWithVal = valTagText ? `${flat} ${valTagText}` : flat;
     const norm = stripDiacritics(flat).toLowerCase();
     const firstLineNorm = stripDiacritics(lines[0] || '').toLowerCase();
 
@@ -531,7 +612,7 @@
       norm.includes('quy doi')
     );
     if (isDtQuyDoiCard) {
-      const revVal = extractCardPrimaryRevenue(lines);
+      const revVal = extractCardPrimaryRevenue(allLines);
       if (revVal !== null) metrics.dtQuyDoi = revVal;
       const kvM = norm.match(/(?:khoan\s*vay(?:\s*qd)?|qd)\s*[:\s]*(\d[\d.,]*)/);
       if (kvM && metrics.dtKhoanVay === null) {
@@ -542,7 +623,7 @@
 
     // 3. DT dự kiến (tháng hoặc ngày: "DT dự kiến ngày • Khung giờ 08:00 - 22:00")
     if (norm.includes('dt du kien') || norm.includes('du kien ngay') || (norm.includes('du kien') && norm.includes('khoan vay')) || (norm.includes('du kien') && norm.includes('khung gio'))) {
-      const revVal = extractCardPrimaryRevenue(lines);
+      const revVal = extractCardPrimaryRevenue(allLines);
       if (revVal !== null) metrics.dtDuKien = revVal;
       const kvM = norm.match(/qd\s*[:\s]*(\d[\d.,]*)/);
       if (kvM && metrics.dtKhoanVay === null) {
@@ -553,7 +634,7 @@
 
     // 4. % HT target DT (cả Lũy kế & Target ngày Realtime)
     if (norm.includes('target dt') || norm.includes('target ngay') || norm.includes('ht ngay') || (norm.includes('ht') && norm.includes('target') && !norm.includes('lnqd'))) {
-      const pct = extractFirstPercent(flat);
+      const pct = extractFirstPercent(flatWithVal);
       if (pct !== null) metrics.htTargetDtPct = pct;
       const noPctNorm = norm.replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ');
       const tM = noPctNorm.match(/target(?:\s*(?:ngay|dt|qd|thang))?\s*[:\-]?\s*(\d[\d.,]*)/);
@@ -754,8 +835,11 @@
       sourceMode: String(raw.sourceMode || 'ocr')
     };
 
-    // Tự khôi phục DT quy đổi lũy kế nếu OCR bỏ sót (chỉ áp dụng tỉ lệ ngày tháng cho Lũy kế)
-    if (m.dtQuyDoi === null && m.period !== 'realtime') {
+    // Tự khôi phục & kiểm tra chéo đồng thuận cho DT quy đổi (chống OCR bỏ sót hoặc đọc nhầm icon thành số rác như "8")
+    if (m.sourceMode !== 'edited') {
+      const estTarget = (m.period === 'realtime' && m.targetDt !== null && m.targetDt > 0 && m.htTargetDtPct !== null && m.htTargetDtPct > 0 && m.htTargetDtPct <= 600)
+        ? Math.round(m.targetDt * (m.htTargetDtPct / 100))
+        : null;
       const estTb3t = (m.tb3tVal !== null && m.tb3tVal > 0 && m.ttTb3tPct !== null && Math.abs(m.ttTb3tPct) <= 300)
         ? Math.round(m.tb3tVal * (1 + m.ttTb3tPct / 100))
         : null;
@@ -763,7 +847,7 @@
         ? Math.round(m.cungKyVal * (1 + m.ssgPct / 100))
         : null;
       let estProj = null;
-      if (m.dtDuKien !== null && m.dtDuKien > 0 && m.reportDate) {
+      if (m.period !== 'realtime' && m.dtDuKien !== null && m.dtDuKien > 0 && m.reportDate) {
         const nowD = new Date();
         const dmM = String(m.reportDate).match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
         const dayOnlyM = !dmM ? String(m.reportDate).match(/(\d{1,2})/) : null;
@@ -774,18 +858,30 @@
           estProj = Math.round(m.dtDuKien * (day / daysInMonth));
         }
       }
-      const valid = (v) => v !== null && Number.isFinite(v) && v > 0 && (m.dtDuKien === null || v <= m.dtDuKien * 1.08);
-      const okTb = valid(estTb3t);
-      const okSsg = valid(estSsg);
-      const okProj = valid(estProj);
-      if (okTb && okSsg && Math.abs(estTb3t - estSsg) / Math.max(estTb3t, estSsg) <= 0.04) {
-        m.dtQuyDoi = Math.round((estTb3t + estSsg) / 2);
-      } else if (okProj) {
-        m.dtQuyDoi = estProj;
-      } else if (okTb) {
-        m.dtQuyDoi = estTb3t;
-      } else if (okSsg) {
-        m.dtQuyDoi = estSsg;
+
+      const validEst = (v) => v !== null && Number.isFinite(v) && v > 0 && (m.dtDuKien === null || v <= m.dtDuKien * 1.12);
+      const pool = [estTarget, estTb3t, estSsg, estProj].filter(validEst);
+
+      // Tìm nhóm đồng thuận (>= 2 nguồn độc lập lệch nhau <= 5%)
+      let consensus = null;
+      let bestClusterSize = 0;
+      for (let i = 0; i < pool.length; i++) {
+        const cluster = pool.filter((v) => Math.abs(v - pool[i]) / Math.max(v, pool[i]) <= 0.05);
+        if (cluster.length >= 2 && cluster.length > bestClusterSize) {
+          bestClusterSize = cluster.length;
+          consensus = Math.round(cluster.reduce((a, b) => a + b, 0) / cluster.length);
+        }
+      }
+
+      if (m.dtQuyDoi === null) {
+        if (consensus !== null) m.dtQuyDoi = consensus;
+        else if (validEst(estTarget)) m.dtQuyDoi = estTarget;
+        else if (validEst(estProj)) m.dtQuyDoi = estProj;
+        else if (validEst(estTb3t)) m.dtQuyDoi = estTb3t;
+        else if (validEst(estSsg)) m.dtQuyDoi = estSsg;
+      } else if (consensus !== null && Math.abs(m.dtQuyDoi - consensus) / Math.max(1, consensus) > 0.30) {
+        // Nếu OCR đọc lệch hẳn > 30% so với >= 2 công thức độc lập đồng thuận (VD: icon "8" vs đồng thuận "252") -> tự sửa!
+        m.dtQuyDoi = consensus;
       }
     }
 
@@ -1236,6 +1332,7 @@
 
       const Tesseract = await ensureTesseractLoaded();
       let worker = null;
+      let workerNum = null;
       try {
         worker = await Tesseract.createWorker('vie+eng', 1, {
           logger: (m) => {
@@ -1246,6 +1343,20 @@
         });
       } catch (langErr) {
         worker = await Tesseract.createWorker('eng');
+      }
+      if (worker && typeof worker.setParameters === 'function') {
+        try { await worker.setParameters({ tessedit_pageseg_mode: '6' }); } catch (e) { }
+      }
+      try {
+        workerNum = await Tesseract.createWorker('eng');
+        if (workerNum && typeof workerNum.setParameters === 'function') {
+          await workerNum.setParameters({
+            tessedit_pageseg_mode: '7',
+            tessedit_char_whitelist: '0123456789.,+-% '
+          });
+        }
+      } catch (e) {
+        workerNum = null;
       }
 
       const cardTexts = [];
@@ -1259,12 +1370,32 @@
           setProgressUI(true, `Đang đọc chỉ số ô ${i + 1}/${targets.length}...`, pct);
           const cardCanvas = renderCrispOcrCardCanvas(srcCanvas, targets[i]);
           const res = await worker.recognize(cardCanvas);
-          const txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+          let txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+
+          // Quét riêng dải số to đậm giữa thẻ (PSM 7) để KHÔNG BAO GIỜ bị rớt số ngắn (VD: 252, 439, 6,673)
+          if (workerNum && boxes.length >= 3) {
+            const normTxt = stripDiacritics(txt).toLowerCase();
+            if (!normTxt.includes('combo')) {
+              const valBand = renderCardValueBandCanvas(srcCanvas, targets[i]);
+              if (valBand.hasTallDigits) {
+                try {
+                  const vRes = await workerNum.recognize(valBand.canvas);
+                  const vStr = (vRes && vRes.data && vRes.data.text) ? vRes.data.text.replace(/\s+/g, ' ').trim() : '';
+                  if (vStr && /\d/.test(vStr)) {
+                    txt = txt ? `${txt}\n__VAL__:${vStr}` : `__VAL__:${vStr}`;
+                  }
+                } catch (e) { }
+              }
+            }
+          }
           if (txt) cardTexts.push(txt);
         }
       } finally {
         if (worker && typeof worker.terminate === 'function') {
           try { await worker.terminate(); } catch (e) { }
+        }
+        if (workerNum && typeof workerNum.terminate === 'function') {
+          try { await workerNum.terminate(); } catch (e) { }
         }
       }
 
