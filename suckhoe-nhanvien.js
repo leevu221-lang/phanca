@@ -192,15 +192,123 @@
     const rawTarget = (cur && cur.targetDt !== null && cur.targetDt !== undefined && Number.isFinite(Number(cur.targetDt)) && Number(cur.targetDt) > 0)
       ? Math.round(Number(cur.targetDt))
       : null;
-    const origTarget = (cur && cur.originalTargetDt !== null && cur.originalTargetDt !== undefined && Number.isFinite(Number(cur.originalTargetDt)) && Number(cur.originalTargetDt) > 0)
-      ? Math.round(Number(cur.originalTargetDt))
+    const rawOrig = cur ? (cur.origTargetDt !== undefined ? cur.origTargetDt : cur.originalTargetDt) : null;
+    const origTarget = (rawOrig !== null && rawOrig !== undefined && Number.isFinite(Number(rawOrig)) && Number(rawOrig) > 0)
+      ? Math.round(Number(rawOrig))
       : null;
+    const dtQuyDoi = (cur && cur.dtQuyDoi !== null && cur.dtQuyDoi !== undefined && Number.isFinite(Number(cur.dtQuyDoi)) && Number(cur.dtQuyDoi) > 0)
+      ? Number(cur.dtQuyDoi)
+      : null;
+    const dtDuKien = (cur && cur.dtDuKien !== null && cur.dtDuKien !== undefined && Number.isFinite(Number(cur.dtDuKien)) && Number(cur.dtDuKien) > 0)
+      ? Number(cur.dtDuKien)
+      : null;
+    const reportDate = (cur && cur.reportDate) ? String(cur.reportDate).trim() : '';
     const isAdjusted = Boolean(rawTarget !== null && origTarget !== null && rawTarget !== origTarget);
     return {
       targetDt: rawTarget,
       originalTargetDt: origTarget,
+      dtQuyDoi,
+      dtDuKien,
+      reportDate,
       isAdjusted,
       storeCode: (st && st.storeCode) ? st.storeCode : ''
+    };
+  }
+
+  function parseDayMonthText(str) {
+    const s = String(str || '').trim();
+    if (!s) return null;
+    const m = s.match(/(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/);
+    if (m) {
+      const day = parseInt(m[1], 10);
+      const month = parseInt(m[2], 10);
+      let year = m[3] ? parseInt(m[3], 10) : null;
+      if (year !== null && year < 100) year += 2000;
+      if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+        return { day, month, year };
+      }
+    }
+    const dayOnly = stripVn(s).match(/(?:ngay|toi|den)\s+(\d{1,2})\b/);
+    if (dayOnly) {
+      const day = parseInt(dayOnly[1], 10);
+      if (day >= 1 && day <= 31) return { day, month: null, year: null };
+    }
+    return null;
+  }
+
+  function resolveProjectionInfo(data, storeInfo) {
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth() + 1;
+
+    const fromReport = parseDayMonthText(data && data.reportDate) || parseDayMonthText(data && data.title);
+    const fromCapture = parseDayMonthText(data && data.capturedAt);
+    const fromStore = parseDayMonthText(storeInfo && storeInfo.reportDate);
+
+    let day = null;
+    let month = null;
+    let year = null;
+    let hasExplicitStaffDate = false;
+
+    if (fromReport) {
+      day = fromReport.day;
+      month = fromReport.month || (fromCapture && fromCapture.month) || (fromStore && fromStore.month) || curMonth;
+      year = fromReport.year || (fromCapture && fromCapture.year) || curYear;
+      hasExplicitStaffDate = true;
+    } else if (fromCapture && fromCapture.month) {
+      // Báo cáo lũy kế thường chốt tới hết ngày hôm trước ngày chụp
+      day = fromCapture.day > 1 ? (fromCapture.day - 1) : 1;
+      month = fromCapture.month;
+      year = fromCapture.year || curYear;
+    } else if (fromStore) {
+      day = fromStore.day;
+      month = fromStore.month || curMonth;
+      year = fromStore.year || curYear;
+    } else {
+      day = Math.max(1, now.getDate() - 1);
+      month = curMonth;
+      year = curYear;
+    }
+
+    // Tránh lỗi OCR đọc lệch năm (VD 2026 -> 2021) ảnh hưởng tháng 2 năm nhuận
+    if (!year || Math.abs(year - curYear) > 1) year = curYear;
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const elapsedDays = Math.max(1, Math.min(daysInMonth, day));
+    const calendarFactor = daysInMonth / elapsedDays;
+
+    let factor = calendarFactor;
+    let source = 'calendar';
+
+    // Nếu Tab 1 Sức Khoẻ Siêu Thị cùng mốc ngày và có DT dự kiến / DT quy đổi hợp lệ, dùng đúng hệ số BI của siêu thị
+    if (storeInfo && storeInfo.dtQuyDoi > 0 && storeInfo.dtDuKien > 0) {
+      const biFactor = storeInfo.dtDuKien / storeInfo.dtQuyDoi;
+      const storeDateMatch = !hasExplicitStaffDate
+        || !fromStore
+        || (fromStore.day === elapsedDays && (!fromStore.month || fromStore.month === month));
+      const withinSanity = biFactor >= 1.0
+        && biFactor <= 31.5
+        && Math.abs(biFactor - calendarFactor) / calendarFactor <= 0.12;
+      if (storeDateMatch && withinSanity) {
+        factor = biFactor;
+        source = 'store_bi';
+      }
+    }
+
+    const shortLabel = `DK ${elapsedDays}/${daysInMonth} ngày`;
+    const label = source === 'store_bi'
+      ? `Dự kiến tháng (${elapsedDays}/${daysInMonth} ngày • hệ số ST ×${factor.toFixed(2)})`
+      : `Dự kiến tháng (${elapsedDays}/${daysInMonth} ngày • ×${factor.toFixed(2)})`;
+
+    return {
+      factor,
+      calendarFactor,
+      elapsedDays,
+      daysInMonth,
+      month,
+      year,
+      source,
+      shortLabel,
+      label
     };
   }
 
@@ -370,8 +478,11 @@
     };
   }
 
-  function resolveTargetAllocations(items, effectiveStoreTarget) {
+  function resolveTargetAllocations(items, effectiveStoreTarget, projInfo = null) {
     const list = Array.isArray(items) ? items : [];
+    const projFactor = (projInfo && Number.isFinite(Number(projInfo.factor)) && Number(projInfo.factor) > 0)
+      ? Number(projInfo.factor)
+      : 1;
     const enabledItems = list.filter((it) => it.targetEnabled !== false);
     const fixedItems = enabledItems.filter((it) => it.customTarget !== null && Number(it.customTarget) > 0);
     const autoItems = enabledItems.filter((it) => !(it.customTarget !== null && Number(it.customTarget) > 0));
@@ -393,8 +504,13 @@
           targetQd = autoTargetPerStaff;
         }
       }
+      const dtVal = it.dtQd || 0;
+      const dtQdProjected = Math.round((dtVal * projFactor) * 100) / 100;
+      const cumHtPct = (targetQd !== null && targetQd > 0)
+        ? Math.round(((dtVal / targetQd) * 100) * 10) / 10
+        : null;
       const htTargetPct = (targetQd !== null && targetQd > 0)
-        ? Math.round((((it.dtQd || 0) / targetQd) * 100) * 10) / 10
+        ? Math.round((((dtVal * projFactor) / targetQd) * 100) * 10) / 10
         : null;
       const targetStatus = htTargetPct === null
         ? 'none'
@@ -404,6 +520,8 @@
         targetEnabled: enabled,
         targetQd,
         isCustomTarget,
+        dtQdProjected,
+        cumHtPct,
         htTargetPct,
         targetStatus
       };
@@ -426,7 +544,8 @@
       avgEnabledTarget,
       totalAllocated,
       diffVsStore,
-      effectiveStoreTarget: storeT
+      effectiveStoreTarget: storeT,
+      projFactor
     };
   }
 
@@ -444,6 +563,7 @@
     const hiddenOutsideCount = onlyListed ? outsideItems.length : 0;
 
     const storeInfo = getStoreTargetInfo();
+    const projInfo = resolveProjectionInfo(data, storeInfo);
     const effectiveStoreTarget = storeInfo.targetDt !== null
       ? storeInfo.targetDt
       : (data && data.fallbackStoreTarget > 0 ? data.fallbackStoreTarget : null);
@@ -451,12 +571,13 @@
       ? 'store'
       : (data && data.fallbackStoreTarget > 0 ? 'fallback' : 'none');
 
-    const alloc = resolveTargetAllocations(activeSourceItems, effectiveStoreTarget);
+    const alloc = resolveTargetAllocations(activeSourceItems, effectiveStoreTarget, projInfo);
     const items = alloc.resolvedItems;
 
     const totalReportStaff = enrichedAll.length;
     const totalStaff = items.length;
     const totalDt = Math.round(items.reduce((a, i) => a + (i.dtQd || 0), 0) * 100) / 100;
+    const totalDtProjected = Math.round((totalDt * projInfo.factor) * 100) / 100;
     const totalLoan = Math.round(items.reduce((a, i) => a + (i.loanQd || 0), 0) * 100) / 100;
     const totalQty = items.reduce((a, i) => a + (Number.isFinite(i.qty) ? i.qty : 0), 0);
 
@@ -471,6 +592,7 @@
     const targetedCount = passList.length + nearList.length + missList.length;
     const passRate = targetedCount > 0 ? Math.round(((passList.length / targetedCount) * 100) * 10) / 10 : null;
     const storeCumPct = effectiveStoreTarget > 0 ? Math.round(((totalDt / effectiveStoreTarget) * 100) * 10) / 10 : null;
+    const storeProjPct = effectiveStoreTarget > 0 ? Math.round((((totalDt * projInfo.factor) / effectiveStoreTarget) * 100) * 10) / 10 : null;
 
     const avgPerActive = activeSelling.length ? Math.round(totalDt / activeSelling.length) : (totalStaff ? Math.round(totalDt / totalStaff) : 0);
     const avgPerAll = totalStaff ? Math.round(totalDt / totalStaff) : 0;
@@ -503,6 +625,7 @@
       outsideCount: outsideItems.length,
       hiddenOutsideCount,
       storeInfo,
+      projInfo,
       effectiveStoreTarget,
       targetSource,
       enabledCount: alloc.enabledCount,
@@ -513,10 +636,12 @@
       totalAllocated: alloc.totalAllocated,
       diffVsStore: alloc.diffVsStore,
       storeCumPct,
+      storeProjPct,
       totalStaff,
       activeCount: activeSelling.length,
       positiveCount: positiveStaff.length,
       totalDt,
+      totalDtProjected,
       totalLoan,
       totalQty,
       avgPerActive,
@@ -1135,8 +1260,11 @@
       const htTone = it.targetStatus === 'pass'
         ? 'is-pass'
         : (it.targetStatus === 'near' ? 'is-near' : (it.targetStatus === 'miss' ? 'is-miss' : 'is-none'));
+      const htTooltip = it.htTargetPct !== null
+        ? `DT QĐ dự kiến cuối tháng: ${fmtRev(it.dtQdProjected)} • Lũy kế: ${fmtPct(it.cumHtPct)} (${stats.projInfo.label})`
+        : '';
       const htHtml = it.htTargetPct !== null
-        ? `<span class="sk-nv-ht-pill ${htTone}">${fmtPct(it.htTargetPct)}</span>`
+        ? `<span class="sk-nv-ht-pill ${htTone}" title="${esc(htTooltip)}">${fmtPct(it.htTargetPct)}</span>`
         : `<span class="sk-nv-ht-pill is-none">—</span>`;
 
       const roleChipHtml = it.role
@@ -1158,7 +1286,7 @@
           </td>
           <td class="sk-td-num sk-nv-td-target" data-label="Target QĐ">${targetHtml}</td>
           <td class="sk-td-num sk-nv-td-dt ${dtClass}" data-label="Doanh thu QĐ">${fmtRev(it.dtQd)}</td>
-          <td class="sk-td-num sk-nv-td-ht" data-label="% HT Target">${htHtml}</td>
+          <td class="sk-td-num sk-nv-td-ht" data-label="% HT Dự kiến">${htHtml}</td>
         </tr>`;
     }).join('');
 
@@ -1171,20 +1299,20 @@
         ? `${stats.enabledCount}/${stats.totalStaff} NV nhận Target • Target nhập tay`
         : 'Tải KPI Sức Khoẻ ST hoặc nhấn Phân bổ');
 
-    const dtCardTone = stats.storeCumPct !== null
-      ? (stats.storeCumPct >= 100 ? 'is-pass' : (stats.storeCumPct >= 80 ? 'is-near' : 'is-miss'))
+    const dtCardTone = stats.storeProjPct !== null
+      ? (stats.storeProjPct >= 100 ? 'is-pass' : (stats.storeProjPct >= 80 ? 'is-near' : 'is-miss'))
       : 'is-pass';
     const dtCardSub = stats.effectiveStoreTarget !== null
-      ? `Target ST${stats.storeInfo.isAdjusted ? ' (đã chỉnh)' : ''}: ${fmtRev(stats.effectiveStoreTarget)} • ${fmtPct(stats.storeCumPct)} lũy kế`
-      : `TB nhóm bán chính (${stats.activeCount} NV): ${fmtRev(stats.avgPerActive)}`;
+      ? `Target ST${stats.storeInfo.isAdjusted ? ' (đã chỉnh)' : ''}: ${fmtRev(stats.effectiveStoreTarget)} • Dự kiến ${fmtRev(stats.totalDtProjected)} (${fmtPct(stats.storeProjPct)})`
+      : `Dự kiến tháng: ${fmtRev(stats.totalDtProjected)} • TB (${stats.activeCount} NV): ${fmtRev(stats.avgPerActive)}`;
 
     const htCardTone = stats.targetedCount > 0
       ? (stats.passCount >= Math.ceil(stats.targetedCount * 0.5) ? 'is-pass' : 'is-near')
       : '';
     const htCardVal = stats.targetedCount > 0 ? `${stats.passCount} / ${stats.targetedCount} NV` : '—';
     const htCardSub = stats.targetedCount > 0
-      ? `${fmtPct(stats.passRate)} đạt • ${stats.nearCount} cận đích • ${stats.missCount} < 80%`
-      : 'Cần có Target DT siêu thị để tính % HT';
+      ? `${fmtPct(stats.passRate)} đạt DK • ${stats.nearCount} cận đích • ${stats.missCount} < 80%`
+      : 'Cần có Target DT siêu thị để tính % HT dự kiến';
 
     const linkBannerHtml = stats.targetSource === 'store'
       ? `<div class="sk-nv-target-link-banner">
@@ -1245,6 +1373,7 @@
               ${storeCode ? `<span>🏬 MÃ ST: ${esc(storeCode)}</span>` : ''}
               ${d.capturedAt ? `<span>🕒 Chụp lúc ${esc(d.capturedAt)}</span>` : (d.reportDate ? `<span>📅 ${esc(d.reportDate)}</span>` : '')}
               <span>👤 ${stats.totalStaff} nhân viên (${stats.enabledCount} nhận Target)</span>
+              <span title="${esc(stats.projInfo.label)}">📈 ${esc(stats.projInfo.shortLabel)}</span>
               ${d.sourceMode === 'sample' ? `<span>⚡ Dữ liệu mẫu</span>` : ''}
             </div>
           </div>
@@ -1271,7 +1400,7 @@
             <span class="sk-td-stat-sub">${targetPerSub}</span>
           </div>
           <div class="sk-td-stat ${htCardTone}">
-            <span class="sk-td-stat-lbl">NV Đạt ≥ 100% Target</span>
+            <span class="sk-td-stat-lbl">NV Dự Kiến Đạt ≥ 100%</span>
             <span class="sk-td-stat-val" style="font-size:1.38rem;">${htCardVal}</span>
             <span class="sk-td-stat-sub">${htCardSub}</span>
           </div>
@@ -1315,8 +1444,8 @@
               value="${esc(nvState.search)}" placeholder="🔍 Tìm mã NV hoặc tên...">
             <select id="skNvSortSelect" class="sk-td-sort" aria-label="Sắp xếp doanh thu nhân viên">
               <option value="dt_desc"${nvState.sortBy === 'dt_desc' ? ' selected' : ''}>DT QĐ: Cao → Thấp</option>
-              <option value="ht_desc"${nvState.sortBy === 'ht_desc' ? ' selected' : ''}>% HT Target: Cao → Thấp</option>
-              <option value="ht_asc"${nvState.sortBy === 'ht_asc' ? ' selected' : ''}>% HT Target: Thấp → Cao</option>
+              <option value="ht_desc"${nvState.sortBy === 'ht_desc' ? ' selected' : ''}>% HT Dự kiến: Cao → Thấp</option>
+              <option value="ht_asc"${nvState.sortBy === 'ht_asc' ? ' selected' : ''}>% HT Dự kiến: Thấp → Cao</option>
               <option value="target_desc"${nvState.sortBy === 'target_desc' ? ' selected' : ''}>Target QĐ: Cao → Thấp</option>
               <option value="default"${nvState.sortBy === 'default' ? ' selected' : ''}>Thứ tự gốc</option>
             </select>
@@ -1332,7 +1461,7 @@
                 <th class="sk-nv-th-name"><span class="sk-th-desk">MÃ NV &amp; HỌ TÊN</span><span class="sk-th-mob">NHÂN VIÊN</span></th>
                 <th class="sk-td-num sk-nv-th-target"><span class="sk-th-desk">TARGET QĐ</span><span class="sk-th-mob">TARGET</span></th>
                 <th class="sk-td-num sk-nv-th-dt"><span class="sk-th-desk">DOANH THU QĐ</span><span class="sk-th-mob">DT QĐ</span></th>
-                <th class="sk-td-num sk-nv-th-ht"><span class="sk-th-desk">% HT TARGET QĐ</span><span class="sk-th-mob">% HT</span></th>
+                <th class="sk-td-num sk-nv-th-ht" title="${esc(stats.projInfo.label)}"><span class="sk-th-desk">% HT DỰ KIẾN</span><span class="sk-th-mob">% HT DK</span></th>
               </tr>
             </thead>
             <tbody>
@@ -1345,15 +1474,15 @@
         <div class="sk-insights-list" style="margin-top:4px;">
           <div class="sk-insight-item is-good">
             <span class="sk-insight-ico">🏆</span>
-            <div class="sk-insight-body"><strong>Top dẫn đầu % HT Target QĐ:</strong> ${topHtHtml}</div>
+            <div class="sk-insight-body"><strong>Top dẫn đầu % HT dự kiến (${esc(stats.projInfo.shortLabel)}):</strong> ${topHtHtml}</div>
           </div>
           <div class="sk-insight-item is-info">
             <span class="sk-insight-ico">⚡</span>
-            <div class="sk-insight-body"><strong>Nhóm cận đích 80–99% (ưu tiên kéo về đích):</strong> ${nearPushHtml}</div>
+            <div class="sk-insight-body"><strong>Nhóm cận đích 80–99% dự kiến (ưu tiên kéo về đích):</strong> ${nearPushHtml}</div>
           </div>
           <div class="sk-insight-item ${stats.needPush.length ? 'is-risk' : 'is-good'}">
             <span class="sk-insight-ico">🎯</span>
-            <div class="sk-insight-body"><strong>Nhóm chưa đạt &lt; 80% Target cần kèm cặp:</strong> ${needPushHtml}</div>
+            <div class="sk-insight-body"><strong>Nhóm chưa đạt &lt; 80% dự kiến cần kèm cặp:</strong> ${needPushHtml}</div>
           </div>
           <div class="sk-insight-item is-good">
             <span class="sk-insight-ico">📊</span>
@@ -1425,9 +1554,9 @@
     const ranked = [...s.items].sort((a, b) => (b.dtQd || 0) - (a.dtQd || 0));
     const lines = [
       `👥 ${d.title}`,
-      `📊 Tổng DT QĐ: ${fmtRev(s.totalDt)}${s.effectiveStoreTarget ? ` / Target ST: ${fmtRev(s.effectiveStoreTarget)} (${fmtPct(s.storeCumPct)})` : ''}`,
+      `📊 Tổng DT QĐ: ${fmtRev(s.totalDt)}${s.effectiveStoreTarget ? ` / Target ST: ${fmtRev(s.effectiveStoreTarget)} (Dự kiến ${fmtPct(s.storeProjPct)} • ${s.projInfo.shortLabel})` : ` (Dự kiến ${fmtRev(s.totalDtProjected)} • ${s.projInfo.shortLabel})`}`,
       s.targetedCount > 0
-        ? `🎯 Target QĐ/NV: ${s.autoTargetPerStaff !== null ? fmtRev(s.autoTargetPerStaff) : `TB ${fmtRev(s.avgEnabledTarget)}`} (${s.enabledCount} NV) • Đạt ≥100%: ${s.passCount}/${s.targetedCount} NV`
+        ? `🎯 Target QĐ/NV: ${s.autoTargetPerStaff !== null ? fmtRev(s.autoTargetPerStaff) : `TB ${fmtRev(s.avgEnabledTarget)}`} (${s.enabledCount} NV) • Dự kiến đạt ≥100%: ${s.passCount}/${s.targetedCount} NV`
         : `🏆 Top 5 đóng góp: ${fmtRev(s.top5Dt)} (${fmtPct(s.top5Share)})`,
       ``
     ];
@@ -1435,7 +1564,7 @@
       const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
       const codeStr = it.code ? `${it.code} - ` : '';
       const targetPart = it.targetQd !== null
-        ? ` / Target ${fmtRev(it.targetQd)} → ${fmtPct(it.htTargetPct)}`
+        ? ` / Target ${fmtRev(it.targetQd)} → ${fmtPct(it.htTargetPct)} DK`
         : '';
       lines.push(`${medal} ${codeStr}${it.name}: ${fmtRev(it.dtQd)}${targetPart}`);
     });
@@ -1501,7 +1630,7 @@
     let maxNameContentW = measureW('MÃ NV & HỌ TÊN', headFont);
     let maxTargetW = measureW('TARGET QĐ', headFont);
     let maxDtW = measureW('DOANH THU QĐ', headFont);
-    const htHeadW = measureW('% HT TARGET QĐ', headFont);
+    const htHeadW = measureW('% HT DỰ KIẾN', headFont);
     let maxHtValW = measureW('—', pillFont);
 
     ranked.forEach((it) => {
@@ -1610,37 +1739,48 @@
     const bannerPadX = 22;
     const bannerTextMaxW = innerW - bannerPadX * 2;
     const fullTitle = `👥 ${d.title}`;
-    const titleFont = `700 19.5px ${FONT}`;
-    const titleParts = fullTitle.split(/\s*·\s*/);
-    const titleLines = measureW(fullTitle, titleFont) <= bannerTextMaxW
-      ? [fullTitle]
-      : (titleParts.length > 1
+    let titleFont = `700 19.5px ${FONT}`;
+    let titleLines;
+    if (measureW(fullTitle, titleFont) <= bannerTextMaxW) {
+      titleLines = [fullTitle];
+    } else if (measureW(fullTitle, `700 18px ${FONT}`) <= bannerTextMaxW) {
+      titleFont = `700 18px ${FONT}`;
+      titleLines = [fullTitle];
+    } else {
+      const titleParts = fullTitle.split(/\s*·\s*/);
+      titleLines = titleParts.length > 1
         ? wrapSegments(titleParts, ' · ', titleFont, bannerTextMaxW)
-        : wrapWords(fullTitle, titleFont, bannerTextMaxW));
+        : wrapWords(fullTitle, titleFont, bannerTextMaxW);
+    }
 
-    const subFont = `700 13.5px ${FONT}`;
+    let subFont = `700 13.5px ${FONT}`;
     const subParts = [
       storeCode ? `MÃ ST: ${storeCode}` : '',
       d.capturedAt ? `Chụp lúc ${d.capturedAt}` : (d.reportDate || ''),
-      `${s.totalStaff} nhân viên (${s.enabledCount} nhận Target)`,
-      s.effectiveStoreTarget ? `Target ST: ${fmtRev(s.effectiveStoreTarget)}` : ''
+      `${s.totalStaff} NV (${s.enabledCount} nhận Target)`,
+      s.effectiveStoreTarget ? `Target ST: ${fmtRev(s.effectiveStoreTarget)}` : '',
+      s.projInfo ? s.projInfo.shortLabel : ''
     ].filter(Boolean);
+    const subJoined = subParts.join('  •  ');
+    if (measureW(subJoined, subFont) > bannerTextMaxW && measureW(subJoined, `700 12.5px ${FONT}`) <= bannerTextMaxW) {
+      subFont = `700 12.5px ${FONT}`;
+    }
     const subLines = wrapSegments(subParts, '  •  ', subFont, bannerTextMaxW);
 
     const footFont = `700 13.5px ${FONT}`;
     const footMaxW = innerW - 12;
     const topTipSegs = s.topHt.length
-      ? s.topHt.map((i, idx) => `${idx === 0 ? '🏆 Top % HT Target: ' : ''}${i.name} (${fmtPct(i.htTargetPct)} • ${fmtRev(i.dtQd)}/${fmtRev(i.targetQd)})`)
+      ? s.topHt.map((i, idx) => `${idx === 0 ? '🏆 Top % HT dự kiến: ' : ''}${i.name} (${fmtPct(i.htTargetPct)} • ${fmtRev(i.dtQd)}/${fmtRev(i.targetQd)})`)
       : [`👥 Tổng hợp ${s.totalStaff} nhân sự siêu thị.`];
     const secondTip = s.needPush.length
       ? {
         color: '#dc2626',
-        segs: s.needPush.slice(0, 4).map((i, idx) => `${idx === 0 ? '🎯 Cần kèm cặp (< 80%): ' : ''}${i.name} (${fmtPct(i.htTargetPct)})`)
+        segs: s.needPush.slice(0, 4).map((i, idx) => `${idx === 0 ? '🎯 Cần kèm cặp (< 80% DK): ' : ''}${i.name} (${fmtPct(i.htTargetPct)})`)
       }
       : (s.nearPush.length
         ? {
           color: '#b45309',
-          segs: s.nearPush.slice(0, 4).map((i, idx) => `${idx === 0 ? '⚡ Cận đích 80–99%: ' : ''}${i.name} (${fmtPct(i.htTargetPct)})`)
+          segs: s.nearPush.slice(0, 4).map((i, idx) => `${idx === 0 ? '⚡ Cận đích 80–99% DK: ' : ''}${i.name} (${fmtPct(i.htTargetPct)})`)
         }
         : null);
 
@@ -1714,7 +1854,7 @@
     ctx.textAlign = 'right';
     ctx.fillText('TARGET QĐ', xTargetRight, tblY + 26);
     ctx.fillText('DOANH THU QĐ', xDtRight, tblY + 26);
-    ctx.fillText('% HT TARGET QĐ', xHtRight, tblY + 26);
+    ctx.fillText('% HT DỰ KIẾN', xHtRight, tblY + 26);
     ctx.textAlign = 'left';
 
     ranked.forEach((it, idx) => {
@@ -2007,8 +2147,9 @@
 
   function refreshTargetAllocLiveUi(skipFullRowsRebuild = false) {
     const storeInfo = getStoreTargetInfo();
+    const projInfo = resolveProjectionInfo(nvState.data, storeInfo);
     const effTarget = getAllocEffectiveTarget();
-    const alloc = resolveTargetAllocations(nvState.allocDraftItems, effTarget);
+    const alloc = resolveTargetAllocations(nvState.allocDraftItems, effTarget, projInfo);
 
     const summaryBox = document.getElementById('skNvAllocSummaryBox');
     if (summaryBox) {
@@ -2982,6 +3123,7 @@
     closeRosterModal,
     parsePastedRosterLines,
     findRosterMatch,
+    resolveProjectionInfo,
     resolveTargetAllocations,
     clipboardUtils: {
       dataUrlToImageFile,
