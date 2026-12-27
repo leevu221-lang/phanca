@@ -1466,7 +1466,7 @@
     const W = 1600;
     const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
     const rowH = 50;
-    const headerH = 294;
+    const headerH = 182;
     const tableHeadH = 48;
     const footerH = 92;
     const H = headerH + tableHeadH + ranked.length * rowH + footerH;
@@ -1500,52 +1500,6 @@
       s.effectiveStoreTarget ? `Target ST: ${fmtRev(s.effectiveStoreTarget)}` : ''
     ].filter(Boolean).join('   •   ');
     ctx.fillText(subTxt, 64, 120, W - 128);
-
-    // 4 Stat Pills
-    const statY = 178;
-    const statW = (W - 72 - 54) / 4;
-    const targetPerText = s.autoTargetPerStaff !== null
-      ? `${fmtRev(s.autoTargetPerStaff)} (${s.enabledCount} NV)`
-      : (s.avgEnabledTarget !== null ? `TB ${fmtRev(s.avgEnabledTarget)}` : 'Chưa có');
-    const cards = [
-      { lbl: 'TỔNG DOANH THU QĐ', val: fmtRev(s.totalDt), bg: '#f0fdf4', fg: '#15803d', bd: '#86efac' },
-      { lbl: 'TARGET QĐ / NV', val: targetPerText, bg: '#eff6ff', fg: '#1d4ed8', bd: '#93c5fd' },
-      { lbl: 'NV ĐẠT ≥ 100% TARGET', val: s.targetedCount > 0 ? `${s.passCount}/${s.targetedCount} NV (${fmtPct(s.passRate)})` : '—', bg: '#ffffff', fg: '#0f172a', bd: '#cbd5e1' },
-      { lbl: 'TOP 5 ĐÓNG GÓP', val: `${fmtPct(s.top5Share)} (${fmtRev(s.top5Dt)})`, bg: '#fffbeb', fg: '#b45309', bd: '#fcd34d' }
-    ];
-    cards.forEach((c, i) => {
-      const x = 36 + i * (statW + 18);
-      rrect(ctx, x, statY, statW, 78, 14);
-      ctx.fillStyle = c.bg;
-      ctx.fill();
-      ctx.strokeStyle = c.bd;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#475569';
-      ctx.font = `700 13px ${FONT}`;
-      ctx.fillText(c.lbl, x + 20, statY + 28, statW - 40);
-      ctx.fillStyle = c.fg;
-      ctx.font = `700 22px ${FONT}`;
-      ctx.fillText(c.val, x + 20, statY + 60, statW - 40);
-    });
-
-    // Segmented bar (Đạt >=100% / Cận đích 80-99% / <80% / Không giao)
-    const segY = 268;
-    const segW = W - 72;
-    const passW = s.totalStaff ? Math.round((s.passCount / s.totalStaff) * segW) : 0;
-    const nearW = s.totalStaff ? Math.round((s.nearCount / s.totalStaff) * segW) : 0;
-    const missW = s.totalStaff ? Math.round((s.missCount / s.totalStaff) * segW) : 0;
-    const noneW = Math.max(0, segW - passW - nearW - missW);
-    ctx.save();
-    rrect(ctx, 36, segY, segW, 12, 6);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fill();
-    ctx.clip();
-    if (passW > 0) { ctx.fillStyle = '#16a34a'; ctx.fillRect(36, segY, passW, 12); }
-    if (nearW > 0) { ctx.fillStyle = '#f59e0b'; ctx.fillRect(36 + passW, segY, nearW, 12); }
-    if (missW > 0) { ctx.fillStyle = '#ef4444'; ctx.fillRect(36 + passW + nearW, segY, missW, 12); }
-    if (noneW > 0) { ctx.fillStyle = '#cbd5e1'; ctx.fillRect(36 + passW + nearW + missW, segY, noneW, 12); }
-    ctx.restore();
 
     // Table
     const tblY = headerH;
