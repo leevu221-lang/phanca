@@ -61,7 +61,6 @@
     storePasswordHash: '',
     sessionPassHash: '',
     activeSubTab: 'store', // 'store' | 'staff'
-    staffSection: 'dtqd', // 'dtqd' | 'thidua'
     storePeriod: 'cumulative', // 'cumulative' | 'realtime'
     syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'offline'
     syncText: '',
@@ -1619,115 +1618,45 @@
   }
 
   const SK_SUBTAB_STORAGE_KEY = 'PHANCA_SUCKHOE_SUBTAB_V1';
-  const SK_STAFF_SEC_STORAGE_KEY = 'PHANCA_SUCKHOE_STAFF_SEC_V1';
   const SK_PERIOD_STORAGE_KEY = 'PHANCA_SUCKHOE_PERIOD_V1';
   const SK_STAFF_DTQD_DEFAULT_LABEL = 'DOANH THU HỢP NHẤT · NHÂN VIÊN · LŨY KẾ (TỚI 26/12) · DT QUY ĐỔI';
   const SK_STAFF_THIDUA_DEFAULT_LABEL = 'BC THI ĐUA NHÂN VIÊN · THÁNG 12/2026 · LŨY KẾ';
 
-  function normStaffSection(s) {
-    const v = String(s || '').trim().toLowerCase();
-    return (v === 'thidua' || v === 'contest' || v === '2') ? 'thidua' : 'dtqd';
-  }
-
-  function readInitialStaffSection() {
-    try {
-      const p = new URLSearchParams(window.location.search || '');
-      const fromUrl = String(p.get('skstaff') || '').trim().toLowerCase();
-      if (fromUrl === 'thidua' || fromUrl === 'contest' || fromUrl === '2') return 'thidua';
-      if (fromUrl === 'dtqd' || fromUrl === 'doanhthu' || fromUrl === '1') return 'dtqd';
-    } catch (e) { }
-    try {
-      const saved = sessionStorage.getItem(SK_STAFF_SEC_STORAGE_KEY);
-      if (saved === 'dtqd' || saved === 'thidua') return saved;
-    } catch (e) { }
-    return 'dtqd';
-  }
-
-  function syncStaffSectionToUrl(secName) {
-    const clean = normStaffSection(secName);
-    try { sessionStorage.setItem(SK_STAFF_SEC_STORAGE_KEY, clean); } catch (e) { }
-    try {
-      if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return;
-      const sec = document.getElementById('sectionSucKhoeSieuThi');
-      if (!sec || sec.style.display === 'none') return;
-      const url = new URL(window.location.href);
-      if (skState.activeSubTab === 'staff' && clean === 'thidua') url.searchParams.set('skstaff', 'thidua');
-      else url.searchParams.delete('skstaff');
-      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-    } catch (e) { }
-  }
-
   function updateStaffSectionBar() {
-    const isTd = skState.staffSection === 'thidua';
-    const btnDt = document.getElementById('skStaffSecBtnDtqd');
-    const btnTd = document.getElementById('skStaffSecBtnThidua');
-    const panelDt = document.getElementById('skStaffPanelDtqd');
-    const panelTd = document.getElementById('skStaffPanelThidua');
-    const lblDt = document.getElementById('skStaffSecLabelDtqd');
-    const lblTd = document.getElementById('skStaffSecLabelThidua');
-    const badgeDt = document.getElementById('skStaffSecBadgeDtqd');
-    const badgeTd = document.getElementById('skStaffSecBadgeThidua');
     const upTitleDt = document.getElementById('skNvUploadTitle');
     const upTitleTd = document.getElementById('skTdNvUploadTitle');
-
-    if (btnDt) {
-      btnDt.classList.toggle('is-active', !isTd);
-      btnDt.setAttribute('aria-selected', !isTd ? 'true' : 'false');
-    }
-    if (btnTd) {
-      btnTd.classList.toggle('is-active', isTd);
-      btnTd.setAttribute('aria-selected', isTd ? 'true' : 'false');
-    }
-    if (panelDt) panelDt.classList.toggle('is-active', !isTd);
-    if (panelTd) panelTd.classList.toggle('is-active', isTd);
 
     const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
     const nvData = (nvMod && typeof nvMod.getData === 'function') ? nvMod.getData() : null;
     const dtTitle = (nvData && nvData.title)
       ? String(nvData.title).replace(/^\s*1\.\s*/, '').trim()
       : SK_STAFF_DTQD_DEFAULT_LABEL;
-    let dtCount = 0;
-    if (nvData && Array.isArray(nvData.items) && nvData.items.length) {
-      dtCount = (nvMod && typeof nvMod.computeStaffAnalytics === 'function')
-        ? nvMod.computeStaffAnalytics(nvData).totalStaff
-        : nvData.items.length;
-    }
-    if (lblDt) lblDt.textContent = dtTitle;
     if (upTitleDt) upTitleDt.textContent = `1. ${dtTitle}`;
-    if (badgeDt) badgeDt.textContent = dtCount > 0 ? `${dtCount} NV` : 'Trống';
 
     const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
     const tdnvData = (tdnvMod && typeof tdnvMod.getData === 'function') ? tdnvMod.getData() : null;
     const tdTitle = (tdnvData && tdnvData.title)
       ? String(tdnvData.title).replace(/^\s*2\.\s*/, '').trim()
       : SK_STAFF_THIDUA_DEFAULT_LABEL;
-    const qCnt = (tdnvMod && typeof tdnvMod.getQueueCount === 'function') ? tdnvMod.getQueueCount() : 0;
-    let tdBadge = 'Trống';
-    if (tdnvData && Array.isArray(tdnvData.programs) && tdnvData.programs.length) {
-      const expCnt = tdnvData.programs.filter((p) => p.staff && p.staff.length > 0).length;
-      tdBadge = expCnt > 0 ? `${expCnt}/${tdnvData.programs.length} CT` : `${tdnvData.programs.length} CT`;
-    } else if (qCnt > 0) {
-      tdBadge = `${qCnt} ảnh`;
-    }
-    if (lblTd) lblTd.textContent = tdTitle;
     if (upTitleTd) upTitleTd.textContent = `2. ${tdTitle}`;
-    if (badgeTd) badgeTd.textContent = tdBadge;
   }
 
-  function setStaffSection(secName, updateUrl = true) {
-    const next = normStaffSection(secName);
-    skState.staffSection = next;
+  function setStaffSection(secName, shouldScroll = false) {
     updateStaffSectionBar();
-    if (next === 'dtqd') {
-      if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.render === 'function') {
-        window.SucKhoeNhanVienModule.render();
-      }
-    } else {
-      if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
-        window.SucKhoeThiDuaNhanVienModule.render();
+    if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.render === 'function') {
+      window.SucKhoeNhanVienModule.render();
+    }
+    if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
+      window.SucKhoeThiDuaNhanVienModule.render();
+    }
+    if (shouldScroll) {
+      const v = String(secName || '').trim().toLowerCase();
+      const targetId = (v === 'thidua' || v === 'contest' || v === '2') ? 'skStaffPanelThidua' : 'skStaffPanelDtqd';
+      const el = document.getElementById(targetId);
+      if (el && typeof el.scrollIntoView === 'function') {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { }
       }
     }
-    if (updateUrl) syncStaffSectionToUrl(next);
   }
 
   function readInitialStorePeriod() {
@@ -1863,12 +1792,10 @@
       const url = new URL(window.location.href);
       if (clean === 'staff') {
         url.searchParams.set('sktab', 'staff');
-        if (skState.staffSection === 'thidua') url.searchParams.set('skstaff', 'thidua');
-        else url.searchParams.delete('skstaff');
       } else {
         url.searchParams.delete('sktab');
-        url.searchParams.delete('skstaff');
       }
+      url.searchParams.delete('skstaff');
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     } catch (e) { }
   }
@@ -1954,6 +1881,10 @@
     const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
     if (nvMod && typeof nvMod.render === 'function') {
       nvMod.render();
+    }
+    const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
+    if (tdnvMod && typeof tdnvMod.render === 'function') {
+      tdnvMod.render();
     }
     const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest(skState.storePeriod));
 
@@ -4353,13 +4284,6 @@
       });
     });
 
-    // Staff sub-sections: 1. Doanh thu hợp nhất NV / 2. BC Thi đua NV
-    document.querySelectorAll('[data-sk-staff-sec]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        setStaffSection(btn.getAttribute('data-sk-staff-sec') || 'dtqd', true);
-      });
-    });
-
     // Period switcher: REALTIME / LŨY KẾ
     document.querySelectorAll('[data-sk-period]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4548,10 +4472,10 @@
         const isStaffTab = skState.activeSubTab === 'staff' || Boolean(staffPanel && staffPanel.classList.contains('is-active'));
         if (isStaffTab) {
           const tdnvMod = window.SucKhoeThiDuaNhanVienModule;
-          const isThiduaSec = skState.staffSection === 'thidua';
+          const tdnvCatcher = document.getElementById('skTdNvPasteCatcher');
+          const isTdNvCatcherOpen = Boolean(tdnvCatcher && tdnvCatcher.classList.contains('is-open'));
           const queueActive = Boolean(tdnvMod && typeof tdnvMod.getQueueCount === 'function' && tdnvMod.getQueueCount() > 0);
-          if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function' && (isThiduaSec || pasted.length > 1 || queueActive)) {
-            if (!isThiduaSec) setStaffSection('thidua', true);
+          if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function' && (isTdNvCatcherOpen || pasted.length > 1 || queueActive)) {
             if (typeof tdnvMod.closePasteCatcher === 'function') tdnvMod.closePasteCatcher();
             if (typeof tdnvMod.flashUploadCard === 'function') tdnvMod.flashUploadCard();
             await tdnvMod.enqueueImageFiles(pasted, 'Ảnh dán');
@@ -4790,7 +4714,6 @@
       }
     }
     setStorePeriod(readInitialStorePeriod(), false);
-    setStaffSection(readInitialStaffSection(), false);
     setSubTab(readInitialSubTab(), false);
     renderAuthViewState();
     renderDashboard();
@@ -4804,7 +4727,6 @@
 
     bindEvents();
     setStorePeriod(readInitialStorePeriod(), false);
-    setStaffSection(readInitialStaffSection(), false);
     setSubTab(readInitialSubTab(), false);
     restoreSessionIfAvailable();
   }
@@ -4812,7 +4734,6 @@
   function onOpen() {
     initSucKhoeModule();
     setStorePeriod(readInitialStorePeriod(), false);
-    setStaffSection(readInitialStaffSection(), false);
     setSubTab(readInitialSubTab(), false);
     if (skState.storeCode) {
       if (!skUnsub) startStoreRealtimeSync(skState.storeCode);
@@ -4834,7 +4755,7 @@
     setSubTab,
     getActiveSubTab: () => skState.activeSubTab,
     setStaffSection,
-    getStaffSection: () => skState.staffSection,
+    getStaffSection: () => 'all',
     updateStaffSectionBar,
     setStorePeriod,
     getStorePeriod: () => skState.storePeriod,

@@ -1056,11 +1056,6 @@
 
     const total = tdnvState.queue.length;
     wrap.classList.toggle('is-open', total > 0);
-    const emptyEl = document.getElementById('skTdNvEmptyState');
-    if (emptyEl) {
-      const hasData = Boolean(tdnvState.data && Array.isArray(tdnvState.data.programs) && tdnvState.data.programs.length);
-      emptyEl.style.display = (!hasData && total === 0) ? 'flex' : 'none';
-    }
     if (window.SucKhoeModule && typeof window.SucKhoeModule.updateStaffSectionBar === 'function') {
       window.SucKhoeModule.updateStaffSectionBar();
     }
@@ -1751,21 +1746,18 @@
 
   function render() {
     const uploadCard = document.getElementById('skTdNvUploadCard');
-    const emptyEl = document.getElementById('skTdNvEmptyState');
     const host = document.getElementById('skTdNvDashboardHost');
     renderQueueUi();
     if (!host) return;
 
     if (!tdnvState.data || !tdnvState.data.programs.length) {
       if (uploadCard) uploadCard.classList.remove('is-compact');
-      if (emptyEl) emptyEl.style.display = tdnvState.queue.length > 0 ? 'none' : 'flex';
       host.classList.remove('is-visible');
       host.innerHTML = '';
       return;
     }
 
     if (uploadCard) uploadCard.classList.add('is-compact');
-    if (emptyEl) emptyEl.style.display = 'none';
     host.classList.add('is-visible');
 
     const d = tdnvState.data;
@@ -2993,8 +2985,6 @@
     const fileInp = document.getElementById('skTdNvInputFile');
     const btnPick = document.getElementById('skTdNvBtnPickImg');
     const btnPaste = document.getElementById('skTdNvBtnPasteImg');
-    const btnEmptyPick = document.getElementById('skTdNvBtnEmptyPick');
-    const btnEmptyPaste = document.getElementById('skTdNvBtnEmptyPaste');
     const btnAddMore = document.getElementById('skTdNvQueueAddMore');
     const btnPasteMore = document.getElementById('skTdNvQueuePasteMore');
     const btnClearQueue = document.getElementById('skTdNvQueueClear');
@@ -3005,7 +2995,6 @@
     const uploadCard = document.getElementById('skTdNvUploadCard');
 
     if (btnPick && fileInp) btnPick.addEventListener('click', () => fileInp.click());
-    if (btnEmptyPick && fileInp) btnEmptyPick.addEventListener('click', () => fileInp.click());
     if (btnAddMore && fileInp) btnAddMore.addEventListener('click', () => fileInp.click());
     if (fileInp) {
       fileInp.addEventListener('change', async (e) => {
@@ -3031,7 +3020,7 @@
     const clipUtils = window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.clipboardUtils;
     if (clipUtils && typeof clipUtils.bindPasteImageControl === 'function') {
       tdnvPasteCtrl = clipUtils.bindPasteImageControl({
-        buttons: [btnPaste, btnPasteMore, btnEmptyPaste],
+        buttons: [btnPaste, btnPasteMore],
         catcher,
         closeBtn,
         editable,
