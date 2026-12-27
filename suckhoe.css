@@ -3265,7 +3265,8 @@
     letter-spacing: -0.01em;
   }
   #skNvBtnExportPng,
-  #skTdBtnExportCombined {
+  #skTdBtnExportCombined,
+  #skTdBtnExportPng {
     order: -1;
     grid-column: 1 / -1;
     padding: 9px 10px;

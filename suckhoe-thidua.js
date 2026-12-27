@@ -863,12 +863,12 @@
             </div>
           </div>
           <div class="sk-td-header-actions">
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdBtnExportCombined">🖼️ Xuất Mục 1 &amp; 5</button>
-            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnAdjustTarget">🎯 Chỉnh Target ngành hàng</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdBtnExportCombined" hidden style="display:none;">🖼️ Xuất Mục 1 &amp; 5</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnAdjustTarget" hidden style="display:none;">🎯 Chỉnh Target ngành hàng</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdBtnExportPng">📸 Xuất PNG Thi đua</button>
-            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnCopyZalo">📋 Copy Zalo</button>
-            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnEdit">✏️ Sửa bảng</button>
-            ${tdState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdBtnSource">🖼️ Ảnh gốc</button>` : ''}
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnCopyZalo" hidden style="display:none;">📋 Copy Zalo</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnEdit" hidden style="display:none;">✏️ Sửa bảng</button>
+            ${tdState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdBtnSource" hidden style="display:none;">🖼️ Ảnh gốc</button>` : ''}
           </div>
         </div>
 
