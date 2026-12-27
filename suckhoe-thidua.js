@@ -911,11 +911,11 @@
           <table class="sk-td-table sk-contest-table">
             <thead>
               <tr>
-                <th>CHƯƠNG TRÌNH</th>
-                <th class="sk-td-num">THỰC HIỆN</th>
-                <th class="sk-td-num">TARGET</th>
-                <th class="sk-td-num">CÒN THIẾU / VƯỢT</th>
-                <th>% LŨY KẾ &amp; DỰ KIẾN HT</th>
+                <th class="sk-ct-th-name">CHƯƠNG TRÌNH</th>
+                <th class="sk-td-num sk-ct-th-actual"><span class="sk-th-desk">THỰC HIỆN</span><span class="sk-th-mob">TH</span></th>
+                <th class="sk-td-num sk-ct-th-target">TARGET</th>
+                <th class="sk-td-num sk-ct-th-gap"><span class="sk-th-desk">CÒN THIẾU / VƯỢT</span><span class="sk-th-mob">THIẾU/VƯỢT</span></th>
+                <th class="sk-ct-th-prog"><span class="sk-th-desk">% LŨY KẾ &amp; DỰ KIẾN HT</span><span class="sk-th-mob">% DK</span></th>
                 <th class="sk-td-rank">HẠNG</th>
               </tr>
             </thead>

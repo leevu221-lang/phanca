@@ -1131,11 +1131,11 @@
           <table class="sk-td-table sk-nv-table">
             <thead>
               <tr>
-                <th>HẠNG</th>
-                <th>MÃ NV &amp; HỌ TÊN</th>
-                <th class="sk-td-num">TARGET QĐ</th>
-                <th class="sk-td-num">DOANH THU QĐ</th>
-                <th class="sk-td-num">% HT TARGET QĐ</th>
+                <th class="sk-nv-th-rank"><span class="sk-th-desk">HẠNG</span><span class="sk-th-mob">#</span></th>
+                <th class="sk-nv-th-name"><span class="sk-th-desk">MÃ NV &amp; HỌ TÊN</span><span class="sk-th-mob">NHÂN VIÊN</span></th>
+                <th class="sk-td-num sk-nv-th-target"><span class="sk-th-desk">TARGET QĐ</span><span class="sk-th-mob">TARGET</span></th>
+                <th class="sk-td-num sk-nv-th-dt"><span class="sk-th-desk">DOANH THU QĐ</span><span class="sk-th-mob">DT QĐ</span></th>
+                <th class="sk-td-num sk-nv-th-ht"><span class="sk-th-desk">% HT TARGET QĐ</span><span class="sk-th-mob">% HT</span></th>
               </tr>
             </thead>
             <tbody>
@@ -1705,8 +1705,8 @@
           inp.disabled = !it.targetEnabled;
           inp.classList.toggle('is-modified', Boolean(it.targetEnabled && it.isCustomTarget));
           inp.placeholder = !it.targetEnabled
-            ? 'Không giao'
-            : (alloc.autoTargetPerStaff !== null ? `Tự động: ${fmtRev(alloc.autoTargetPerStaff)}` : 'Nhập Target (tr)');
+            ? '—'
+            : (alloc.autoTargetPerStaff !== null ? `${alloc.autoTargetPerStaff}` : 'Nhập');
         }
         const htCell = tr.querySelector('[data-alloc-ht]');
         if (htCell) {
@@ -1724,8 +1724,8 @@
       if (q && !stripVn(`${it.code} ${it.name}`).includes(q)) return '';
       const htTone = it.targetStatus === 'pass' ? 'is-pass' : (it.targetStatus === 'near' ? 'is-near' : (it.targetStatus === 'miss' ? 'is-miss' : 'is-none'));
       const ph = !it.targetEnabled
-        ? 'Không giao'
-        : (alloc.autoTargetPerStaff !== null ? `Tự động: ${fmtRev(alloc.autoTargetPerStaff)}` : 'Nhập Target (tr)');
+        ? '—'
+        : (alloc.autoTargetPerStaff !== null ? `${alloc.autoTargetPerStaff}` : 'Nhập');
       return `
         <tr data-alloc-idx="${idx}" class="${!it.targetEnabled ? 'is-excluded' : (it.isCustomTarget ? 'is-row-changed' : '')}">
           <td style="text-align:center;">

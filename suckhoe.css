@@ -1123,7 +1123,7 @@
 
 @media (max-width: 600px) {
   .sk-wrap {
-    padding: 0 12px;
+    padding: 0 8px;
   }
   .sk-kpi-grid-4,
   .sk-ops-grid,
@@ -1344,7 +1344,15 @@
 .sk-td-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 760px;
+  min-width: 640px;
+}
+
+.sk-td-table.sk-nv-table {
+  min-width: 0;
+}
+
+.sk-th-mob {
+  display: none;
 }
 
 .sk-td-table thead th {
@@ -2666,20 +2674,26 @@
 }
 
 @media (max-width: 720px) {
+  .sk-th-desk {
+    display: none;
+  }
+  .sk-th-mob {
+    display: inline;
+  }
   .sk-td-card {
-    padding: 14px 12px;
-    border-radius: 15px;
-    gap: 12px;
+    padding: 12px 9px;
+    border-radius: 14px;
+    gap: 11px;
   }
   .sk-td-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .sk-td-stat {
-    padding: 10px 11px;
+    padding: 10px 10px;
   }
   .sk-td-stat-val {
-    font-size: 1.18rem !important;
+    font-size: 1.15rem !important;
   }
   .sk-td-header-actions {
     width: 100%;
@@ -2704,167 +2718,217 @@
     flex: 1 1 140px;
   }
 
-  /* Chuyển bảng Nhân viên & bảng BC Thi đua sang dạng thẻ gọn đẹp không cần cuộn ngang trên mobile */
+  /* Hiển thị TRỌN VẸN toàn bộ bảng trên Mobile (100% chiều rộng, không cuộn ngang, không cắt cột) */
   .sk-td-table-scroll {
-    border: 0;
-    border-radius: 0;
-    overflow-x: visible;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    overflow-x: hidden;
   }
   .sk-td-table.sk-nv-table,
   .sk-td-table.sk-contest-table {
     min-width: 0;
-    display: block;
     width: 100%;
+    table-layout: fixed;
   }
-  .sk-td-table.sk-nv-table thead,
-  .sk-td-table.sk-contest-table thead {
-    display: none;
-  }
-  .sk-td-table.sk-nv-table tbody,
-  .sk-td-table.sk-contest-table tbody {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-  .sk-td-table.sk-nv-table tbody tr,
-  .sk-td-table.sk-contest-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    padding: 11px 12px;
-    border-radius: 13px;
-    border: 1.5px solid #e2e8f0;
-    background: #ffffff;
-    box-shadow: 0 4px 12px -10px rgba(15, 23, 42, 0.22);
-  }
-  .sk-td-table.sk-nv-table tbody tr.is-neg-row {
-    background: #fef2f2;
-    border-color: #fecaca;
-  }
-  .sk-td-table.sk-contest-table tbody tr.is-star-row {
-    background: #fffdf2;
-    border-color: #fde68a;
+  .sk-td-table.sk-nv-table thead th,
+  .sk-td-table.sk-contest-table thead th {
+    padding: 8px 4px;
+    font-size: 0.64rem;
+    letter-spacing: 0;
+    white-space: nowrap;
   }
   .sk-td-table.sk-nv-table tbody td,
   .sk-td-table.sk-contest-table tbody td {
-    padding: 0;
-    border: 0;
-    display: block;
-    text-align: left;
-  }
-  .sk-td-table.sk-nv-table tbody td[colspan],
-  .sk-td-table.sk-contest-table tbody td[colspan] {
-    grid-column: 1 / -1;
-    text-align: center;
-    padding: 16px 8px;
+    padding: 7px 4px;
+    font-size: 0.72rem;
+    vertical-align: middle;
   }
 
-  /* Layout thẻ Mobile cho Bảng Doanh Thu Quy Đổi Nhân Viên (2 ô dưới cân đối: Target QĐ | % HT Target) */
-  .sk-td-table.sk-nv-table tbody tr {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+  /* Bảng Doanh Thu & Target QĐ Nhân Viên (5 cột vừa khít 100% màn hình mobile 360px+) */
+  .sk-nv-th-rank { width: 11%; text-align: center !important; }
+  .sk-nv-th-name { width: 37%; }
+  .sk-nv-th-target { width: 17%; }
+  .sk-nv-th-dt { width: 17%; }
+  .sk-nv-th-ht { width: 18%; }
+
   .sk-nv-td-rank {
-    display: none !important;
+    text-align: center;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+  }
+  .sk-nv-td-rank .sk-nv-rank-badge {
+    min-width: 24px;
+    height: 22px;
+    padding: 0 3px;
+    border-radius: 6px;
+    font-size: 0.65rem;
   }
   .sk-nv-rank-mob {
-    display: inline-flex;
+    display: none !important;
   }
   .sk-nv-td-name {
-    grid-column: 1 / 5;
-    grid-row: 1;
-    align-self: center;
     min-width: 0;
   }
   .sk-nv-td-name .sk-td-prog-cell {
-    flex-wrap: wrap;
-    gap: 5px 6px;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 2px;
   }
   .sk-nv-td-name .sk-td-prog-name {
-    font-size: 0.88rem;
+    font-size: 0.75rem;
+    line-height: 1.22;
+    word-break: break-word;
   }
-  .sk-nv-td-dt {
-    grid-column: 5 / 7;
-    grid-row: 1;
-    align-self: center;
-    text-align: right !important;
-    font-size: 0.98rem !important;
+  .sk-nv-td-name .sk-nv-code-pill {
+    font-size: 0.6rem;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  .sk-td-table tbody td.sk-nv-td-target,
+  .sk-td-table tbody td.sk-nv-td-dt {
+    white-space: nowrap;
+    font-size: 0.72rem;
+    padding-left: 2px !important;
+    padding-right: 3px !important;
+  }
+  .sk-td-table tbody td.sk-nv-td-dt {
     color: #000000;
   }
-  .sk-nv-td-target,
-  .sk-nv-td-ht {
-    grid-row: 2;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 9px;
-    padding: 6px 8px !important;
-    text-align: center !important;
-    font-size: 0.82rem !important;
-  }
-  .sk-nv-td-target::before,
-  .sk-nv-td-ht::before {
-    content: attr(data-label);
+  .sk-nv-custom-tag {
     display: block;
-    font-size: 0.64rem;
-    font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
-    margin-bottom: 3px;
+    margin: 2px 0 0 auto;
+    width: fit-content;
+    font-size: 0.56rem;
+    padding: 0 4px;
   }
-  .sk-nv-td-target { grid-column: 1 / 4; }
-  .sk-nv-td-ht { grid-column: 4 / 7; }
+  .sk-nv-td-ht {
+    padding-left: 2px !important;
+    padding-right: 4px !important;
+  }
   .sk-nv-td-ht .sk-nv-ht-pill {
-    padding: 2px 8px;
-    font-size: 0.78rem;
+    min-width: 44px;
+    padding: 2px 5px;
+    font-size: 0.67rem;
   }
+
+  /* Bảng BC Thi Đua (Mục 5 — 5 cột vừa khít 100% màn hình mobile 360px+) */
+  .sk-contest-table .sk-td-rank {
+    display: none !important;
+  }
+  .sk-ct-th-name { width: 34%; }
+  .sk-ct-th-actual { width: 16%; }
+  .sk-ct-th-target { width: 16%; }
+  .sk-ct-th-gap { width: 17%; }
+  .sk-ct-th-prog { width: 17%; text-align: right !important; }
+
+  .sk-contest-table .sk-td-col-name .sk-td-prog-cell {
+    flex-wrap: wrap;
+    gap: 3px 4px;
+    align-items: flex-start;
+  }
+  .sk-contest-table .sk-td-prog-name {
+    font-size: 0.71rem;
+    line-height: 1.22;
+    word-break: break-word;
+  }
+  .sk-contest-table .sk-td-unit-tag {
+    font-size: 0.58rem;
+    padding: 1px 4px;
+  }
+  .sk-contest-table td[data-td-cell="actual"],
+  .sk-contest-table td[data-td-cell="target"] {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    padding-left: 2px !important;
+    padding-right: 3px !important;
+  }
+  .sk-contest-table .sk-td-target-orig {
+    font-size: 0.58rem;
+  }
+  .sk-contest-table td[data-td-cell="gap"] {
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    white-space: normal !important;
+  }
+  .sk-contest-table td[data-td-cell="gap"] .sk-td-gap {
+    display: inline-block;
+    padding: 2px 4px;
+    font-size: 0.6rem;
+    line-height: 1.18;
+    white-space: normal;
+    text-align: center;
+  }
+  .sk-contest-table .sk-td-col-prog {
+    min-width: 0 !important;
+    padding-left: 3px !important;
+    padding-right: 4px !important;
+  }
+  .sk-contest-table .sk-td-prog-wrap {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 3px;
+  }
+  .sk-contest-table .sk-td-bar-box {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .sk-contest-table .sk-td-bar-top {
+    display: none;
+  }
+  .sk-contest-table .sk-td-bar-track {
+    height: 6px;
+  }
+  .sk-contest-table .sk-td-proj-val {
+    flex: 0 0 auto;
+    min-width: 0;
+    font-size: 0.72rem;
+    line-height: 1.1;
+  }
+
+  /* Bảng Modal Phân bổ Target NV vừa khít 100% mobile */
   .sk-nv-alloc-banner {
     grid-template-columns: 1fr;
   }
+  .sk-nv-alloc-scroll {
+    overflow-x: hidden;
+  }
+  .sk-nv-alloc-table {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .sk-nv-alloc-table thead th,
+  .sk-nv-alloc-table tbody td {
+    padding: 6px 2px;
+    font-size: 0.67rem;
+  }
+  .sk-nv-alloc-table tbody td.sk-td-num {
+    white-space: nowrap;
+  }
+  .sk-nv-alloc-table .sk-td-prog-cell {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .sk-nv-alloc-table .sk-td-prog-name {
+    font-size: 0.71rem;
+    line-height: 1.18;
+    word-break: break-word;
+  }
+  .sk-nv-alloc-table .sk-nv-code-pill {
+    font-size: 0.58rem;
+    padding: 1px 4px;
+  }
   .sk-nv-alloc-inp {
-    width: 108px;
-  }
-
-  /* Layout thẻ Mobile cho Bảng BC Thi Đua (Mục 5) */
-  .sk-contest-table .sk-td-col-name {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-  .sk-contest-table .sk-td-col-prog {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    min-width: 0 !important;
-  }
-  .sk-contest-table td[data-td-cell="actual"],
-  .sk-contest-table td[data-td-cell="target"],
-  .sk-contest-table td[data-td-cell="gap"] {
-    grid-row: 3;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 9px;
-    padding: 6px 7px !important;
-    text-align: center !important;
-    font-size: 0.78rem !important;
-    white-space: normal !important;
-  }
-  .sk-contest-table td[data-td-cell="actual"]::before,
-  .sk-contest-table td[data-td-cell="target"]::before,
-  .sk-contest-table td[data-td-cell="gap"]::before {
-    content: attr(data-label);
-    display: block;
-    font-size: 0.63rem;
-    font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
-    margin-bottom: 2px;
-  }
-  .sk-contest-table td[data-td-cell="actual"] { grid-column: 1 / 2; }
-  .sk-contest-table td[data-td-cell="target"] { grid-column: 2 / 3; }
-  .sk-contest-table td[data-td-cell="gap"] { grid-column: 3 / 4; }
-  .sk-contest-table td[data-td-cell="gap"] .sk-td-gap {
-    padding: 2px 5px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 4px 4px;
     font-size: 0.7rem;
   }
-  .sk-contest-table .sk-td-rank {
-    display: none !important;
+  .sk-nv-alloc-table .sk-nv-ht-pill {
+    min-width: 44px;
+    padding: 2px 4px;
+    font-size: 0.64rem;
   }
 }
 
