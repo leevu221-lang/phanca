@@ -113,6 +113,18 @@
     return Math.abs(num - Math.round(num)) < 0.05 ? `${Math.round(num)}%` : `${num.toFixed(1)}%`;
   }
 
+  function formatRemainingCell(actual, target, unit = 'DT') {
+    if (actual === null || actual === undefined || target === null || target === undefined) return '';
+    const a = Number(actual);
+    const t = Number(target);
+    if (!Number.isFinite(a) || !Number.isFinite(t)) return '';
+    const diff = unit === 'SL'
+      ? Math.round(a - t)
+      : Math.round((a - t) * 100) / 100;
+    if (diff >= 0) return '';
+    return `-${fmtVal(Math.abs(diff), unit)}`;
+  }
+
   function classifyStatus(projPct) {
     if (projPct === null || projPct === undefined || !Number.isFinite(Number(projPct))) return 'miss';
     const p = Number(projPct);
@@ -1938,6 +1950,7 @@
                   <div class="sk-tdnv-staff-entries">
                     ${rec.entries.map((e, eIdx) => {
                       const eTone = e.status === 'pass' ? 'is-pass' : (e.status === 'near' ? 'is-near' : 'is-miss');
+                      const remTxt = formatRemainingCell(e.actual, e.target, e.unit);
                       return `
                         <div class="sk-tdnv-entry-row${e.isZeroMissing ? ' is-zero-entry' : ''}">
                           <div class="sk-tdnv-entry-name">
@@ -1950,7 +1963,7 @@
                           <div class="sk-tdnv-entry-nums">
                             <span class="sk-tdnv-entry-val">${fmtVal(e.actual, e.unit)} / ${fmtVal(e.target, e.unit)}</span>
                             <span class="sk-nv-ht-pill ${eTone}">${fmtPct(e.projPct)}</span>
-                            <span class="sk-tdnv-rank-chip">${esc(e.rank)}</span>
+                            <span class="sk-tdnv-rem-chip${remTxt ? ' is-neg' : ''}" title="${remTxt ? `Còn lại: ${remTxt}` : ''}">${esc(remTxt)}</span>
                           </div>
                         </div>`;
                     }).join('')}
@@ -1982,8 +1995,7 @@
           entriesHtml = `<div class="sk-tdnv-staff-entries">
             ${visibleStaff.map((st, sIdx) => {
               const stTone = st.status === 'pass' ? 'is-pass' : (st.status === 'near' ? 'is-near' : 'is-miss');
-              const rankNum = parseRankNum(st.rank);
-              const rCls = st.isZeroMissing ? '' : (rankNum === 1 ? 'is-top1' : (rankNum === 2 ? 'is-top2' : (rankNum === 3 ? 'is-top3' : '')));
+              const remTxt = formatRemainingCell(st.actual, st.target, p.unit);
               return `
                 <div class="sk-tdnv-entry-row${st.isZeroMissing ? ' is-zero-entry' : ''}">
                   <div class="sk-tdnv-entry-name">
@@ -1996,7 +2008,7 @@
                   <div class="sk-tdnv-entry-nums">
                     <span class="sk-tdnv-entry-val">${fmtVal(st.actual, p.unit)} / ${fmtVal(st.target, p.unit)}</span>
                     <span class="sk-nv-ht-pill ${stTone}">${fmtPct(st.projPct)}</span>
-                    <span class="sk-tdnv-rank-chip ${rCls}">${esc(st.rank || `${sIdx + 1} (ST)`)}</span>
+                    <span class="sk-tdnv-rem-chip${remTxt ? ' is-neg' : ''}" title="${remTxt ? `Còn lại: ${remTxt}` : ''}">${esc(remTxt)}</span>
                   </div>
                 </div>`;
             }).join('')}
@@ -2319,7 +2331,7 @@
     let maxNameW = measureW('CHƯƠNG TRÌNH / NHÂN VIÊN', headFont);
     let maxActW = measureW('THỰC HIỆN', headFont);
     let maxTgtW = measureW('TARGET', headFont);
-    let maxRankW = measureW('HẠNG', headFont);
+    let maxRankW = measureW('CÒN LẠI', headFont);
 
     flatRows.forEach((row) => {
       const wStt = measureW(row.sttLabel || '', sttFont);
@@ -2330,7 +2342,7 @@
         if (wN > maxNameW) maxNameW = wN;
         const wA = measureW(fmtVal(p.actual, p.unit), numFont);
         const wT = measureW(fmtVal(p.target, p.unit), numFont);
-        const wR = measureW(p.storeRank || '—', numFont);
+        const wR = measureW(formatRemainingCell(p.actual, p.target, p.unit), numFont);
         if (wA > maxActW) maxActW = wA;
         if (wT > maxTgtW) maxTgtW = wT;
         if (wR > maxRankW) maxRankW = wR;
@@ -2341,7 +2353,7 @@
         if (wN > maxNameW) maxNameW = wN;
         const wA = measureW(fmtVal(st.actual, row.prog.unit), numFont);
         const wT = measureW(fmtVal(st.target, row.prog.unit), numFont);
-        const wR = measureW(st.rank || '—', numFont);
+        const wR = measureW(formatRemainingCell(st.actual, st.target, row.prog.unit), numFont);
         if (wA > maxActW) maxActW = wA;
         if (wT > maxTgtW) maxTgtW = wT;
         if (wR > maxRankW) maxRankW = wR;
@@ -2483,7 +2495,7 @@
     ctx.textAlign = 'left';
     ctx.fillText('% DỰ KIẾN HT', xProgLeft, tblY + 25);
     ctx.textAlign = 'right';
-    ctx.fillText('HẠNG', xRankRight, tblY + 25);
+    ctx.fillText('CÒN LẠI', xRankRight, tblY + 25);
     ctx.textAlign = 'left';
 
     let cy = tblY + tableHeadH;
@@ -2596,9 +2608,12 @@
       ctx.font = pctFont;
       ctx.fillText(fmtPct(item.projPct), xProgPctRight, cy + (isProg ? 28 : 25));
 
-      ctx.fillStyle = item.isZeroMissing ? '#dc2626' : (isProg ? '#475569' : '#334155');
-      ctx.font = `700 13.5px ${FONT}`;
-      ctx.fillText(isProg ? (p.storeRank || '—') : (item.rank || '—'), xRankRight, cy + (isProg ? 28 : 25));
+      const remTxt = formatRemainingCell(item.actual, item.target, p.unit);
+      if (remTxt) {
+        ctx.fillStyle = '#dc2626';
+        ctx.font = numFont;
+        ctx.fillText(remTxt, xRankRight, cy + (isProg ? 28 : 25));
+      }
       ctx.textAlign = 'left';
 
       cy += rh;
@@ -2818,7 +2833,7 @@
     let maxNameW = measureW('CHƯƠNG TRÌNH', headFont);
     let maxActW = measureW('THỰC HIỆN', headFont);
     let maxTgtW = measureW('TARGET', headFont);
-    let maxRankW = measureW('HẠNG', headFont);
+    let maxRankW = measureW('CÒN LẠI', headFont);
 
     entries.forEach((e, idx) => {
       const wS = measureW(String(idx + 1), sttFont);
@@ -2828,7 +2843,7 @@
       if (wN > maxNameW) maxNameW = wN;
       const wA = measureW(fmtVal(e.actual, e.unit), numFont);
       const wT = measureW(fmtVal(e.target, e.unit), numFont);
-      const wR = measureW(e.rank || '—', rankFont) + 16;
+      const wR = measureW(formatRemainingCell(e.actual, e.target, e.unit), numFont);
       if (wA > maxActW) maxActW = wA;
       if (wT > maxTgtW) maxTgtW = wT;
       if (wR > maxRankW) maxRankW = wR;
@@ -3050,7 +3065,7 @@
     ctx.textAlign = 'left';
     ctx.fillText('% DỰ KIẾN HT', xProgLeft, tblY + 24);
     ctx.textAlign = 'right';
-    ctx.fillText('HẠNG', xRankRight, tblY + 24);
+    ctx.fillText('CÒN LẠI', xRankRight, tblY + 24);
     ctx.textAlign = 'left';
 
     let cy = tblY + tableHeadH;
@@ -3147,25 +3162,13 @@
       ctx.font = pctFont;
       ctx.fillText(fmtPct(e.projPct), xProgPctRight, cy + 26);
 
-      // Hạng (highlight Top 1/2/3 hoặc 0 số)
-      const rankTxt = e.rank || '—';
-      const rNum = parseRankNum(rankTxt);
-      ctx.font = rankFont;
-      const pillW = Math.min(colRankW, Math.max(46, Math.ceil(ctx.measureText(rankTxt).width) + 14));
-      const pillX = xRankRight - pillW;
-      let pillBg = '#f1f5f9';
-      let pillFg = '#334155';
-      if (e.isZeroMissing) { pillBg = '#fee2e2'; pillFg = '#dc2626'; }
-      else if (rNum === 1) { pillBg = '#fef08a'; pillFg = '#854d0e'; }
-      else if (rNum === 2) { pillBg = '#e2e8f0'; pillFg = '#1e293b'; }
-      else if (rNum === 3) { pillBg = '#fed7aa'; pillFg = '#9a3412'; }
-
-      rrect(ctx, pillX, cy + 10, pillW, 22, 11);
-      ctx.fillStyle = pillBg;
-      ctx.fill();
-      ctx.fillStyle = pillFg;
-      ctx.textAlign = 'center';
-      ctx.fillText(rankTxt, pillX + pillW / 2, cy + 25);
+      // Cột Còn lại: âm hiển thị màu đỏ, dương/đạt ẩn
+      const remTxt = formatRemainingCell(e.actual, e.target, e.unit);
+      if (remTxt) {
+        ctx.fillStyle = '#dc2626';
+        ctx.font = numFont;
+        ctx.fillText(remTxt, xRankRight, cy + 26);
+      }
       ctx.textAlign = 'left';
 
       cy += rowH;

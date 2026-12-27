@@ -4297,6 +4297,19 @@
   text-align: right;
 }
 
+.sk-tdnv-rem-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #dc2626;
+  min-width: 44px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sk-tdnv-rem-chip:not(.is-neg) {
+  visibility: hidden;
+}
+
 .sk-tdnv-rank-chip.is-top1 {
   color: #854d0e;
   background: #fef08a;
