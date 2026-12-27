@@ -995,7 +995,27 @@
       const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
       sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
-      // Kiểm tra xem ảnh là bảng BC Thi đua hay ảnh 11 thẻ chỉ số KPI
+      // 1. Kiểm tra ảnh bảng Doanh thu Quy đổi Nhân viên (tự chuyển qua Tab Sức Khoẻ Nhân Viên)
+      const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
+      const isStaffRev = nvMod && forcedMode === 'auto' &&
+        typeof nvMod.isStaffRevenueTableImage === 'function' &&
+        nvMod.isStaffRevenueTableImage(srcCanvas);
+
+      if (isStaffRev) {
+        const parsedStaff = await nvMod.analyzeStaffTableCanvas(srcCanvas, dataUrl, {
+          ensureTesseract: ensureTesseractLoaded,
+          onProgress: (msg, pct) => setProgressUI(true, msg, pct)
+        });
+        setSubTab('staff', true);
+        renderDashboard();
+        await syncActiveStoreToCloud();
+        setProgressUI(false, '', 100);
+        const cnt = parsedStaff && parsedStaff.items ? parsedStaff.items.length : 0;
+        showSkToast(`Phân tích xong bảng Doanh thu QĐ Nhân viên (${cnt} NV) & đã đồng bộ!`, 'success');
+        return;
+      }
+
+      // 2. Kiểm tra xem ảnh là bảng BC Thi đua hay ảnh 11 thẻ chỉ số KPI
       const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
       const isContest = tdMod && (
         forcedMode === 'contest' ||

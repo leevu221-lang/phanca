@@ -2278,16 +2278,40 @@
 .sk-nv-rank-badge.is-top2 { background: #e2e8f0; color: #1e293b; }
 .sk-nv-rank-badge.is-top3 { background: #fed7aa; color: #9a3412; }
 
-.sk-nv-role-tag {
+.sk-nv-role-tag,
+.sk-nv-code-pill {
   display: inline-block;
   padding: 2px 7px;
   border-radius: 6px;
   background: #eff6ff;
   border: 1px solid #bfdbfe;
   color: #1d4ed8;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.sk-nv-loan-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sk-nv-neg {
+  color: #dc2626 !important;
+}
+
+.sk-nv-avg-cell {
+  color: #334155;
+  font-weight: 700;
+}
+
+.sk-td-table tbody tr.is-neg-row {
+  background: #fef2f2;
 }
 
 .sk-nv-note-cell {
@@ -2368,7 +2392,7 @@
 
 .sk-nv-ed-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1.4fr) minmax(95px, 0.8fr) 96px 96px minmax(110px, 1fr) 36px;
+  grid-template-columns: 98px minmax(160px, 1.5fr) 82px 104px 92px 36px;
   gap: 7px;
   align-items: center;
 }
