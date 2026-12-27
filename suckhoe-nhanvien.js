@@ -1320,7 +1320,7 @@
         </div>
 
         <!-- Bảng chi tiết Doanh thu Quy đổi & Target QĐ từng nhân viên -->
-        <div class="sk-td-table-scroll">
+        <div class="sk-td-table-scroll sk-nv-table-scroll">
           <table class="sk-td-table sk-nv-table">
             <thead>
               <tr>
@@ -1455,181 +1455,373 @@
 
   async function exportStaffPng() {
     if (!nvState.data || !nvState.data.items.length) return;
-    if (document.fonts && document.fonts.ready) {
-      try { await document.fonts.ready; } catch (e) { }
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
+    if (document.fonts) {
+      try {
+        const sample = 'DOANH THU HỢP NHẤT · Nguyễn Thị Nhạn · Đạt 100.0%';
+        await Promise.all([
+          document.fonts.load('700 14px "UTM Avo"', sample),
+          document.fonts.load('700 16.5px "UTM Avo"', sample),
+          document.fonts.load('700 19.5px "UTM Avo"', sample),
+          document.fonts.ready
+        ]);
+      } catch (e) { }
     }
     const d = nvState.data;
     const s = computeStaffAnalytics(d);
     const ranked = [...s.items].sort((a, b) => (b.dtQd || 0) - (a.dtQd || 0));
     const storeCode = s.storeInfo.storeCode || '';
 
-    const W = 1600;
-    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
-    const rowH = 50;
-    const headerH = 182;
-    const tableHeadH = 48;
-    const footerH = 92;
+    const DPR = 2;
+    const padX = 20;
+    const tblPadL = 18;
+    const tblPadR = 18;
+
+    // Đo chính xác độ rộng nội dung từng cột để co bảng vừa khít dữ liệu (không còn khoảng trắng thừa)
+    const mCanvas = document.createElement('canvas');
+    const mctx = mCanvas.getContext('2d');
+    const measureW = (txt, font) => {
+      mctx.font = font;
+      return Math.ceil(mctx.measureText(String(txt || '')).width);
+    };
+
+    const headFont = `700 14px ${FONT}`;
+    const nameFont = `700 16.5px ${FONT}`;
+    const numFont = `700 16.5px ${FONT}`;
+    const codeFont = `700 13.5px ${FONT}`;
+    const roleFont = `700 12px ${FONT}`;
+    const pillFont = `700 15px ${FONT}`;
+
+    let maxRankW = measureW('HẠNG', headFont);
+    let maxCodePillW = 0;
+    let maxNameContentW = measureW('MÃ NV & HỌ TÊN', headFont);
+    let maxTargetW = measureW('TARGET QĐ', headFont);
+    let maxDtW = measureW('DOANH THU QĐ', headFont);
+    const htHeadW = measureW('% HT TARGET QĐ', headFont);
+    let maxHtValW = measureW('—', pillFont);
+
+    ranked.forEach((it) => {
+      if (it.code) {
+        const cw = measureW(it.code, codeFont) + 14;
+        if (cw > maxCodePillW) maxCodePillW = cw;
+      }
+    });
+    const uniformCodePillW = Math.min(maxCodePillW, 78);
+
+    ranked.forEach((it, idx) => {
+      const rwRank = measureW(`#${idx + 1}`, numFont);
+      if (rwRank > maxRankW) maxRankW = rwRank;
+
+      let rowNameW = 0;
+      if (it.code) {
+        rowNameW += Math.max(uniformCodePillW, measureW(it.code, codeFont) + 14) + 8;
+      }
+      const rTxt = it.role || ((s.hasRoster && !it.inRoster) ? 'Ngoài DS' : '');
+      if (rTxt) rowNameW += measureW(rTxt, roleFont) + 14 + 8;
+      rowNameW += measureW(it.name, nameFont);
+      if (rowNameW > maxNameContentW) maxNameContentW = rowNameW;
+
+      const tTxt = it.targetQd !== null ? `${fmtRev(it.targetQd)}${it.isCustomTarget ? '*' : ''}` : '—';
+      const tw = measureW(tTxt, numFont);
+      if (tw > maxTargetW) maxTargetW = tw;
+
+      const dw = measureW(fmtRev(it.dtQd), numFont);
+      if (dw > maxDtW) maxDtW = dw;
+
+      const htTxt = it.htTargetPct !== null ? fmtPct(it.htTargetPct) : '—';
+      const hw = measureW(htTxt, pillFont);
+      if (hw > maxHtValW) maxHtValW = hw;
+    });
+
+    const pillW = Math.max(88, Math.min(132, maxHtValW + 24));
+    const colRankW = Math.max(46, maxRankW);
+    const colNameW = Math.min(460, maxNameContentW);
+    const colTargetW = maxTargetW;
+    const colDtW = maxDtW;
+    const colHtW = Math.max(pillW, htHeadW);
+
+    const gapRankName = 20;
+    const gapNameTarget = 28;
+    const gapTargetDt = 24;
+    const gapDtHt = 24;
+
+    const tableW = tblPadL + colRankW + gapRankName + colNameW + gapNameTarget + colTargetW + gapTargetDt + colDtW + gapDtHt + colHtW + tblPadR;
+    const W = Math.max(540, tableW + padX * 2);
+    const innerW = W - padX * 2;
+    const finalColNameW = colNameW + Math.max(0, innerW - tableW);
+
+    const xRank = padX + tblPadL;
+    const xRankCenter = xRank + colRankW / 2;
+    const xName = xRank + colRankW + gapRankName;
+    const xTargetRight = xName + finalColNameW + gapNameTarget + colTargetW;
+    const xDtRight = xTargetRight + gapTargetDt + colDtW;
+    const xHtRight = xDtRight + gapDtHt + colHtW;
+
+    const wrapWords = (text, font, maxW) => {
+      mctx.font = font;
+      const words = String(text || '').split(/\s+/).filter(Boolean);
+      const lines = [];
+      let cur = '';
+      words.forEach((w) => {
+        const test = cur ? `${cur} ${w}` : w;
+        if (mctx.measureText(test).width <= maxW || !cur) {
+          cur = test;
+        } else {
+          lines.push(cur);
+          cur = w;
+        }
+      });
+      if (cur) lines.push(cur);
+      return lines;
+    };
+
+    const wrapSegments = (segments, sep, font, maxW) => {
+      mctx.font = font;
+      const cleanSegs = segments.map((seg) => String(seg || '').trim()).filter(Boolean);
+      const lines = [];
+      let cur = '';
+      cleanSegs.forEach((seg) => {
+        const test = cur ? `${cur}${sep}${seg}` : seg;
+        if (mctx.measureText(test).width <= maxW) {
+          cur = test;
+        } else if (!cur) {
+          const split = wrapWords(seg, font, maxW);
+          lines.push(...split.slice(0, -1));
+          cur = split[split.length - 1] || '';
+        } else {
+          lines.push(cur);
+          if (mctx.measureText(seg).width <= maxW) {
+            cur = seg;
+          } else {
+            const split = wrapWords(seg, font, maxW);
+            lines.push(...split.slice(0, -1));
+            cur = split[split.length - 1] || '';
+          }
+        }
+      });
+      if (cur) lines.push(cur);
+      return lines;
+    };
+
+    const bannerPadX = 22;
+    const bannerTextMaxW = innerW - bannerPadX * 2;
+    const fullTitle = `👥 ${d.title}`;
+    const titleFont = `700 19.5px ${FONT}`;
+    const titleParts = fullTitle.split(/\s*·\s*/);
+    const titleLines = measureW(fullTitle, titleFont) <= bannerTextMaxW
+      ? [fullTitle]
+      : (titleParts.length > 1
+        ? wrapSegments(titleParts, ' · ', titleFont, bannerTextMaxW)
+        : wrapWords(fullTitle, titleFont, bannerTextMaxW));
+
+    const subFont = `700 13.5px ${FONT}`;
+    const subParts = [
+      storeCode ? `MÃ ST: ${storeCode}` : '',
+      d.capturedAt ? `Chụp lúc ${d.capturedAt}` : (d.reportDate || ''),
+      `${s.totalStaff} nhân viên (${s.enabledCount} nhận Target)`,
+      s.effectiveStoreTarget ? `Target ST: ${fmtRev(s.effectiveStoreTarget)}` : ''
+    ].filter(Boolean);
+    const subLines = wrapSegments(subParts, '  •  ', subFont, bannerTextMaxW);
+
+    const footFont = `700 13.5px ${FONT}`;
+    const footMaxW = innerW - 12;
+    const topTipSegs = s.topHt.length
+      ? s.topHt.map((i, idx) => `${idx === 0 ? '🏆 Top % HT Target: ' : ''}${i.name} (${fmtPct(i.htTargetPct)} • ${fmtRev(i.dtQd)}/${fmtRev(i.targetQd)})`)
+      : [`👥 Tổng hợp ${s.totalStaff} nhân sự siêu thị.`];
+    const secondTip = s.needPush.length
+      ? {
+        color: '#dc2626',
+        segs: s.needPush.slice(0, 4).map((i, idx) => `${idx === 0 ? '🎯 Cần kèm cặp (< 80%): ' : ''}${i.name} (${fmtPct(i.htTargetPct)})`)
+      }
+      : (s.nearPush.length
+        ? {
+          color: '#b45309',
+          segs: s.nearPush.slice(0, 4).map((i, idx) => `${idx === 0 ? '⚡ Cận đích 80–99%: ' : ''}${i.name} (${fmtPct(i.htTargetPct)})`)
+        }
+        : null);
+
+    const topTipLines = wrapSegments(topTipSegs, '  •  ', footFont, footMaxW);
+    const secondTipLines = secondTip ? wrapSegments(secondTip.segs, '  •  ', footFont, footMaxW) : [];
+
+    const rowH = 44;
+    const bannerTop = 20;
+    const bannerPadTop = 20;
+    const titleLineH = 26;
+    const subGap = 6;
+    const subLineH = 20;
+    const bannerPadBot = 16;
+    const bannerH = bannerPadTop + titleLines.length * titleLineH + subGap + subLines.length * subLineH + bannerPadBot;
+    const headerH = bannerTop + bannerH + 14;
+    const tableHeadH = 42;
+    const footLineH = 21;
+    const footerH = 20 + topTipLines.length * footLineH + (secondTipLines.length ? (6 + secondTipLines.length * footLineH) : 0) + 16;
     const H = headerH + tableHeadH + ranked.length * rowH + footerH;
 
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
     const ctx = canvas.getContext('2d');
+    ctx.scale(DPR, DPR);
 
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 0, W, H);
 
     // Header Banner
-    const grad = ctx.createLinearGradient(36, 28, W - 36, 168);
+    const grad = ctx.createLinearGradient(padX, bannerTop, W - padX, bannerTop + bannerH);
     grad.addColorStop(0, '#0f172a');
     grad.addColorStop(0.55, '#1e3a8a');
     grad.addColorStop(1, '#0369a1');
-    rrect(ctx, 36, 28, W - 72, 134, 20);
+    rrect(ctx, padX, bannerTop, innerW, bannerH, 16);
     ctx.fillStyle = grad;
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = `700 28px ${FONT}`;
-    ctx.fillText(`👥 ${d.title}`, 64, 80, W - 128);
+    ctx.font = titleFont;
+    let ty = bannerTop + bannerPadTop + 18;
+    titleLines.forEach((ln) => {
+      ctx.fillText(ln, padX + bannerPadX, ty);
+      ty += titleLineH;
+    });
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = `700 17px ${FONT}`;
-    const subTxt = [
-      storeCode ? `MÃ ST: ${storeCode}` : '',
-      d.capturedAt ? `Chụp lúc ${d.capturedAt}` : (d.reportDate || ''),
-      `${s.totalStaff} nhân viên (${s.enabledCount} nhận Target)`,
-      s.effectiveStoreTarget ? `Target ST: ${fmtRev(s.effectiveStoreTarget)}` : ''
-    ].filter(Boolean).join('   •   ');
-    ctx.fillText(subTxt, 64, 120, W - 128);
+    ctx.font = subFont;
+    ty += subGap - 3;
+    subLines.forEach((ln) => {
+      ctx.fillText(ln, padX + bannerPadX, ty);
+      ty += subLineH;
+    });
 
     // Table
     const tblY = headerH;
     const tblH = tableHeadH + ranked.length * rowH;
     ctx.save();
-    rrect(ctx, 36, tblY, W - 72, tblH, 16);
+    rrect(ctx, padX, tblY, innerW, tblH, 14);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.clip();
 
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(36, tblY, W - 72, tableHeadH);
+    ctx.fillRect(padX, tblY, innerW, tableHeadH);
     ctx.fillStyle = '#0f172a';
-    ctx.font = `700 15px ${FONT}`;
-    ctx.fillText('HẠNG', 60, tblY + 30);
-    ctx.fillText('MÃ NV & HỌ TÊN', 148, tblY + 30);
+    ctx.font = headFont;
+    ctx.textAlign = 'center';
+    ctx.fillText('HẠNG', xRankCenter, tblY + 26);
+    ctx.textAlign = 'left';
+    ctx.fillText('MÃ NV & HỌ TÊN', xName, tblY + 26);
     ctx.textAlign = 'right';
-    ctx.fillText('TARGET QĐ', 970, tblY + 30);
-    ctx.fillText('DOANH THU QĐ', 1240, tblY + 30);
-    ctx.fillText('% HT TARGET QĐ', 1536, tblY + 30);
+    ctx.fillText('TARGET QĐ', xTargetRight, tblY + 26);
+    ctx.fillText('DOANH THU QĐ', xDtRight, tblY + 26);
+    ctx.fillText('% HT TARGET QĐ', xHtRight, tblY + 26);
     ctx.textAlign = 'left';
 
     ranked.forEach((it, idx) => {
       const y = tblY + tableHeadH + idx * rowH;
       if ((it.dtQd || 0) < 0) {
         ctx.fillStyle = '#fef2f2';
-        ctx.fillRect(36, y, W - 72, rowH);
+        ctx.fillRect(padX, y, innerW, rowH);
       } else if (idx % 2 === 1) {
         ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(36, y, W - 72, rowH);
+        ctx.fillRect(padX, y, innerW, rowH);
       }
       ctx.strokeStyle = '#e2e8f0';
       ctx.beginPath();
-      ctx.moveTo(36, y);
-      ctx.lineTo(W - 36, y);
+      ctx.moveTo(padX, y);
+      ctx.lineTo(W - padX, y);
       ctx.stroke();
 
       ctx.fillStyle = idx < 3 ? '#b45309' : '#475569';
-      ctx.font = `700 16.5px ${FONT}`;
-      ctx.fillText(`#${idx + 1}`, 66, y + 32);
+      ctx.font = numFont;
+      ctx.textAlign = 'center';
+      ctx.fillText(`#${idx + 1}`, xRankCenter, y + 28);
+      ctx.textAlign = 'left';
 
       // Mã NV + Bộ phận + Họ tên
-      let nx = 148;
+      let nx = xName;
       if (it.code) {
-        ctx.font = `700 14px ${FONT}`;
-        const cw = Math.ceil(ctx.measureText(it.code).width) + 16;
-        rrect(ctx, nx, y + 13, cw, 24, 6);
+        ctx.font = codeFont;
+        const cw = Math.max(uniformCodePillW, Math.ceil(ctx.measureText(it.code).width) + 14);
+        rrect(ctx, nx, y + 10, cw, 24, 6);
         ctx.fillStyle = '#eff6ff';
         ctx.fill();
         ctx.fillStyle = '#1d4ed8';
-        ctx.fillText(it.code, nx + 8, y + 30);
+        ctx.textAlign = 'center';
+        ctx.fillText(it.code, nx + cw / 2, y + 27);
+        ctx.textAlign = 'left';
         nx += cw + 8;
       }
       const roleTagTxt = it.role || ((s.hasRoster && !it.inRoster) ? 'Ngoài DS' : '');
       if (roleTagTxt) {
-        ctx.font = `700 12.5px ${FONT}`;
+        ctx.font = roleFont;
         const rw = Math.ceil(ctx.measureText(roleTagTxt).width) + 14;
         const rBg = it.role === 'Quản lý' ? '#fef3c7' : (it.role === 'TVBH' ? '#ecfdf5' : (it.role === 'Thu ngân' ? '#f3e8ff' : (it.role === 'Kho' ? '#e0f2fe' : (it.role === 'PG' ? '#fce7f3' : '#fff7ed'))));
         const rFg = it.role === 'Quản lý' ? '#b45309' : (it.role === 'TVBH' ? '#047857' : (it.role === 'Thu ngân' ? '#7e22ce' : (it.role === 'Kho' ? '#0369a1' : (it.role === 'PG' ? '#be185d' : '#c2410c'))));
-        rrect(ctx, nx, y + 14, rw, 22, 6);
+        rrect(ctx, nx, y + 11, rw, 22, 6);
         ctx.fillStyle = rBg;
         ctx.fill();
         ctx.fillStyle = rFg;
-        ctx.fillText(roleTagTxt, nx + 7, y + 29);
-        nx += rw + 10;
+        ctx.fillText(roleTagTxt, nx + 7, y + 26);
+        nx += rw + 8;
       }
       ctx.fillStyle = '#000000';
-      ctx.font = `700 16.5px ${FONT}`;
-      ctx.fillText(it.name, nx, y + 32, 810 - nx);
+      ctx.font = nameFont;
+      ctx.fillText(it.name, nx, y + 28, Math.max(80, (xName + finalColNameW) - nx));
 
       // Cột TARGET QĐ
       ctx.textAlign = 'right';
-      ctx.font = `700 17px ${FONT}`;
+      ctx.font = numFont;
       if (it.targetQd !== null) {
         ctx.fillStyle = it.isCustomTarget ? '#1d4ed8' : '#1e3a8a';
-        ctx.fillText(`${fmtRev(it.targetQd)}${it.isCustomTarget ? '*' : ''}`, 970, y + 32);
+        ctx.fillText(`${fmtRev(it.targetQd)}${it.isCustomTarget ? '*' : ''}`, xTargetRight, y + 28);
       } else {
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('—', 970, y + 32);
+        ctx.fillText('—', xTargetRight, y + 28);
       }
 
       // Cột DOANH THU QĐ
       ctx.fillStyle = (it.dtQd || 0) < 0 ? '#dc2626' : ((it.dtQd || 0) === 0 ? '#94a3b8' : '#0f172a');
-      ctx.fillText(fmtRev(it.dtQd), 1240, y + 32);
+      ctx.fillText(fmtRev(it.dtQd), xDtRight, y + 28);
 
       // Pill % HT TARGET QĐ
-      const pillW = 122;
-      const pillH = 28;
-      const pillX = 1536 - pillW;
-      const pillY = y + 11;
+      const pillH = 26;
+      const pillX = xHtRight - pillW;
+      const pillY = y + 9;
       const pillBg = it.targetStatus === 'pass'
         ? '#dcfce7'
         : (it.targetStatus === 'near' ? '#fef3c7' : (it.targetStatus === 'miss' ? '#fee2e2' : '#f1f5f9'));
       const pillFg = it.targetStatus === 'pass'
         ? '#15803d'
         : (it.targetStatus === 'near' ? '#b45309' : (it.targetStatus === 'miss' ? '#dc2626' : '#94a3b8'));
-      rrect(ctx, pillX, pillY, pillW, pillH, 14);
+      rrect(ctx, pillX, pillY, pillW, pillH, 13);
       ctx.fillStyle = pillBg;
       ctx.fill();
       ctx.textAlign = 'center';
       ctx.fillStyle = pillFg;
-      ctx.font = `700 16px ${FONT}`;
-      ctx.fillText(it.htTargetPct !== null ? fmtPct(it.htTargetPct) : '—', pillX + pillW / 2, y + 30);
+      ctx.font = pillFont;
+      ctx.fillText(it.htTargetPct !== null ? fmtPct(it.htTargetPct) : '—', pillX + pillW / 2, y + 27);
       ctx.textAlign = 'left';
     });
     ctx.restore();
 
-    rrect(ctx, 36, tblY, W - 72, tblH, 16);
+    rrect(ctx, padX, tblY, innerW, tblH, 14);
     ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    const fy = tblY + tblH + 22;
+    let fy = tblY + tblH + 24;
     ctx.fillStyle = '#15803d';
-    ctx.font = `700 15.5px ${FONT}`;
-    const topTip = s.topHt.length
-      ? `🏆 Top % HT Target: ${s.topHt.map((i) => `${i.name} (${fmtPct(i.htTargetPct)} • ${fmtRev(i.dtQd)}/${fmtRev(i.targetQd)})`).join('  •  ')}`
-      : `👥 Tổng hợp ${s.totalStaff} nhân sự siêu thị.`;
-    ctx.fillText(topTip, 42, fy + 16, W - 84);
+    ctx.font = footFont;
+    topTipLines.forEach((ln) => {
+      ctx.fillText(ln, padX + 6, fy);
+      fy += footLineH;
+    });
 
-    if (s.needPush.length) {
-      ctx.fillStyle = '#dc2626';
-      ctx.font = `700 15px ${FONT}`;
-      const pushTip = `🎯 Cần kèm cặp (< 80%): ${s.needPush.slice(0, 4).map((i) => `${i.name} (${fmtPct(i.htTargetPct)})`).join('  •  ')}`;
-      ctx.fillText(pushTip, 42, fy + 44, W - 84);
-    } else if (s.nearPush.length) {
-      ctx.fillStyle = '#b45309';
-      ctx.font = `700 15px ${FONT}`;
-      const nearTip = `⚡ Cận đích 80–99%: ${s.nearPush.slice(0, 4).map((i) => `${i.name} (${fmtPct(i.htTargetPct)})`).join('  •  ')}`;
-      ctx.fillText(nearTip, 42, fy + 44, W - 84);
+    if (secondTip && secondTipLines.length) {
+      fy += 5;
+      ctx.fillStyle = secondTip.color;
+      ctx.font = footFont;
+      secondTipLines.forEach((ln) => {
+        ctx.fillText(ln, padX + 6, fy);
+        fy += footLineH;
+      });
     }
 
     const dataUrl = canvas.toDataURL('image/png');
