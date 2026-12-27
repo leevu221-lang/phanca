@@ -60,6 +60,7 @@
     storeCode: '',
     storePasswordHash: '',
     sessionPassHash: '',
+    activeSubTab: 'store', // 'store' | 'staff'
     syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'offline'
     syncText: '',
     current: null,
@@ -1224,6 +1225,10 @@
           if (found.contest) window.SucKhoeThiDuaModule.setContest(found.contest);
           else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') window.SucKhoeThiDuaModule.clearContest();
         }
+        if (window.SucKhoeNhanVienModule) {
+          if (found.staffHealth) window.SucKhoeNhanVienModule.setData(found.staffHealth);
+          else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') window.SucKhoeNhanVienModule.clearData();
+        }
         renderDashboard();
       });
     });
@@ -1238,6 +1243,62 @@
         showSkToast('Đã xóa mốc lịch sử.', 'info');
       });
     });
+  }
+
+  const SK_SUBTAB_STORAGE_KEY = 'PHANCA_SUCKHOE_SUBTAB_V1';
+
+  function readInitialSubTab() {
+    try {
+      const p = new URLSearchParams(window.location.search || '');
+      const fromUrl = String(p.get('sktab') || '').trim().toLowerCase();
+      if (fromUrl === 'staff' || fromUrl === 'nhanvien') return 'staff';
+      if (fromUrl === 'store' || fromUrl === 'sieuthi') return 'store';
+    } catch (e) { }
+    try {
+      const saved = sessionStorage.getItem(SK_SUBTAB_STORAGE_KEY);
+      if (saved === 'staff' || saved === 'store') return saved;
+    } catch (e) { }
+    return 'store';
+  }
+
+  function syncSubTabToUrl(tabName) {
+    const clean = tabName === 'staff' ? 'staff' : 'store';
+    try { sessionStorage.setItem(SK_SUBTAB_STORAGE_KEY, clean); } catch (e) { }
+    try {
+      if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return;
+      const sec = document.getElementById('sectionSucKhoeSieuThi');
+      if (!sec || sec.style.display === 'none') return;
+      const url = new URL(window.location.href);
+      if (clean === 'staff') url.searchParams.set('sktab', 'staff');
+      else url.searchParams.delete('sktab');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch (e) { }
+  }
+
+  function setSubTab(tabName, updateUrl = true) {
+    const next = (tabName === 'staff' || tabName === 'nhanvien') ? 'staff' : 'store';
+    skState.activeSubTab = next;
+
+    const btnStore = document.getElementById('skTabBtnStore');
+    const btnStaff = document.getElementById('skTabBtnStaff');
+    const panelStore = document.getElementById('skPanelStore');
+    const panelStaff = document.getElementById('skPanelStaff');
+
+    if (btnStore) {
+      btnStore.classList.toggle('is-active', next === 'store');
+      btnStore.setAttribute('aria-selected', next === 'store' ? 'true' : 'false');
+    }
+    if (btnStaff) {
+      btnStaff.classList.toggle('is-active', next === 'staff');
+      btnStaff.setAttribute('aria-selected', next === 'staff' ? 'true' : 'false');
+    }
+    if (panelStore) panelStore.classList.toggle('is-active', next === 'store');
+    if (panelStaff) panelStaff.classList.toggle('is-active', next === 'staff');
+
+    if (next === 'staff' && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.render === 'function') {
+      window.SucKhoeNhanVienModule.render();
+    }
+    if (updateUrl) syncSubTabToUrl(next);
   }
 
   function renderAuthViewState() {
@@ -1278,6 +1339,10 @@
     const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
     if (tdMod && typeof tdMod.renderContestSection === 'function') {
       tdMod.renderContestSection(contestHost);
+    }
+    const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
+    if (nvMod && typeof nvMod.render === 'function') {
+      nvMod.render();
     }
     const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest());
 
@@ -3103,11 +3168,15 @@
       const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
         ? window.SucKhoeThiDuaModule.getContest()
         : null;
+      const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
+        ? window.SucKhoeNhanVienModule.getData()
+        : null;
       localStorage.setItem(getStoreCacheKey(skState.storeCode), JSON.stringify({
         storeCode: skState.storeCode,
         passwordHash: skState.storePasswordHash || '',
         current: skState.current || null,
         contest: contestObj || null,
+        staffHealth: staffObj || null,
         reports: skState.savedReports || [],
         updatedAt: Date.now()
       }));
@@ -3194,6 +3263,13 @@
         window.SucKhoeThiDuaModule.clearContest();
       }
     }
+    if (window.SucKhoeNhanVienModule) {
+      if (data.staffHealth) {
+        window.SucKhoeNhanVienModule.setData(data.staffHealth);
+      } else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') {
+        window.SucKhoeNhanVienModule.clearData();
+      }
+    }
     saveStoreLocalCache();
     renderAuthViewState();
     renderDashboard();
@@ -3255,12 +3331,16 @@
     const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
       ? window.SucKhoeThiDuaModule.getContest()
       : null;
+    const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
+      ? window.SucKhoeNhanVienModule.getData()
+      : null;
     try {
       await db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode)).set({
         storeCode: skState.storeCode,
         passwordHash: skState.storePasswordHash || '',
         current: skState.current ? selfHealMetrics(skState.current) : null,
         contest: contestObj || null,
+        staffHealth: staffObj || null,
         reports: skState.savedReports || [],
         updatedAt: Date.now()
       }, { merge: true });
@@ -3279,15 +3359,19 @@
     const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
       ? window.SucKhoeThiDuaModule.getContest()
       : null;
-    if (!skState.current && !contestObj) {
-      showSkToast('Chưa có dữ liệu KPI hoặc BC Thi đua để lưu mốc lịch sử.', 'info');
+    const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
+      ? window.SucKhoeNhanVienModule.getData()
+      : null;
+    if (!skState.current && !contestObj && !staffObj) {
+      showSkToast('Chưa có dữ liệu KPI, BC Thi đua hoặc Sức khoẻ nhân viên để lưu mốc lịch sử.', 'info');
       return;
     }
     const entry = {
       id: 'sk_' + Date.now().toString(36),
-      reportDate: (skState.current && skState.current.reportDate) || (contestObj && contestObj.capturedAt) || 'Hôm nay',
+      reportDate: (skState.current && skState.current.reportDate) || (contestObj && contestObj.capturedAt) || (staffObj && staffObj.reportDate) || 'Hôm nay',
       current: skState.current ? selfHealMetrics(skState.current) : null,
       contest: contestObj || null,
+      staffHealth: staffObj || null,
       updatedAt: Date.now()
     };
     skState.savedReports = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 20);
@@ -3336,6 +3420,9 @@
     skState.storePasswordHash = '';
     if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
       window.SucKhoeThiDuaModule.clearContest();
+    }
+    if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearData === 'function') {
+      window.SucKhoeNhanVienModule.clearData();
     }
   }
 
@@ -3404,6 +3491,9 @@
         if (window.SucKhoeThiDuaModule && seed.contest) {
           window.SucKhoeThiDuaModule.setContest(seed.contest);
         }
+        if (window.SucKhoeNhanVienModule && seed.staffHealth) {
+          window.SucKhoeNhanVienModule.setData(seed.staffHealth);
+        }
       }
       saveStoreLocalCache();
 
@@ -3414,6 +3504,7 @@
           passwordHash: '',
           current: null,
           contest: null,
+          staffHealth: null,
           reports: [],
           createdAt: Date.now(),
           updatedAt: Date.now()
@@ -3534,6 +3625,13 @@
     const btnChangePass = document.getElementById('skBtnChangePass');
     const btnLogout = document.getElementById('skBtnLogoutStore');
     const uploadCard = document.getElementById('skUploadCard');
+
+    // Sub-tabs: Sức Khoẻ Siêu Thị / Sức Khoẻ Nhân Viên
+    document.querySelectorAll('[data-sk-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setSubTab(btn.getAttribute('data-sk-subtab') || 'store', true);
+      });
+    });
 
     // Login screen events
     const loginForm = document.getElementById('skLoginForm');
@@ -3657,10 +3755,12 @@
       const tdEditModal = document.getElementById('skContestEditModal');
       const chgModal = document.getElementById('skChangePassModal');
       const taModal = document.getElementById('skTargetAdjustModal');
+      const nvModal = document.getElementById('skStaffEditModal');
       if ((editModal && editModal.classList.contains('is-open')) ||
           (tdEditModal && tdEditModal.classList.contains('is-open')) ||
           (chgModal && chgModal.classList.contains('is-open')) ||
-          (taModal && taModal.classList.contains('is-open'))) return;
+          (taModal && taModal.classList.contains('is-open')) ||
+          (nvModal && nvModal.classList.contains('is-open'))) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       const pasted = [];
@@ -3672,6 +3772,10 @@
       }
       if (pasted.length) {
         e.preventDefault();
+        if (skState.activeSubTab === 'staff' && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.analyzeStaffImageFile === 'function') {
+          await window.SucKhoeNhanVienModule.analyzeStaffImageFile(pasted[0]);
+          return;
+        }
         for (let i = 0; i < pasted.length; i++) {
           await analyzeUploadedImageFile(pasted[i], 'auto');
         }
@@ -3846,8 +3950,10 @@
       if (e.key !== 'Escape') return;
       const chgModalEl = document.getElementById('skChangePassModal');
       const taModalEl = document.getElementById('skTargetAdjustModal');
+      const nvModalEl = document.getElementById('skStaffEditModal');
       if (pngModal && pngModal.classList.contains('is-open')) closePngPreviewModal();
       else if (taModalEl && taModalEl.classList.contains('is-open')) closeTargetAdjustModal();
+      else if (nvModalEl && nvModalEl.classList.contains('is-open') && window.SucKhoeNhanVienModule) window.SucKhoeNhanVienModule.closeEditModal();
       else if (chgModalEl && chgModalEl.classList.contains('is-open')) closeChangePasswordModal();
       else if (editModal && editModal.classList.contains('is-open')) closeEditModal();
       else if (srcModal && srcModal.classList.contains('is-open')) closeSourceModal();
@@ -3870,7 +3976,11 @@
       if (window.SucKhoeThiDuaModule && cached.contest) {
         window.SucKhoeThiDuaModule.setContest(cached.contest);
       }
+      if (window.SucKhoeNhanVienModule && cached.staffHealth) {
+        window.SucKhoeNhanVienModule.setData(cached.staffHealth);
+      }
     }
+    setSubTab(readInitialSubTab(), false);
     renderAuthViewState();
     renderDashboard();
     startStoreRealtimeSync(sess.storeCode);
@@ -3882,11 +3992,13 @@
     skState.initialized = true;
 
     bindEvents();
+    setSubTab(readInitialSubTab(), false);
     restoreSessionIfAvailable();
   }
 
   function onOpen() {
     initSucKhoeModule();
+    setSubTab(readInitialSubTab(), false);
     if (skState.storeCode) {
       if (!skUnsub) startStoreRealtimeSync(skState.storeCode);
       renderAuthViewState();
@@ -3904,6 +4016,9 @@
 
   window.SucKhoeModule = {
     onOpen,
+    setSubTab,
+    getActiveSubTab: () => skState.activeSubTab,
+    ensureTesseractLoaded,
     loginWithStoreCode,
     logoutStore,
     openChangePasswordModal,

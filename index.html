@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v8">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v9">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v176';
+        window.__PHANCA_APP_VERSION = '20261227_v177';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -763,6 +763,23 @@
           </div>
         </div>
 
+        <!-- Thanh chuyển Tab: Sức Khoẻ Siêu Thị / Sức Khoẻ Nhân Viên -->
+        <div class="sk-tabs-bar" id="skSubTabsBar" role="tablist" aria-label="Chuyển mục Sức Khoẻ">
+          <button type="button" class="sk-tab-btn is-store is-active" id="skTabBtnStore" data-sk-subtab="store"
+            role="tab" aria-selected="true" aria-controls="skPanelStore">
+            <span class="sk-tab-ico" aria-hidden="true">🏪</span>
+            <span class="sk-tab-text">SỨC KHOẺ SIÊU THỊ</span>
+          </button>
+          <button type="button" class="sk-tab-btn is-staff" id="skTabBtnStaff" data-sk-subtab="staff" role="tab"
+            aria-selected="false" aria-controls="skPanelStaff">
+            <span class="sk-tab-ico" aria-hidden="true">👥</span>
+            <span class="sk-tab-text">SỨC KHOẺ NHÂN VIÊN</span>
+            <span class="sk-tab-count" id="skTabStaffCount" style="display:none;">0</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: SỨC KHOẺ SIÊU THỊ -->
+        <div class="sk-tab-panel is-active" id="skPanelStore" role="tabpanel" aria-labelledby="skTabBtnStore">
         <!-- Upload / Paste Zone -->
         <div class="sk-upload-card" id="skUploadCard">
           <div class="sk-upload-inner">
@@ -823,6 +840,62 @@
 
         <!-- Dynamic Contest (BC Thi Đua) Table Container -->
         <div class="sk-contest-host" id="skContestHost"></div>
+        </div>
+
+        <!-- TAB 2: SỨC KHOẺ NHÂN VIÊN -->
+        <div class="sk-tab-panel" id="skPanelStaff" role="tabpanel" aria-labelledby="skTabBtnStaff">
+          <!-- Upload / Nhập bảng KPI Nhân viên -->
+          <div class="sk-upload-card sk-nv-upload-card" id="skNvUploadCard">
+            <div class="sk-upload-inner">
+              <div class="sk-upload-left">
+                <div class="sk-upload-icon is-staff" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2.1"
+                      stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2.1" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" stroke="currentColor" stroke-width="2.1"
+                      stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="2.1"
+                      stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="sk-upload-title">Phân tích Sức Khoẻ Nhân Viên</h3>
+                  <p class="sk-upload-desc">Tải ảnh bảng chỉ số nhân viên (hoặc nhấn <strong>Ctrl+V / Cmd+V</strong>), nhập nhanh hoặc dán bảng từ Excel — tự động đồng bộ theo mã siêu thị.</p>
+                </div>
+              </div>
+              <div class="sk-upload-btns">
+                <input type="file" id="skNvInputFile" class="sk-file-hidden" accept="image/*">
+                <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnPickImg">📷 Chọn ảnh bảng NV</button>
+                <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnOpenEditor">➕ Nhập / Dán bảng NV</button>
+                <button type="button" class="sk-btn" id="skNvBtnLoadSample">⚡ Dữ liệu mẫu NV</button>
+              </div>
+            </div>
+
+            <div class="sk-progress-box" id="skNvProgressBox" role="status" aria-live="polite">
+              <div class="sk-progress-row">
+                <span id="skNvProgressLabel">Đang phân tích ảnh bảng nhân viên...</span>
+                <span id="skNvProgressPct">0%</span>
+              </div>
+              <div class="sk-progress-track">
+                <div class="sk-progress-fill" id="skNvProgressFill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty State Nhân Viên -->
+          <div class="sk-empty-state" id="skNvEmptyState">
+            <h3 class="sk-empty-title">CHƯA CÓ DỮ LIỆU SỨC KHOẺ NHÂN VIÊN</h3>
+            <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh bảng NV"</strong>, <strong>"Nhập / Dán bảng NV"</strong> từ Excel hoặc xem trước bằng <strong>"Dữ liệu mẫu NV"</strong> để theo dõi tiến độ từng nhân sự trong siêu thị.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+              <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnEmptyEditor">➕ Nhập / Dán bảng NV</button>
+              <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnEmptySample">⚡ Xem thử mẫu NV</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Staff Health Dashboard Container -->
+          <div class="sk-nv-host" id="skNvDashboardHost"></div>
+        </div>
       </div>
     </div>
   </main>
@@ -7005,6 +7078,51 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Nhập / Chỉnh Sửa Bảng Sức Khoẻ Nhân Viên -->
+  <div id="skStaffEditModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="skStaffEditTitle" aria-hidden="true">
+    <div class="sk-modal-card" style="max-width: 960px;">
+      <div class="sk-modal-head">
+        <h3 id="skStaffEditTitle">👥 Nhập / Chỉnh Sửa Sức Khoẻ Nhân Viên</h3>
+        <button type="button" class="sk-modal-close" id="skNvBtnCloseEdit" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <div class="sk-form-grid">
+          <div class="sk-field">
+            <label class="sk-label" for="skNvEdTitle">Tiêu đề kỳ báo cáo</label>
+            <input type="text" id="skNvEdTitle" class="sk-input" placeholder="VD: SỨC KHOẺ NHÂN VIÊN · THÁNG 12/2026">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skNvEdDate">Ngày chốt / Thời điểm</label>
+            <input type="text" id="skNvEdDate" class="sk-input" placeholder="VD: Tới 26/12/2026">
+          </div>
+        </div>
+
+        <details class="sk-nv-paste-box">
+          <summary>📋 Dán nhanh nhiều dòng từ Excel / Google Sheets / Zalo</summary>
+          <div class="sk-nv-paste-inner">
+            <p class="sk-nv-paste-hint">Mỗi dòng 1 nhân viên (tách bằng Tab từ Excel hoặc dấu <code>|</code>): <strong>Tên NV | Bộ phận | DT thực hiện (tr) | Target (tr) | Ghi chú / Bill</strong></p>
+            <textarea id="skNvPasteArea" class="sk-input sk-nv-paste-ta" rows="4"
+              placeholder="Nguyễn Văn A&#9;Tư vấn&#9;820&#9;700&#9;145 bill&#10;Trần Thị B&#9;Thu ngân&#9;540&#9;600&#9;112 bill"></textarea>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skNvBtnParsePaste">⚡ Đưa vào danh sách bên dưới</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="sk-form-section-lbl">Danh sách nhân viên (Tên NV | Bộ phận | DT thực hiện (tr) | Target (tr) | Hiệu suất phụ)</div>
+        <div id="skNvEditRows" class="sk-td-ed-list"></div>
+        <div>
+          <button type="button" class="sk-btn sk-btn-sm" id="skNvBtnAddRow">+ Thêm nhân viên</button>
+        </div>
+      </div>
+      <div class="sk-modal-foot">
+        <button type="button" class="sk-btn" id="skNvBtnCancelEdit">Hủy</button>
+        <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnSaveEdit">💾 Lưu &amp; Đồng bộ bảng NV</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Xem Trước & Sao Chép Ảnh PNG Qua Zalo (Không tự động lưu về máy) -->
   <div id="skPngPreviewModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
     aria-labelledby="skPngPreviewTitle" aria-hidden="true">
@@ -7033,7 +7151,8 @@ RẺ HƠN</textarea>
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261227_v5"></script>
-  <script src="suckhoe.js?v=20261227_v9"></script>
+  <script src="suckhoe-nhanvien.js?v=20261227_v1"></script>
+  <script src="suckhoe.js?v=20261227_v10"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

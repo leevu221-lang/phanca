@@ -2145,6 +2145,249 @@
   white-space: nowrap;
 }
 
+/* ==========================================================================
+   THANH CHUYỂN TAB: SỨC KHOẺ SIÊU THỊ / SỨC KHOẺ NHÂN VIÊN (.sk-tabs-*)
+   ========================================================================== */
+.sk-tabs-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 8px 22px -14px rgba(15, 23, 42, 0.16);
+}
+
+.sk-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: box-shadow 0.16s, border-color 0.16s, transform 0.12s;
+}
+
+.sk-tab-btn:hover:not(.is-active) {
+  background: #f1f5f9;
+  color: #000000;
+}
+
+.sk-tab-btn.is-store.is-active {
+  background: linear-gradient(135deg, #208b32 0%, #15803d 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px -8px rgba(21, 128, 61, 0.6);
+}
+
+.sk-tab-btn.is-staff.is-active {
+  background: linear-gradient(135deg, #1c9ee8 0%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px -8px rgba(29, 78, 216, 0.55);
+}
+
+.sk-tab-btn.is-active .sk-tab-text {
+  color: #ffffff;
+}
+
+.sk-tab-ico {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.sk-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.sk-tab-btn.is-active .sk-tab-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.sk-tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sk-tab-panel.is-active {
+  display: flex;
+}
+
+/* ==========================================================================
+   TAB 2: SỨC KHOẺ NHÂN VIÊN (.sk-nv-*)
+   ========================================================================== */
+.sk-nv-upload-card {
+  border-color: #bfdbfe;
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+}
+
+.sk-nv-upload-card.is-compact {
+  border-color: #bfdbfe;
+  background: #ffffff;
+}
+
+.sk-upload-icon.is-staff {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.sk-nv-host {
+  display: none;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sk-nv-host.is-visible {
+  display: flex;
+}
+
+.sk-nv-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sk-nv-rank-badge.is-top1 { background: #fef08a; color: #854d0e; }
+.sk-nv-rank-badge.is-top2 { background: #e2e8f0; color: #1e293b; }
+.sk-nv-rank-badge.is-top3 { background: #fed7aa; color: #9a3412; }
+
+.sk-nv-role-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sk-nv-note-cell {
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: #475569;
+  max-width: 190px;
+}
+
+.sk-nv-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sk-nv-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sk-nv-icon-btn:hover {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.sk-nv-icon-btn.is-del:hover {
+  border-color: #fca5a5;
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.sk-nv-paste-box {
+  background: #eff6ff;
+  border: 1.5px dashed #93c5fd;
+  border-radius: 12px;
+  padding: 10px 13px;
+}
+
+.sk-nv-paste-box summary {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e40af;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sk-nv-paste-inner {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sk-nv-paste-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.sk-nv-paste-ta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.sk-nv-ed-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) minmax(95px, 0.8fr) 96px 96px minmax(110px, 1fr) 36px;
+  gap: 7px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .sk-tabs-bar {
+    gap: 6px;
+    padding: 5px;
+  }
+  .sk-tab-btn {
+    padding: 10px 8px;
+    font-size: 0.78rem;
+    gap: 5px;
+  }
+  .sk-nv-ed-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .sk-ta-m1-preview {
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
