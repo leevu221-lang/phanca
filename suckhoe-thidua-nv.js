@@ -163,9 +163,17 @@
   function getActiveStoreTeam() {
     const roster = getStaffRoster();
     if (roster.members.length) {
+      // Đồng bộ đủ 100% nhân viên trong Cấu hình DS NV
       return roster.members
-        .filter((m) => m && m.targetEnabled !== false)
-        .map((m) => ({ code: m.code || '', name: m.name || '', role: m.role || '' }));
+        .filter((m) => m && ((m.name || '').trim() || (m.code || '').trim()))
+        .map((m, idx) => ({
+          code: m.code || '',
+          name: m.name || '',
+          role: m.role || '',
+          targetEnabled: m.targetEnabled !== false,
+          inRoster: true,
+          rosterOrder: idx
+        }));
     }
     const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
     if (nvMod && typeof nvMod.getData === 'function') {
@@ -173,16 +181,22 @@
       if (sd && Array.isArray(sd.items) && sd.items.length) {
         return sd.items
           .filter((it) => it && it.targetEnabled !== false && (it.dtQd || 0) > 0)
-          .map((it) => ({ code: it.code || '', name: it.name || '', role: it.role || '' }));
+          .map((it, idx) => ({
+            code: it.code || '',
+            name: it.name || '',
+            role: it.role || '',
+            inRoster: true,
+            rosterOrder: idx
+          }));
       }
     }
     return [];
   }
 
-  function matchRosterStaff(item) {
+  function matchRosterStaff(item, rosterOverride) {
     const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
-    const roster = getStaffRoster();
-    if (!roster.members.length || !nvMod || typeof nvMod.findRosterMatch !== 'function') return null;
+    const roster = rosterOverride || getStaffRoster();
+    if (!roster || !roster.members || !roster.members.length || !nvMod || typeof nvMod.findRosterMatch !== 'function') return null;
     return nvMod.findRosterMatch(item, roster);
   }
 
@@ -1426,16 +1440,121 @@
     return null;
   }
 
+  function syncProgramStaffWithRoster(rawStaff, unit, roster, rosterOrderByKey) {
+    const list = Array.isArray(rawStaff) ? rawStaff : [];
+    const hasRoster = Boolean(roster && Array.isArray(roster.members) && roster.members.length > 0);
+    const onlyListed = Boolean(hasRoster && roster.onlyListed !== false);
+    const byKey = new Map();
+    let hiddenOutside = 0;
+
+    const qualityScore = (st) => {
+      let sc = 0;
+      if (st.code) sc += 2;
+      if (Number.isFinite(st.actual) && st.actual > 0) sc += 4;
+      else if (Number.isFinite(st.actual)) sc += 2;
+      if (Number.isFinite(st.target) && st.target > 0) sc += 2;
+      if (Number.isFinite(st.projPct)) sc += 2;
+      if (parseRankNum(st.rank) !== null) sc += 1;
+      return sc;
+    };
+
+    list.forEach((raw) => {
+      if (!raw) return;
+      const matched = hasRoster ? matchRosterStaff(raw, roster) : null;
+      const inRoster = hasRoster ? Boolean(matched) : true;
+      if (onlyListed && !inRoster) {
+        hiddenOutside++;
+        return;
+      }
+      const code = (matched && matched.code) ? matched.code : (raw.code || '');
+      const name = (matched && matched.name) ? matched.name : (raw.name || '');
+      const role = matched ? (matched.role || '') : (raw.role || '');
+      const key = staffUniqueKey({ code, name });
+      const rOrder = rosterOrderByKey.has(key) ? rosterOrderByKey.get(key) : 9999;
+
+      const synced = {
+        ...raw,
+        code,
+        name,
+        role,
+        inRoster,
+        rosterOrder: rOrder
+      };
+
+      if (byKey.has(key)) {
+        const prev = byKey.get(key);
+        if (qualityScore(synced) >= qualityScore(prev)) {
+          byKey.set(key, {
+            ...prev,
+            ...synced,
+            code: synced.code || prev.code,
+            name: synced.name || prev.name,
+            role: synced.role || prev.role,
+            actual: Number.isFinite(synced.actual) ? synced.actual : prev.actual,
+            target: Number.isFinite(synced.target) ? synced.target : prev.target,
+            cumPct: Number.isFinite(synced.cumPct) ? synced.cumPct : prev.cumPct,
+            projPct: Number.isFinite(synced.projPct) ? synced.projPct : prev.projPct,
+            rank: parseRankNum(synced.rank) !== null ? synced.rank : prev.rank
+          });
+        }
+      } else {
+        byKey.set(key, synced);
+      }
+    });
+
+    const sorted = Array.from(byKey.values()).sort((a, b) => {
+      const ra = parseRankNum(a.rank);
+      const rb = parseRankNum(b.rank);
+      if (ra !== null && rb !== null && ra !== rb) return ra - rb;
+      const pa = Number.isFinite(a.projPct) ? a.projPct : -1;
+      const pb = Number.isFinite(b.projPct) ? b.projPct : -1;
+      if (pb !== pa) return pb - pa;
+      if ((b.actual || 0) !== (a.actual || 0)) return (b.actual || 0) - (a.actual || 0);
+      return (a.rosterOrder ?? 9999) - (b.rosterOrder ?? 9999);
+    });
+
+    return { staff: sorted, hiddenOutside };
+  }
+
   function computeStats(data) {
-    const programs = (data && Array.isArray(data.programs)) ? data.programs : [];
+    const rawPrograms = (data && Array.isArray(data.programs)) ? data.programs : [];
+    const roster = getStaffRoster();
+    const rosterCount = Array.isArray(roster.members) ? roster.members.length : 0;
+    const hasRoster = rosterCount > 0;
+    const onlyListed = Boolean(hasRoster && roster.onlyListed !== false);
     const activeTeam = getActiveStoreTeam();
-    const expandedProgs = programs.filter((p) => p.staff && p.staff.length > 0);
+
+    const rosterOrderByKey = new Map();
+    activeTeam.forEach((m, idx) => {
+      rosterOrderByKey.set(staffUniqueKey(m), idx);
+    });
+
+    // Đồng bộ trực tiếp danh sách nhân viên trong từng chương trình khớp với Cấu hình DS NV
+    let hiddenOutsideKeys = new Set();
+    const programs = rawPrograms.map((p) => {
+      const hasRawStaff = Boolean(p.staff && p.staff.length > 0);
+      if (!hasRawStaff) return { ...p, isExpanded: false, staff: [] };
+      const res = syncProgramStaffWithRoster(p.staff, p.unit, roster, rosterOrderByKey);
+      if (onlyListed && res.hiddenOutside > 0) {
+        (p.staff || []).forEach((st) => {
+          if (!matchRosterStaff(st, roster)) hiddenOutsideKeys.add(staffUniqueKey(st));
+        });
+      }
+      return {
+        ...p,
+        isExpanded: true,
+        staff: res.staff
+      };
+    });
+    const hiddenOutsideCount = hiddenOutsideKeys.size;
+
+    const expandedProgs = programs.filter((p) => p.isExpanded);
     const starProgs = programs.filter((p) => p.star);
     const passProgs = programs.filter((p) => p.status === 'pass');
     const nearProgs = programs.filter((p) => p.status === 'near');
     const missProgs = programs.filter((p) => p.status === 'miss');
 
-    // Tính danh sách nhân sự TRẮNG SỐ (0) trong từng chương trình đã mở rộng (dựa theo Danh sách NV siêu thị)
+    // Tính danh sách nhân sự TRẮNG SỐ (0) trong từng chương trình đã mở rộng (khớp 100% Cấu hình DS NV)
     const zeroByProgKey = new Map();
     let totalZeroCells = 0;
     const zeroAlerts = [];
@@ -1449,6 +1568,8 @@
           code: m.code,
           name: m.name,
           role: m.role,
+          inRoster: true,
+          rosterOrder: m.rosterOrder ?? 9999,
           actual: 0,
           target: perTarget,
           cumPct: 0,
@@ -1464,7 +1585,7 @@
       }
     });
 
-    // Tổng hợp theo từng nhân viên (bao gồm cả 0 số nếu thuộc Roster siêu thị)
+    // Tổng hợp theo từng nhân viên (đồng bộ chuẩn tên, mã & thứ tự từ Cấu hình DS NV)
     const byStaff = new Map();
     const ensureStaffRec = (st) => {
       const key = staffUniqueKey(st);
@@ -1474,6 +1595,8 @@
           code: st.code || '',
           name: st.name || '',
           role: st.role || '',
+          inRoster: st.inRoster !== false,
+          rosterOrder: rosterOrderByKey.has(key) ? rosterOrderByKey.get(key) : (st.rosterOrder ?? 9999),
           entries: [],
           passCount: 0,
           nearCount: 0,
@@ -1487,6 +1610,7 @@
       const rec = byStaff.get(key);
       if (!rec.code && st.code) rec.code = st.code;
       if (!rec.role && st.role) rec.role = st.role;
+      if (st.inRoster) rec.inRoster = true;
       return rec;
     };
 
@@ -1552,7 +1676,7 @@
         ? Math.round(((rec.passCount / rec.entries.length) * 100) * 10) / 10
         : 0;
       return rec;
-    }).sort((a, b) => (b.passCount - a.passCount) || (b.avgProj - a.avgProj));
+    }).sort((a, b) => (b.passCount - a.passCount) || (b.avgProj - a.avgProj) || ((a.rosterOrder ?? 9999) - (b.rosterOrder ?? 9999)));
 
     nearQuickWins.sort((a, b) => (b.projPct || 0) - (a.projPct || 0));
 
@@ -1574,12 +1698,15 @@
 
     // Chương trình chưa có chi tiết NV (gợi ý chụp bổ sung: ưu tiên ★ và Cận đích)
     const unexpandedPriority = programs
-      .filter((p) => !(p.staff && p.staff.length) && (p.star || p.status === 'near' || p.status === 'miss'))
+      .filter((p) => !p.isExpanded && (p.star || p.status === 'near' || p.status === 'miss'))
       .sort((a, b) => (Number(b.star) - Number(a.star)) || (Number(b.status === 'near') - Number(a.status === 'near')));
 
     const cellPassRate = totalEvaluatedCells > 0
       ? Math.round(((totalPassCells / totalEvaluatedCells) * 100) * 10) / 10
       : 0;
+    const listedStaffCount = hasRoster
+      ? staffMatrix.filter((r) => r.inRoster).length
+      : staffMatrix.length;
 
     return {
       programs,
@@ -1590,6 +1717,11 @@
       nearCount: nearProgs.length,
       missCount: missProgs.length,
       activeTeamCount: activeTeam.length,
+      hasRoster,
+      rosterCount,
+      onlyListed,
+      hiddenOutsideCount,
+      listedStaffCount,
       zeroByProgKey,
       totalZeroCells,
       zeroAlerts,
@@ -1709,7 +1841,7 @@
   function getFilteredPrograms(stats) {
     const q = stripVn(tdnvState.search || '').trim();
     return stats.programs.filter((p) => {
-      if (tdnvState.filter === 'expanded' && !(p.staff && p.staff.length)) return false;
+      if (tdnvState.filter === 'expanded' && !p.isExpanded) return false;
       if (tdnvState.filter === 'star' && !p.star) return false;
       if (tdnvState.filter === 'pass' && p.status !== 'pass') return false;
       if (tdnvState.filter === 'near' && p.status !== 'near') return false;
@@ -1791,6 +1923,7 @@
                     <div class="sk-tdnv-staff-ident">
                       ${rec.code ? `<span class="sk-nv-code-pill">${esc(rec.code)}</span>` : ''}
                       <strong class="sk-tdnv-staff-name">${esc(rec.name)}</strong>
+                      ${(stats.hasRoster && !rec.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : ''}
                     </div>
                     <div class="sk-tdnv-staff-head-right">
                       <span class="sk-nv-ht-pill ${cardTone}">Đạt ${rec.passCount}/${rec.entries.length} CT</span>
@@ -1827,8 +1960,8 @@
         : `<div class="sk-tdnv-empty-note">Chưa có chương trình nào mở rộng chi tiết nhân viên (hoặc không khớp từ khóa tìm kiếm). Hãy dán nhiều ảnh chụp bảng BC Thi đua đã bấm mở dấu <strong>+</strong> từng chương trình rồi bấm <strong>Phân tích thông minh</strong>.</div>`;
     } else {
       const rowsHtml = visibleProgs.map((p) => {
-        const hasStaff = p.staff && p.staff.length > 0;
         const zeroList = stats.zeroByProgKey.get(p.key) || [];
+        const hasStaff = Boolean(p.isExpanded || (p.staff && p.staff.length > 0));
         const allStaffForProg = tdnvState.showZeroStaff ? [...(p.staff || []), ...zeroList] : (p.staff || []);
         const staffSearchMatch = q && hasStaff && !stripVn(p.name).includes(q);
         const isOpen = hasStaff && (Boolean(tdnvState.expandedKeys[p.key]) || Boolean(staffSearchMatch));
@@ -1882,6 +2015,7 @@
                   <div class="sk-tdnv-staff-cell">
                     ${st.code ? `<span class="sk-nv-code-pill">${esc(st.code)}</span>` : ''}
                     <span class="sk-tdnv-staff-fullname">${esc(st.name)}</span>
+                    ${(stats.hasRoster && !st.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : ''}
                     ${st.isZeroMissing ? '<span class="sk-tdnv-zero-badge">Chưa có số</span>' : ''}
                   </div>
                 </td>
@@ -1923,6 +2057,7 @@
               ${storeCode ? `<span>🏬 MÃ ST: ${esc(storeCode)}</span>` : ''}
               ${d.capturedAt ? `<span>🕒 Chụp lúc ${esc(d.capturedAt)}</span>` : ''}
               <span>📊 ${stats.total} CT (${stats.expandedCount} CT có chi tiết NV • ${stats.passCount} đạt, ${stats.nearCount} cận đích, ${stats.missCount} chưa đạt)</span>
+              ${stats.hasRoster && stats.expandedCount > 0 ? `<span>📋 Khớp Cấu hình NV (${stats.listedStaffCount}/${stats.rosterCount} NV${stats.hiddenOutsideCount > 0 ? ` • ẩn ${stats.hiddenOutsideCount} ngoài DS` : ''})</span>` : ''}
             </div>
           </div>
           <div class="sk-td-header-actions sk-tdnv-header-actions">
@@ -2027,7 +2162,7 @@
       btnToggleAll.addEventListener('click', () => {
         const nextOpen = !anyExpanded;
         stats.programs.forEach((p) => {
-          if (p.staff && p.staff.length) tdnvState.expandedKeys[p.key] = nextOpen;
+          if (p.isExpanded || (p.staff && p.staff.length)) tdnvState.expandedKeys[p.key] = nextOpen;
         });
         render();
       });
@@ -2163,10 +2298,10 @@
     const flatRows = [];
     progsToDraw.forEach((p) => {
       flatRows.push({ type: 'program', prog: p });
-      const includeStaff = Boolean(p.staff && p.staff.length && (onlyProgKey || tdnvState.expandedKeys[p.key]));
+      const includeStaff = Boolean((p.isExpanded || (p.staff && p.staff.length)) && (onlyProgKey || tdnvState.expandedKeys[p.key]));
       if (includeStaff) {
         const zeros = tdnvState.showZeroStaff ? (stats.zeroByProgKey.get(p.key) || []) : [];
-        [...p.staff, ...zeros].forEach((st) => flatRows.push({ type: 'staff', prog: p, staff: st }));
+        [...(p.staff || []), ...zeros].forEach((st) => flatRows.push({ type: 'staff', prog: p, staff: st }));
       }
     });
 

@@ -140,6 +140,37 @@
     };
   }
 
+  function editDistanceLimited(a, b, maxDist = 2) {
+    const s1 = String(a || '');
+    const s2 = String(b || '');
+    const len1 = s1.length;
+    const len2 = s2.length;
+    if (Math.abs(len1 - len2) > maxDist) return maxDist + 1;
+    let prev = new Array(len2 + 1);
+    for (let j = 0; j <= len2; j++) prev[j] = j;
+    for (let i = 1; i <= len1; i++) {
+      const cur = [i];
+      let rowMin = i;
+      for (let j = 1; j <= len2; j++) {
+        const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+        const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        cur[j] = v;
+        if (v < rowMin) rowMin = v;
+      }
+      if (rowMin > maxDist) return maxDist + 1;
+      prev = cur;
+    }
+    return prev[len2];
+  }
+
+  function codesConflict(codeA, codeB) {
+    const a = normalizeCodeKey(codeA);
+    const b = normalizeCodeKey(codeB);
+    if (!a || !b || a.length < 4 || b.length < 4) return false;
+    if (a === b) return false;
+    return editDistanceLimited(a, b, 1) > 1;
+  }
+
   function findRosterMatch(item, roster) {
     const members = (roster && Array.isArray(roster.members)) ? roster.members : [];
     if (!members.length || !item) return null;
@@ -152,14 +183,39 @@
     if (itemNameKey) {
       const byName = members.find((m) => stripVn(m.name || '').replace(/\s+/g, ' ').trim() === itemNameKey);
       if (byName) return byName;
-      // Khớp mềm nếu OCR đọc sai 1-2 ký tự tên nhưng trùng ít nhất 2 từ và có mã gần giống
+
       const itemWords = itemNameKey.split(' ').filter((w) => w.length >= 2);
+      const itemAllWords = itemNameKey.split(' ').filter(Boolean);
+      const itemLastWord = itemAllWords[itemAllWords.length - 1] || '';
+
+      // 1) Khớp mã gần đúng (OCR nhầm đúng 1 chữ số trên mã ≥ 5 chữ số) + trùng ít nhất 1 từ tên
+      if (itemCodeKey && itemCodeKey.length >= 5) {
+        const byNearCode = members.find((m) => {
+          const mCode = normalizeCodeKey(m.code);
+          if (!mCode || mCode.length !== itemCodeKey.length) return false;
+          if (editDistanceLimited(itemCodeKey, mCode, 1) > 1) return false;
+          const mAll = stripVn(m.name || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+          return itemAllWords.some((w) => w.length >= 2 && mAll.includes(w));
+        });
+        if (byNearCode) return byNearCode;
+      }
+
+      // 2) Khớp mềm nếu OCR đọc sai 1-2 ký tự tên (chặn ghép nhầm giữa 2 mã NV khác hẳn nhau)
       if (itemWords.length >= 2) {
         const fuzzy = members.find((m) => {
-          const mWords = stripVn(m.name || '').split(' ').filter((w) => w.length >= 2);
+          if (codesConflict(item.code, m.code)) return false;
+          const mNameKey = stripVn(m.name || '').replace(/\s+/g, ' ').trim();
+          const mWords = mNameKey.split(' ').filter((w) => w.length >= 2);
           if (mWords.length < 2) return false;
           const common = itemWords.filter((w) => mWords.includes(w)).length;
-          return common >= Math.max(2, Math.ceil(Math.max(itemWords.length, mWords.length) * 0.75));
+          if (common >= Math.max(2, Math.ceil(Math.max(itemWords.length, mWords.length) * 0.75))) return true;
+          const mAll = mNameKey.split(' ').filter(Boolean);
+          const mLastWord = mAll[mAll.length - 1] || '';
+          const lastClose = itemLastWord && mLastWord && itemLastWord[0] === mLastWord[0]
+            && editDistanceLimited(itemLastWord, mLastWord, 1) <= 1;
+          if (common >= 2 && lastClose) return true;
+          if (itemNameKey.length >= 8 && lastClose && editDistanceLimited(itemNameKey, mNameKey, 2) <= 2) return true;
+          return false;
         });
         if (fuzzy) return fuzzy;
       }
@@ -1543,6 +1599,9 @@
         nvState.roster.onlyListed = !nvState.roster.onlyListed;
         nvState.roster.updatedAt = Date.now();
         render();
+        if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
+          window.SucKhoeThiDuaNhanVienModule.render();
+        }
         if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
           await window.SucKhoeModule.syncNow();
         }
@@ -2577,6 +2636,9 @@
     }
 
     render();
+    if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
+      window.SucKhoeThiDuaNhanVienModule.render();
+    }
     closeRosterModal();
     if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
       await window.SucKhoeModule.syncNow();
@@ -3311,11 +3373,17 @@
     setRoster: (raw) => {
       nvState.roster = normalizeRoster(raw);
       render();
+      if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
+        window.SucKhoeThiDuaNhanVienModule.render();
+      }
       return nvState.roster;
     },
     clearRoster: () => {
       nvState.roster = { onlyListed: true, updatedAt: 0, members: [] };
       render();
+      if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
+        window.SucKhoeThiDuaNhanVienModule.render();
+      }
     },
     loadSample: () => {
       nvState.data = normalizeStaffData({ ...SK_SAMPLE_STAFF, updatedAt: Date.now(), sourceMode: 'sample' });
