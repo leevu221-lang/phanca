@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v197';
+        window.__PHANCA_APP_VERSION = '20261227_v198';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -945,21 +945,27 @@
                 <div class="sk-upload-icon is-tdnv" aria-hidden="true">🏆</div>
                 <div>
                   <h3 class="sk-upload-title">Bảng Thi Đua Nhân Viên</h3>
-                  <p class="sk-upload-desc">Chọn hoặc <strong>dán nhiều ảnh liên tiếp</strong> báo cáo <strong>BC Thi đua</strong> đã mở rộng nhân viên — <strong>tự động phân tích thông minh ngay khi thêm ảnh</strong>, ghép nối chương trình bị cắt, lọc trùng &amp; phát hiện NV 0 số.</p>
+                  <p class="sk-upload-desc">Chọn hoặc <strong>dán nhiều ảnh liên tiếp</strong> báo cáo <strong>BC Thi
+                      đua</strong> đã mở rộng nhân viên — <strong>tự động phân tích thông minh ngay khi thêm
+                      ảnh</strong>, ghép nối chương trình bị cắt, lọc trùng &amp; phát hiện NV 0 số.</p>
                 </div>
               </div>
               <div class="sk-upload-btns">
                 <input type="file" id="skTdNvInputFile" class="sk-file-hidden" accept="image/*" multiple>
                 <button type="button" class="sk-btn sk-btn-primary" id="skTdNvBtnPickImg">🏆 Chọn nhiều ảnh</button>
                 <button type="button" class="sk-btn sk-btn-paste" id="skTdNvBtnPasteImg"
-                  title="Dán liên tiếp nhiều ảnh chụp bảng Thi đua nhân viên từ bộ nhớ tạm (Ctrl+V / Cmd+V)">📋 Dán ảnh</button>
+                  title="Dán liên tiếp nhiều ảnh chụp bảng Thi đua nhân viên từ bộ nhớ tạm (Ctrl+V / Cmd+V)">📋 Dán
+                  ảnh</button>
               </div>
             </div>
 
             <div class="sk-paste-catcher" id="skTdNvPasteCatcher" aria-live="polite">
               <div class="sk-paste-catcher-top">
-                <span>📋 <strong>Dán nhiều ảnh Thi đua NV:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại) — hệ thống sẽ tự động phân tích ngay.</span>
-                <button type="button" class="sk-paste-catcher-close" id="skTdNvPasteCatcherClose" aria-label="Đóng ô dán ảnh">✕</button>
+                <span>📋 <strong>Dán nhiều ảnh Thi đua NV:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc
+                  <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại) — hệ thống sẽ tự động phân tích
+                  ngay.</span>
+                <button type="button" class="sk-paste-catcher-close" id="skTdNvPasteCatcherClose"
+                  aria-label="Đóng ô dán ảnh">✕</button>
               </div>
               <div class="sk-paste-editable" id="skTdNvPasteEditable" contenteditable="true" role="textbox"
                 aria-label="Khung dán ảnh Bảng Thi đua Nhân viên"
@@ -972,14 +978,18 @@
                 <span class="sk-tdnv-queue-title" id="skTdNvQueueTitle">🖼️ Hàng đợi ảnh (0 ảnh)</span>
                 <div class="sk-tdnv-queue-head-btns">
                   <button type="button" class="sk-btn sk-btn-sm" id="skTdNvQueueAddMore">➕ Thêm ảnh</button>
-                  <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skTdNvQueuePasteMore">📋 Dán thêm</button>
-                  <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skTdNvQueueClear">🗑️ Xóa khay</button>
+                  <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skTdNvQueuePasteMore">📋 Dán
+                    thêm</button>
+                  <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skTdNvQueueClear">🗑️ Xóa
+                    khay</button>
                 </div>
               </div>
               <div class="sk-tdnv-queue-grid" id="skTdNvQueueGrid"></div>
               <div class="sk-tdnv-queue-foot">
-                <span class="sk-tdnv-queue-hint" id="skTdNvQueueHint">⚡ Ảnh sau khi thêm sẽ tự động phân tích thông minh, ghép nối chương trình &amp; lọc trùng ngay lập tức.</span>
-                <button type="button" class="sk-btn sk-btn-blue sk-tdnv-analyze-btn" id="skTdNvBtnAnalyzeBatch" style="display:none;">🔄 Quét lại ảnh lỗi</button>
+                <span class="sk-tdnv-queue-hint" id="skTdNvQueueHint">⚡ Ảnh sau khi thêm sẽ tự động phân tích thông
+                  minh, ghép nối chương trình &amp; lọc trùng ngay lập tức.</span>
+                <button type="button" class="sk-btn sk-btn-blue sk-tdnv-analyze-btn" id="skTdNvBtnAnalyzeBatch"
+                  style="display:none;">🔄 Quét lại ảnh lỗi</button>
               </div>
             </div>
 
@@ -7398,7 +7408,7 @@ RẺ HƠN</textarea>
   <script src="suckhoe-thidua.js?v=20261227_v9"></script>
   <script src="suckhoe-nhanvien.js?v=20261227_v15"></script>
   <script src="suckhoe-thidua-nv.js?v=20261227_v3"></script>
-  <script src="suckhoe.js?v=20261227_v17"></script>
+  <script src="suckhoe.js?v=20261227_v18"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

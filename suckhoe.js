@@ -1483,8 +1483,8 @@
           <button type="button" class="sk-btn sk-btn-primary" id="skBtnExportCombinedPng">🖼️ Xuất ảnh Mục 1 &amp; 5</button>
           <button type="button" class="sk-btn" id="skBtnAdjustTarget">🎯 Điều chỉnh Target</button>
           <button type="button" class="sk-btn sk-btn-blue" id="skBtnExportPng">📸 Xuất ảnh Dashboard</button>
-          <button type="button" class="sk-btn" id="skBtnCopyZalo">📋 Copy báo cáo Zalo</button>
-          <button type="button" class="sk-btn" id="skBtnEditMetrics">✏️ Chỉnh số liệu</button>
+          <button type="button" class="sk-btn" id="skBtnCopyZalo" hidden style="display:none;">📋 Copy báo cáo Zalo</button>
+          <button type="button" class="sk-btn" id="skBtnEditMetrics" hidden style="display:none;">✏️ Chỉnh số liệu</button>
           ${skState.sourceImageUrl ? `<button type="button" class="sk-btn" id="skBtnViewSource">🖼️ Đối chiếu ảnh gốc</button>` : ''}
         </div>
       </section>
