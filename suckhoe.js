@@ -419,12 +419,55 @@
     return out;
   }
 
+  function extractCardPrimaryRevenue(lines) {
+    const cleanNumLine = (line) => {
+      const stripped = String(line || '')
+        .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
+        .replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ')
+        .trim();
+      if (!stripped) return null;
+      // Hỗ trợ số có khoảng trắng hàng nghìn (VD: "6 673" hoặc "6,673 tr" hoặc "6.673 tỷ")
+      const compactM = stripped.match(/^(?:~|≈)?\s*(\d{1,3}(?:[\s.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(t[ỷy]|tr(?:i[ệe]u)?)?$/i);
+      if (compactM) {
+        const rawNum = compactM[1].replace(/\s+/g, '');
+        let val = parseFormattedNumber(rawNum);
+        if (val !== null) {
+          const unit = stripDiacritics(compactM[2] || '').toLowerCase();
+          if (unit.startsWith('ty') && val > 0 && val < 100) val = Math.round(val * 1000);
+          return val;
+        }
+      }
+      return null;
+    };
+
+    for (let i = 1; i < lines.length; i++) {
+      const n = stripDiacritics(lines[i]).toLowerCase();
+      if (n.includes('khoan vay') || n.includes('giai ngan')) continue;
+      const v = cleanNumLine(lines[i]);
+      if (v !== null) return v;
+    }
+
+    const safeText = lines
+      .filter((l, i) => {
+        if (i === 0) return true;
+        const n = stripDiacritics(l).toLowerCase();
+        return !n.includes('khoan vay') && !n.includes('giai ngan');
+      })
+      .join(' ')
+      .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
+      .replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+    const nums = extractBigNumbers(safeText);
+    const big = nums.find((x) => x.val >= 50) || nums[0];
+    return big ? big.val : null;
+  }
+
   function parseSingleCardIntoMetrics(rawText, metrics) {
     const text = String(rawText || '').trim();
     if (!text) return;
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const flat = lines.join(' ');
     const norm = stripDiacritics(flat).toLowerCase();
+    const firstLineNorm = stripDiacritics(lines[0] || '').toLowerCase();
 
     // Tách ngày chốt nếu xuất hiện (VD: "tới 26/12", "tới hết ngày 26")
     const fullDateM = norm.match(/toi\s+(\d{1,2}\/\d{1,2})/);
@@ -435,8 +478,13 @@
       if (dayOnlyM) metrics.reportDate = `Ngày ${dayOnlyM[1]}`;
     }
 
-    // 1. DT quy đổi khoản vay (khớp trước DT quy đổi)
-    if (norm.includes('khoan vay') && !norm.includes('du kien')) {
+    // 1. DT quy đổi khoản vay (chỉ khớp khi tiêu đề / nội dung là thẻ Khoản vay, không cướp nhầm thẻ DT quy đổi chính)
+    const isKhoanVayCard = !norm.includes('du kien') && (
+      firstLineNorm.includes('khoan vay') ||
+      norm.includes('giai ngan') ||
+      (norm.includes('khoan vay') && !norm.includes('luy ke') && !norm.includes('dt quy doi'))
+    );
+    if (isKhoanVayCard) {
       const valLine = lines.find((l, i) => i > 0 && /^\d[\d.,]*$/.test(l.replace(/\s+/g, '')));
       if (valLine) {
         metrics.dtKhoanVay = parseFormattedNumber(valLine);
@@ -449,30 +497,27 @@
       return;
     }
 
-    // 2. DT quy đổi
-    if (norm.includes('dt quy doi') || (norm.includes('quy doi') && norm.includes('luy ke'))) {
-      const valLine = lines.find((l, i) => i > 0 && /^[\d.,\s]+$/.test(l));
-      if (valLine) {
-        metrics.dtQuyDoi = parseFormattedNumber(valLine);
-      } else {
-        const nums = extractBigNumbers(lines.slice(1).join(' '));
-        const big = nums.find((x) => x.val >= 50) || nums[0];
-        if (big) metrics.dtQuyDoi = big.val;
+    // 2. DT quy đổi lũy kế (hỗ trợ cả lỗi OCR chữ DT -> BT/OT/D1 hoặc DT QĐ)
+    const isDtQuyDoiCard = !norm.includes('du kien') && !norm.includes('lnqd') && !norm.includes('target') && (
+      norm.includes('dt quy doi') ||
+      /(?:^|\b)(?:dt|bt|ot|d1|doanh\s*thu)\s*q(?:uy)?\s*d/.test(norm) ||
+      norm.includes('quy doi')
+    );
+    if (isDtQuyDoiCard) {
+      const revVal = extractCardPrimaryRevenue(lines);
+      if (revVal !== null) metrics.dtQuyDoi = revVal;
+      const kvM = norm.match(/(?:khoan\s*vay(?:\s*qd)?|qd)\s*[:\s]*(\d[\d.,]*)/);
+      if (kvM && metrics.dtKhoanVay === null) {
+        metrics.dtKhoanVay = parseFormattedNumber(kvM[1]);
       }
       return;
     }
 
     // 3. DT dự kiến
     if (norm.includes('dt du kien') || (norm.includes('du kien') && norm.includes('khoan vay'))) {
-      const valLine = lines.find((l, i) => i > 0 && /^[\d.,\s]+$/.test(l));
-      if (valLine) {
-        metrics.dtDuKien = parseFormattedNumber(valLine);
-      } else {
-        const nums = extractBigNumbers(lines.slice(1).join(' '));
-        const big = nums.find((x) => x.val >= 50) || nums[0];
-        if (big) metrics.dtDuKien = big.val;
-      }
-      const kvM = norm.match(/qd\s*(\d[\d.,]*)/);
+      const revVal = extractCardPrimaryRevenue(lines);
+      if (revVal !== null) metrics.dtDuKien = revVal;
+      const kvM = norm.match(/qd\s*[:\s]*(\d[\d.,]*)/);
       if (kvM && metrics.dtKhoanVay === null) {
         metrics.dtKhoanVay = parseFormattedNumber(kvM[1]);
       }
@@ -674,6 +719,41 @@
       updatedAt: Number(raw.updatedAt) || Date.now(),
       sourceMode: String(raw.sourceMode || 'ocr')
     };
+
+    // Tự khôi phục DT quy đổi lũy kế nếu OCR bỏ sót (tính chéo từ TB3T, Cùng kỳ SSG hoặc DT dự kiến & ngày chốt)
+    if (m.dtQuyDoi === null) {
+      const estTb3t = (m.tb3tVal !== null && m.tb3tVal > 0 && m.ttTb3tPct !== null && Math.abs(m.ttTb3tPct) <= 300)
+        ? Math.round(m.tb3tVal * (1 + m.ttTb3tPct / 100))
+        : null;
+      const estSsg = (m.cungKyVal !== null && m.cungKyVal > 0 && m.ssgPct !== null && Math.abs(m.ssgPct) <= 300)
+        ? Math.round(m.cungKyVal * (1 + m.ssgPct / 100))
+        : null;
+      let estProj = null;
+      if (m.dtDuKien !== null && m.dtDuKien > 0 && m.reportDate) {
+        const nowD = new Date();
+        const dmM = String(m.reportDate).match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+        const dayOnlyM = !dmM ? String(m.reportDate).match(/(\d{1,2})/) : null;
+        const day = dmM ? Number(dmM[1]) : (dayOnlyM ? Number(dayOnlyM[1]) : 0);
+        const month = dmM ? Number(dmM[2]) : (nowD.getMonth() + 1);
+        const daysInMonth = (month >= 1 && month <= 12) ? new Date(nowD.getFullYear(), month, 0).getDate() : 30;
+        if (day >= 1 && day <= daysInMonth) {
+          estProj = Math.round(m.dtDuKien * (day / daysInMonth));
+        }
+      }
+      const valid = (v) => v !== null && Number.isFinite(v) && v > 0 && (m.dtDuKien === null || v <= m.dtDuKien * 1.08);
+      const okTb = valid(estTb3t);
+      const okSsg = valid(estSsg);
+      const okProj = valid(estProj);
+      if (okTb && okSsg && Math.abs(estTb3t - estSsg) / Math.max(estTb3t, estSsg) <= 0.04) {
+        m.dtQuyDoi = Math.round((estTb3t + estSsg) / 2);
+      } else if (okProj) {
+        m.dtQuyDoi = estProj;
+      } else if (okTb) {
+        m.dtQuyDoi = estTb3t;
+      } else if (okSsg) {
+        m.dtQuyDoi = estSsg;
+      }
+    }
 
     // Tự kiểm tra chéo & sửa lỗi dấu chấm / dấu âm từ OCR
     if (m.dtDuKien !== null && m.targetDt !== null && m.targetDt > 0) {
