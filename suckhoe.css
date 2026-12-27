@@ -4280,6 +4280,124 @@
   text-align: right;
 }
 
+.sk-tdnv-rank-chip.is-top1 {
+  color: #854d0e;
+  background: #fef08a;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-align: center;
+}
+
+.sk-tdnv-rank-chip.is-top2 {
+  color: #1e293b;
+  background: #e2e8f0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-align: center;
+}
+
+.sk-tdnv-rank-chip.is-top3 {
+  color: #9a3412;
+  background: #fed7aa;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-align: center;
+}
+
+.sk-tdnv-prog-grid {
+  align-items: start;
+}
+
+.sk-tdnv-prog-card.is-expandable .sk-tdnv-staff-card-head {
+  cursor: pointer;
+}
+
+.sk-tdnv-prog-card.is-star-card {
+  background: linear-gradient(180deg, #fffef7 0%, #ffffff 48px);
+}
+
+.sk-tdnv-card-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.sk-tdnv-card-toggle-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.sk-tdnv-prog-staff-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sk-tdnv-entry-row.is-zero-entry {
+  background: #fff5f5;
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border-radius: 7px;
+}
+
+.sk-tdnv-prog-no-staff {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #64748b;
+  padding: 4px 2px 2px;
+}
+
+.sk-tdnv-card-collapsed-bar {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #1e40af;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.sk-tdnv-card-collapsed-bar:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+@media (max-width: 520px) {
+  .sk-tdnv-prog-card .sk-tdnv-staff-card-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .sk-tdnv-prog-card .sk-tdnv-staff-head-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .sk-tdnv-entry-row {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+  .sk-tdnv-entry-nums {
+    margin-left: auto;
+  }
+}
+
 .sk-tdnv-empty-note {
   padding: 18px 14px;
   border-radius: 12px;

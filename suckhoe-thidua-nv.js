@@ -23,7 +23,7 @@
     viewMode: 'program', // 'program' | 'staff'
     filter: 'expanded', // 'expanded' | 'all' | 'star' | 'pass' | 'near' | 'miss'
     search: '',
-    showZeroStaff: false,
+    showZeroStaff: true,
     expandedKeys: {}, // { normName: boolean }
     lastExpandedKey: '',
     sourceImageUrl: '',
@@ -1900,7 +1900,7 @@
 
     const visibleProgs = getFilteredPrograms(stats);
     const q = stripVn(tdnvState.search || '').trim();
-    const anyExpanded = visibleProgs.some((p) => p.staff && p.staff.length && tdnvState.expandedKeys[p.key]);
+    const anyExpanded = visibleProgs.some((p) => (p.isExpanded || (p.staff && p.staff.length)) && tdnvState.expandedKeys[p.key]);
     const filteredStaff = stats.staffMatrix.filter((rec) => {
       if (!q) return true;
       return stripVn(`${rec.code} ${rec.name} ${rec.role}`).includes(q)
@@ -1959,93 +1959,76 @@
           </div>`
         : `<div class="sk-tdnv-empty-note">Chưa có chương trình nào mở rộng chi tiết nhân viên (hoặc không khớp từ khóa tìm kiếm). Hãy dán nhiều ảnh chụp bảng BC Thi đua đã bấm mở dấu <strong>+</strong> từng chương trình rồi bấm <strong>Phân tích thông minh</strong>.</div>`;
     } else {
-      const rowsHtml = visibleProgs.map((p) => {
+      const cardsHtml = visibleProgs.map((p) => {
         const zeroList = stats.zeroByProgKey.get(p.key) || [];
         const hasStaff = Boolean(p.isExpanded || (p.staff && p.staff.length > 0));
         const allStaffForProg = tdnvState.showZeroStaff ? [...(p.staff || []), ...zeroList] : (p.staff || []);
         const staffSearchMatch = q && hasStaff && !stripVn(p.name).includes(q);
         const isOpen = hasStaff && (Boolean(tdnvState.expandedKeys[p.key]) || Boolean(staffSearchMatch));
         const tone = p.status === 'pass' ? 'is-pass' : (p.status === 'near' ? 'is-near' : 'is-miss');
+        const visibleStaff = allStaffForProg.filter(
+          (st) => !staffSearchMatch || stripVn(`${st.code} ${st.name} ${st.role}`).includes(q)
+        );
 
-        const progRow = `
-          <tr class="sk-tdnv-row-prog${p.star ? ' is-star-row' : ''}${isOpen ? ' is-open' : ''}${hasStaff ? ' is-expandable' : ''}" data-tdnv-prog="${esc(p.key)}">
-            <td class="sk-td-col-name sk-tdnv-td-name">
-              <div class="sk-tdnv-prog-cell">
-                <button type="button" class="sk-tdnv-toggle-btn${hasStaff ? '' : ' is-disabled'}" data-tdnv-toggle="${esc(p.key)}" aria-label="${isOpen ? 'Thu gọn' : 'Mở rộng'} ${esc(p.name)}" ${hasStaff ? '' : 'disabled'}>
-                  ${hasStaff ? (isOpen ? '−' : '+') : '+'}
-                </button>
+        let entriesHtml = '';
+        if (!hasStaff) {
+          entriesHtml = `<div class="sk-tdnv-prog-no-staff">Chưa có chi tiết nhân viên — dán ảnh đã mở rộng ngành hàng này để hiển thị từng NV.</div>`;
+        } else if (!isOpen) {
+          entriesHtml = `<button type="button" class="sk-tdnv-card-collapsed-bar" data-tdnv-toggle="${esc(p.key)}">🔽 Xem chi tiết ${allStaffForProg.length} nhân viên</button>`;
+        } else if (!visibleStaff.length) {
+          entriesHtml = `<div class="sk-tdnv-prog-no-staff">Không có nhân viên nào phù hợp từ khóa tìm kiếm.</div>`;
+        } else {
+          entriesHtml = `<div class="sk-tdnv-staff-entries">
+            ${visibleStaff.map((st, sIdx) => {
+              const stTone = st.status === 'pass' ? 'is-pass' : (st.status === 'near' ? 'is-near' : 'is-miss');
+              const rankNum = parseRankNum(st.rank);
+              const rCls = st.isZeroMissing ? '' : (rankNum === 1 ? 'is-top1' : (rankNum === 2 ? 'is-top2' : (rankNum === 3 ? 'is-top3' : '')));
+              return `
+                <div class="sk-tdnv-entry-row${st.isZeroMissing ? ' is-zero-entry' : ''}">
+                  <div class="sk-tdnv-entry-name">
+                    ${st.code ? `<span class="sk-nv-code-pill">${esc(st.code)}</span>` : `<span class="sk-td-dot ${stTone}"></span>`}
+                    <span class="sk-tdnv-prog-staff-name">${esc(st.name)}</span>
+                    ${(stats.hasRoster && !st.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : ''}
+                    ${st.isZeroMissing ? '<span class="sk-tdnv-zero-badge">0 số</span>' : ''}
+                  </div>
+                  <div class="sk-tdnv-entry-nums">
+                    <span class="sk-tdnv-entry-val">${fmtVal(st.actual, p.unit)} / ${fmtVal(st.target, p.unit)}</span>
+                    <span class="sk-nv-ht-pill ${stTone}">${fmtPct(st.projPct)}</span>
+                    <span class="sk-tdnv-rank-chip ${rCls}">${esc(st.rank || `${sIdx + 1} (ST)`)}</span>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>`;
+        }
+
+        return `
+          <article class="sk-tdnv-staff-card sk-tdnv-prog-card ${tone}${p.star ? ' is-star-card' : ''}${hasStaff ? ' is-expandable' : ''}" data-tdnv-prog="${esc(p.key)}">
+            <div class="sk-tdnv-staff-card-head">
+              <div class="sk-tdnv-staff-ident">
                 ${p.star ? '<span class="sk-td-star" title="Trọng điểm">★</span>' : `<span class="sk-td-dot ${tone}"></span>`}
-                <span class="sk-td-prog-name">${esc(p.name)}</span>
+                <strong class="sk-tdnv-staff-name">${esc(p.name)}</strong>
                 <span class="sk-td-unit-tag${p.unit === 'SL' ? ' is-sl' : ''}">${esc(p.unit)}</span>
                 ${hasStaff ? `<span class="sk-tdnv-nv-cnt">${p.staff.length} NV${zeroList.length ? ` • ${zeroList.length} 0s` : ''}</span>` : ''}
-                ${hasStaff ? `<button type="button" class="sk-tdnv-mini-png" data-tdnv-export-one="${esc(p.key)}" title="Xuất ảnh riêng chương trình này">📸</button>` : ''}
               </div>
-            </td>
-            <td class="sk-td-num sk-tdnv-td-act">${fmtVal(p.actual, p.unit)}</td>
-            <td class="sk-td-num sk-tdnv-td-tgt">${fmtVal(p.target, p.unit)}</td>
-            <td class="sk-td-col-prog sk-tdnv-td-prog">${renderProgressCell(p.cumPct, p.projPct, p.status)}</td>
-            <td class="sk-td-num sk-tdnv-td-rank">${esc(p.storeRank)}</td>
-          </tr>`;
-
-        if (!isOpen) return progRow;
-
-        const storeSubRow = d.storePath
-          ? `<tr class="sk-tdnv-row-store">
-              <td class="sk-td-col-name sk-tdnv-td-name">
-                <div class="sk-tdnv-store-cell">
-                  <span class="sk-tdnv-branch">−</span>
-                  <span class="sk-tdnv-store-lbl">${esc(d.storePath)}</span>
-                </div>
-              </td>
-              <td class="sk-td-num sk-tdnv-td-act">${fmtVal(p.actual, p.unit)}</td>
-              <td class="sk-td-num sk-tdnv-td-tgt">${fmtVal(p.target, p.unit)}</td>
-              <td class="sk-td-col-prog sk-tdnv-td-prog">${renderProgressCell(p.cumPct, p.projPct, p.status)}</td>
-              <td class="sk-td-num sk-tdnv-td-rank">${esc(p.storeRank)}</td>
-            </tr>`
-          : '';
-
-        const staffRows = allStaffForProg
-          .filter((st) => !staffSearchMatch || stripVn(`${st.code} ${st.name} ${st.role}`).includes(q))
-          .map((st, sIdx) => {
-            const rankNum = parseRankNum(st.rank);
-            const rCls = st.isZeroMissing ? '' : (rankNum === 1 ? 'is-top1' : (rankNum === 2 ? 'is-top2' : (rankNum === 3 ? 'is-top3' : '')));
-            return `
-              <tr class="sk-tdnv-row-staff${st.isZeroMissing ? ' is-zero-staff' : ''}">
-                <td class="sk-td-col-name sk-tdnv-td-name">
-                  <div class="sk-tdnv-staff-cell">
-                    ${st.code ? `<span class="sk-nv-code-pill">${esc(st.code)}</span>` : ''}
-                    <span class="sk-tdnv-staff-fullname">${esc(st.name)}</span>
-                    ${(stats.hasRoster && !st.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : ''}
-                    ${st.isZeroMissing ? '<span class="sk-tdnv-zero-badge">Chưa có số</span>' : ''}
-                  </div>
-                </td>
-                <td class="sk-td-num sk-tdnv-td-act">${fmtVal(st.actual, p.unit)}</td>
-                <td class="sk-td-num sk-tdnv-td-tgt">${fmtVal(st.target, p.unit)}</td>
-                <td class="sk-td-col-prog sk-tdnv-td-prog">${renderProgressCell(st.cumPct, st.projPct, st.status)}</td>
-                <td class="sk-td-num sk-tdnv-td-rank"><span class="sk-tdnv-st-rank ${rCls}">${esc(st.rank || `${sIdx + 1} (ST)`)}</span></td>
-              </tr>`;
-          }).join('');
-
-        return progRow + storeSubRow + staffRows;
+              <div class="sk-tdnv-staff-head-right">
+                <span class="sk-tdnv-entry-val">${fmtVal(p.actual, p.unit)} / ${fmtVal(p.target, p.unit)}</span>
+                <span class="sk-nv-ht-pill ${tone}">${fmtPct(p.projPct)}</span>
+                ${hasStaff ? `<button type="button" class="sk-tdnv-staff-png-btn" data-tdnv-export-one="${esc(p.key)}" title="Chụp ảnh riêng ngành hàng ${esc(p.name)}" aria-label="Chụp ảnh riêng ${esc(p.name)}">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                    <circle cx="12" cy="13" r="4"></circle>
+                  </svg>
+                </button>` : ''}
+                ${hasStaff ? `<button type="button" class="sk-tdnv-card-toggle-btn" data-tdnv-toggle="${esc(p.key)}" title="${isOpen ? 'Thu gọn' : 'Mở rộng'}" aria-label="${isOpen ? 'Thu gọn' : 'Mở rộng'} ${esc(p.name)}">${isOpen ? '▴' : '▾'}</button>` : ''}
+              </div>
+            </div>
+            ${entriesHtml}
+          </article>`;
       }).join('');
 
-      bodyHtml = `
-        <div class="sk-td-table-scroll sk-tdnv-table-scroll">
-          <table class="sk-td-table sk-tdnv-table">
-            <thead>
-              <tr>
-                <th class="sk-tdnv-th-name"><span class="sk-th-desk">CHƯƠNG TRÌNH / NHÂN VIÊN</span><span class="sk-th-mob">CT / NHÂN VIÊN</span></th>
-                <th class="sk-td-num sk-tdnv-th-act"><span class="sk-th-desk">THỰC HIỆN</span><span class="sk-th-mob">TH</span></th>
-                <th class="sk-td-num sk-tdnv-th-tgt">TARGET</th>
-                <th class="sk-tdnv-th-prog"><span class="sk-th-desk">% DỰ KIẾN HOÀN THÀNH</span><span class="sk-th-mob">% DK</span></th>
-                <th class="sk-td-num sk-tdnv-th-rank"><span class="sk-th-desk">HẠNG VÙNG</span><span class="sk-th-mob">HẠNG</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rowsHtml || `<tr><td colspan="5" style="text-align:center;padding:22px;color:#64748b;">Không có chương trình hoặc nhân viên nào phù hợp bộ lọc.</td></tr>`}
-            </tbody>
-          </table>
-        </div>`;
+      bodyHtml = visibleProgs.length
+        ? `<div class="sk-tdnv-staff-grid sk-tdnv-prog-grid">${cardsHtml}</div>`
+        : `<div class="sk-tdnv-empty-note">Không có ngành hàng hoặc nhân viên nào phù hợp bộ lọc.</div>`;
     }
 
     host.innerHTML = `
@@ -2119,10 +2102,11 @@
         render();
       });
     });
-    host.querySelectorAll('.sk-tdnv-row-prog.is-expandable').forEach((tr) => {
-      tr.addEventListener('click', (e) => {
+    host.querySelectorAll('.sk-tdnv-prog-card.is-expandable .sk-tdnv-staff-card-head').forEach((head) => {
+      head.addEventListener('click', (e) => {
         if (e.target && e.target.closest('button')) return;
-        const k = tr.getAttribute('data-tdnv-prog');
+        const card = head.closest('[data-tdnv-prog]');
+        const k = card ? card.getAttribute('data-tdnv-prog') : '';
         if (!k) return;
         tdnvState.expandedKeys[k] = !tdnvState.expandedKeys[k];
         render();
