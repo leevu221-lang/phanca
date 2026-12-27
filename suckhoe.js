@@ -12,14 +12,13 @@
 (function () {
   'use strict';
 
-  const SK_FIRESTORE_DOC = 'suckhoe_master';
-  const SK_LOCAL_KEY = 'PHANCA_SUCKHOE_LAST_V1';
+  const SK_STORE_DOC_PREFIX = 'suckhoe_store_';
+  const SK_STORE_CACHE_PREFIX = 'PHANCA_SUCKHOE_STORE_CACHE_';
+  const SK_AUTH_SESSION_KEY = 'PHANCA_SUCKHOE_AUTH_SESSION_V1';
   const SK_TESSERACT_URLS = [
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
     'https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'
   ];
-  const SK_ADMIN_SESSION_KEY = 'PHANCA_TRIENKHAI_ADMIN_UNLOCKED_V1';
-  const SK_DEFAULT_PIN = '43751';
 
   const SK_SAMPLE_DATA = {
     storeName: 'SIÊU THỊ ĐIỆN MÁY XANH',
@@ -58,18 +57,61 @@
   };
 
   const skState = {
+    storeCode: '',
+    storePasswordHash: '',
+    sessionPassHash: '',
+    syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'offline'
+    syncText: '',
     current: null,
     sourceImageUrl: '',
     rawOcrCards: [],
     savedReports: [],
     activeSavedId: null,
     scanning: false,
+    loggingIn: false,
     initialized: false
   };
 
   let skTesseractPromise = null;
   let skDb = null;
   let skUnsub = null;
+
+  function normalizeStoreCode(raw) {
+    return String(raw || '')
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, '')
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 32);
+  }
+
+  function hashStorePassword(storeCode, rawPass) {
+    const code = normalizeStoreCode(storeCode);
+    const str = `phanca_sk_store_v1::${code}::${String(rawPass || '').trim()}`;
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= (ch + i * 31);
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return `skp_${h1.toString(16).padStart(8, '0')}_${h2.toString(16).padStart(8, '0')}`;
+  }
+
+  function verifyStorePassword(storeCode, rawInputPass, storedHash) {
+    const code = normalizeStoreCode(storeCode);
+    const pass = String(rawInputPass || '').trim();
+    if (!code || !pass) return { ok: false, activeHash: '' };
+    if (storedHash) {
+      const h = hashStorePassword(code, pass);
+      return { ok: h === storedHash, activeHash: storedHash };
+    }
+    // Mật khẩu mặc định trùng với Mã siêu thị (VD: 1841 -> 1841)
+    const ok = pass.toUpperCase() === code;
+    return { ok, activeHash: ok ? hashStorePassword(code, code) : '' };
+  }
 
   function escapeHtml(val) {
     return String(val == null ? '' : val)
@@ -928,14 +970,14 @@
           ensureTesseract: ensureTesseractLoaded,
           onProgress: (msg, pct) => setProgressUI(true, msg, pct)
         });
-        if (parsedContest && parsedContest.storePath && skState.current && (!skState.current.storeName || skState.current.storeName === 'SIÊU THỊ ĐIỆN MÁY XANH')) {
+        if (parsedContest && parsedContest.storePath && skState.current && (!skState.current.storeName || skState.current.storeName.startsWith('SIÊU THỊ '))) {
           skState.current.storeName = parsedContest.storePath.toLocaleUpperCase('vi-VN');
-          saveLocalLastReport();
         }
         renderDashboard();
+        await syncActiveStoreToCloud();
         setProgressUI(false, '', 100);
         const cnt = parsedContest && parsedContest.items ? parsedContest.items.length : 0;
-        showSkToast(`Phân tích xong bảng BC Thi đua (${cnt} chương trình)!`, 'success');
+        showSkToast(`Phân tích xong bảng BC Thi đua (${cnt} chương trình) & đã đồng bộ!`, 'success');
         return;
       }
 
@@ -979,12 +1021,13 @@
 
       setProgressUI(true, 'Đang kiểm tra chéo & dựng Dashboard phân tích...', 97);
       skState.rawOcrCards = cardTexts;
-      const existingStore = (skState.current && skState.current.storeName) || 'SIÊU THỊ ĐIỆN MÁY XANH';
+      const defaultStoreTitle = skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'SIÊU THỊ ĐIỆN MÁY XANH';
+      const existingStore = (skState.current && skState.current.storeName) || defaultStoreTitle;
       const parsed = parseSucKhoeCardsText(cardTexts, existingStore);
       skState.current = parsed;
       skState.activeSavedId = null;
-      saveLocalLastReport();
       renderDashboard();
+      await syncActiveStoreToCloud();
       setProgressUI(false, '', 100);
 
       // Đếm số chỉ tiêu đọc được để thông báo rõ ràng
@@ -995,7 +1038,7 @@
       ].filter((v) => v !== null).length;
 
       if (recognizedCount >= 4) {
-        showSkToast(`Phân tích xong! Đã đọc ${recognizedCount} nhóm chỉ số từ ảnh.`, 'success');
+        showSkToast(`Phân tích xong ${recognizedCount} chỉ số & đã đồng bộ mã ST ${skState.storeCode}!`, 'success');
       } else {
         showSkToast(`Đọc được ${recognizedCount} chỉ số. Bạn bấm "Chỉnh số liệu" để bổ sung nếu ảnh bị mờ.`, 'info');
       }
@@ -1123,10 +1166,14 @@
       return;
     }
     bar.classList.add('is-visible');
-    host.innerHTML = skState.savedReports.slice(0, 8).map((rep) => {
+    host.innerHTML = skState.savedReports.slice(0, 12).map((rep) => {
       const active = skState.activeSavedId === rep.id;
-      const lbl = `${rep.reportDate || 'Báo cáo'} • ${rep.htTargetDtPct !== null ? fmtDec(rep.htTargetDtPct) + '%' : fmtInt(rep.dtQuyDoi) + 'tr'}`;
-      return `<button type="button" class="sk-history-chip${active ? ' is-active' : ''}" data-sk-load-saved="${escapeHtml(rep.id)}">${escapeHtml(lbl)}</button>`;
+      const kpi = rep.current || rep;
+      const lbl = `${kpi.reportDate || 'Báo cáo'} • ${kpi.htTargetDtPct !== null && kpi.htTargetDtPct !== undefined ? fmtDec(kpi.htTargetDtPct) + '%' : (rep.contest ? `${rep.contest.items.length} CT` : fmtInt(kpi.dtQuyDoi) + 'tr')}`;
+      return `<span class="sk-history-chip-wrap">
+        <button type="button" class="sk-history-chip${active ? ' is-active' : ''}" data-sk-load-saved="${escapeHtml(rep.id)}">${escapeHtml(lbl)}</button>
+        <button type="button" class="sk-history-del" data-sk-del-saved="${escapeHtml(rep.id)}" title="Xóa mốc lịch sử này">&times;</button>
+      </span>`;
     }).join('');
 
     host.querySelectorAll('[data-sk-load-saved]').forEach((btn) => {
@@ -1134,15 +1181,53 @@
         const id = btn.getAttribute('data-sk-load-saved');
         const found = skState.savedReports.find((x) => x.id === id);
         if (!found) return;
-        skState.current = selfHealMetrics(found);
+        const kpiData = found.current !== undefined ? found.current : found;
+        skState.current = kpiData ? selfHealMetrics(kpiData) : null;
         skState.activeSavedId = found.id;
-        if (window.SucKhoeThiDuaModule && found.contest) {
-          window.SucKhoeThiDuaModule.setContest(found.contest);
+        if (window.SucKhoeThiDuaModule) {
+          if (found.contest) window.SucKhoeThiDuaModule.setContest(found.contest);
+          else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') window.SucKhoeThiDuaModule.clearContest();
         }
-        saveLocalLastReport();
         renderDashboard();
       });
     });
+
+    host.querySelectorAll('[data-sk-del-saved]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-sk-del-saved');
+        skState.savedReports = skState.savedReports.filter((x) => x.id !== id);
+        if (skState.activeSavedId === id) skState.activeSavedId = null;
+        renderHistoryBar();
+        await syncActiveStoreToCloud();
+        showSkToast('Đã xóa mốc lịch sử.', 'info');
+      });
+    });
+  }
+
+  function renderAuthViewState() {
+    const loginEl = document.getElementById('skLoginScreen');
+    const appEl = document.getElementById('skAppWorkspace');
+    const codeBadge = document.getElementById('skActiveStoreCode');
+    const syncDot = document.getElementById('skSyncDot');
+    const syncLabel = document.getElementById('skSyncStatusLabel');
+
+    const loggedIn = Boolean(skState.storeCode);
+    if (loginEl) loginEl.style.display = loggedIn ? 'none' : 'flex';
+    if (appEl) appEl.style.display = loggedIn ? 'flex' : 'none';
+
+    if (codeBadge) codeBadge.textContent = skState.storeCode || '';
+    if (syncDot) {
+      syncDot.classList.remove('is-live', 'is-syncing', 'is-offline');
+      if (skState.syncState === 'live') syncDot.classList.add('is-live');
+      else if (skState.syncState === 'syncing') syncDot.classList.add('is-syncing');
+      else if (skState.syncState === 'offline') syncDot.classList.add('is-offline');
+    }
+    if (syncLabel) {
+      if (skState.syncState === 'live') syncLabel.textContent = 'Đồng bộ trực tiếp mọi thiết bị';
+      else if (skState.syncState === 'syncing') syncLabel.textContent = 'Đang đồng bộ...';
+      else if (skState.syncState === 'offline') syncLabel.textContent = 'Đang lưu tạm trên máy (ngoại tuyến)';
+      else syncLabel.textContent = skState.syncText || 'Đang kết nối...';
+    }
   }
 
   function renderDashboard() {
@@ -1853,10 +1938,10 @@
       sourceMode: 'edited'
     });
     skState.current = updated;
-    saveLocalLastReport();
     renderDashboard();
     closeEditModal();
-    showSkToast('Đã cập nhật số liệu Dashboard!', 'success');
+    syncActiveStoreToCloud();
+    showSkToast(`Đã cập nhật & đồng bộ số liệu mã ST ${skState.storeCode}!`, 'success');
   }
 
   function openSourceModal() {
@@ -1881,22 +1966,68 @@
     modal.setAttribute('aria-hidden', 'true');
   }
 
-  // ---------------- LƯU LOCAL & ĐỒNG BỘ FIREBASE (LỊCH SỬ BÁO CÁO) ----------------
-  function saveLocalLastReport() {
+  // ---------------- LƯU CACHE RIÊNG TỪNG MÃ SIÊU THỊ & ĐỒNG BỘ FIREBASE REALTIME ----------------
+  function getStoreDocId(code) {
+    return `${SK_STORE_DOC_PREFIX}${normalizeStoreCode(code)}`;
+  }
+
+  function getStoreCacheKey(code) {
+    return `${SK_STORE_CACHE_PREFIX}${normalizeStoreCode(code)}`;
+  }
+
+  function saveStoreLocalCache() {
+    if (!skState.storeCode) return;
     try {
-      if (!skState.current) return;
-      localStorage.setItem(SK_LOCAL_KEY, JSON.stringify(skState.current));
+      const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
+        ? window.SucKhoeThiDuaModule.getContest()
+        : null;
+      localStorage.setItem(getStoreCacheKey(skState.storeCode), JSON.stringify({
+        storeCode: skState.storeCode,
+        passwordHash: skState.storePasswordHash || '',
+        current: skState.current || null,
+        contest: contestObj || null,
+        reports: skState.savedReports || [],
+        updatedAt: Date.now()
+      }));
     } catch (e) { }
   }
 
-  function readLocalLastReport() {
+  function readStoreLocalCache(code) {
+    const clean = normalizeStoreCode(code);
+    if (!clean) return null;
     try {
-      const raw = localStorage.getItem(SK_LOCAL_KEY);
+      const raw = localStorage.getItem(getStoreCacheKey(clean));
       if (!raw) return null;
-      return selfHealMetrics(JSON.parse(raw));
+      return JSON.parse(raw);
     } catch (e) {
       return null;
     }
+  }
+
+  function saveAuthSession(storeCode, passHash) {
+    try {
+      if (!storeCode) {
+        localStorage.removeItem(SK_AUTH_SESSION_KEY);
+      } else {
+        localStorage.setItem(SK_AUTH_SESSION_KEY, JSON.stringify({
+          storeCode: normalizeStoreCode(storeCode),
+          passHash: String(passHash || ''),
+          loggedAt: Date.now()
+        }));
+      }
+    } catch (e) { }
+  }
+
+  function readAuthSession() {
+    try {
+      const raw = localStorage.getItem(SK_AUTH_SESSION_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (obj && obj.storeCode) {
+        return { storeCode: normalizeStoreCode(obj.storeCode), passHash: String(obj.passHash || '') };
+      }
+    } catch (e) { }
+    return null;
   }
 
   function getFirestoreCol() {
@@ -1918,75 +2049,355 @@
     }
   }
 
-  function startRealtimeSync() {
-    if (skUnsub) return;
-    const db = getSkDb();
-    if (!db) return;
-    try {
-      skUnsub = db.collection(getFirestoreCol()).doc(SK_FIRESTORE_DOC).onSnapshot((doc) => {
-        if (!doc || !doc.exists) return;
-        const data = doc.data() || {};
-        if (Array.isArray(data.reports)) {
-          skState.savedReports = data.reports.map((r) => ({
-            id: r.id || ('sk_' + (r.updatedAt || Date.now())),
-            ...selfHealMetrics(r),
-            contest: r.contest || null
-          }));
-          if (!skState.current && skState.savedReports.length) {
-            skState.current = selfHealMetrics(skState.savedReports[0]);
-            skState.activeSavedId = skState.savedReports[0].id;
-            if (window.SucKhoeThiDuaModule && skState.savedReports[0].contest && !window.SucKhoeThiDuaModule.getContest()) {
-              window.SucKhoeThiDuaModule.setContest(skState.savedReports[0].contest);
-            }
-          }
-          renderDashboard();
-        }
-      }, () => { });
-    } catch (e) { }
-  }
+  function applyRemoteStoreDoc(data) {
+    if (!data || typeof data !== 'object') return;
+    const remoteHash = typeof data.passwordHash === 'string' ? data.passwordHash : '';
+    const expectedHash = remoteHash || hashStorePassword(skState.storeCode, skState.storeCode);
 
-  async function publishCurrentToFirebase() {
-    const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest) ? window.SucKhoeThiDuaModule.getContest() : null;
-    if (!skState.current && !contestObj) {
-      showSkToast('Vui lòng tải ảnh chỉ số hoặc bảng BC Thi đua trước khi lưu.', 'info');
+    // Nếu thiết bị khác vừa đổi mật khẩu -> tự động yêu cầu thiết bị này đăng nhập lại bằng mật khẩu mới
+    if (skState.sessionPassHash && expectedHash !== skState.sessionPassHash) {
+      const expiredCode = skState.storeCode;
+      logoutStore(true);
+      setLoginError(`Mật khẩu của mã siêu thị ${expiredCode} vừa được đổi trên thiết bị khác. Vui lòng đăng nhập lại bằng mật khẩu mới.`);
       return;
     }
-    const isAdminUnlocked = (() => {
-      try { return sessionStorage.getItem(SK_ADMIN_SESSION_KEY) === '1'; } catch (e) { return false; }
-    })();
-    if (!isAdminUnlocked) {
-      const entered = typeof window.prompt === 'function' ? window.prompt('Nhập mã PIN Admin để lưu công khai báo cáo Sức Khoẻ Siêu Thị cho mọi người xem:') : '';
-      if (String(entered || '').trim() !== SK_DEFAULT_PIN) {
-        if (entered !== null) showSkToast('Mã PIN Admin chưa chính xác.', 'error');
-        return;
-      }
-      try { sessionStorage.setItem(SK_ADMIN_SESSION_KEY, '1'); } catch (e) { }
-    }
 
+    skState.storePasswordHash = remoteHash;
+    skState.current = data.current ? selfHealMetrics(data.current) : null;
+    skState.savedReports = Array.isArray(data.reports) ? data.reports : [];
+    if (window.SucKhoeThiDuaModule) {
+      if (data.contest) {
+        window.SucKhoeThiDuaModule.setContest(data.contest);
+      } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
+        window.SucKhoeThiDuaModule.clearContest();
+      }
+    }
+    saveStoreLocalCache();
+    renderAuthViewState();
+    renderDashboard();
+  }
+
+  function stopStoreRealtimeSync() {
+    if (typeof skUnsub === 'function') {
+      try { skUnsub(); } catch (e) { }
+    }
+    skUnsub = null;
+  }
+
+  function startStoreRealtimeSync(storeCode) {
+    stopStoreRealtimeSync();
+    const clean = normalizeStoreCode(storeCode);
+    if (!clean) return;
     const db = getSkDb();
     if (!db) {
-      showSkToast('Chưa kết nối được Firebase (dữ liệu đã lưu tạm trên máy).', 'info');
+      skState.syncState = 'offline';
+      renderAuthViewState();
+      return;
+    }
+    skState.syncState = 'syncing';
+    renderAuthViewState();
+
+    try {
+      skUnsub = db.collection(getFirestoreCol()).doc(getStoreDocId(clean)).onSnapshot(
+        (doc) => {
+          skState.syncState = 'live';
+          if (doc && doc.exists) {
+            applyRemoteStoreDoc(doc.data() || {});
+          } else {
+            renderAuthViewState();
+            renderDashboard();
+          }
+        },
+        () => {
+          skState.syncState = 'offline';
+          renderAuthViewState();
+        }
+      );
+    } catch (e) {
+      skState.syncState = 'offline';
+      renderAuthViewState();
+    }
+  }
+
+  async function syncActiveStoreToCloud() {
+    if (!skState.storeCode) return false;
+    saveStoreLocalCache();
+    const db = getSkDb();
+    if (!db) {
+      skState.syncState = 'offline';
+      renderAuthViewState();
+      return false;
+    }
+    skState.syncState = 'syncing';
+    renderAuthViewState();
+    const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
+      ? window.SucKhoeThiDuaModule.getContest()
+      : null;
+    try {
+      await db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode)).set({
+        storeCode: skState.storeCode,
+        passwordHash: skState.storePasswordHash || '',
+        current: skState.current ? selfHealMetrics(skState.current) : null,
+        contest: contestObj || null,
+        reports: skState.savedReports || [],
+        updatedAt: Date.now()
+      }, { merge: true });
+      skState.syncState = 'live';
+      renderAuthViewState();
+      return true;
+    } catch (err) {
+      skState.syncState = 'offline';
+      renderAuthViewState();
+      return false;
+    }
+  }
+
+  async function saveSnapshotToHistory() {
+    if (!skState.storeCode) return;
+    const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
+      ? window.SucKhoeThiDuaModule.getContest()
+      : null;
+    if (!skState.current && !contestObj) {
+      showSkToast('Chưa có dữ liệu KPI hoặc BC Thi đua để lưu mốc lịch sử.', 'info');
       return;
     }
     const entry = {
       id: 'sk_' + Date.now().toString(36),
-      ...(skState.current ? selfHealMetrics(skState.current) : selfHealMetrics({ storeName: (contestObj && contestObj.storePath) || 'SIÊU THỊ ĐIỆN MÁY XANH' })),
+      reportDate: (skState.current && skState.current.reportDate) || (contestObj && contestObj.capturedAt) || 'Hôm nay',
+      current: skState.current ? selfHealMetrics(skState.current) : null,
       contest: contestObj || null,
       updatedAt: Date.now()
     };
-    const nextList = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 15);
-    try {
-      await db.collection(getFirestoreCol()).doc(SK_FIRESTORE_DOC).set({
-        reports: nextList,
-        updatedAt: Date.now()
-      }, { merge: true });
-      skState.savedReports = nextList;
-      skState.activeSavedId = entry.id;
-      renderHistoryBar();
-      showSkToast('Đã lưu báo cáo Sức Khoẻ Siêu Thị lên hệ thống!', 'success');
-    } catch (err) {
-      showSkToast('Lỗi lưu Firebase: ' + (err && err.message ? err.message : err), 'error');
+    skState.savedReports = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 20);
+    skState.activeSavedId = entry.id;
+    renderHistoryBar();
+    const ok = await syncActiveStoreToCloud();
+    showSkToast(
+      ok
+        ? `Đã lưu mốc lịch sử cho mã ST ${skState.storeCode} & đồng bộ mọi thiết bị!`
+        : `Đã lưu mốc lịch sử tạm trên máy (ngoại tuyến).`,
+      ok ? 'success' : 'info'
+    );
+  }
+
+  // ---------------- ĐĂNG NHẬP / ĐĂNG XUẤT / ĐỔI MẬT KHẨU THEO MÃ SIÊU THỊ ----------------
+  function setLoginError(msg) {
+    const el = document.getElementById('skLoginError');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.classList.add('is-visible');
+    } else {
+      el.textContent = '';
+      el.classList.remove('is-visible');
     }
+  }
+
+  function setChangePassError(msg) {
+    const el = document.getElementById('skChgPassError');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.classList.add('is-visible');
+    } else {
+      el.textContent = '';
+      el.classList.remove('is-visible');
+    }
+  }
+
+  function clearActiveStoreInMemory() {
+    skState.current = null;
+    skState.sourceImageUrl = '';
+    skState.rawOcrCards = [];
+    skState.savedReports = [];
+    skState.activeSavedId = null;
+    skState.storePasswordHash = '';
+    if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
+      window.SucKhoeThiDuaModule.clearContest();
+    }
+  }
+
+  async function loginWithStoreCode(rawCode, rawPassword) {
+    if (skState.loggingIn) return false;
+    const code = normalizeStoreCode(rawCode);
+    const pass = String(rawPassword || '').trim();
+    if (!code || code.length < 2) {
+      setLoginError('Vui lòng nhập Mã siêu thị hợp lệ (VD: 1841).');
+      return false;
+    }
+    if (!pass) {
+      setLoginError(`Vui lòng nhập mật khẩu (mặc định lần đầu là ${code}).`);
+      return false;
+    }
+
+    setLoginError('');
+    skState.loggingIn = true;
+    const btn = document.getElementById('skBtnLoginSubmit');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Đang kiểm tra...';
+    }
+
+    try {
+      let storedHash = '';
+      let remoteDocData = null;
+      const db = getSkDb();
+      if (db) {
+        try {
+          const snap = await db.collection(getFirestoreCol()).doc(getStoreDocId(code)).get();
+          if (snap && snap.exists) {
+            remoteDocData = snap.data() || {};
+            storedHash = typeof remoteDocData.passwordHash === 'string' ? remoteDocData.passwordHash : '';
+          }
+        } catch (e) { }
+      }
+
+      const localCached = readStoreLocalCache(code);
+      if (!remoteDocData && localCached && typeof localCached.passwordHash === 'string') {
+        storedHash = localCached.passwordHash;
+      }
+
+      const check = verifyStorePassword(code, pass, storedHash);
+      if (!check.ok) {
+        setLoginError(
+          storedHash
+            ? `Mật khẩu chưa chính xác cho mã siêu thị ${code}.`
+            : `Mật khẩu chưa chính xác. Mật khẩu mặc định lần đầu của mã ${code} là ${code}.`
+        );
+        return false;
+      }
+
+      // Xác thực thành công -> làm sạch dữ liệu siêu thị cũ & nạp đúng dữ liệu siêu thị này
+      stopStoreRealtimeSync();
+      clearActiveStoreInMemory();
+      skState.storeCode = code;
+      skState.storePasswordHash = storedHash;
+      skState.sessionPassHash = check.activeHash;
+      saveAuthSession(code, check.activeHash);
+
+      const seed = remoteDocData || localCached;
+      if (seed) {
+        skState.current = seed.current ? selfHealMetrics(seed.current) : null;
+        skState.savedReports = Array.isArray(seed.reports) ? seed.reports : [];
+        if (window.SucKhoeThiDuaModule && seed.contest) {
+          window.SucKhoeThiDuaModule.setContest(seed.contest);
+        }
+      }
+      saveStoreLocalCache();
+
+      // Khởi tạo doc siêu thị trên Firebase nếu là lần đầu tiên đăng nhập mã siêu thị này
+      if (db && !remoteDocData) {
+        db.collection(getFirestoreCol()).doc(getStoreDocId(code)).set({
+          storeCode: code,
+          passwordHash: '',
+          current: null,
+          contest: null,
+          reports: [],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        }, { merge: true }).catch(() => { });
+      }
+
+      const passInp = document.getElementById('skLoginPass');
+      if (passInp) passInp.value = '';
+
+      renderAuthViewState();
+      renderDashboard();
+      startStoreRealtimeSync(code);
+      showSkToast(`Đã đăng nhập mã siêu thị ${code} — dữ liệu đang đồng bộ realtime!`, 'success');
+      return true;
+    } finally {
+      skState.loggingIn = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🔓 Đăng nhập & Đồng bộ';
+      }
+    }
+  }
+
+  function logoutStore(silent = false) {
+    const oldCode = skState.storeCode;
+    stopStoreRealtimeSync();
+    clearActiveStoreInMemory();
+    skState.storeCode = '';
+    skState.sessionPassHash = '';
+    skState.syncState = 'idle';
+    saveAuthSession('', '');
+    renderAuthViewState();
+    renderDashboard();
+    if (!silent && oldCode) {
+      showSkToast(`Đã đăng xuất khỏi mã siêu thị ${oldCode}.`, 'info');
+    }
+    const codeInp = document.getElementById('skLoginCode');
+    if (codeInp) setTimeout(() => codeInp.focus(), 60);
+  }
+
+  function openChangePasswordModal() {
+    if (!skState.storeCode) return;
+    const modal = document.getElementById('skChangePassModal');
+    if (!modal) return;
+    const titleEl = document.getElementById('skChgPassTitle');
+    if (titleEl) titleEl.textContent = `Đổi Mật Khẩu — Mã ST ${skState.storeCode}`;
+    const hintEl = document.getElementById('skChgPassHint');
+    if (hintEl) {
+      hintEl.textContent = skState.storePasswordHash
+        ? `Nhập mật khẩu hiện tại của siêu thị ${skState.storeCode} để đổi sang mật khẩu mới.`
+        : `Siêu thị ${skState.storeCode} đang dùng mật khẩu mặc định là ${skState.storeCode}. Nhập mật khẩu mới để bảo vệ dữ liệu.`;
+    }
+    ['skChgPassCurrent', 'skChgPassNew', 'skChgPassConfirm'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    setChangePassError('');
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    const curInp = document.getElementById('skChgPassCurrent');
+    if (curInp) setTimeout(() => curInp.focus(), 60);
+  }
+
+  function closeChangePasswordModal() {
+    const modal = document.getElementById('skChangePassModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  async function submitChangePasswordModal() {
+    if (!skState.storeCode) return;
+    const curPass = String((document.getElementById('skChgPassCurrent') || {}).value || '').trim();
+    const newPass = String((document.getElementById('skChgPassNew') || {}).value || '').trim();
+    const confPass = String((document.getElementById('skChgPassConfirm') || {}).value || '').trim();
+
+    if (!curPass) {
+      setChangePassError('Vui lòng nhập mật khẩu hiện tại.');
+      return;
+    }
+    const curCheck = verifyStorePassword(skState.storeCode, curPass, skState.storePasswordHash);
+    if (!curCheck.ok) {
+      setChangePassError('Mật khẩu hiện tại chưa chính xác.');
+      return;
+    }
+    if (newPass.length < 4) {
+      setChangePassError('Mật khẩu mới cần tối thiểu 4 ký tự.');
+      return;
+    }
+    if (newPass !== confPass) {
+      setChangePassError('Nhập lại mật khẩu mới chưa khớp.');
+      return;
+    }
+
+    const newHash = hashStorePassword(skState.storeCode, newPass);
+    skState.storePasswordHash = newHash;
+    skState.sessionPassHash = newHash;
+    saveAuthSession(skState.storeCode, newHash);
+    const ok = await syncActiveStoreToCloud();
+    closeChangePasswordModal();
+    showSkToast(
+      ok
+        ? `Đã đổi mật khẩu cho mã ST ${skState.storeCode} và đồng bộ tất cả thiết bị!`
+        : `Đã đổi mật khẩu cho mã ST ${skState.storeCode} (lưu tạm trên máy).`,
+      ok ? 'success' : 'info'
+    );
   }
 
   // ---------------- BIND EVENTS & INIT ----------------
@@ -1997,8 +2408,30 @@
     const btnPickContest = document.getElementById('skBtnPickContest');
     const btnSample = document.getElementById('skBtnLoadSample');
     const btnSampleEmpty = document.getElementById('skBtnEmptySample');
-    const btnPublish = document.getElementById('skBtnPublishCloud');
+    const btnSaveHistory = document.getElementById('skBtnSaveHistory');
+    const btnChangePass = document.getElementById('skBtnChangePass');
+    const btnLogout = document.getElementById('skBtnLogoutStore');
     const uploadCard = document.getElementById('skUploadCard');
+
+    // Login screen events
+    const loginForm = document.getElementById('skLoginForm');
+    const loginCodeInp = document.getElementById('skLoginCode');
+    const loginPassInp = document.getElementById('skLoginPass');
+    const btnTogglePassVis = document.getElementById('skBtnTogglePassVis');
+
+    if (loginForm) {
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        loginWithStoreCode(loginCodeInp ? loginCodeInp.value : '', loginPassInp ? loginPassInp.value : '');
+      });
+    }
+    if (btnTogglePassVis && loginPassInp) {
+      btnTogglePassVis.addEventListener('click', () => {
+        const isPwd = loginPassInp.type === 'password';
+        loginPassInp.type = isPwd ? 'text' : 'password';
+        btnTogglePassVis.textContent = isPwd ? '🙈' : '👁️';
+      });
+    }
 
     if (btnPick && fileInput) {
       btnPick.addEventListener('click', () => fileInput.click());
@@ -2024,24 +2457,52 @@
       });
     }
 
-    const loadSample = () => {
+    const loadSample = async () => {
+      const storeLabel = skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'ĐML_CMA_LVL - 155A NGUYỄN TẤT THÀNH';
       skState.current = selfHealMetrics({
         ...SK_SAMPLE_DATA,
-        storeName: 'ĐML_CMA_LVL - 155A NGUYỄN TẤT THÀNH',
+        storeName: storeLabel,
         updatedAt: Date.now(),
         sourceMode: 'sample'
       });
       skState.activeSavedId = null;
-      saveLocalLastReport();
       if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.loadSample === 'function') {
         window.SucKhoeThiDuaModule.loadSample();
       }
       renderDashboard();
-      showSkToast('Đã nạp dữ liệu mẫu (11 KPI + 21 chương trình BC Thi đua)!', 'success');
+      await syncActiveStoreToCloud();
+      showSkToast(`Đã nạp dữ liệu mẫu (11 KPI + 21 CT Thi đua) cho mã ST ${skState.storeCode}!`, 'success');
     };
     if (btnSample) btnSample.addEventListener('click', loadSample);
     if (btnSampleEmpty) btnSampleEmpty.addEventListener('click', loadSample);
-    if (btnPublish) btnPublish.addEventListener('click', publishCurrentToFirebase);
+    if (btnSaveHistory) btnSaveHistory.addEventListener('click', saveSnapshotToHistory);
+    if (btnChangePass) btnChangePass.addEventListener('click', openChangePasswordModal);
+    if (btnLogout) btnLogout.addEventListener('click', () => logoutStore(false));
+
+    // Change Password modal events
+    const chgModal = document.getElementById('skChangePassModal');
+    const btnCloseChg = document.getElementById('skBtnCloseChgPass');
+    const btnCancelChg = document.getElementById('skBtnCancelChgPass');
+    const btnSubmitChg = document.getElementById('skBtnSubmitChgPass');
+    if (btnCloseChg) btnCloseChg.addEventListener('click', closeChangePasswordModal);
+    if (btnCancelChg) btnCancelChg.addEventListener('click', closeChangePasswordModal);
+    if (btnSubmitChg) btnSubmitChg.addEventListener('click', submitChangePasswordModal);
+    if (chgModal) {
+      chgModal.addEventListener('click', (e) => {
+        if (e.target === chgModal) closeChangePasswordModal();
+      });
+    }
+    ['skChgPassCurrent', 'skChgPassNew', 'skChgPassConfirm'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitChangePasswordModal();
+          }
+        });
+      }
+    });
 
     // Drag & drop 1 hoặc nhiều ảnh (tự phân loại KPI & BC Thi đua)
     if (uploadCard) {
@@ -2065,13 +2526,17 @@
       });
     }
 
-    // Dán trực tiếp ảnh chụp màn hình (Ctrl+V / Cmd+V) khi đang mở trang Sức Khoẻ Siêu Thị
+    // Dán trực tiếp ảnh chụp màn hình (Ctrl+V / Cmd+V) khi đã đăng nhập & đang mở trang Sức Khoẻ Siêu Thị
     document.addEventListener('paste', async (e) => {
+      if (!skState.storeCode) return;
       const sec = document.getElementById('sectionSucKhoeSieuThi');
       if (!sec || sec.style.display === 'none') return;
       const editModal = document.getElementById('skEditModal');
       const tdEditModal = document.getElementById('skContestEditModal');
-      if ((editModal && editModal.classList.contains('is-open')) || (tdEditModal && tdEditModal.classList.contains('is-open'))) return;
+      const chgModal = document.getElementById('skChangePassModal');
+      if ((editModal && editModal.classList.contains('is-open')) ||
+          (tdEditModal && tdEditModal.classList.contains('is-open')) ||
+          (chgModal && chgModal.classList.contains('is-open'))) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       const pasted = [];
@@ -2117,9 +2582,33 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      if (editModal && editModal.classList.contains('is-open')) closeEditModal();
+      const chgModalEl = document.getElementById('skChangePassModal');
+      if (chgModalEl && chgModalEl.classList.contains('is-open')) closeChangePasswordModal();
+      else if (editModal && editModal.classList.contains('is-open')) closeEditModal();
       else if (srcModal && srcModal.classList.contains('is-open')) closeSourceModal();
     });
+  }
+
+  function restoreSessionIfAvailable() {
+    const sess = readAuthSession();
+    if (!sess || !sess.storeCode) {
+      renderAuthViewState();
+      return;
+    }
+    skState.storeCode = sess.storeCode;
+    skState.sessionPassHash = sess.passHash;
+    const cached = readStoreLocalCache(sess.storeCode);
+    if (cached) {
+      skState.storePasswordHash = cached.passwordHash || '';
+      skState.current = cached.current ? selfHealMetrics(cached.current) : null;
+      skState.savedReports = Array.isArray(cached.reports) ? cached.reports : [];
+      if (window.SucKhoeThiDuaModule && cached.contest) {
+        window.SucKhoeThiDuaModule.setContest(cached.contest);
+      }
+    }
+    renderAuthViewState();
+    renderDashboard();
+    startStoreRealtimeSync(sess.storeCode);
   }
 
   function initSucKhoeModule() {
@@ -2127,17 +2616,19 @@
     if (!document.getElementById('sectionSucKhoeSieuThi')) return;
     skState.initialized = true;
 
-    const cached = readLocalLastReport();
-    if (cached) skState.current = cached;
-
     bindEvents();
-    renderDashboard();
+    restoreSessionIfAvailable();
   }
 
   function onOpen() {
     initSucKhoeModule();
-    startRealtimeSync();
-    renderDashboard();
+    if (skState.storeCode) {
+      if (!skUnsub) startStoreRealtimeSync(skState.storeCode);
+      renderAuthViewState();
+      renderDashboard();
+    } else {
+      renderAuthViewState();
+    }
   }
 
   if (document.readyState === 'loading') {
@@ -2148,6 +2639,14 @@
 
   window.SucKhoeModule = {
     onOpen,
+    loginWithStoreCode,
+    logoutStore,
+    openChangePasswordModal,
+    submitChangePasswordModal,
+    syncNow: syncActiveStoreToCloud,
+    normalizeStoreCode,
+    hashStorePassword,
+    verifyStorePassword,
     detectKpiCardBoxes,
     renderCrispOcrCardCanvas,
     parseSucKhoeCardsText,
@@ -2158,8 +2657,11 @@
     loadData: (obj) => {
       skState.current = selfHealMetrics(obj);
       renderDashboard();
+      if (skState.storeCode) syncActiveStoreToCloud();
     },
     getState: () => ({
+      storeCode: skState.storeCode,
+      syncState: skState.syncState,
       current: skState.current,
       savedCount: skState.savedReports.length
     })

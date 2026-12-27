@@ -1201,10 +1201,12 @@
       return;
     }
     tdState.contest = next;
-    saveContestLocal();
     renderContestSection();
     closeContestEditModal();
-    showToastMsg('Đã cập nhật bảng BC Thi đua!', 'success');
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+      window.SucKhoeModule.syncNow();
+    }
+    showToastMsg('Đã cập nhật & đồng bộ bảng BC Thi đua!', 'success');
   }
 
   function openContestSourceModal() {
@@ -1264,8 +1266,6 @@
   }
 
   function init() {
-    const cached = readContestLocal();
-    if (cached) tdState.contest = cached;
     bindContestModalEvents();
   }
 
@@ -1290,7 +1290,6 @@
       tdState.contest = normalizeContestData({ ...SK_SAMPLE_CONTEST, updatedAt: Date.now(), sourceMode: 'sample' });
       tdState.filter = 'all';
       tdState.sortBy = 'default';
-      saveContestLocal();
       renderContestSection();
       return tdState.contest;
     },
@@ -1298,9 +1297,16 @@
       tdState.contest = normalizeContestData(data);
       tdState.filter = 'all';
       tdState.sortBy = 'default';
-      if (tdState.contest) saveContestLocal();
       renderContestSection();
       return tdState.contest;
+    },
+    clearContest: () => {
+      tdState.contest = null;
+      tdState.sourceImageUrl = '';
+      tdState.rawOcrDump = '';
+      tdState.filter = 'all';
+      tdState.sortBy = 'default';
+      renderContestSection();
     },
     getContest: () => tdState.contest
   };
