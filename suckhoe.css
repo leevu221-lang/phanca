@@ -3309,28 +3309,28 @@
     font-size: 0.69rem;
   }
 
-  /* Thanh lọc trạng thái vuốt ngang 1 hàng mượt mà kiểu app di động */
+  /* Thanh lọc trạng thái tự xuống dòng gọn trong khung mobile (không tràn ngang) */
   .sk-td-toolbar {
     flex-direction: column;
     align-items: stretch;
     gap: 7px;
+    min-width: 0;
+    max-width: 100%;
   }
   .sk-td-pills {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    gap: 6px;
-    padding-bottom: 2px;
-  }
-  .sk-td-pills::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    gap: 5px;
+    padding-bottom: 0;
   }
   .sk-td-pill {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     white-space: nowrap;
-    padding: 6px 10px;
-    font-size: 0.71rem;
+    padding: 5px 9px;
+    font-size: 0.69rem;
   }
   /* Sửa triệt để lỗi select cao 140px trong flex-column */
   .sk-td-toolbar > .sk-td-sort {
