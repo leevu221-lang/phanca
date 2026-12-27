@@ -2673,6 +2673,180 @@
   color: #dc2626;
 }
 
+/* Cấu Hình Danh Sách Nhân Viên (.sk-nv-ros-*) */
+.sk-nv-btn-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.sk-nv-role-chip {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.sk-nv-role-chip.is-ql { background: #fef3c7; color: #b45309; border-color: #fcd34d; }
+.sk-nv-role-chip.is-tvbh { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.sk-nv-role-chip.is-tn { background: #f3e8ff; color: #7e22ce; border-color: #d8b4fe; }
+.sk-nv-role-chip.is-kho { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+.sk-nv-role-chip.is-pg { background: #fce7f3; color: #be185d; border-color: #fbcfe8; }
+.sk-nv-role-chip.is-outside { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+
+.sk-nv-meta-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.sk-nv-roster-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1.5px solid #bbf7d0;
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.sk-nv-roster-bar strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sk-nv-roster-bar.is-showing-all {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.sk-nv-roster-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sk-nv-ros-toggle-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  cursor: pointer;
+}
+
+.sk-nv-ros-toggle-box .sk-nv-alloc-chk {
+  margin-top: 2px;
+  flex: 0 0 18px;
+}
+
+.sk-nv-ros-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sk-nv-ros-toggle-text strong {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #14532d;
+}
+
+.sk-nv-ros-toggle-text span {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.sk-nv-ros-head-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sk-nv-ros-stats {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.sk-nv-ros-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 2px 1px;
+}
+
+.sk-nv-ros-row {
+  display: grid;
+  grid-template-columns: 98px minmax(160px, 1.5fr) 124px 96px 34px;
+  gap: 7px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.sk-nv-ros-row .sk-input {
+  padding: 6px 8px;
+  font-size: 0.8rem;
+}
+
+.sk-nv-ros-target-lbl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sk-nv-ros-empty {
+  text-align: center;
+  padding: 22px 14px;
+  border-radius: 12px;
+  border: 1.5px dashed #cbd5e1;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
 @media (max-width: 720px) {
   .sk-th-desk {
     display: none;
@@ -2783,6 +2957,26 @@
     font-size: 0.6rem;
     padding: 1px 5px;
     border-radius: 5px;
+  }
+  .sk-nv-td-name .sk-nv-role-chip {
+    font-size: 0.56rem;
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .sk-nv-ros-row {
+    grid-template-columns: 82px minmax(0, 1fr) 32px;
+    gap: 6px;
+  }
+  .sk-nv-ros-row [data-ros-f="role"] {
+    grid-column: 1 / 2;
+  }
+  .sk-nv-ros-row .sk-nv-ros-target-lbl {
+    grid-column: 2 / 4;
+    justify-content: flex-start;
+  }
+  .sk-nv-ros-row [data-ros-del] {
+    grid-column: 3 / 4;
+    grid-row: 1;
   }
   .sk-td-table tbody td.sk-nv-td-target,
   .sk-td-table tbody td.sk-nv-td-dt {

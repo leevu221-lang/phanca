@@ -3191,12 +3191,16 @@
       const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
         ? window.SucKhoeNhanVienModule.getData()
         : null;
+      const rosterObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getRoster)
+        ? window.SucKhoeNhanVienModule.getRoster()
+        : null;
       localStorage.setItem(getStoreCacheKey(skState.storeCode), JSON.stringify({
         storeCode: skState.storeCode,
         passwordHash: skState.storePasswordHash || '',
         current: skState.current || null,
         contest: contestObj || null,
         staffHealth: staffObj || null,
+        staffRoster: rosterObj || null,
         reports: skState.savedReports || [],
         updatedAt: Date.now()
       }));
@@ -3284,6 +3288,9 @@
       }
     }
     if (window.SucKhoeNhanVienModule) {
+      if (typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
+        window.SucKhoeNhanVienModule.setRoster(data.staffRoster || null);
+      }
       if (data.staffHealth) {
         window.SucKhoeNhanVienModule.setData(data.staffHealth);
       } else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') {
@@ -3354,6 +3361,9 @@
     const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
       ? window.SucKhoeNhanVienModule.getData()
       : null;
+    const rosterObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getRoster)
+      ? window.SucKhoeNhanVienModule.getRoster()
+      : null;
     try {
       await db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode)).set({
         storeCode: skState.storeCode,
@@ -3361,6 +3371,7 @@
         current: skState.current ? selfHealMetrics(skState.current) : null,
         contest: contestObj || null,
         staffHealth: staffObj || null,
+        staffRoster: rosterObj || null,
         reports: skState.savedReports || [],
         updatedAt: Date.now()
       }, { merge: true });
@@ -3444,6 +3455,9 @@
     if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearData === 'function') {
       window.SucKhoeNhanVienModule.clearData();
     }
+    if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearRoster === 'function') {
+      window.SucKhoeNhanVienModule.clearRoster();
+    }
   }
 
   async function loginWithStoreCode(rawCode, rawPassword) {
@@ -3510,6 +3524,9 @@
         skState.savedReports = Array.isArray(seed.reports) ? seed.reports : [];
         if (window.SucKhoeThiDuaModule && seed.contest) {
           window.SucKhoeThiDuaModule.setContest(seed.contest);
+        }
+        if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
+          window.SucKhoeNhanVienModule.setRoster(seed.staffRoster || null);
         }
         if (window.SucKhoeNhanVienModule && seed.staffHealth) {
           window.SucKhoeNhanVienModule.setData(seed.staffHealth);
@@ -3777,12 +3794,14 @@
       const taModal = document.getElementById('skTargetAdjustModal');
       const nvModal = document.getElementById('skStaffEditModal');
       const nvAllocModal = document.getElementById('skStaffTargetModal');
+      const nvRosterModal = document.getElementById('skStaffRosterModal');
       if ((editModal && editModal.classList.contains('is-open')) ||
           (tdEditModal && tdEditModal.classList.contains('is-open')) ||
           (chgModal && chgModal.classList.contains('is-open')) ||
           (taModal && taModal.classList.contains('is-open')) ||
           (nvModal && nvModal.classList.contains('is-open')) ||
-          (nvAllocModal && nvAllocModal.classList.contains('is-open'))) return;
+          (nvAllocModal && nvAllocModal.classList.contains('is-open')) ||
+          (nvRosterModal && nvRosterModal.classList.contains('is-open'))) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       const pasted = [];
@@ -3974,8 +3993,10 @@
       const taModalEl = document.getElementById('skTargetAdjustModal');
       const nvModalEl = document.getElementById('skStaffEditModal');
       const nvAllocEl = document.getElementById('skStaffTargetModal');
+      const nvRosterEl = document.getElementById('skStaffRosterModal');
       if (pngModal && pngModal.classList.contains('is-open')) closePngPreviewModal();
       else if (taModalEl && taModalEl.classList.contains('is-open')) closeTargetAdjustModal();
+      else if (nvRosterEl && nvRosterEl.classList.contains('is-open') && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.closeRosterModal === 'function') window.SucKhoeNhanVienModule.closeRosterModal();
       else if (nvAllocEl && nvAllocEl.classList.contains('is-open') && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.closeTargetAllocModal === 'function') window.SucKhoeNhanVienModule.closeTargetAllocModal();
       else if (nvModalEl && nvModalEl.classList.contains('is-open') && window.SucKhoeNhanVienModule) window.SucKhoeNhanVienModule.closeEditModal();
       else if (chgModalEl && chgModalEl.classList.contains('is-open')) closeChangePasswordModal();
@@ -3999,6 +4020,9 @@
       skState.savedReports = Array.isArray(cached.reports) ? cached.reports : [];
       if (window.SucKhoeThiDuaModule && cached.contest) {
         window.SucKhoeThiDuaModule.setContest(cached.contest);
+      }
+      if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
+        window.SucKhoeNhanVienModule.setRoster(cached.staffRoster || null);
       }
       if (window.SucKhoeNhanVienModule && cached.staffHealth) {
         window.SucKhoeNhanVienModule.setData(cached.staffHealth);

@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v15">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v16">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v183';
+        window.__PHANCA_APP_VERSION = '20261227_v184';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -868,7 +868,8 @@
               <div class="sk-upload-btns">
                 <input type="file" id="skNvInputFile" class="sk-file-hidden" accept="image/*">
                 <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnPickImg">📷 Chọn ảnh DT QĐ NV</button>
-                <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnOpenEditor">➕ Nhập / Dán bảng NV</button>
+                <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnOpenRoster">⚙️ Cấu hình DS NV<span id="skNvRosterBtnBadge" class="sk-nv-btn-count" style="display:none;">0</span></button>
+                <button type="button" class="sk-btn" id="skNvBtnOpenEditor">➕ Nhập / Dán bảng NV</button>
                 <button type="button" class="sk-btn" id="skNvBtnLoadSample">⚡ Dữ liệu mẫu (20 NV)</button>
               </div>
             </div>
@@ -891,7 +892,8 @@
               từ Excel hoặc xem trước bằng <strong>"Dữ liệu mẫu NV"</strong> để theo dõi tiến độ từng nhân sự trong siêu
               thị.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-              <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnEmptyEditor">➕ Nhập / Dán bảng NV</button>
+              <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnEmptyRoster">⚙️ Cấu hình DS NV</button>
+              <button type="button" class="sk-btn" id="skNvBtnEmptyEditor">➕ Nhập / Dán bảng NV</button>
               <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnEmptySample">⚡ Xem thử mẫu NV</button>
             </div>
           </div>
@@ -7189,6 +7191,68 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Cấu Hình Danh Sách Nhân Viên Chuẩn Của Siêu Thị -->
+  <div id="skStaffRosterModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="skStaffRosterTitle" aria-hidden="true">
+    <div class="sk-modal-card" style="max-width: 960px;">
+      <div class="sk-modal-head">
+        <h3 id="skStaffRosterTitle">⚙️ Cấu Hình Danh Sách Nhân Viên Siêu Thị</h3>
+        <button type="button" class="sk-modal-close" id="skNvRosBtnClose" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <label class="sk-nv-ros-toggle-box" for="skNvRosOnlyListed">
+          <input type="checkbox" id="skNvRosOnlyListed" class="sk-nv-alloc-chk" checked>
+          <div class="sk-nv-ros-toggle-text">
+            <strong>Chỉ hiển thị nhân viên có trong danh sách cấu hình</strong>
+            <span>Tự động ẩn nhân viên nghỉ việc / hỗ trợ vãng lai khỏi bảng, thống kê, Copy Zalo và ảnh xuất PNG (vẫn có thể bật xem lại đủ danh sách bất cứ lúc nào).</span>
+          </div>
+        </label>
+
+        <div class="sk-nv-alloc-toolbar">
+          <div class="sk-nv-alloc-chips">
+            <button type="button" class="sk-ta-chip" id="skNvRosBtnImportMain" title="Nạp nhanh các NV có DT QĐ ≥ 20 tr từ bảng báo cáo hiện tại">⚡ Lấy NV bán chính từ bảng</button>
+            <button type="button" class="sk-ta-chip" id="skNvRosBtnImportAll" title="Nạp toàn bộ NV đang có trong bảng hiện tại để lọc bớt người đã nghỉ">📥 Lấy tất cả từ bảng</button>
+            <button type="button" class="sk-ta-chip" id="skNvRosBtnAddRow">+ Thêm nhân viên</button>
+            <button type="button" class="sk-ta-chip is-reset" id="skNvRosBtnClearAll" title="Xóa toàn bộ danh sách cấu hình">🗑️ Xóa hết</button>
+          </div>
+          <input type="search" id="skNvRosSearch" class="sk-input sk-ta-search"
+            placeholder="🔍 Tìm mã NV, tên, bộ phận...">
+        </div>
+
+        <details class="sk-nv-paste-box">
+          <summary>📋 Dán nhanh danh sách nhân viên từ Excel / Zalo</summary>
+          <div class="sk-nv-paste-inner">
+            <p class="sk-nv-paste-hint">Mỗi dòng 1 nhân viên (tách bằng Tab từ Excel hoặc dấu <code>|</code>):
+              <strong>Mã NV | Họ tên chuẩn | Bộ phận</strong> (hoặc <strong>266798 - Giang Như Ý | TVBH</strong>)</p>
+            <textarea id="skNvRosPasteArea" class="sk-input sk-nv-paste-ta" rows="3"
+              placeholder="266798&#9;Giang Như Ý&#9;TVBH&#10;43751&#9;Võ Vũ Linh&#9;Quản lý"></textarea>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skNvRosBtnParsePaste">⚡ Đưa vào danh sách bên dưới</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="sk-nv-ros-head-bar">
+          <span class="sk-form-section-lbl" style="margin:0;">Danh sách nhân sự siêu thị (Mã NV | Họ tên chuẩn | Bộ phận | Giao Target)</span>
+          <span id="skNvRosStatsLabel" class="sk-nv-ros-stats">0 nhân viên</span>
+        </div>
+
+        <div id="skNvRosRows" class="sk-nv-ros-list"></div>
+
+        <p class="sk-nv-alloc-hint">
+          Mẹo: Khi bạn tải ảnh báo cáo doanh thu nhân viên mới lên, hệ thống sẽ tự khớp theo <strong>Mã NV</strong> để chuẩn hóa lại <strong>Họ tên có dấu chính xác</strong>, gắn nhãn <strong>Bộ phận</strong> và áp dụng tự động thiết lập <strong>Giao Target QĐ</strong>.
+        </p>
+      </div>
+      <div class="sk-modal-foot sk-ta-foot">
+        <div id="skNvRosFootSummary" class="sk-nv-alloc-balance"></div>
+        <div class="sk-ta-foot-right">
+          <button type="button" class="sk-btn" id="skNvRosBtnCancel">Hủy</button>
+          <button type="button" class="sk-btn sk-btn-primary" id="skNvRosBtnSave">💾 Lưu &amp; Đồng bộ DS NV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Xem Trước & Sao Chép Ảnh PNG Qua Zalo (Không tự động lưu về máy) -->
   <div id="skPngPreviewModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
     aria-labelledby="skPngPreviewTitle" aria-hidden="true">
@@ -7217,8 +7281,8 @@ RẺ HƠN</textarea>
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261227_v7"></script>
-  <script src="suckhoe-nhanvien.js?v=20261227_v7"></script>
-  <script src="suckhoe.js?v=20261227_v12"></script>
+  <script src="suckhoe-nhanvien.js?v=20261227_v8"></script>
+  <script src="suckhoe.js?v=20261227_v13"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

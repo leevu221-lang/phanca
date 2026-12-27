@@ -47,8 +47,15 @@
     ]
   };
 
+  const SK_ROSTER_ROLES = ['TVBH', 'Quản lý', 'Thu ngân', 'Kho', 'PG', 'Khác'];
+
   const nvState = {
     data: null,
+    roster: {
+      onlyListed: true,
+      updatedAt: 0,
+      members: []
+    },
     sourceImageUrl: '',
     rawOcrDump: '',
     filter: 'all', // 'all' | 'pass' | 'near' | 'miss' | 'none'
@@ -59,8 +66,123 @@
     allocDraftItems: [],
     allocFallbackTarget: null,
     allocSearch: '',
+    rosterDraftMembers: [],
+    rosterDraftOnlyListed: true,
+    rosterSearch: '',
     initialized: false
   };
+
+  function normalizeRoleLabel(raw) {
+    const s = stripVn(String(raw || '').trim());
+    if (!s) return 'TVBH';
+    if (s.includes('quan ly') || s === 'ql' || s.includes('sieu thi truong') || s.includes('stt') || s.includes('pho')) return 'Quản lý';
+    if (s.includes('thu ngan') || s === 'tn') return 'Thu ngân';
+    if (s.includes('kho') || s.includes('giao nhan') || s.includes('lap dat')) return 'Kho';
+    if (s === 'pg' || s.includes('pb') || s.includes('hang')) return 'PG';
+    if (s.includes('tvbh') || s.includes('tu van') || s.includes('ban hang')) return 'TVBH';
+    const clean = String(raw || '').trim();
+    return SK_ROSTER_ROLES.includes(clean) ? clean : 'Khác';
+  }
+
+  function getRoleChipClass(role) {
+    const r = normalizeRoleLabel(role);
+    if (r === 'Quản lý') return 'is-ql';
+    if (r === 'TVBH') return 'is-tvbh';
+    if (r === 'Thu ngân') return 'is-tn';
+    if (r === 'Kho') return 'is-kho';
+    if (r === 'PG') return 'is-pg';
+    return '';
+  }
+
+  function normalizeCodeKey(code) {
+    const digits = String(code || '').replace(/\D+/g, '');
+    if (!digits) return '';
+    return digits.replace(/^0+(?=\d)/, '');
+  }
+
+  function normalizeRosterMember(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    let code = String(raw.code || '').trim();
+    let name = String(raw.name || '').trim();
+    if (!code && name) {
+      const sp = splitCodeAndName(name);
+      code = sp.code;
+      name = sp.name;
+    }
+    if (!name && !code) return null;
+    if (!name) name = `NV ${code}`;
+    const role = normalizeRoleLabel(raw.role);
+    const targetEnabled = typeof raw.targetEnabled === 'boolean'
+      ? raw.targetEnabled
+      : (role !== 'PG');
+    return { code, name, role, targetEnabled };
+  }
+
+  function normalizeRoster(raw) {
+    if (!raw || typeof raw !== 'object') {
+      return { onlyListed: true, updatedAt: 0, members: [] };
+    }
+    const seen = new Set();
+    const members = [];
+    const list = Array.isArray(raw.members) ? raw.members : [];
+    list.forEach((m) => {
+      const norm = normalizeRosterMember(m);
+      if (!norm) return;
+      const key = norm.code ? `c:${normalizeCodeKey(norm.code)}` : `n:${stripVn(norm.name)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      members.push(norm);
+    });
+    return {
+      onlyListed: typeof raw.onlyListed === 'boolean' ? raw.onlyListed : true,
+      updatedAt: Number(raw.updatedAt) || 0,
+      members
+    };
+  }
+
+  function findRosterMatch(item, roster) {
+    const members = (roster && Array.isArray(roster.members)) ? roster.members : [];
+    if (!members.length || !item) return null;
+    const itemCodeKey = normalizeCodeKey(item.code);
+    if (itemCodeKey) {
+      const byCode = members.find((m) => normalizeCodeKey(m.code) === itemCodeKey);
+      if (byCode) return byCode;
+    }
+    const itemNameKey = stripVn(item.name || '').replace(/\s+/g, ' ').trim();
+    if (itemNameKey) {
+      const byName = members.find((m) => stripVn(m.name || '').replace(/\s+/g, ' ').trim() === itemNameKey);
+      if (byName) return byName;
+      // Khớp mềm nếu OCR đọc sai 1-2 ký tự tên nhưng trùng ít nhất 2 từ và có mã gần giống
+      const itemWords = itemNameKey.split(' ').filter((w) => w.length >= 2);
+      if (itemWords.length >= 2) {
+        const fuzzy = members.find((m) => {
+          const mWords = stripVn(m.name || '').split(' ').filter((w) => w.length >= 2);
+          if (mWords.length < 2) return false;
+          const common = itemWords.filter((w) => mWords.includes(w)).length;
+          return common >= Math.max(2, Math.ceil(Math.max(itemWords.length, mWords.length) * 0.75));
+        });
+        if (fuzzy) return fuzzy;
+      }
+    }
+    return null;
+  }
+
+  function enrichItemsWithRoster(items, roster) {
+    const list = Array.isArray(items) ? items : [];
+    const hasRoster = Boolean(roster && Array.isArray(roster.members) && roster.members.length > 0);
+    return list.map((it, origIdx) => {
+      const matched = hasRoster ? findRosterMatch(it, roster) : null;
+      return {
+        ...it,
+        origIdx,
+        code: (matched && matched.code) ? matched.code : (it.code || ''),
+        name: (matched && matched.name) ? matched.name : (it.name || ''),
+        role: matched ? matched.role : (it.role || ''),
+        inRoster: hasRoster ? Boolean(matched) : true,
+        rosterTargetDefault: matched ? matched.targetEnabled : null
+      };
+    });
+  }
 
   function getStoreTargetInfo() {
     const st = (window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function')
@@ -310,6 +432,17 @@
 
   function computeStaffAnalytics(data) {
     const rawItems = (data && Array.isArray(data.items)) ? data.items : [];
+    const roster = nvState.roster || { onlyListed: true, members: [] };
+    const rosterCount = Array.isArray(roster.members) ? roster.members.length : 0;
+    const hasRoster = rosterCount > 0;
+    const onlyListed = Boolean(hasRoster && roster.onlyListed);
+
+    const enrichedAll = enrichItemsWithRoster(rawItems, roster);
+    const listedItems = hasRoster ? enrichedAll.filter((it) => it.inRoster) : enrichedAll;
+    const outsideItems = hasRoster ? enrichedAll.filter((it) => !it.inRoster) : [];
+    const activeSourceItems = onlyListed ? listedItems : enrichedAll;
+    const hiddenOutsideCount = onlyListed ? outsideItems.length : 0;
+
     const storeInfo = getStoreTargetInfo();
     const effectiveStoreTarget = storeInfo.targetDt !== null
       ? storeInfo.targetDt
@@ -318,9 +451,10 @@
       ? 'store'
       : (data && data.fallbackStoreTarget > 0 ? 'fallback' : 'none');
 
-    const alloc = resolveTargetAllocations(rawItems, effectiveStoreTarget);
+    const alloc = resolveTargetAllocations(activeSourceItems, effectiveStoreTarget);
     const items = alloc.resolvedItems;
 
+    const totalReportStaff = enrichedAll.length;
     const totalStaff = items.length;
     const totalDt = Math.round(items.reduce((a, i) => a + (i.dtQd || 0), 0) * 100) / 100;
     const totalLoan = Math.round(items.reduce((a, i) => a + (i.loanQd || 0), 0) * 100) / 100;
@@ -360,6 +494,14 @@
 
     return {
       items,
+      enrichedAll,
+      hasRoster,
+      rosterCount,
+      onlyListed,
+      totalReportStaff,
+      listedCount: listedItems.length,
+      outsideCount: outsideItems.length,
+      hiddenOutsideCount,
       storeInfo,
       effectiveStoreTarget,
       targetSource,
@@ -775,21 +917,31 @@
       nvState.rawOcrDump = `=== HEADER ===\n${headerText}\n\n=== 20 DÒNG TÁCH CỘT ===\n${dumpLines.join('\n')}`;
       const meta = parseHeaderMetadata(headerText, items.length);
 
-      // Giữ lại cấu hình phân bổ Target QĐ của các NV trùng mã / trùng tên nếu trước đó quản lý đã thiết lập
+      // Khớp danh sách cấu hình (chuẩn hóa Họ tên có dấu, Bộ phận, Target mặc định) + giữ cấu hình Target riêng trước đó
       const prevByKey = new Map();
       if (nvState.data && Array.isArray(nvState.data.items)) {
         nvState.data.items.forEach((p) => {
-          if (p.code) prevByKey.set(`c:${p.code}`, p);
+          if (p.code) prevByKey.set(`c:${normalizeCodeKey(p.code)}`, p);
           if (p.name) prevByKey.set(`n:${stripVn(p.name)}`, p);
         });
       }
+      const hasRoster = Boolean(nvState.roster && nvState.roster.members && nvState.roster.members.length > 0);
       const mergedItems = items.map((it) => {
-        const prev = (it.code && prevByKey.get(`c:${it.code}`)) || prevByKey.get(`n:${stripVn(it.name)}`);
-        if (!prev) return it;
+        const ros = hasRoster ? findRosterMatch(it, nvState.roster) : null;
+        const code = (ros && ros.code) ? ros.code : it.code;
+        const name = (ros && ros.name) ? ros.name : it.name;
+        const prev = (code && prevByKey.get(`c:${normalizeCodeKey(code)}`)) || prevByKey.get(`n:${stripVn(name)}`);
+        let targetEnabled = null;
+        if (prev && typeof prev.targetEnabled === 'boolean') targetEnabled = prev.targetEnabled;
+        else if (ros) targetEnabled = Boolean(ros.targetEnabled);
+        else if (hasRoster) targetEnabled = false;
         return {
           ...it,
-          targetEnabled: typeof prev.targetEnabled === 'boolean' ? prev.targetEnabled : null,
-          customTarget: prev.customTarget || null
+          code,
+          name,
+          role: ros ? ros.role : '',
+          targetEnabled,
+          customTarget: prev && prev.customTarget ? prev.customTarget : null
         };
       });
 
@@ -875,24 +1027,40 @@
   // ---------------- DỰNG DASHBOARD DOANH THU QUY ĐỔI NHÂN VIÊN ----------------
   function updateTabBadgeCount() {
     const badge = document.getElementById('skTabStaffCount');
-    if (!badge) return;
-    const cnt = (nvState.data && Array.isArray(nvState.data.items)) ? nvState.data.items.length : 0;
-    if (cnt > 0) {
-      badge.textContent = String(cnt);
-      badge.style.display = 'inline-flex';
-    } else {
-      badge.textContent = '0';
-      badge.style.display = 'none';
+    if (badge) {
+      let cnt = 0;
+      if (nvState.data && Array.isArray(nvState.data.items) && nvState.data.items.length) {
+        const st = computeStaffAnalytics(nvState.data);
+        cnt = st.totalStaff;
+      }
+      if (cnt > 0) {
+        badge.textContent = String(cnt);
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.textContent = '0';
+        badge.style.display = 'none';
+      }
+    }
+    const rosBadge = document.getElementById('skNvRosterBtnBadge');
+    if (rosBadge) {
+      const rCnt = (nvState.roster && Array.isArray(nvState.roster.members)) ? nvState.roster.members.length : 0;
+      if (rCnt > 0) {
+        rosBadge.textContent = String(rCnt);
+        rosBadge.style.display = 'inline-flex';
+      } else {
+        rosBadge.textContent = '0';
+        rosBadge.style.display = 'none';
+      }
     }
   }
 
   function getDisplayRows(stats) {
-    const items = (stats && Array.isArray(stats.items)) ? stats.items.map((it, origIdx) => ({ ...it, origIdx })) : [];
+    const items = (stats && Array.isArray(stats.items)) ? stats.items.map((it, idx) => ({ ...it, dispIdx: idx })) : [];
     const byDt = [...items].sort((a, b) => (b.dtQd || 0) - (a.dtQd || 0));
     const rankMap = new Map();
-    byDt.forEach((it, i) => rankMap.set(it.origIdx, i + 1));
+    byDt.forEach((it, i) => rankMap.set(it.dispIdx, i + 1));
 
-    let list = items.map((it) => ({ ...it, rank: rankMap.get(it.origIdx) || (it.origIdx + 1) }));
+    let list = items.map((it) => ({ ...it, rank: rankMap.get(it.dispIdx) || (it.dispIdx + 1) }));
     if (nvState.filter === 'pass') {
       list = list.filter((it) => it.targetStatus === 'pass');
     } else if (nvState.filter === 'near') {
@@ -905,7 +1073,7 @@
 
     const q = stripVn(nvState.search || '').trim();
     if (q) {
-      list = list.filter((it) => stripVn(`${it.code} ${it.name}`).includes(q));
+      list = list.filter((it) => stripVn(`${it.code} ${it.name} ${it.role || ''}`).includes(q));
     }
 
     if (nvState.sortBy === 'dt_desc') list.sort((a, b) => (b.dtQd || 0) - (a.dtQd || 0));
@@ -967,13 +1135,20 @@
         ? `<span class="sk-nv-ht-pill ${htTone}">${fmtPct(it.htTargetPct)}</span>`
         : `<span class="sk-nv-ht-pill is-none">—</span>`;
 
+      const roleChipHtml = it.role
+        ? `<span class="sk-nv-role-chip ${getRoleChipClass(it.role)}">${esc(it.role)}</span>`
+        : ((stats.hasRoster && !it.inRoster) ? `<span class="sk-nv-role-chip is-outside">Ngoài DS</span>` : '');
+
       return `
         <tr class="${isNeg ? 'is-neg-row' : ''}">
           <td class="sk-nv-td-rank"><span class="sk-nv-rank-badge ${rankCls}">${rankTxt}</span></td>
           <td class="sk-td-col-name sk-nv-td-name">
             <div class="sk-td-prog-cell">
               <span class="sk-nv-rank-badge sk-nv-rank-mob ${rankCls}">${rankTxt}</span>
-              ${it.code ? `<span class="sk-nv-code-pill">${esc(it.code)}</span>` : `<span class="sk-td-dot ${barTone}"></span>`}
+              <span class="sk-nv-meta-pills">
+                ${it.code ? `<span class="sk-nv-code-pill">${esc(it.code)}</span>` : `<span class="sk-td-dot ${barTone}"></span>`}
+                ${roleChipHtml}
+              </span>
               <span class="sk-td-prog-name">${esc(it.name)}</span>
             </div>
           </td>
@@ -1030,6 +1205,22 @@
             <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skNvBtnLinkAlloc">🎯 Phân bổ Target NV</button>
           </div>`);
 
+    const rosterBarHtml = stats.hasRoster
+      ? `<div class="sk-nv-roster-bar${stats.onlyListed ? '' : ' is-showing-all'}">
+          <div>
+            ${stats.onlyListed
+              ? `✅ <strong>Đang lọc theo danh sách nhân viên siêu thị (${stats.rosterCount} NV):</strong> hiển thị <strong>${stats.totalStaff}/${stats.totalReportStaff} NV</strong>${stats.hiddenOutsideCount > 0 ? ` • đang ẩn <strong>${stats.hiddenOutsideCount} NV</strong> ngoài danh sách (nghỉ việc / vãng lai).` : '.'}`
+              : `👁️ <strong>Đang xem đủ tất cả ${stats.totalReportStaff} NV từ báo cáo</strong> (${stats.listedCount} NV thuộc danh sách • ${stats.outsideCount} NV ngoài danh sách).`}
+          </div>
+          <div class="sk-nv-roster-bar-actions">
+            <button type="button" class="sk-btn sk-btn-sm" id="skNvBtnToggleRosterFilter">
+              ${stats.onlyListed ? `👁️ Hiện đủ tất cả (${stats.totalReportStaff})` : `📋 Chỉ hiện DS NV (${stats.listedCount})`}
+            </button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skNvBtnBarRoster">⚙️ Cấu hình DS</button>
+          </div>
+        </div>`
+      : '';
+
     const topHtHtml = stats.topHt.length
       ? stats.topHt.map((i) => `<strong>${esc(i.name)}</strong> (${fmtPct(i.htTargetPct)} • ${fmtRev(i.dtQd)} / ${fmtRev(i.targetQd)})`).join(' • ')
       : (stats.top3.length ? stats.top3.map((i) => `<strong>${esc(i.name)}</strong> (${fmtRev(i.dtQd)} • ${fmtPct(i.sharePct)})`).join(' • ') : 'Chưa có dữ liệu xếp hạng.');
@@ -1054,6 +1245,7 @@
             </div>
           </div>
           <div class="sk-td-header-actions">
+            <button type="button" class="sk-btn sk-btn-sm" id="skNvDashBtnRoster">⚙️ Cấu hình DS NV${stats.hasRoster ? ` (${stats.rosterCount})` : ''}</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skNvBtnAllocTarget">🎯 Phân bổ Target NV</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skNvBtnExportPng">📸 Xuất ảnh DT QĐ NV</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skNvBtnCopyZalo">📋 Copy Zalo</button>
@@ -1086,6 +1278,7 @@
           </div>
         </div>
 
+        ${rosterBarHtml}
         ${linkBannerHtml}
 
         <!-- Thanh phân bổ tình trạng hoàn thành Target QĐ -->
@@ -1191,12 +1384,27 @@
         }
       });
     }
+    const btnDashRos = document.getElementById('skNvDashBtnRoster');
+    const btnBarRos = document.getElementById('skNvBtnBarRoster');
+    const btnToggleRos = document.getElementById('skNvBtnToggleRosterFilter');
     const btnAlloc = document.getElementById('skNvBtnAllocTarget');
     const btnLinkAlloc = document.getElementById('skNvBtnLinkAlloc');
     const btnPng = document.getElementById('skNvBtnExportPng');
     const btnCopy = document.getElementById('skNvBtnCopyZalo');
     const btnEditAll = document.getElementById('skNvBtnEditAll');
     const btnSrc = document.getElementById('skNvBtnViewSource');
+    if (btnDashRos) btnDashRos.addEventListener('click', openRosterModal);
+    if (btnBarRos) btnBarRos.addEventListener('click', openRosterModal);
+    if (btnToggleRos) {
+      btnToggleRos.addEventListener('click', async () => {
+        nvState.roster.onlyListed = !nvState.roster.onlyListed;
+        nvState.roster.updatedAt = Date.now();
+        render();
+        if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+          await window.SucKhoeModule.syncNow();
+        }
+      });
+    }
     if (btnAlloc) btnAlloc.addEventListener('click', openTargetAllocModal);
     if (btnLinkAlloc) btnLinkAlloc.addEventListener('click', openTargetAllocModal);
     if (btnPng) btnPng.addEventListener('click', exportStaffPng);
@@ -1379,7 +1587,7 @@
       ctx.font = `700 16.5px ${FONT}`;
       ctx.fillText(`#${idx + 1}`, 66, y + 32);
 
-      // Mã NV + Họ tên
+      // Mã NV + Bộ phận + Họ tên
       let nx = 148;
       if (it.code) {
         ctx.font = `700 14px ${FONT}`;
@@ -1389,7 +1597,20 @@
         ctx.fill();
         ctx.fillStyle = '#1d4ed8';
         ctx.fillText(it.code, nx + 8, y + 30);
-        nx += cw + 12;
+        nx += cw + 8;
+      }
+      const roleTagTxt = it.role || ((s.hasRoster && !it.inRoster) ? 'Ngoài DS' : '');
+      if (roleTagTxt) {
+        ctx.font = `700 12.5px ${FONT}`;
+        const rw = Math.ceil(ctx.measureText(roleTagTxt).width) + 14;
+        const rBg = it.role === 'Quản lý' ? '#fef3c7' : (it.role === 'TVBH' ? '#ecfdf5' : (it.role === 'Thu ngân' ? '#f3e8ff' : (it.role === 'Kho' ? '#e0f2fe' : (it.role === 'PG' ? '#fce7f3' : '#fff7ed'))));
+        const rFg = it.role === 'Quản lý' ? '#b45309' : (it.role === 'TVBH' ? '#047857' : (it.role === 'Thu ngân' ? '#7e22ce' : (it.role === 'Kho' ? '#0369a1' : (it.role === 'PG' ? '#be185d' : '#c2410c'))));
+        rrect(ctx, nx, y + 14, rw, 22, 6);
+        ctx.fillStyle = rBg;
+        ctx.fill();
+        ctx.fillStyle = rFg;
+        ctx.fillText(roleTagTxt, nx + 7, y + 29);
+        nx += rw + 10;
       }
       ctx.fillStyle = '#000000';
       ctx.font = `700 16.5px ${FONT}`;
@@ -1780,8 +2001,10 @@
     }
     const modal = document.getElementById('skStaffTargetModal');
     if (!modal) return;
-    nvState.allocDraftItems = nvState.data.items.map((x) => ({
+    const stats = computeStaffAnalytics(nvState.data);
+    nvState.allocDraftItems = stats.items.map((x) => ({
       ...x,
+      origIdx: x.origIdx,
       targetEnabled: x.targetEnabled !== false,
       customTarget: x.customTarget || null
     }));
@@ -1807,11 +2030,20 @@
 
   async function submitTargetAllocModal() {
     if (!nvState.data || !nvState.allocDraftItems.length) return;
+    const nextItems = nvState.data.items.map((x) => ({ ...x }));
+    nvState.allocDraftItems.forEach((draft) => {
+      if (typeof draft.origIdx === 'number' && nextItems[draft.origIdx]) {
+        nextItems[draft.origIdx].targetEnabled = Boolean(draft.targetEnabled);
+        nextItems[draft.origIdx].customTarget = (draft.customTarget !== null && draft.customTarget > 0)
+          ? Math.round(draft.customTarget)
+          : null;
+      }
+    });
     nvState.data = normalizeStaffData({
       ...nvState.data,
       updatedAt: Date.now(),
       fallbackStoreTarget: nvState.allocFallbackTarget,
-      items: nvState.allocDraftItems
+      items: nextItems
     });
     render();
     closeTargetAllocModal();
@@ -1822,12 +2054,248 @@
     showToastMsg(`Đã lưu & đồng bộ Target QĐ cho ${stats.enabledCount}/${stats.totalStaff} nhân viên!`, 'success');
   }
 
+  // ---------------- MODAL CẤU HÌNH DANH SÁCH NHÂN VIÊN SIÊU THỊ ----------------
+  function parsePastedRosterLines(rawText) {
+    const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const out = [];
+    lines.forEach((line) => {
+      let cols = line.includes('\t')
+        ? line.split('\t')
+        : (line.includes('|') ? line.split('|') : line.split(';'));
+      cols = cols.map((c) => c.trim()).filter((c) => c !== '');
+      if (!cols.length) return;
+      const firstLow = stripVn(cols[0]);
+      if ((firstLow.includes('ma nv') || firstLow.includes('nhan vien') || firstLow.includes('ho ten')) && !/\d{3,}/.test(cols[0])) {
+        return;
+      }
+      let code = '';
+      let name = '';
+      let role = 'TVBH';
+      if (/^\d{3,8}$/.test(cols[0]) && cols.length >= 2) {
+        code = cols[0];
+        name = cols[1];
+        if (cols[2]) role = normalizeRoleLabel(cols[2]);
+      } else {
+        const sp = splitCodeAndName(cols[0]);
+        code = sp.code;
+        name = sp.name;
+        if (cols[1] && !/^-?\d+([.,]\d+)?%?$/.test(cols[1])) role = normalizeRoleLabel(cols[1]);
+      }
+      if (!name && !code) return;
+      out.push({ code, name, role, targetEnabled: role !== 'PG' });
+    });
+    return out;
+  }
+
+  function collectRosterDraftFromDom() {
+    const rows = document.querySelectorAll('#skNvRosRows .sk-nv-ros-row');
+    if (!rows.length) return;
+    rows.forEach((row) => {
+      const idx = Number(row.getAttribute('data-ros-idx'));
+      if (!Number.isFinite(idx) || !nvState.rosterDraftMembers[idx]) return;
+      const codeEl = row.querySelector('[data-ros-f="code"]');
+      const nameEl = row.querySelector('[data-ros-f="name"]');
+      const roleEl = row.querySelector('[data-ros-f="role"]');
+      const tgtEl = row.querySelector('[data-ros-f="target"]');
+      nvState.rosterDraftMembers[idx] = {
+        code: String(codeEl ? codeEl.value : '').trim(),
+        name: String(nameEl ? nameEl.value : '').trim(),
+        role: normalizeRoleLabel(roleEl ? roleEl.value : 'TVBH'),
+        targetEnabled: Boolean(tgtEl ? tgtEl.checked : true)
+      };
+    });
+  }
+
+  function updateRosterModalStats() {
+    const valid = nvState.rosterDraftMembers.filter((m) => (m.name || '').trim() || (m.code || '').trim());
+    const tgtCnt = valid.filter((m) => m.targetEnabled !== false).length;
+    const stEl = document.getElementById('skNvRosStatsLabel');
+    const footEl = document.getElementById('skNvRosFootSummary');
+    if (stEl) stEl.textContent = `${valid.length} nhân viên`;
+    if (footEl) {
+      footEl.className = 'sk-nv-alloc-balance';
+      footEl.textContent = valid.length
+        ? `✓ ${valid.length} nhân viên trong danh sách (${tgtCnt} giao Target mặc định)`
+        : 'Chưa có nhân viên nào (tắt lọc danh sách)';
+      if (!valid.length) footEl.classList.add('is-warn');
+    }
+  }
+
+  function renderRosterDraftRows() {
+    const listEl = document.getElementById('skNvRosRows');
+    if (!listEl) return;
+    const q = stripVn(nvState.rosterSearch || '').trim();
+    const roleOpts = (selected) => SK_ROSTER_ROLES
+      .map((r) => `<option value="${esc(r)}"${r === selected ? ' selected' : ''}>${esc(r)}</option>`)
+      .join('');
+
+    const html = nvState.rosterDraftMembers.map((m, idx) => {
+      if (q && !stripVn(`${m.code} ${m.name} ${m.role}`).includes(q)) return '';
+      return `
+        <div class="sk-nv-ros-row" data-ros-idx="${idx}">
+          <input type="text" class="sk-input" data-ros-f="code" value="${esc(m.code)}" placeholder="Mã NV">
+          <input type="text" class="sk-input" data-ros-f="name" value="${esc(m.name)}" placeholder="Họ tên chuẩn có dấu">
+          <select class="sk-input" data-ros-f="role" aria-label="Bộ phận">${roleOpts(normalizeRoleLabel(m.role))}</select>
+          <label class="sk-nv-ros-target-lbl" title="Mặc định có giao Target QĐ không">
+            <input type="checkbox" class="sk-nv-alloc-chk" data-ros-f="target" ${m.targetEnabled !== false ? 'checked' : ''}>
+            <span>Target</span>
+          </label>
+          <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" data-ros-del="${idx}" title="Xóa khỏi danh sách">✕</button>
+        </div>`;
+    }).join('');
+
+    listEl.innerHTML = html || `<div class="sk-nv-ros-empty">Chưa có nhân viên nào trong danh sách cấu hình. Hãy bấm <strong>"⚡ Lấy NV bán chính từ bảng"</strong>, <strong>"+ Thêm nhân viên"</strong> hoặc dán danh sách từ Excel.</div>`;
+
+    listEl.querySelectorAll('[data-ros-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        collectRosterDraftFromDom();
+        const i = Number(btn.getAttribute('data-ros-del'));
+        nvState.rosterDraftMembers.splice(i, 1);
+        renderRosterDraftRows();
+      });
+    });
+
+    listEl.querySelectorAll('[data-ros-f]').forEach((el) => {
+      el.addEventListener('change', () => {
+        collectRosterDraftFromDom();
+        updateRosterModalStats();
+      });
+      if (el.tagName === 'INPUT' && el.type === 'text') {
+        el.addEventListener('input', () => {
+          collectRosterDraftFromDom();
+          updateRosterModalStats();
+        });
+      }
+    });
+
+    updateRosterModalStats();
+  }
+
+  function openRosterModal() {
+    const modal = document.getElementById('skStaffRosterModal');
+    if (!modal) return;
+    nvState.rosterDraftMembers = (nvState.roster && Array.isArray(nvState.roster.members))
+      ? nvState.roster.members.map((m) => ({ ...m }))
+      : [];
+    nvState.rosterDraftOnlyListed = nvState.roster ? nvState.roster.onlyListed !== false : true;
+    nvState.rosterSearch = '';
+
+    const chk = document.getElementById('skNvRosOnlyListed');
+    const searchEl = document.getElementById('skNvRosSearch');
+    const pasteEl = document.getElementById('skNvRosPasteArea');
+    if (chk) chk.checked = nvState.rosterDraftOnlyListed;
+    if (searchEl) searchEl.value = '';
+    if (pasteEl) pasteEl.value = '';
+
+    renderRosterDraftRows();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeRosterModal() {
+    const modal = document.getElementById('skStaffRosterModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function importCurrentReportIntoRoster(mainOnly = true) {
+    if (!nvState.data || !nvState.data.items.length) {
+      showToastMsg('Chưa có bảng báo cáo doanh thu nhân viên hiện tại để nạp.', 'error');
+      return;
+    }
+    collectRosterDraftFromDom();
+    const existingKeys = new Set();
+    nvState.rosterDraftMembers.forEach((m) => {
+      if (m.code) existingKeys.add(`c:${normalizeCodeKey(m.code)}`);
+      if (m.name) existingKeys.add(`n:${stripVn(m.name)}`);
+    });
+    const source = mainOnly
+      ? nvState.data.items.filter((it) => (it.dtQd || 0) >= 20)
+      : nvState.data.items;
+    let added = 0;
+    source.forEach((it) => {
+      const ck = it.code ? `c:${normalizeCodeKey(it.code)}` : '';
+      const nk = it.name ? `n:${stripVn(it.name)}` : '';
+      if ((ck && existingKeys.has(ck)) || (nk && existingKeys.has(nk))) return;
+      if (ck) existingKeys.add(ck);
+      if (nk) existingKeys.add(nk);
+      nvState.rosterDraftMembers.push({
+        code: it.code || '',
+        name: it.name || '',
+        role: it.role ? normalizeRoleLabel(it.role) : 'TVBH',
+        targetEnabled: (it.dtQd || 0) >= 20
+      });
+      added++;
+    });
+    renderRosterDraftRows();
+    showToastMsg(
+      added > 0
+        ? `Đã nạp thêm ${added} nhân viên từ bảng báo cáo hiện tại!`
+        : 'Tất cả nhân viên từ bảng báo cáo đã có trong danh sách.',
+      added > 0 ? 'success' : 'info'
+    );
+  }
+
+  async function submitRosterModal() {
+    collectRosterDraftFromDom();
+    const chk = document.getElementById('skNvRosOnlyListed');
+    const onlyListed = chk ? Boolean(chk.checked) : true;
+    const nextRoster = normalizeRoster({
+      onlyListed,
+      updatedAt: Date.now(),
+      members: nvState.rosterDraftMembers
+    });
+    nvState.roster = nextRoster;
+
+    // Cập nhật ngay tên chuẩn, bộ phận & trạng thái giao Target lên báo cáo hiện tại nếu đang có
+    if (nvState.data && Array.isArray(nvState.data.items) && nvState.data.items.length) {
+      const hasRoster = nextRoster.members.length > 0;
+      const syncedItems = nvState.data.items.map((it) => {
+        if (!hasRoster) return { ...it };
+        const matched = findRosterMatch(it, nextRoster);
+        if (matched) {
+          return {
+            ...it,
+            code: matched.code || it.code,
+            name: matched.name || it.name,
+            role: matched.role,
+            targetEnabled: Boolean(matched.targetEnabled)
+          };
+        }
+        return {
+          ...it,
+          targetEnabled: false
+        };
+      });
+      nvState.data = normalizeStaffData({
+        ...nvState.data,
+        updatedAt: Date.now(),
+        items: syncedItems
+      });
+    }
+
+    render();
+    closeRosterModal();
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+      await window.SucKhoeModule.syncNow();
+    }
+    showToastMsg(
+      nextRoster.members.length
+        ? `Đã lưu & đồng bộ danh sách ${nextRoster.members.length} nhân viên của siêu thị!`
+        : 'Đã xóa danh sách cấu hình nhân viên — đang hiển thị toàn bộ báo cáo.',
+      'success'
+    );
+  }
+
   function bindEvents() {
     if (nvState.initialized) return;
     nvState.initialized = true;
 
     const fileInp = document.getElementById('skNvInputFile');
     const btnPick = document.getElementById('skNvBtnPickImg');
+    const btnOpenRos = document.getElementById('skNvBtnOpenRoster');
+    const btnEmptyRos = document.getElementById('skNvBtnEmptyRoster');
     const btnOpenEd = document.getElementById('skNvBtnOpenEditor');
     const btnSample = document.getElementById('skNvBtnLoadSample');
     const btnEmptyEd = document.getElementById('skNvBtnEmptyEditor');
@@ -1835,7 +2303,14 @@
     const uploadCard = document.getElementById('skNvUploadCard');
 
     const loadSampleFn = async () => {
-      nvState.data = normalizeStaffData({ ...SK_SAMPLE_STAFF, updatedAt: Date.now(), sourceMode: 'sample' });
+      const hasRoster = Boolean(nvState.roster && nvState.roster.members && nvState.roster.members.length > 0);
+      const sampleItems = SK_SAMPLE_STAFF.items.map((it) => {
+        if (!hasRoster) return { ...it };
+        const matched = findRosterMatch(it, nvState.roster);
+        if (matched) return { ...it, code: matched.code || it.code, name: matched.name || it.name, role: matched.role, targetEnabled: Boolean(matched.targetEnabled) };
+        return { ...it, targetEnabled: false };
+      });
+      nvState.data = normalizeStaffData({ ...SK_SAMPLE_STAFF, items: sampleItems, updatedAt: Date.now(), sourceMode: 'sample' });
       nvState.filter = 'all';
       nvState.sortBy = 'dt_desc';
       nvState.search = '';
@@ -1855,6 +2330,8 @@
         fileInp.value = '';
       });
     }
+    if (btnOpenRos) btnOpenRos.addEventListener('click', openRosterModal);
+    if (btnEmptyRos) btnEmptyRos.addEventListener('click', openRosterModal);
     if (btnOpenEd) btnOpenEd.addEventListener('click', openEditModal);
     if (btnEmptyEd) btnEmptyEd.addEventListener('click', openEditModal);
     if (btnSample) btnSample.addEventListener('click', loadSampleFn);
@@ -1974,6 +2451,82 @@
         refreshTargetAllocLiveUi(true);
       });
     }
+
+    // Modal Cấu Hình Danh Sách Nhân Viên Siêu Thị
+    const rosModal = document.getElementById('skStaffRosterModal');
+    const rosClose = document.getElementById('skNvRosBtnClose');
+    const rosCancel = document.getElementById('skNvRosBtnCancel');
+    const rosSave = document.getElementById('skNvRosBtnSave');
+    const rosImpMain = document.getElementById('skNvRosBtnImportMain');
+    const rosImpAll = document.getElementById('skNvRosBtnImportAll');
+    const rosAddBtn = document.getElementById('skNvRosBtnAddRow');
+    const rosClearBtn = document.getElementById('skNvRosBtnClearAll');
+    const rosSearch = document.getElementById('skNvRosSearch');
+    const rosPasteBtn = document.getElementById('skNvRosBtnParsePaste');
+
+    if (rosClose) rosClose.addEventListener('click', closeRosterModal);
+    if (rosCancel) rosCancel.addEventListener('click', closeRosterModal);
+    if (rosSave) rosSave.addEventListener('click', submitRosterModal);
+    if (rosModal) {
+      rosModal.addEventListener('click', (e) => {
+        if (e.target === rosModal) closeRosterModal();
+      });
+    }
+    if (rosImpMain) rosImpMain.addEventListener('click', () => importCurrentReportIntoRoster(true));
+    if (rosImpAll) rosImpAll.addEventListener('click', () => importCurrentReportIntoRoster(false));
+    if (rosAddBtn) {
+      rosAddBtn.addEventListener('click', () => {
+        collectRosterDraftFromDom();
+        nvState.rosterDraftMembers.unshift({ code: '', name: '', role: 'TVBH', targetEnabled: true });
+        nvState.rosterSearch = '';
+        if (rosSearch) rosSearch.value = '';
+        renderRosterDraftRows();
+        const firstInp = document.querySelector('#skNvRosRows .sk-nv-ros-row [data-ros-f="code"]');
+        if (firstInp) firstInp.focus();
+      });
+    }
+    if (rosClearBtn) {
+      rosClearBtn.addEventListener('click', () => {
+        nvState.rosterDraftMembers = [];
+        renderRosterDraftRows();
+      });
+    }
+    if (rosSearch) {
+      rosSearch.addEventListener('input', () => {
+        collectRosterDraftFromDom();
+        nvState.rosterSearch = rosSearch.value || '';
+        renderRosterDraftRows();
+      });
+    }
+    if (rosPasteBtn) {
+      rosPasteBtn.addEventListener('click', () => {
+        const ta = document.getElementById('skNvRosPasteArea');
+        const parsed = parsePastedRosterLines(ta ? ta.value : '');
+        if (!parsed.length) {
+          showToastMsg('Không nhận diện được dòng nhân viên nào từ nội dung dán.', 'error');
+          return;
+        }
+        collectRosterDraftFromDom();
+        const existingKeys = new Set();
+        nvState.rosterDraftMembers.forEach((m) => {
+          if (m.code) existingKeys.add(`c:${normalizeCodeKey(m.code)}`);
+          if (m.name) existingKeys.add(`n:${stripVn(m.name)}`);
+        });
+        let added = 0;
+        parsed.forEach((p) => {
+          const ck = p.code ? `c:${normalizeCodeKey(p.code)}` : '';
+          const nk = p.name ? `n:${stripVn(p.name)}` : '';
+          if ((ck && existingKeys.has(ck)) || (nk && existingKeys.has(nk))) return;
+          if (ck) existingKeys.add(ck);
+          if (nk) existingKeys.add(nk);
+          nvState.rosterDraftMembers.push(p);
+          added++;
+        });
+        renderRosterDraftRows();
+        if (ta) ta.value = '';
+        showToastMsg(`Đã đưa ${added} nhân viên vào danh sách cấu hình!`, 'success');
+      });
+    }
   }
 
   if (document.readyState === 'loading') {
@@ -1998,8 +2551,22 @@
     closeEditModal,
     openTargetAllocModal,
     closeTargetAllocModal,
+    openRosterModal,
+    closeRosterModal,
+    parsePastedRosterLines,
+    findRosterMatch,
     resolveTargetAllocations,
     render,
+    getRoster: () => nvState.roster,
+    setRoster: (raw) => {
+      nvState.roster = normalizeRoster(raw);
+      render();
+      return nvState.roster;
+    },
+    clearRoster: () => {
+      nvState.roster = { onlyListed: true, updatedAt: 0, members: [] };
+      render();
+    },
     loadSample: () => {
       nvState.data = normalizeStaffData({ ...SK_SAMPLE_STAFF, updatedAt: Date.now(), sourceMode: 'sample' });
       nvState.filter = 'all';
