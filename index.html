@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v190';
+        window.__PHANCA_APP_VERSION = '20261227_v191';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -796,7 +796,8 @@
                 </div>
                 <div>
                   <h3 class="sk-upload-title">Tải ảnh Chỉ số KPI hoặc Bảng BC Thi đua</h3>
-                  <p class="sk-upload-desc">Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây hoặc nhấn <strong>Ctrl+V /
+                  <p class="sk-upload-desc">Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây
+                    hoặc nhấn <strong>Ctrl+V /
                       Cmd+V</strong> — kết quả tự đồng bộ ngay lên mọi thiết bị đang đăng nhập cùng mã siêu thị.</p>
                 </div>
               </div>
@@ -814,8 +815,10 @@
 
             <div class="sk-paste-catcher" id="skPasteCatcher" aria-live="polite">
               <div class="sk-paste-catcher-top">
-                <span>📋 <strong>Dán ảnh trực tiếp:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại).</span>
-                <button type="button" class="sk-paste-catcher-close" id="skPasteCatcherClose" aria-label="Đóng ô dán ảnh">✕</button>
+                <span>📋 <strong>Dán ảnh trực tiếp:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc
+                  <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại).</span>
+                <button type="button" class="sk-paste-catcher-close" id="skPasteCatcherClose"
+                  aria-label="Đóng ô dán ảnh">✕</button>
               </div>
               <div class="sk-paste-editable" id="skPasteEditable" contenteditable="true" role="textbox"
                 aria-label="Khung dán ảnh KPI hoặc Thi đua"
@@ -874,24 +877,32 @@
                 </div>
                 <div>
                   <h3 class="sk-upload-title">Doanh Thu Quy Đổi Nhân Viên</h3>
-                  <p class="sk-upload-desc">Tải ảnh chụp bảng <strong>Doanh thu hợp nhất · Nhân viên · DT quy đổi</strong>, bấm <strong>Dán ảnh</strong> hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — tự lọc watermark, tách đủ cột và đồng bộ ngay theo mã siêu thị.</p>
+                  <p class="sk-upload-desc">Tải ảnh chụp bảng <strong>Doanh thu hợp nhất · Nhân viên · DT quy
+                      đổi</strong>, bấm <strong>Dán ảnh</strong> hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — tự lọc
+                    watermark, tách đủ cột và đồng bộ ngay theo mã siêu thị.</p>
                 </div>
               </div>
               <div class="sk-upload-btns">
                 <input type="file" id="skNvInputFile" class="sk-file-hidden" accept="image/*">
                 <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnPickImg">📷 Chọn ảnh DT QĐ NV</button>
                 <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnPasteImg"
-                  title="Dán trực tiếp ảnh bảng Doanh thu QĐ Nhân viên từ bộ nhớ tạm (Ctrl+V / Cmd+V)">📋 Dán ảnh</button>
-                <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnOpenRoster">⚙️ Cấu hình DS NV<span id="skNvRosterBtnBadge" class="sk-nv-btn-count" style="display:none;">0</span></button>
-                <button type="button" class="sk-btn" id="skNvBtnOpenEditor" hidden style="display:none;">➕ Nhập / Dán bảng NV</button>
-                <button type="button" class="sk-btn" id="skNvBtnLoadSample" hidden style="display:none;">⚡ Dữ liệu mẫu (20 NV)</button>
+                  title="Dán trực tiếp ảnh bảng Doanh thu QĐ Nhân viên từ bộ nhớ tạm (Ctrl+V / Cmd+V)">📋 Dán
+                  ảnh</button>
+                <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnOpenRoster">⚙️ Cấu hình DS NV<span
+                    id="skNvRosterBtnBadge" class="sk-nv-btn-count" style="display:none;">0</span></button>
+                <button type="button" class="sk-btn" id="skNvBtnOpenEditor" hidden style="display:none;">➕ Nhập / Dán
+                  bảng NV</button>
+                <button type="button" class="sk-btn" id="skNvBtnLoadSample" hidden style="display:none;">⚡ Dữ liệu mẫu
+                  (20 NV)</button>
               </div>
             </div>
 
             <div class="sk-paste-catcher" id="skNvPasteCatcher" aria-live="polite">
               <div class="sk-paste-catcher-top">
-                <span>📋 <strong>Dán ảnh trực tiếp:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại).</span>
-                <button type="button" class="sk-paste-catcher-close" id="skNvPasteCatcherClose" aria-label="Đóng ô dán ảnh">✕</button>
+                <span>📋 <strong>Dán ảnh trực tiếp:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc
+                  <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại).</span>
+                <button type="button" class="sk-paste-catcher-close" id="skNvPasteCatcherClose"
+                  aria-label="Đóng ô dán ảnh">✕</button>
               </div>
               <div class="sk-paste-editable" id="skNvPasteEditable" contenteditable="true" role="textbox"
                 aria-label="Khung dán ảnh Doanh thu QĐ Nhân viên"
@@ -912,7 +923,9 @@
           <!-- Empty State Nhân Viên -->
           <div class="sk-empty-state" id="skNvEmptyState">
             <h3 class="sk-empty-title">CHƯA CÓ DỮ LIỆU SỨC KHOẺ NHÂN VIÊN</h3>
-            <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh DT QĐ NV"</strong>, bấm <strong>"Dán ảnh"</strong> (hoặc nhấn <strong>Ctrl+V / Cmd+V</strong>), <strong>"Nhập / Dán bảng NV"</strong> từ Excel hoặc xem trước bằng <strong>"Dữ liệu mẫu NV"</strong>.</p>
+            <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh DT QĐ NV"</strong>, bấm <strong>"Dán ảnh"</strong> (hoặc
+              nhấn <strong>Ctrl+V / Cmd+V</strong>), <strong>"Nhập / Dán bảng NV"</strong> từ Excel hoặc xem trước bằng
+              <strong>"Dữ liệu mẫu NV"</strong>.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
               <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnEmptyPaste">📋 Dán ảnh trực tiếp</button>
               <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnEmptyRoster">⚙️ Cấu hình DS NV</button>
@@ -7131,7 +7144,8 @@ RẺ HƠN</textarea>
           <summary>📋 Dán nhanh nhiều dòng từ Excel / Google Sheets / Zalo</summary>
           <div class="sk-nv-paste-inner">
             <p class="sk-nv-paste-hint">Mỗi dòng 1 nhân viên (tách bằng Tab từ Excel hoặc dấu <code>|</code>):
-              <strong>Mã NV - Họ tên | Số lượng | Doanh thu QĐ (tr) | Khoản vay QĐ | % Tỉ trọng</strong></p>
+              <strong>Mã NV - Họ tên | Số lượng | Doanh thu QĐ (tr) | Khoản vay QĐ | % Tỉ trọng</strong>
+            </p>
             <textarea id="skNvPasteArea" class="sk-input sk-nv-paste-ta" rows="4"
               placeholder="266798 - Giang Như Ý&#9;232&#9;918&#9;0&#9;14.3%&#10;38834 - Ngô Thị Bé Thắm&#9;198&#9;657&#9;0&#9;10.2%"></textarea>
             <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -7141,7 +7155,8 @@ RẺ HƠN</textarea>
           </div>
         </details>
 
-        <div class="sk-form-section-lbl">Danh sách nhân viên (Mã NV | Họ tên | Số lượng | DT QĐ (tr) | Khoản vay QĐ)</div>
+        <div class="sk-form-section-lbl">Danh sách nhân viên (Mã NV | Họ tên | Số lượng | DT QĐ (tr) | Khoản vay QĐ)
+        </div>
         <div id="skNvEditRows" class="sk-td-ed-list"></div>
         <div>
           <button type="button" class="sk-btn sk-btn-sm" id="skNvBtnAddRow">+ Thêm nhân viên</button>
@@ -7167,7 +7182,8 @@ RẺ HƠN</textarea>
 
         <div id="skNvAllocFallbackWrap" class="sk-nv-alloc-fallback" style="display:none;">
           <div class="sk-nv-alloc-fb-text">
-            <strong>Chưa có Target DT từ tab Sức Khoẻ Siêu Thị.</strong> Bạn có thể tải ảnh KPI ở tab 1 hoặc nhập tạm Target DT siêu thị tại đây (triệu đồng):
+            <strong>Chưa có Target DT từ tab Sức Khoẻ Siêu Thị.</strong> Bạn có thể tải ảnh KPI ở tab 1 hoặc nhập tạm
+            Target DT siêu thị tại đây (triệu đồng):
           </div>
           <div class="sk-nv-alloc-fb-inp-row">
             <input type="text" inputmode="numeric" id="skNvAllocFallbackInput" class="sk-input"
@@ -7180,7 +7196,8 @@ RẺ HƠN</textarea>
           <div class="sk-nv-alloc-chips">
             <button type="button" class="sk-ta-chip" id="skNvAllocBtnMainSellers">⚡ NV bán chính (≥ 20 tr)</button>
             <button type="button" class="sk-ta-chip" id="skNvAllocBtnSelectAll">✓ Chọn tất cả</button>
-            <button type="button" class="sk-ta-chip is-reset" id="skNvAllocBtnResetCustom">↺ Chia đều lại (xóa chỉnh tay)</button>
+            <button type="button" class="sk-ta-chip is-reset" id="skNvAllocBtnResetCustom">↺ Chia đều lại (xóa chỉnh
+              tay)</button>
           </div>
           <input type="search" id="skNvAllocSearch" class="sk-input sk-ta-search"
             placeholder="🔍 Tìm mã NV hoặc tên...">
@@ -7190,18 +7207,24 @@ RẺ HƠN</textarea>
           <table class="sk-ta-table sk-nv-alloc-table">
             <thead>
               <tr>
-                <th style="width:10%;text-align:center;"><span class="sk-th-desk">GIAO</span><span class="sk-th-mob">✓</span></th>
-                <th style="width:31%;"><span class="sk-th-desk">MÃ NV &amp; HỌ TÊN</span><span class="sk-th-mob">NHÂN VIÊN</span></th>
+                <th style="width:10%;text-align:center;"><span class="sk-th-desk">GIAO</span><span
+                    class="sk-th-mob">✓</span></th>
+                <th style="width:31%;"><span class="sk-th-desk">MÃ NV &amp; HỌ TÊN</span><span class="sk-th-mob">NHÂN
+                    VIÊN</span></th>
                 <th class="sk-td-num" style="width:17%;">DT QĐ</th>
-                <th class="sk-ta-col-inp" style="width:22%;"><span class="sk-th-desk">TARGET QĐ RIÊNG (tr)</span><span class="sk-th-mob">TARGET</span></th>
-                <th class="sk-td-num" style="width:20%;"><span class="sk-th-desk">% HT DỰ KIẾN</span><span class="sk-th-mob">% HT DK</span></th>
+                <th class="sk-ta-col-inp" style="width:22%;"><span class="sk-th-desk">TARGET QĐ RIÊNG (tr)</span><span
+                    class="sk-th-mob">TARGET</span></th>
+                <th class="sk-td-num" style="width:20%;"><span class="sk-th-desk">% HT DỰ KIẾN</span><span
+                    class="sk-th-mob">% HT DK</span></th>
               </tr>
             </thead>
             <tbody id="skNvAllocRows"></tbody>
           </table>
         </div>
         <p class="sk-nv-alloc-hint">
-          Mẹo: Để trống ô <strong>Target QĐ riêng</strong> để hệ thống tự chia đều phần Target còn lại của siêu thị cho các nhân viên được tick chọn. Khi bạn kéo thanh trượt đổi Target DT bên tab <strong>Sức Khoẻ Siêu Thị</strong>, Target QĐ của nhân viên sẽ tự động cập nhật theo!
+          Mẹo: Để trống ô <strong>Target QĐ riêng</strong> để hệ thống tự chia đều phần Target còn lại của siêu thị cho
+          các nhân viên được tick chọn. Khi bạn kéo thanh trượt đổi Target DT bên tab <strong>Sức Khoẻ Siêu
+            Thị</strong>, Target QĐ của nhân viên sẽ tự động cập nhật theo!
         </p>
       </div>
       <div class="sk-modal-foot sk-ta-foot">
@@ -7227,16 +7250,20 @@ RẺ HƠN</textarea>
           <input type="checkbox" id="skNvRosOnlyListed" class="sk-nv-alloc-chk" checked>
           <div class="sk-nv-ros-toggle-text">
             <strong>Chỉ hiển thị nhân viên có trong danh sách cấu hình</strong>
-            <span>Tự động ẩn nhân viên nghỉ việc / hỗ trợ vãng lai khỏi bảng, thống kê, Copy Zalo và ảnh xuất PNG (vẫn có thể bật xem lại đủ danh sách bất cứ lúc nào).</span>
+            <span>Tự động ẩn nhân viên nghỉ việc / hỗ trợ vãng lai khỏi bảng, thống kê, Copy Zalo và ảnh xuất PNG (vẫn
+              có thể bật xem lại đủ danh sách bất cứ lúc nào).</span>
           </div>
         </label>
 
         <div class="sk-nv-alloc-toolbar">
           <div class="sk-nv-alloc-chips">
-            <button type="button" class="sk-ta-chip" id="skNvRosBtnImportMain" title="Nạp nhanh các NV có DT QĐ ≥ 20 tr từ bảng báo cáo hiện tại">⚡ Lấy NV bán chính từ bảng</button>
-            <button type="button" class="sk-ta-chip" id="skNvRosBtnImportAll" title="Nạp toàn bộ NV đang có trong bảng hiện tại để lọc bớt người đã nghỉ">📥 Lấy tất cả từ bảng</button>
+            <button type="button" class="sk-ta-chip" id="skNvRosBtnImportMain"
+              title="Nạp nhanh các NV có DT QĐ ≥ 20 tr từ bảng báo cáo hiện tại">⚡ Lấy NV bán chính từ bảng</button>
+            <button type="button" class="sk-ta-chip" id="skNvRosBtnImportAll"
+              title="Nạp toàn bộ NV đang có trong bảng hiện tại để lọc bớt người đã nghỉ">📥 Lấy tất cả từ bảng</button>
             <button type="button" class="sk-ta-chip" id="skNvRosBtnAddRow">+ Thêm nhân viên</button>
-            <button type="button" class="sk-ta-chip is-reset" id="skNvRosBtnClearAll" title="Xóa toàn bộ danh sách cấu hình">🗑️ Xóa hết</button>
+            <button type="button" class="sk-ta-chip is-reset" id="skNvRosBtnClearAll"
+              title="Xóa toàn bộ danh sách cấu hình">🗑️ Xóa hết</button>
           </div>
           <input type="search" id="skNvRosSearch" class="sk-input sk-ta-search"
             placeholder="🔍 Tìm mã NV, tên, bộ phận...">
@@ -7246,24 +7273,29 @@ RẺ HƠN</textarea>
           <summary>📋 Dán nhanh danh sách nhân viên từ Excel / Zalo</summary>
           <div class="sk-nv-paste-inner">
             <p class="sk-nv-paste-hint">Mỗi dòng 1 nhân viên (tách bằng Tab từ Excel hoặc dấu <code>|</code>):
-              <strong>Mã NV | Họ tên chuẩn | Bộ phận</strong> (hoặc <strong>266798 - Giang Như Ý | TVBH</strong>)</p>
+              <strong>Mã NV | Họ tên chuẩn | Bộ phận</strong> (hoặc <strong>266798 - Giang Như Ý | TVBH</strong>)
+            </p>
             <textarea id="skNvRosPasteArea" class="sk-input sk-nv-paste-ta" rows="3"
               placeholder="266798&#9;Giang Như Ý&#9;TVBH&#10;43751&#9;Võ Vũ Linh&#9;Quản lý"></textarea>
             <div style="display:flex;gap:8px;justify-content:flex-end;">
-              <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skNvRosBtnParsePaste">⚡ Đưa vào danh sách bên dưới</button>
+              <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skNvRosBtnParsePaste">⚡ Đưa vào danh sách
+                bên dưới</button>
             </div>
           </div>
         </details>
 
         <div class="sk-nv-ros-head-bar">
-          <span class="sk-form-section-lbl" style="margin:0;">Danh sách nhân sự siêu thị (Mã NV | Họ tên chuẩn | Bộ phận | Giao Target)</span>
+          <span class="sk-form-section-lbl" style="margin:0;">Danh sách nhân sự siêu thị (Mã NV | Họ tên chuẩn | Bộ phận
+            | Giao Target)</span>
           <span id="skNvRosStatsLabel" class="sk-nv-ros-stats">0 nhân viên</span>
         </div>
 
         <div id="skNvRosRows" class="sk-nv-ros-list"></div>
 
         <p class="sk-nv-alloc-hint">
-          Mẹo: Khi bạn tải ảnh báo cáo doanh thu nhân viên mới lên, hệ thống sẽ tự khớp theo <strong>Mã NV</strong> để chuẩn hóa lại <strong>Họ tên có dấu chính xác</strong>, gắn nhãn <strong>Bộ phận</strong> và áp dụng tự động thiết lập <strong>Giao Target QĐ</strong>.
+          Mẹo: Khi bạn tải ảnh báo cáo doanh thu nhân viên mới lên, hệ thống sẽ tự khớp theo <strong>Mã NV</strong> để
+          chuẩn hóa lại <strong>Họ tên có dấu chính xác</strong>, gắn nhãn <strong>Bộ phận</strong> và áp dụng tự động
+          thiết lập <strong>Giao Target QĐ</strong>.
         </p>
       </div>
       <div class="sk-modal-foot sk-ta-foot">
@@ -7304,7 +7336,7 @@ RẺ HƠN</textarea>
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261227_v7"></script>
-  <script src="suckhoe-nhanvien.js?v=20261227_v12"></script>
+  <script src="suckhoe-nhanvien.js?v=20261227_v13"></script>
   <script src="suckhoe.js?v=20261227_v14"></script>
 
   <!-- Flyer Module Script -->

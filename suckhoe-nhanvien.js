@@ -1338,7 +1338,7 @@
           </div>`);
 
     const rosterBarHtml = stats.hasRoster
-      ? `<div class="sk-nv-roster-bar${stats.onlyListed ? '' : ' is-showing-all'}">
+      ? `<div class="sk-nv-roster-bar${stats.onlyListed ? '' : ' is-showing-all'}" hidden style="display:none;">
           <div>
             ${stats.onlyListed
               ? `✅ <strong>Đang lọc theo danh sách nhân viên siêu thị (${stats.rosterCount} NV):</strong> hiển thị <strong>${stats.totalStaff}/${stats.totalReportStaff} NV</strong>${stats.hiddenOutsideCount > 0 ? ` • đang ẩn <strong>${stats.hiddenOutsideCount} NV</strong> ngoài danh sách (nghỉ việc / vãng lai).` : '.'}`
@@ -1387,8 +1387,8 @@
           </div>
         </div>
 
-        <!-- 4 Ô Tổng Quan Doanh Thu QĐ & Target Nhân Viên -->
-        <div class="sk-td-summary-grid">
+        <!-- 4 Ô Tổng Quan Doanh Thu QĐ & Target Nhân Viên (đang ẩn theo yêu cầu) -->
+        <div class="sk-td-summary-grid sk-nv-summary-grid" hidden style="display:none;">
           <div class="sk-td-stat ${dtCardTone}">
             <span class="sk-td-stat-lbl">Tổng Doanh Thu QĐ</span>
             <span class="sk-td-stat-val" style="font-size:1.38rem;">${fmtRev(stats.totalDt)}</span>
