@@ -165,7 +165,12 @@ html.single-tab-mode #sectionFlyer,
 html.single-tab-mode #section8NTTT,
 html.single-tab-mode #sectionSticker,
 html.single-tab-mode #sectionTraCuuPmh,
-html.single-tab-mode #sectionTrienKhai {
+html.single-tab-mode #sectionTrienKhai,
+html.single-tab-mode #sectionSucKhoeSieuThi {
+  display: none !important;
+}
+
+html.is-portal-subpage #sectionHomePortal {
   display: none !important;
 }
 
@@ -188,7 +193,8 @@ html.is-home-portal #sectionFlyer,
 html.is-home-portal #section8NTTT,
 html.is-home-portal #sectionSticker,
 html.is-home-portal #sectionTraCuuPmh,
-html.is-home-portal #sectionTrienKhai {
+html.is-home-portal #sectionTrienKhai,
+html.is-home-portal #sectionSucKhoeSieuThi {
   display: none !important;
 }
 

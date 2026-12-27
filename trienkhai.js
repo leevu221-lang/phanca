@@ -29,6 +29,7 @@
   ];
   const TK_CACHE_KEY = 'PHANCA_TRIENKHAI_CACHE_V1';
   const TK_ADMIN_SESSION_KEY = 'PHANCA_TRIENKHAI_ADMIN_UNLOCKED_V1';
+  const TK_ACTIVE_CAT_SESSION_KEY = 'PHANCA_TRIENKHAI_ACTIVE_CAT_V1';
   const TK_DEFAULT_PIN = '43751';
 
   const TK_DEFAULT_CATEGORIES = [
@@ -1141,6 +1142,7 @@
     container.querySelectorAll('.tk-pill[data-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         tkState.activeCategory = btn.getAttribute('data-cat') || 'all';
+        try { sessionStorage.setItem(TK_ACTIVE_CAT_SESSION_KEY, tkState.activeCategory); } catch (e) { }
         renderFilterPills();
         renderCardsGrid();
       });
@@ -2929,6 +2931,10 @@
     tkInitialized = true;
 
     loadAdminSessionState();
+    try {
+      const savedCat = sessionStorage.getItem(TK_ACTIVE_CAT_SESSION_KEY);
+      if (savedCat) tkState.activeCategory = savedCat;
+    } catch (e) { }
     const cached = readLocalCache();
     if (cached) {
       tkState.categories = cached.categories || normalizeCategoryList(null);

@@ -932,7 +932,34 @@
 
   let activeHubHome = 'gallery'; // 'gallery' (STICKER) | 'popup' (POP-UP)
 
-  function openStickerView(viewName) {
+  const ST_ACTIVE_VIEW_SESSION_KEY = 'PHANCA_STICKER_ACTIVE_VIEW_V1';
+
+  function syncStickerSubViewUrl(target) {
+    try {
+      if (typeof window === 'undefined' || !window.location || !window.history || typeof window.history.replaceState !== 'function') return;
+      const secSticker = document.getElementById('sectionSticker');
+      const isStickerVisible = Boolean(
+        (secSticker && secSticker.style.display !== 'none') ||
+        window.__PHANCA_ACTIVE_TAB_SLUG === 'sticker' ||
+        document.documentElement.classList.contains('single-tab-sticker')
+      );
+      if (!isStickerVisible) return;
+      if (window.__PHANCA_ACTIVE_TAB_SLUG && window.__PHANCA_ACTIVE_TAB_SLUG !== 'sticker') return;
+
+      const isHttp = /^https?:$/i.test(window.location.protocol);
+      const rootPath = (typeof window.__PHANCA_APP_ROOT_PATH === 'string' && window.__PHANCA_APP_ROOT_PATH)
+        ? window.__PHANCA_APP_ROOT_PATH
+        : '/';
+      const hasSubView = target && target !== 'gallery' && target !== 'popup';
+      const queryStr = hasSubView ? `?view=${encodeURIComponent(target)}` : '';
+      const nextUrl = isHttp
+        ? `${rootPath}sticker/${queryStr}`
+        : `${window.location.pathname || ''}${queryStr}#sticker`;
+      window.history.replaceState(window.history.state || { phancaPortalTab: 'sticker' }, '', nextUrl);
+    } catch (e) { }
+  }
+
+  function openStickerView(viewName, opts = {}) {
     const isPopupHub = viewName === 'popup';
     const isOctVariant = !!GS_VARIANTS[viewName];
     const isShipView = viewName === 'chuyenhang';
@@ -947,6 +974,13 @@
     activeView = target;
     if (target === 'popup') activeHubHome = 'popup';
     else if (target === 'gallery') activeHubHome = 'gallery';
+
+    if (target !== 'popup') {
+      try { sessionStorage.setItem(ST_ACTIVE_VIEW_SESSION_KEY, target); } catch (e) { }
+    }
+    if (!opts || !opts.skipUrlSync) {
+      syncStickerSubViewUrl(target);
+    }
 
     const hub = document.getElementById('stGalleryHub');
     const popupHub = document.getElementById('stPopupHub');
@@ -8715,7 +8749,20 @@
     renderTthhTab();
     renderBaoGiaTab();
     setHubGroupFilter('all');
-    openStickerView(window.__PHANCA_INITIAL_DIRECT_TAB === 'lottery' ? 'lottery' : 'gallery');
+    let initialStickerView = 'gallery';
+    if (window.__PHANCA_INITIAL_DIRECT_TAB === 'lottery') {
+      initialStickerView = 'lottery';
+    } else if (window.__PHANCA_INITIAL_DIRECT_TAB === 'popup') {
+      initialStickerView = 'popup';
+    } else if (window.__PHANCA_INITIAL_DIRECT_TAB === 'sticker' || window.__PHANCA_ACTIVE_TAB_SLUG === 'sticker') {
+      try {
+        const sp = new URLSearchParams(window.location.search || '');
+        const urlView = String(sp.get('view') || '').trim();
+        const savedView = sessionStorage.getItem(ST_ACTIVE_VIEW_SESSION_KEY) || '';
+        initialStickerView = urlView || savedView || 'gallery';
+      } catch (e) { }
+    }
+    openStickerView(initialStickerView, { skipUrlSync: true });
 
     // Đồng bộ lại trạng thái checkbox/preview khi Safari/Chrome/Firefox khôi phục trang từ BFCache
     window.addEventListener('pageshow', (e) => {

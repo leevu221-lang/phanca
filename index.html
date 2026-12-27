@@ -55,7 +55,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261227_portal_v15">
+  <link rel="stylesheet" href="flyer.css?v=20261227_portal_v16">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -69,7 +69,12 @@
         var params = new URLSearchParams(window.location.search || '');
         var rawParam = (params.get('tab') || '').trim().toLowerCase();
         var rawHash = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
-        var token = rawParam || rawHash;
+        var rawPathname = (window.location && window.location.pathname) ? window.location.pathname : '/';
+        // Chỉ nhận slug từ pathname nếu KHÔNG trùng với thư mục gốc /phanca/ của repo
+        var pathSlugMatch = rawPathname.match(/\/phanca\/(phanca)(?:\/index\.html|\/)?$/i)
+          || rawPathname.match(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi)(?:\/index\.html|\/)?$/i);
+        var rawPathSlug = pathSlugMatch ? pathSlugMatch[1].toLowerCase() : '';
+        var token = rawParam || rawHash || rawPathSlug;
         var map = {
           'phanca': 'schedule',
           'schedule': 'schedule',
@@ -99,16 +104,33 @@
         };
         var directSlug = directTab ? (slugMap[directTab] || '') : '';
         var isHttp = !!(window.location && /^https?:$/i.test(window.location.protocol));
-        var rawPathname = (window.location && window.location.pathname) ? window.location.pathname : '/';
-        var appRootPath = rawPathname.replace(/\/index\.html$/i, '/');
+        var appRootPath = rawPathname
+          .replace(/\/index\.html$/i, '/')
+          .replace(/\/phanca\/phanca\/?$/i, '/phanca/')
+          .replace(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi)\/?$/i, '/');
         if (appRootPath.charAt(appRootPath.length - 1) !== '/') appRootPath += '/';
         var appRootHref = isHttp ? ((window.location.origin || '') + appRootPath) : '';
+        var hasRootOrigin = false;
+        try {
+          if (!directTab) {
+            sessionStorage.setItem('PHANCA_PORTAL_ROOT_ORIGIN_V1', '1');
+            hasRootOrigin = true;
+          } else {
+            hasRootOrigin = sessionStorage.getItem('PHANCA_PORTAL_ROOT_ORIGIN_V1') === '1';
+          }
+        } catch (ssErr) { }
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261227_v169';
+        window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
+        window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
+        window.__PHANCA_APP_VERSION = '20261227_v170';
         if (directTab) {
-          document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
+          if (!hasRootOrigin) {
+            document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
+          } else {
+            document.documentElement.classList.add('is-portal-subpage');
+          }
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
             var baseEl = document.createElement('base');
             baseEl.href = appRootHref;
@@ -118,6 +140,7 @@
           document.documentElement.classList.add('is-home-portal');
         }
         // Tự kiểm tra phiên bản mới nhất để tránh trình duyệt (Safari/Zalo/Chrome/Edge) giữ cache HTML cũ
+        // Luôn giữ đúng trang & mục con hiện tại khi tự reload
         if (isHttp && typeof window.fetch === 'function') {
           window.fetch(appRootPath + 'version.json?t=' + Date.now(), { cache: 'no-store' })
             .then(function (r) { return r && r.ok ? r.json() : null; })
@@ -131,7 +154,11 @@
               try { sessionStorage.setItem(key, remoteV); } catch (err) { }
               var nextParams = new URLSearchParams(window.location.search || '');
               nextParams.set('v', remoteV);
-              var targetHash = directSlug ? ('#' + directSlug) : (window.location.hash || '');
+              var livePathStr = String(window.location.pathname || '');
+              var liveSubPath = livePathStr.indexOf(appRootPath) === 0 ? livePathStr.slice(appRootPath.length) : '';
+              var livePathM = liveSubPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi)\/?$/i);
+              var liveSlug = (window.__PHANCA_ACTIVE_TAB_SLUG || (livePathM ? livePathM[1].toLowerCase() : '') || directSlug || '');
+              var targetHash = liveSlug ? ('#' + liveSlug) : (window.location.hash || '');
               window.location.replace(appRootPath + '?' + nextParams.toString() + targetHash);
             })
             .catch(function () { });
@@ -6849,12 +6876,12 @@ RẺ HƠN</textarea>
   <script src="app.js?v=20261029_fb_opt"></script>
 
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
-  <script src="trienkhai.js?v=20261225_v9"></script>
+  <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261227_v2"></script>
   <script src="suckhoe.js?v=20261227_v3"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261227_portal_v9"></script>
+  <script src="flyer.js?v=20261227_portal_v10"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
@@ -6866,7 +6893,7 @@ RẺ HƠN</textarea>
   <script src="sticker.js?v=20261225_v13"></script>
 
   <!-- Sticker Gallery Hub & Gia Soc Octagon Sticker Module Script -->
-  <script src="sticker-giasoc.js?v=20261225_v121"></script>
+  <script src="sticker-giasoc.js?v=20261227_v122"></script>
   <script src="sticker-hopdong.js?v=20261223_v7"></script>
   <script src="sticker-gvgs-tonghop.js?v=20261225_v13"></script>
   <script src="sticker-bienban.js?v=20261224_v8"></script>
