@@ -785,14 +785,14 @@
               <span class="sk-td-unit-tag${it.unit === 'SL' ? ' is-sl' : ''}">${esc(it.unit)}</span>
             </div>
           </td>
-          <td class="sk-td-num">${fmtVal(it.actual, it.unit)}</td>
-          <td class="sk-td-num sk-td-target">
+          <td class="sk-td-num" data-td-cell="actual" data-label="Thực hiện">${fmtVal(it.actual, it.unit)}</td>
+          <td class="sk-td-num sk-td-target" data-td-cell="target" data-label="Target">
             ${fmtVal(it.target, it.unit)}
             ${(it.origTarget && it.target !== null && Math.abs(it.target - it.origTarget) >= 0.005)
               ? `<span class="sk-td-target-orig" title="Target gốc trước khi điều chỉnh">Gốc: ${fmtVal(it.origTarget, it.unit)}</span>`
               : ''}
           </td>
-          <td class="sk-td-num">${gapHtml}</td>
+          <td class="sk-td-num" data-td-cell="gap" data-label="Thiếu / Vượt">${gapHtml}</td>
           <td class="sk-td-col-prog">
             <div class="sk-td-prog-wrap">
               <div class="sk-td-bar-box">
@@ -908,7 +908,7 @@
 
         <!-- Bảng chi tiết từng chương trình -->
         <div class="sk-td-table-scroll">
-          <table class="sk-td-table">
+          <table class="sk-td-table sk-contest-table">
             <thead>
               <tr>
                 <th>CHƯƠNG TRÌNH</th>

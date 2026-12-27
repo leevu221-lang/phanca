@@ -2397,6 +2397,222 @@
   align-items: center;
 }
 
+.sk-nv-rank-mob {
+  display: none;
+}
+
+.sk-nv-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sk-nv-toolbar-right .sk-ta-search {
+  max-width: 210px;
+}
+
+.sk-nv-td-dt {
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .sk-td-card {
+    padding: 14px 12px;
+    border-radius: 15px;
+    gap: 12px;
+  }
+  .sk-td-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sk-td-stat {
+    padding: 10px 11px;
+  }
+  .sk-td-stat-val {
+    font-size: 1.18rem !important;
+  }
+  .sk-td-header-actions {
+    width: 100%;
+  }
+  .sk-td-header-actions .sk-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .sk-td-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .sk-nv-toolbar-right {
+    width: 100%;
+  }
+  .sk-nv-toolbar-right .sk-ta-search,
+  .sk-td-toolbar .sk-td-sort {
+    max-width: none;
+    flex: 1 1 140px;
+    width: 100%;
+  }
+
+  /* Chuyển bảng Nhân viên & bảng BC Thi đua sang dạng thẻ gọn đẹp không cần cuộn ngang trên mobile */
+  .sk-td-table-scroll {
+    border: 0;
+    border-radius: 0;
+    overflow-x: visible;
+  }
+  .sk-td-table.sk-nv-table,
+  .sk-td-table.sk-contest-table {
+    min-width: 0;
+    display: block;
+    width: 100%;
+  }
+  .sk-td-table.sk-nv-table thead,
+  .sk-td-table.sk-contest-table thead {
+    display: none;
+  }
+  .sk-td-table.sk-nv-table tbody,
+  .sk-td-table.sk-contest-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .sk-td-table.sk-nv-table tbody tr,
+  .sk-td-table.sk-contest-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 11px 12px;
+    border-radius: 13px;
+    border: 1.5px solid #e2e8f0;
+    background: #ffffff;
+    box-shadow: 0 4px 12px -10px rgba(15, 23, 42, 0.22);
+  }
+  .sk-td-table.sk-nv-table tbody tr.is-neg-row {
+    background: #fef2f2;
+    border-color: #fecaca;
+  }
+  .sk-td-table.sk-contest-table tbody tr.is-star-row {
+    background: #fffdf2;
+    border-color: #fde68a;
+  }
+  .sk-td-table.sk-nv-table tbody td,
+  .sk-td-table.sk-contest-table tbody td {
+    padding: 0;
+    border: 0;
+    display: block;
+    text-align: left;
+  }
+  .sk-td-table.sk-nv-table tbody td[colspan],
+  .sk-td-table.sk-contest-table tbody td[colspan] {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 16px 8px;
+  }
+
+  /* Layout thẻ Mobile cho Bảng Doanh Thu Quy Đổi Nhân Viên */
+  .sk-nv-td-rank {
+    display: none !important;
+  }
+  .sk-nv-rank-mob {
+    display: inline-flex;
+  }
+  .sk-nv-td-name {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    align-self: center;
+    min-width: 0;
+  }
+  .sk-nv-td-name .sk-td-prog-cell {
+    flex-wrap: wrap;
+    gap: 5px 6px;
+  }
+  .sk-nv-td-name .sk-td-prog-name {
+    font-size: 0.88rem;
+  }
+  .sk-nv-td-dt {
+    grid-column: 3 / 4;
+    grid-row: 1;
+    align-self: center;
+    text-align: right !important;
+    font-size: 0.98rem !important;
+    color: #000000;
+  }
+  .sk-nv-td-share {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0 !important;
+  }
+  .sk-nv-td-qty,
+  .sk-nv-td-loan,
+  .sk-nv-td-avg {
+    grid-row: 3;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 9px;
+    padding: 6px 8px !important;
+    text-align: center !important;
+    font-size: 0.8rem !important;
+  }
+  .sk-nv-td-qty::before,
+  .sk-nv-td-loan::before,
+  .sk-nv-td-avg::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .sk-nv-td-qty { grid-column: 1 / 2; }
+  .sk-nv-td-loan { grid-column: 2 / 3; }
+  .sk-nv-td-avg { grid-column: 3 / 4; }
+
+  /* Layout thẻ Mobile cho Bảng BC Thi Đua (Mục 5) */
+  .sk-contest-table .sk-td-col-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .sk-contest-table .sk-td-col-prog {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0 !important;
+  }
+  .sk-contest-table td[data-td-cell="actual"],
+  .sk-contest-table td[data-td-cell="target"],
+  .sk-contest-table td[data-td-cell="gap"] {
+    grid-row: 3;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 9px;
+    padding: 6px 7px !important;
+    text-align: center !important;
+    font-size: 0.78rem !important;
+    white-space: normal !important;
+  }
+  .sk-contest-table td[data-td-cell="actual"]::before,
+  .sk-contest-table td[data-td-cell="target"]::before,
+  .sk-contest-table td[data-td-cell="gap"]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.63rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .sk-contest-table td[data-td-cell="actual"] { grid-column: 1 / 2; }
+  .sk-contest-table td[data-td-cell="target"] { grid-column: 2 / 3; }
+  .sk-contest-table td[data-td-cell="gap"] { grid-column: 3 / 4; }
+  .sk-contest-table td[data-td-cell="gap"] .sk-td-gap {
+    padding: 2px 5px;
+    font-size: 0.7rem;
+  }
+  .sk-contest-table .sk-td-rank {
+    display: none !important;
+  }
+}
+
 @media (max-width: 640px) {
   .sk-tabs-bar {
     gap: 6px;

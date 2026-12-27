@@ -819,17 +819,18 @@
 
       return `
         <tr class="${isNeg ? 'is-neg-row' : ''}">
-          <td><span class="sk-nv-rank-badge ${rankCls}">${rankTxt}</span></td>
-          <td class="sk-td-col-name">
+          <td class="sk-nv-td-rank"><span class="sk-nv-rank-badge ${rankCls}">${rankTxt}</span></td>
+          <td class="sk-td-col-name sk-nv-td-name">
             <div class="sk-td-prog-cell">
+              <span class="sk-nv-rank-badge sk-nv-rank-mob ${rankCls}">${rankTxt}</span>
               ${it.code ? `<span class="sk-nv-code-pill">${esc(it.code)}</span>` : `<span class="sk-td-dot ${tone}"></span>`}
               <span class="sk-td-prog-name">${esc(it.name)}</span>
             </div>
           </td>
-          <td class="sk-td-num ${qtyClass}">${it.qty !== null ? fmtInt(it.qty) : '—'}</td>
-          <td class="sk-td-num ${dtClass}" style="font-weight:700;">${fmtRev(it.dtQd)}</td>
-          <td class="sk-td-num">${loanHtml}</td>
-          <td class="sk-td-col-prog">
+          <td class="sk-td-num sk-nv-td-qty" data-label="Số lượng">${it.qty !== null ? fmtInt(it.qty) : '—'}</td>
+          <td class="sk-td-num sk-nv-td-dt ${dtClass}" data-label="Doanh thu QĐ">${fmtRev(it.dtQd)}</td>
+          <td class="sk-td-num sk-nv-td-loan" data-label="Khoản vay">${loanHtml}</td>
+          <td class="sk-td-col-prog sk-nv-td-share" data-label="% Tỉ trọng">
             <div class="sk-td-prog-wrap">
               <div class="sk-td-bar-box">
                 <div class="sk-td-bar-track">
@@ -839,13 +840,7 @@
               <span class="sk-td-proj-val ${tone}">${fmtPct(it.sharePct)}</span>
             </div>
           </td>
-          <td class="sk-td-num sk-nv-avg-cell">${it.avgPerUnit !== null ? `${fmtDec(it.avgPerUnit, 2)} tr` : '—'}</td>
-          <td style="text-align:right;white-space:nowrap;">
-            <span class="sk-nv-row-actions">
-              <button type="button" class="sk-nv-icon-btn" data-nv-edit-idx="${it.origIdx}" title="Chỉnh sửa">✏️</button>
-              <button type="button" class="sk-nv-icon-btn is-del" data-nv-del-idx="${it.origIdx}" title="Xóa nhân viên">✕</button>
-            </span>
-          </td>
+          <td class="sk-td-num sk-nv-avg-cell sk-nv-td-avg" data-label="GT TB / SP">${it.avgPerUnit !== null ? `${fmtDec(it.avgPerUnit, 2)} tr` : '—'}</td>
         </tr>`;
     }).join('');
 
@@ -928,8 +923,8 @@
             ${stats.tierCounts.low > 0 ? `<button type="button" class="sk-td-pill${nvState.filter === 'low' ? ' is-active' : ''}" data-nv-filter="low">Thấp (${stats.tierCounts.low})</button>` : ''}
             ${stats.tierCounts.zeroNeg > 0 ? `<button type="button" class="sk-td-pill is-miss${nvState.filter === 'zero_neg' ? ' is-active' : ''}" data-nv-filter="zero_neg">⚠️ 0 / Âm (${stats.tierCounts.zeroNeg})</button>` : ''}
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <input type="search" id="skNvSearchInput" class="sk-input sk-ta-search" style="max-width:210px;"
+          <div class="sk-nv-toolbar-right">
+            <input type="search" id="skNvSearchInput" class="sk-input sk-ta-search"
               value="${esc(nvState.search)}" placeholder="🔍 Tìm mã NV hoặc tên...">
             <select id="skNvSortSelect" class="sk-td-sort" aria-label="Sắp xếp doanh thu nhân viên">
               <option value="dt_desc"${nvState.sortBy === 'dt_desc' ? ' selected' : ''}>DT QĐ: Cao → Thấp</option>
@@ -943,7 +938,7 @@
 
         <!-- Bảng chi tiết Doanh thu Quy đổi từng nhân viên -->
         <div class="sk-td-table-scroll">
-          <table class="sk-td-table">
+          <table class="sk-td-table sk-nv-table">
             <thead>
               <tr>
                 <th>HẠNG</th>
@@ -953,11 +948,10 @@
                 <th class="sk-td-num">KHOẢN VAY QĐ</th>
                 <th>% TỈ TRỌNG</th>
                 <th class="sk-td-num">GT TB / SP</th>
-                <th style="text-align:right;">THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
-              ${rowsHtml || `<tr><td colspan="8" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
+              ${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1009,26 +1003,6 @@
         }
       });
     }
-    host.querySelectorAll('[data-nv-edit-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => openEditModal());
-    });
-    host.querySelectorAll('[data-nv-del-idx]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const idx = Number(btn.getAttribute('data-nv-del-idx'));
-        if (!nvState.data || !Number.isInteger(idx) || idx < 0 || idx >= nvState.data.items.length) return;
-        const removed = nvState.data.items[idx];
-        const nextItems = nvState.data.items.filter((_, i) => i !== idx);
-        nvState.data = nextItems.length
-          ? normalizeStaffData({ ...nvState.data, items: nextItems, updatedAt: Date.now() })
-          : null;
-        render();
-        if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-          await window.SucKhoeModule.syncNow();
-        }
-        showToastMsg(`Đã xóa ${removed.name} khỏi bảng Doanh thu QĐ Nhân viên.`, 'info');
-      });
-    });
-
     const btnPng = document.getElementById('skNvBtnExportPng');
     const btnCopy = document.getElementById('skNvBtnCopyZalo');
     const btnEditAll = document.getElementById('skNvBtnEditAll');
