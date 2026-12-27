@@ -1769,16 +1769,16 @@
     const visibleProgs = getFilteredPrograms(stats);
     const q = stripVn(tdnvState.search || '').trim();
     const anyExpanded = visibleProgs.some((p) => p.staff && p.staff.length && tdnvState.expandedKeys[p.key]);
+    const filteredStaff = stats.staffMatrix.filter((rec) => {
+      if (!q) return true;
+      return stripVn(`${rec.code} ${rec.name} ${rec.role}`).includes(q)
+        || rec.entries.some((e) => stripVn(e.progName).includes(q));
+    });
+    const exportTargetStaff = (tdnvState.viewMode === 'staff' && q) ? filteredStaff : stats.staffMatrix;
 
     let bodyHtml = '';
 
     if (tdnvState.viewMode === 'staff') {
-      const filteredStaff = stats.staffMatrix.filter((rec) => {
-        if (!q) return true;
-        return stripVn(`${rec.code} ${rec.name} ${rec.role}`).includes(q)
-          || rec.entries.some((e) => stripVn(e.progName).includes(q));
-      });
-
       bodyHtml = filteredStaff.length
         ? `<div class="sk-tdnv-staff-grid">
             ${filteredStaff.map((rec) => {
@@ -1943,8 +1943,11 @@
             <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'program' ? ' is-active' : ''}" data-tdnv-view="program">📋 Theo chương trình (${stats.total})</button>
             <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'staff' ? ' is-active' : ''}" data-tdnv-view="staff">👤 Theo nhân viên (${stats.staffMatrix.length})</button>
           </div>
-          <input type="search" id="skTdNvSearchInput" class="sk-input sk-ta-search sk-tdnv-search"
-            value="${esc(tdnvState.search)}" placeholder="🔍 Tìm chương trình hoặc tên NV...">
+          <div class="sk-tdnv-view-right">
+            ${exportTargetStaff.length > 0 ? `<button type="button" class="sk-btn sk-btn-sm sk-btn-primary sk-tdnv-export-all-btn" id="skTdNvBtnExportAllStaff" title="Xuất ảnh PNG riêng cho từng nhân viên (tải .ZIP, tải từng file PNG hoặc Copy dán Zalo)">📦 ${tdnvState.viewMode === 'staff' && q && exportTargetStaff.length < stats.staffMatrix.length ? `Xuất ${exportTargetStaff.length} NV` : `Xuất all NV (${exportTargetStaff.length} ảnh)`}</button>` : ''}
+            <input type="search" id="skTdNvSearchInput" class="sk-input sk-ta-search sk-tdnv-search"
+              value="${esc(tdnvState.search)}" placeholder="🔍 Tìm chương trình hoặc tên NV...">
+          </div>
         </div>
 
         ${tdnvState.viewMode === 'program' ? `
@@ -2038,6 +2041,13 @@
     }
     const btnPng = document.getElementById('skTdNvBtnExportPng');
     if (btnPng) btnPng.addEventListener('click', () => exportStaffContestPng(null));
+    const btnExportAllStaff = document.getElementById('skTdNvBtnExportAllStaff');
+    if (btnExportAllStaff) {
+      btnExportAllStaff.addEventListener('click', () => {
+        const keys = (tdnvState.viewMode === 'staff' && q) ? exportTargetStaff.map((r) => r.key) : null;
+        exportAllStaffContestPngs(keys);
+      });
+    }
     const btnCopy = document.getElementById('skTdNvBtnCopyZalo');
     if (btnCopy) btnCopy.addEventListener('click', copyZalo);
     const btnSrc = document.getElementById('skTdNvBtnViewSource');
@@ -2478,32 +2488,162 @@
     }
   }
 
-  // ---------------- XUẤT ẢNH PNG RIÊNG TỪNG NHÂN VIÊN (UTM AVO BOLD, CO VỪA DỮ LIỆU) ----------------
-  async function exportSingleStaffContestPng(staffKey) {
-    if (!tdnvState.data || !tdnvState.data.programs.length || !staffKey) return;
-    const d = tdnvState.data;
-    const stats = computeStats(d);
-    const rec = stats.staffMatrix.find((r) => r.key === staffKey);
-    if (!rec || !rec.entries || !rec.entries.length) return;
-
-    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
-    if (document.fonts) {
-      try {
-        const sample = `THI ĐUA CÁ NHÂN · ${rec.name} · Đạt ${rec.passCount}/${rec.entries.length} CT · 109.5%`;
-        await Promise.all([
-          document.fonts.load('700 12px "UTM Avo"', sample),
-          document.fonts.load('700 14px "UTM Avo"', sample),
-          document.fonts.load('700 16px "UTM Avo"', sample),
-          document.fonts.load('700 19px "UTM Avo"', sample),
-          document.fonts.ready
-        ]);
-      } catch (e) { }
+  // ---------------- XUẤT ẢNH PNG RIÊNG TỪNG NHÂN VIÊN & XUẤT ALL NV (UTM AVO BOLD, CO VỪA DỮ LIỆU) ----------------
+  let crc32TableCache = null;
+  function getCrc32Table() {
+    if (crc32TableCache) return crc32TableCache;
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
     }
+    crc32TableCache = t;
+    return t;
+  }
 
-    const storeCode = (window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function')
-      ? ((window.SucKhoeModule.getState() || {}).storeCode || '')
-      : '';
+  function computeCrc32(bytes) {
+    const tbl = getCrc32Table();
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      c = tbl[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  }
 
+  function encodeUtf8Bytes(str) {
+    const s = String(str || '');
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+    const out = [];
+    for (let i = 0; i < s.length; i++) {
+      let ch = s.charCodeAt(i);
+      if (ch < 0x80) out.push(ch);
+      else if (ch < 0x800) out.push(0xc0 | (ch >> 6), 0x80 | (ch & 0x3f));
+      else out.push(0xe0 | (ch >> 12), 0x80 | ((ch >> 6) & 0x3f), 0x80 | (ch & 0x3f));
+    }
+    return new Uint8Array(out);
+  }
+
+  function buildStoreZipBytes(entries) {
+    const now = new Date();
+    const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    entries.forEach((entry) => {
+      const nameBytes = encodeUtf8Bytes(entry.name);
+      const dataBytes = entry.data instanceof Uint8Array ? entry.data : encodeUtf8Bytes(entry.data);
+      const crc = computeCrc32(dataBytes);
+      const size = dataBytes.length;
+
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lhv = new DataView(lh.buffer);
+      lhv.setUint32(0, 0x04034b50, true);
+      lhv.setUint16(4, 20, true);
+      lhv.setUint16(6, 0x0800, true);
+      lhv.setUint16(8, 0, true);
+      lhv.setUint16(10, dosTime, true);
+      lhv.setUint16(12, dosDate, true);
+      lhv.setUint32(14, crc, true);
+      lhv.setUint32(18, size, true);
+      lhv.setUint32(22, size, true);
+      lhv.setUint16(26, nameBytes.length, true);
+      lhv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+      localParts.push(lh, dataBytes);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const chv = new DataView(ch.buffer);
+      chv.setUint32(0, 0x02014b50, true);
+      chv.setUint16(4, 20, true);
+      chv.setUint16(6, 20, true);
+      chv.setUint16(8, 0x0800, true);
+      chv.setUint16(10, 0, true);
+      chv.setUint16(12, dosTime, true);
+      chv.setUint16(14, dosDate, true);
+      chv.setUint32(16, crc, true);
+      chv.setUint32(20, size, true);
+      chv.setUint32(24, size, true);
+      chv.setUint16(28, nameBytes.length, true);
+      chv.setUint16(30, 0, true);
+      chv.setUint16(32, 0, true);
+      chv.setUint16(34, 0, true);
+      chv.setUint16(36, 0, true);
+      chv.setUint32(38, 0, true);
+      chv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      centralParts.push(ch);
+
+      offset += lh.length + dataBytes.length;
+    });
+
+    const centralOffset = offset;
+    let centralSize = 0;
+    centralParts.forEach((p) => { centralSize += p.length; });
+
+    const eocd = new Uint8Array(22);
+    const eocdv = new DataView(eocd.buffer);
+    eocdv.setUint32(0, 0x06054b50, true);
+    eocdv.setUint16(4, 0, true);
+    eocdv.setUint16(6, 0, true);
+    eocdv.setUint16(8, entries.length, true);
+    eocdv.setUint16(10, entries.length, true);
+    eocdv.setUint32(12, centralSize, true);
+    eocdv.setUint32(16, centralOffset, true);
+    eocdv.setUint16(20, 0, true);
+
+    const totalLen = centralOffset + centralSize + eocd.length;
+    const out = new Uint8Array(totalLen);
+    let pos = 0;
+    localParts.forEach((p) => { out.set(p, pos); pos += p.length; });
+    centralParts.forEach((p) => { out.set(p, pos); pos += p.length; });
+    out.set(eocd, pos);
+    return out;
+  }
+
+  function dataUrlToUint8Array(dataUrl) {
+    const raw = String(dataUrl || '');
+    const comma = raw.indexOf(',');
+    if (comma < 0) return new Uint8Array(0);
+    const bin = atob(raw.slice(comma + 1));
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  function triggerBlobDownload(blob, fileName) {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || 'thi-dua-nv.png';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      try { URL.revokeObjectURL(url); } catch (e) { }
+    }, 2200);
+  }
+
+  async function preloadStaffContestFonts(sampleText) {
+    if (!document.fonts) return;
+    try {
+      const sample = sampleText || 'THI ĐUA CÁ NHÂN · Nguyễn Thị Nhạn · Đạt 3/3 CT · 109.5%';
+      await Promise.all([
+        document.fonts.load('700 12px "UTM Avo"', sample),
+        document.fonts.load('700 14px "UTM Avo"', sample),
+        document.fonts.load('700 16px "UTM Avo"', sample),
+        document.fonts.load('700 19px "UTM Avo"', sample),
+        document.fonts.ready
+      ]);
+    } catch (e) { }
+  }
+
+  function renderSingleStaffContestImage(d, rec, storeCode, indexNum = null) {
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
     const entries = rec.entries;
     const DPR = 2;
     const padX = 20;
@@ -2906,13 +3046,309 @@
 
     const nameSlug = stripVn(rec.name || 'nhan-vien').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'nhan-vien';
     const filePrefix = rec.code ? `${rec.code}-${nameSlug}` : nameSlug;
+    const fileName = indexNum !== null
+      ? `${String(indexNum).padStart(2, '0')}-${filePrefix}.png`
+      : `thi-dua-nv-${filePrefix}.png`;
     const dataUrl = canvas.toDataURL('image/png');
+    return { rec, fileName, dataUrl };
+  }
+
+  async function exportSingleStaffContestPng(staffKey) {
+    if (!tdnvState.data || !tdnvState.data.programs.length || !staffKey) return;
+    const d = tdnvState.data;
+    const stats = computeStats(d);
+    const rec = stats.staffMatrix.find((r) => r.key === staffKey);
+    if (!rec || !rec.entries || !rec.entries.length) return;
+
+    await preloadStaffContestFonts(`THI ĐUA CÁ NHÂN · ${rec.name} · Đạt ${rec.passCount}/${rec.entries.length} CT · 109.5%`);
+
+    const storeCode = (window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function')
+      ? ((window.SucKhoeModule.getState() || {}).storeCode || '')
+      : '';
+    const rendered = renderSingleStaffContestImage(d, rec, storeCode, null);
+
     if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
       window.SucKhoeModule.openPngPreview({
         title: `Ảnh Thi Đua Cá Nhân — ${rec.code ? `${rec.code} · ` : ''}${rec.name}`,
-        fileName: `thi-dua-nv-${filePrefix}.png`,
-        dataUrl
+        fileName: rendered.fileName,
+        dataUrl: rendered.dataUrl
       });
+    }
+  }
+
+  let batchExportState = { items: [], storeCode: '', downloading: false };
+
+  function ensureBatchExportModal() {
+    let modal = document.getElementById('skTdNvBatchModal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'skTdNvBatchModal';
+    modal.className = 'sk-modal-backdrop sk-tdnv-batch-modal';
+    modal.setAttribute('aria-hidden', 'true');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.innerHTML = `
+      <div class="sk-modal-card sk-tdnv-batch-card">
+        <div class="sk-modal-head">
+          <h3 id="skTdNvBatchTitle">📦 XUẤT ALL NHÂN VIÊN</h3>
+          <button type="button" class="sk-modal-close" id="skTdNvBatchClose" aria-label="Đóng">✕</button>
+        </div>
+        <div class="sk-tdnv-batch-toolbar">
+          <div class="sk-tdnv-batch-hint" id="skTdNvBatchHint">Mỗi nhân viên 1 ảnh PNG sắc nét (UTM Avo Bold · 2x). Tải cả bộ .ZIP, tải từng file PNG hoặc bấm Copy từng ảnh dán Zalo.</div>
+          <div class="sk-tdnv-batch-actions">
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdNvBatchBtnZip">📦 Tải trọn bộ (.ZIP)</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdNvBatchBtnDownloadAll">⬇️ Tải từng ảnh PNG</button>
+          </div>
+        </div>
+        <div class="sk-modal-body sk-tdnv-batch-body">
+          <div class="sk-tdnv-batch-grid" id="skTdNvBatchGrid"></div>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+
+    const closeModal = () => {
+      batchExportState.downloading = false;
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+    };
+
+    const btnClose = document.getElementById('skTdNvBatchClose');
+    if (btnClose) btnClose.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+        const previewModal = document.getElementById('skPngPreviewModal');
+        if (previewModal && previewModal.classList.contains('is-open')) return;
+        closeModal();
+      }
+    });
+
+    const btnZip = document.getElementById('skTdNvBatchBtnZip');
+    if (btnZip) {
+      btnZip.addEventListener('click', () => {
+        const items = batchExportState.items;
+        if (!items.length) return;
+        try {
+          const usedNames = new Set();
+          const zipEntries = items.map((it) => {
+            let name = it.fileName;
+            if (usedNames.has(name)) {
+              const dot = name.lastIndexOf('.');
+              let suffix = 2;
+              while (usedNames.has(`${name.slice(0, dot)}-${suffix}${name.slice(dot)}`)) suffix++;
+              name = `${name.slice(0, dot)}-${suffix}${name.slice(dot)}`;
+            }
+            usedNames.add(name);
+            return { name, data: dataUrlToUint8Array(it.dataUrl) };
+          });
+          const zipBytes = buildStoreZipBytes(zipEntries);
+          const stPart = batchExportState.storeCode ? `-ST${batchExportState.storeCode}` : '';
+          const zipName = `thi-dua-all-nv${stPart}-${items.length}-anh.zip`;
+          triggerBlobDownload(new Blob([zipBytes], { type: 'application/zip' }), zipName);
+          showToastMsg(`Đã tải file .ZIP gồm ${items.length} ảnh PNG riêng lẻ (${zipName})!`, 'success');
+        } catch (err) {
+          showToastMsg('Không thể tạo file .ZIP: ' + (err && err.message ? err.message : err), 'error');
+        }
+      });
+    }
+
+    const btnDlAll = document.getElementById('skTdNvBatchBtnDownloadAll');
+    if (btnDlAll) {
+      btnDlAll.addEventListener('click', async () => {
+        const items = batchExportState.items;
+        if (!items.length || batchExportState.downloading) return;
+        batchExportState.downloading = true;
+        const origLabel = btnDlAll.textContent;
+        btnDlAll.disabled = true;
+        try {
+          for (let i = 0; i < items.length; i++) {
+            if (!batchExportState.downloading) break;
+            const it = items[i];
+            btnDlAll.textContent = `⏳ Đang tải ${i + 1}/${items.length}...`;
+            const bytes = dataUrlToUint8Array(it.dataUrl);
+            triggerBlobDownload(new Blob([bytes], { type: 'image/png' }), it.fileName);
+            if (i < items.length - 1) {
+              await new Promise((r) => setTimeout(r, 280));
+            }
+          }
+          if (batchExportState.downloading) {
+            showToastMsg(`Đã tải xong toàn bộ ${items.length} file ảnh PNG riêng lẻ!`, 'success');
+          }
+        } finally {
+          batchExportState.downloading = false;
+          btnDlAll.disabled = false;
+          btnDlAll.textContent = origLabel;
+        }
+      });
+    }
+
+    return modal;
+  }
+
+  async function copyStaffBatchItemPng(item, cardEl, btnEl) {
+    const bytes = dataUrlToUint8Array(item.dataUrl);
+    const blob = new Blob([bytes], { type: 'image/png' });
+    const canCopy = Boolean(
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function' &&
+      typeof ClipboardItem !== 'undefined'
+    );
+    if (!canCopy) {
+      if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+        window.SucKhoeModule.openPngPreview({
+          title: `Ảnh Thi Đua Cá Nhân — ${item.rec.code ? `${item.rec.code} · ` : ''}${item.rec.name}`,
+          fileName: item.fileName,
+          dataUrl: item.dataUrl
+        });
+      }
+      showToastMsg('Nhấn giữ hoặc chuột phải vào ảnh để sao chép dán Zalo!', 'info');
+      return;
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      if (cardEl) cardEl.classList.add('is-copied');
+      if (btnEl) {
+        btnEl.classList.add('is-copied');
+        btnEl.textContent = '✅ Đã copy';
+      }
+      showToastMsg(`Đã copy ảnh ${item.rec.name} — dán vào Zalo ngay!`, 'success');
+    } catch (err) {
+      if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+        window.SucKhoeModule.openPngPreview({
+          title: `Ảnh Thi Đua Cá Nhân — ${item.rec.code ? `${item.rec.code} · ` : ''}${item.rec.name}`,
+          fileName: item.fileName,
+          dataUrl: item.dataUrl
+        });
+      }
+      showToastMsg('Trình duyệt không cho copy tự động — hãy nhấn giữ / chuột phải vào ảnh để sao chép.', 'info');
+    }
+  }
+
+  async function exportAllStaffContestPngs(limitKeys = null) {
+    if (!tdnvState.data || !tdnvState.data.programs.length) return;
+    const d = tdnvState.data;
+    const stats = computeStats(d);
+    let list = stats.staffMatrix.filter((r) => r && r.entries && r.entries.length);
+    if (Array.isArray(limitKeys) && limitKeys.length) {
+      const keySet = new Set(limitKeys);
+      list = list.filter((r) => keySet.has(r.key));
+    }
+    if (!list.length) {
+      showToastMsg('Chưa có nhân viên nào có chi tiết thi đua để xuất ảnh.', 'info');
+      return;
+    }
+
+    const triggerBtn = document.getElementById('skTdNvBtnExportAllStaff');
+    const origBtnHtml = triggerBtn ? triggerBtn.innerHTML : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = `⏳ Đang tạo ${list.length} ảnh...`;
+    }
+
+    try {
+      const sampleNames = list.slice(0, 5).map((r) => r.name).join(' · ');
+      await preloadStaffContestFonts(`THI ĐUA CÁ NHÂN · ${sampleNames} · Đạt 3/3 CT · 109.5%`);
+
+      const storeCode = (window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function')
+        ? ((window.SucKhoeModule.getState() || {}).storeCode || '')
+        : '';
+
+      const items = [];
+      for (let i = 0; i < list.length; i++) {
+        items.push(renderSingleStaffContestImage(d, list[i], storeCode, i + 1));
+      }
+
+      batchExportState = { items, storeCode, downloading: false };
+
+      const modal = ensureBatchExportModal();
+      const titleEl = document.getElementById('skTdNvBatchTitle');
+      const btnZip = document.getElementById('skTdNvBatchBtnZip');
+      const btnDlAll = document.getElementById('skTdNvBatchBtnDownloadAll');
+      const gridEl = document.getElementById('skTdNvBatchGrid');
+
+      if (titleEl) {
+        titleEl.textContent = `📦 XUẤT ALL NHÂN VIÊN · ${items.length} HÌNH RIÊNG LẺ${storeCode ? ` (ST ${storeCode})` : ''}`;
+      }
+      if (btnZip) btnZip.textContent = `📦 Tải trọn bộ (.ZIP · ${items.length} ảnh)`;
+      if (btnDlAll) {
+        btnDlAll.disabled = false;
+        btnDlAll.textContent = `⬇️ Tải từng ảnh PNG (${items.length} file)`;
+      }
+
+      if (gridEl) {
+        gridEl.innerHTML = items.map((it, idx) => {
+          const rec = it.rec;
+          const cardTone = rec.passCount === rec.entries.length
+            ? 'is-pass'
+            : (rec.passCount > 0 || rec.nearCount > 0 ? 'is-near' : 'is-miss');
+          return `
+            <article class="sk-tdnv-batch-item ${cardTone}" data-batch-idx="${idx}">
+              <div class="sk-tdnv-batch-item-head">
+                <div class="sk-tdnv-batch-ident">
+                  <span class="sk-tdnv-batch-num">#${String(idx + 1).padStart(2, '0')}</span>
+                  ${rec.code ? `<span class="sk-nv-code-pill">${esc(rec.code)}</span>` : ''}
+                  <strong class="sk-tdnv-batch-name">${esc(rec.name)}</strong>
+                </div>
+                <span class="sk-nv-ht-pill ${cardTone}">Đạt ${rec.passCount}/${rec.entries.length} CT</span>
+              </div>
+              <button type="button" class="sk-tdnv-batch-thumb-btn" data-batch-preview="${idx}" title="Bấm xem ảnh kích thước lớn">
+                <img class="sk-tdnv-batch-thumb" src="${it.dataUrl}" alt="${esc(rec.name)}" loading="lazy">
+              </button>
+              <div class="sk-tdnv-batch-item-foot">
+                <button type="button" class="sk-btn sk-btn-sm sk-btn-paste sk-tdnv-batch-copy-btn" data-batch-copy="${idx}">📋 Copy ảnh</button>
+                <button type="button" class="sk-btn sk-btn-sm sk-tdnv-batch-dl-btn" data-batch-dl="${idx}">⬇️ Tải PNG</button>
+              </div>
+            </article>`;
+        }).join('');
+
+        gridEl.querySelectorAll('[data-batch-preview]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-batch-preview'));
+            const it = batchExportState.items[idx];
+            if (!it) return;
+            if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+              window.SucKhoeModule.openPngPreview({
+                title: `Ảnh Thi Đua Cá Nhân — ${it.rec.code ? `${it.rec.code} · ` : ''}${it.rec.name}`,
+                fileName: it.fileName,
+                dataUrl: it.dataUrl
+              });
+            }
+          });
+        });
+
+        gridEl.querySelectorAll('[data-batch-copy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-batch-copy'));
+            const it = batchExportState.items[idx];
+            if (!it) return;
+            const cardEl = btn.closest('.sk-tdnv-batch-item');
+            copyStaffBatchItemPng(it, cardEl, btn);
+          });
+        });
+
+        gridEl.querySelectorAll('[data-batch-dl]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-batch-dl'));
+            const it = batchExportState.items[idx];
+            if (!it) return;
+            const bytes = dataUrlToUint8Array(it.dataUrl);
+            triggerBlobDownload(new Blob([bytes], { type: 'image/png' }), it.fileName);
+            showToastMsg(`Đã tải ${it.fileName}!`, 'success');
+          });
+        });
+      }
+
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = origBtnHtml;
+      }
     }
   }
 
@@ -3070,6 +3506,8 @@
     analyzeStaffContestCanvas,
     analyzeStaffContestFile,
     exportStaffContestPng,
+    exportSingleStaffContestPng,
+    exportAllStaffContestPngs,
     copyZalo,
     computeStats,
     getQueueCount: () => tdnvState.queue.length,

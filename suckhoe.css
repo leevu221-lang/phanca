@@ -3928,6 +3928,17 @@
   flex-wrap: wrap;
 }
 
+.sk-tdnv-view-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sk-tdnv-export-all-btn {
+  white-space: nowrap;
+}
+
 .sk-tdnv-mode-tabs {
   display: inline-flex;
   align-items: center;
@@ -4300,6 +4311,16 @@
     flex-direction: column;
     align-items: stretch;
     gap: 7px;
+  }
+  .sk-tdnv-view-right {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .sk-tdnv-export-all-btn {
+    width: 100%;
+    justify-content: center;
   }
   .sk-tdnv-mode-tabs {
     width: 100%;
@@ -4964,4 +4985,187 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* ==========================================================================
+   MODAL XUẤT ALL NHÂN VIÊN (MỖI NHÂN VIÊN 1 ẢNH PNG RIÊNG LẺ)
+   ========================================================================== */
+.sk-tdnv-batch-modal {
+  z-index: 2780;
+}
+
+.sk-tdnv-batch-card {
+  max-width: 1120px;
+  max-height: calc(100dvh - 28px);
+}
+
+.sk-tdnv-batch-toolbar {
+  padding: 12px 20px;
+  background: #ffffff;
+  border-bottom: 1.5px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sk-tdnv-batch-hint {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.sk-tdnv-batch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sk-tdnv-batch-body {
+  padding: 16px 20px;
+  background: #f1f5f9;
+  overflow-y: auto;
+}
+
+.sk-tdnv-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sk-tdnv-batch-item {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.25);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sk-tdnv-batch-item.is-pass {
+  border-color: #bbf7d0;
+}
+
+.sk-tdnv-batch-item.is-near {
+  border-color: #fde68a;
+}
+
+.sk-tdnv-batch-item.is-miss {
+  border-color: #fecaca;
+}
+
+.sk-tdnv-batch-item.is-copied {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
+}
+
+.sk-tdnv-batch-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sk-tdnv-batch-ident {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sk-tdnv-batch-num {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #475569;
+  background: #f1f5f9;
+  border-radius: 6px;
+  padding: 2px 5px;
+}
+
+.sk-tdnv-batch-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sk-tdnv-batch-thumb-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.sk-tdnv-batch-thumb-btn:hover {
+  border-color: #3b82f6;
+  transform: translateY(-1px);
+}
+
+.sk-tdnv-batch-thumb {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.sk-tdnv-batch-item-foot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sk-tdnv-batch-item-foot .sk-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 7px 6px;
+  font-size: 0.74rem;
+}
+
+.sk-tdnv-batch-copy-btn.is-copied {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #15803d;
+}
+
+@media (max-width: 960px) {
+  .sk-tdnv-batch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .sk-tdnv-batch-toolbar {
+    padding: 10px 12px;
+  }
+  .sk-tdnv-batch-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .sk-tdnv-batch-actions .sk-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .sk-tdnv-batch-body {
+    padding: 10px;
+  }
+  .sk-tdnv-batch-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
 }
