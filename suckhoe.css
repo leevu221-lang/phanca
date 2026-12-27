@@ -2790,14 +2790,9 @@
     font-size: 0.98rem !important;
     color: #000000;
   }
-  .sk-nv-td-share {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    min-width: 0 !important;
-  }
   .sk-nv-td-target,
   .sk-nv-td-ht {
-    grid-row: 3;
+    grid-row: 2;
     background: #f8fafc;
     border: 1px solid #e2e8f0 !important;
     border-radius: 9px;

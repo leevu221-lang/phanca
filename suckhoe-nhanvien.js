@@ -979,16 +979,6 @@
           </td>
           <td class="sk-td-num sk-nv-td-target" data-label="Target QĐ">${targetHtml}</td>
           <td class="sk-td-num sk-nv-td-dt ${dtClass}" data-label="Doanh thu QĐ">${fmtRev(it.dtQd)}</td>
-          <td class="sk-td-col-prog sk-nv-td-share" data-label="% Tỉ trọng">
-            <div class="sk-td-prog-wrap">
-              <div class="sk-td-bar-box">
-                <div class="sk-td-bar-track">
-                  <div class="sk-td-bar-fill ${barTone}" style="width:${barW.toFixed(1)}%;"></div>
-                </div>
-              </div>
-              <span class="sk-td-proj-val ${barTone}">${fmtPct(it.sharePct)}</span>
-            </div>
-          </td>
           <td class="sk-td-num sk-nv-td-ht" data-label="% HT Target">${htHtml}</td>
         </tr>`;
     }).join('');
@@ -1145,12 +1135,11 @@
                 <th>MÃ NV &amp; HỌ TÊN</th>
                 <th class="sk-td-num">TARGET QĐ</th>
                 <th class="sk-td-num">DOANH THU QĐ</th>
-                <th>% TỈ TRỌNG</th>
                 <th class="sk-td-num">% HT TARGET QĐ</th>
               </tr>
             </thead>
             <tbody>
-              ${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
+              ${rowsHtml || `<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1236,7 +1225,7 @@
       const targetPart = it.targetQd !== null
         ? ` / Target ${fmtRev(it.targetQd)} → ${fmtPct(it.htTargetPct)}`
         : '';
-      lines.push(`${medal} ${codeStr}${it.name}: ${fmtRev(it.dtQd)}${targetPart} (${fmtPct(it.sharePct)})`);
+      lines.push(`${medal} ${codeStr}${it.name}: ${fmtRev(it.dtQd)}${targetPart}`);
     });
     const txt = lines.join('\n');
     const ok = () => showToastMsg('Đã copy bảng Doanh thu QĐ & Target NV để dán vào Zalo!', 'success');
@@ -1363,15 +1352,12 @@
     ctx.fillRect(36, tblY, W - 72, tableHeadH);
     ctx.fillStyle = '#0f172a';
     ctx.font = `700 15px ${FONT}`;
-    ctx.fillText('HẠNG', 56, tblY + 30);
-    ctx.fillText('MÃ NV & HỌ TÊN', 132, tblY + 30);
+    ctx.fillText('HẠNG', 60, tblY + 30);
+    ctx.fillText('MÃ NV & HỌ TÊN', 148, tblY + 30);
     ctx.textAlign = 'right';
-    ctx.fillText('TARGET QĐ', 795, tblY + 30);
-    ctx.fillText('DOANH THU QĐ', 975, tblY + 30);
-    ctx.textAlign = 'left';
-    ctx.fillText('% TỈ TRỌNG', 1025, tblY + 30);
-    ctx.textAlign = 'right';
-    ctx.fillText('% HT TARGET QĐ', 1540, tblY + 30);
+    ctx.fillText('TARGET QĐ', 970, tblY + 30);
+    ctx.fillText('DOANH THU QĐ', 1240, tblY + 30);
+    ctx.fillText('% HT TARGET QĐ', 1536, tblY + 30);
     ctx.textAlign = 'left';
 
     ranked.forEach((it, idx) => {
@@ -1389,16 +1375,12 @@
       ctx.lineTo(W - 36, y);
       ctx.stroke();
 
-      const col = it.targetStatus === 'pass'
-        ? '#15803d'
-        : (it.targetStatus === 'near' ? '#d97706' : (it.targetStatus === 'miss' ? '#dc2626' : '#64748b'));
-
       ctx.fillStyle = idx < 3 ? '#b45309' : '#475569';
       ctx.font = `700 16.5px ${FONT}`;
-      ctx.fillText(`#${idx + 1}`, 62, y + 32);
+      ctx.fillText(`#${idx + 1}`, 66, y + 32);
 
       // Mã NV + Họ tên
-      let nx = 132;
+      let nx = 148;
       if (it.code) {
         ctx.font = `700 14px ${FONT}`;
         const cw = Math.ceil(ctx.measureText(it.code).width) + 16;
@@ -1407,49 +1389,31 @@
         ctx.fill();
         ctx.fillStyle = '#1d4ed8';
         ctx.fillText(it.code, nx + 8, y + 30);
-        nx += cw + 10;
+        nx += cw + 12;
       }
       ctx.fillStyle = '#000000';
       ctx.font = `700 16.5px ${FONT}`;
-      ctx.fillText(it.name, nx, y + 32, 635 - nx);
+      ctx.fillText(it.name, nx, y + 32, 810 - nx);
 
       // Cột TARGET QĐ
       ctx.textAlign = 'right';
-      ctx.font = `700 16.5px ${FONT}`;
+      ctx.font = `700 17px ${FONT}`;
       if (it.targetQd !== null) {
         ctx.fillStyle = it.isCustomTarget ? '#1d4ed8' : '#1e3a8a';
-        ctx.fillText(`${fmtRev(it.targetQd)}${it.isCustomTarget ? '*' : ''}`, 795, y + 32);
+        ctx.fillText(`${fmtRev(it.targetQd)}${it.isCustomTarget ? '*' : ''}`, 970, y + 32);
       } else {
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('—', 795, y + 32);
+        ctx.fillText('—', 970, y + 32);
       }
 
       // Cột DOANH THU QĐ
       ctx.fillStyle = (it.dtQd || 0) < 0 ? '#dc2626' : ((it.dtQd || 0) === 0 ? '#94a3b8' : '#0f172a');
-      ctx.fillText(fmtRev(it.dtQd), 975, y + 32);
-
-      // Progress bar % tỉ trọng
-      const bx = 1025;
-      const bw = 220;
-      rrect(ctx, bx, y + 19, bw, 12, 6);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fill();
-      if ((it.dtQd || 0) > 0) {
-        const fw = Math.min(bw, Math.max(8, Math.round(((it.dtQd || 0) / s.maxDt) * bw)));
-        rrect(ctx, bx, y + 19, fw, 12, 6);
-        ctx.fillStyle = col;
-        ctx.fill();
-      }
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = col;
-      ctx.font = `700 16.5px ${FONT}`;
-      ctx.fillText(fmtPct(it.sharePct), 1340, y + 32);
+      ctx.fillText(fmtRev(it.dtQd), 1240, y + 32);
 
       // Pill % HT TARGET QĐ
-      const pillW = 114;
+      const pillW = 122;
       const pillH = 28;
-      const pillX = 1540 - pillW;
+      const pillX = 1536 - pillW;
       const pillY = y + 11;
       const pillBg = it.targetStatus === 'pass'
         ? '#dcfce7'
