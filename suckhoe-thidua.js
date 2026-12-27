@@ -758,8 +758,9 @@
             </div>
           </div>
           <div class="sk-td-header-actions">
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdBtnExportPng">📸 Xuất PNG Thi đua</button>
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdBtnCopyZalo">📋 Copy Zalo</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdBtnExportCombined">🖼️ Xuất Mục 1 &amp; 5</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdBtnExportPng">📸 Xuất PNG Thi đua</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnCopyZalo">📋 Copy Zalo</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnEdit">✏️ Sửa bảng</button>
             ${tdState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdBtnSource">🖼️ Ảnh gốc</button>` : ''}
           </div>
@@ -874,10 +875,18 @@
         renderContestSection(targetHost);
       });
     }
+    const btnCombined = document.getElementById('skTdBtnExportCombined');
     const btnPng = document.getElementById('skTdBtnExportPng');
     const btnCopy = document.getElementById('skTdBtnCopyZalo');
     const btnEdit = document.getElementById('skTdBtnEdit');
     const btnSrc = document.getElementById('skTdBtnSource');
+    if (btnCombined) {
+      btnCombined.addEventListener('click', () => {
+        if (window.SucKhoeModule && typeof window.SucKhoeModule.exportCombined1And5Png === 'function') {
+          window.SucKhoeModule.exportCombined1And5Png();
+        }
+      });
+    }
     if (btnPng) btnPng.addEventListener('click', exportContestPng);
     if (btnCopy) btnCopy.addEventListener('click', copyContestZalo);
     if (btnEdit) btnEdit.addEventListener('click', openContestEditModal);
