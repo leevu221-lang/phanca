@@ -4725,3 +4725,179 @@
     font-size: 0.64rem;
   }
 }
+
+/* ==========================================================================
+   THANH CHUYỂN CHẾ ĐỘ REALTIME / LŨY KẾ (.sk-period-*)
+   ========================================================================== */
+.sk-period-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 5px;
+  border-radius: 15px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.28);
+}
+
+.sk-period-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  min-width: 0;
+}
+
+.sk-period-btn:hover:not(.is-active) {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.sk-period-btn.is-realtime.is-active {
+  background: linear-gradient(135deg, #ea580c 0%, #d97706 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -8px rgba(234, 88, 12, 0.65);
+}
+
+.sk-period-btn.is-cumulative.is-active {
+  background: linear-gradient(135deg, #15803d 0%, #0d9488 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -8px rgba(21, 128, 61, 0.55);
+}
+
+.sk-period-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f97316;
+  flex: 0 0 8px;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.22);
+}
+
+.sk-period-btn.is-realtime.is-active .sk-period-live-dot {
+  background: #fef08a;
+  box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.35);
+  animation: skLivePulse 1.6s infinite ease-in-out;
+}
+
+@keyframes skLivePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.22); opacity: 0.65; }
+}
+
+.sk-period-label {
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.sk-period-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.67rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 130px;
+}
+
+.sk-period-btn.is-active .sk-period-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.sk-upload-card.is-realtime {
+  border-color: #fdba74;
+  background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
+}
+
+.sk-upload-card.is-realtime .sk-upload-icon {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.sk-hero.is-realtime {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 52%, #7c2d12 100%);
+}
+
+.sk-period-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sk-period-pill.is-realtime {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+}
+
+.sk-period-pill.is-cumulative {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.sk-td-card.is-realtime {
+  border-color: #fed7aa;
+}
+
+.sk-td-period-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+.sk-td-period-chip.is-realtime {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fdba74;
+}
+
+.sk-td-period-chip.is-cumulative {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+@media (max-width: 640px) {
+  .sk-period-bar {
+    gap: 5px;
+    padding: 4px;
+    border-radius: 13px;
+  }
+  .sk-period-btn {
+    padding: 8px 6px;
+    gap: 5px;
+    font-size: 0.72rem;
+    border-radius: 9px;
+  }
+  .sk-period-badge {
+    padding: 1.5px 6px;
+    font-size: 0.6rem;
+    max-width: 72px;
+  }
+}

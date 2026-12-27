@@ -61,9 +61,11 @@
     storePasswordHash: '',
     sessionPassHash: '',
     activeSubTab: 'store', // 'store' | 'staff'
+    storePeriod: 'cumulative', // 'cumulative' | 'realtime'
     syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'offline'
     syncText: '',
-    current: null,
+    current: null, // Lũy kế
+    realtimeCurrent: null, // Realtime trong ngày
     sourceImageUrl: '',
     rawOcrCards: [],
     savedReports: [],
@@ -76,6 +78,23 @@
   let skTesseractPromise = null;
   let skDb = null;
   let skUnsub = null;
+
+  function normStorePeriod(p) {
+    return p === 'realtime' ? 'realtime' : 'cumulative';
+  }
+
+  function getActiveMetrics(period) {
+    const p = period ? normStorePeriod(period) : skState.storePeriod;
+    return p === 'realtime' ? skState.realtimeCurrent : skState.current;
+  }
+
+  function setActiveMetrics(val, period) {
+    const p = period ? normStorePeriod(period) : skState.storePeriod;
+    const next = val ? selfHealMetrics({ ...val, period: p }) : null;
+    if (p === 'realtime') skState.realtimeCurrent = next;
+    else skState.current = next;
+    return next;
+  }
 
   function normalizeStoreCode(raw) {
     return String(raw || '')
@@ -469,10 +488,13 @@
     const norm = stripDiacritics(flat).toLowerCase();
     const firstLineNorm = stripDiacritics(lines[0] || '').toLowerCase();
 
-    // Tách ngày chốt nếu xuất hiện (VD: "tới 26/12", "tới hết ngày 26")
+    // Tách ngày chốt / giờ cập nhật nếu xuất hiện (VD: "tới 26/12", "15:48 27/12", "tới hết ngày 26")
+    const timeDateM = flat.match(/(\d{1,2}:\d{2}(?:\s+\d{1,2}\/\d{1,2})?)/);
     const fullDateM = norm.match(/toi\s+(\d{1,2}\/\d{1,2})/);
     if (fullDateM && !metrics.reportDate) {
       metrics.reportDate = fullDateM[1];
+    } else if (timeDateM && !metrics.reportDate && /realtime|hom\s*nay|trong\s*ngay|luc\s*\d{1,2}:\d{2}/.test(norm)) {
+      metrics.reportDate = timeDateM[1];
     } else if (!metrics.reportDate) {
       const dayOnlyM = norm.match(/ngay\s+(\d{1,2})\b/);
       if (dayOnlyM) metrics.reportDate = `Ngày ${dayOnlyM[1]}`;
@@ -497,10 +519,10 @@
       return;
     }
 
-    // 2. DT quy đổi lũy kế (hỗ trợ cả lỗi OCR chữ DT -> BT/OT/D1 hoặc DT QĐ)
+    // 2. DT quy đổi lũy kế hoặc Realtime (hỗ trợ cả lỗi OCR chữ DT -> BT/OT/D1 hoặc DT QĐ / DT ngày)
     const isDtQuyDoiCard = !norm.includes('du kien') && !norm.includes('lnqd') && !norm.includes('target') && (
       norm.includes('dt quy doi') ||
-      /(?:^|\b)(?:dt|bt|ot|d1|doanh\s*thu)\s*q(?:uy)?\s*d/.test(norm) ||
+      /(?:^|\b)(?:dt|bt|ot|d1|doanh\s*thu)\s*(?:q(?:uy)?\s*d|ngay|realtime|thuc)/.test(norm) ||
       norm.includes('quy doi')
     );
     if (isDtQuyDoiCard) {
@@ -524,11 +546,12 @@
       return;
     }
 
-    // 4. % HT target DT
-    if (norm.includes('target dt') || (norm.includes('ht') && norm.includes('target') && !norm.includes('lnqd'))) {
+    // 4. % HT target DT (cả Lũy kế & Target ngày Realtime)
+    if (norm.includes('target dt') || norm.includes('target ngay') || norm.includes('ht ngay') || (norm.includes('ht') && norm.includes('target') && !norm.includes('lnqd'))) {
       const pct = extractFirstPercent(flat);
       if (pct !== null) metrics.htTargetDtPct = pct;
-      const tM = norm.match(/target\s*[:\s]*(\d[\d.,]*)/);
+      const noPctNorm = norm.replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+      const tM = noPctNorm.match(/target(?:\s*(?:ngay|dt|qd|thang))?\s*[:\-]?\s*(\d[\d.,]*)/);
       if (tM) metrics.targetDt = parseFormattedNumber(tM[1]);
       return;
     }
@@ -681,7 +704,9 @@
   }
 
   function selfHealMetrics(raw) {
+    const period = raw && raw.period === 'realtime' ? 'realtime' : 'cumulative';
     const m = {
+      period,
       storeName: cleanStoreNameLabel(raw.storeName),
       reportDate: String(raw.reportDate || '').trim(),
       dtQuyDoi: numOrNull(raw.dtQuyDoi),
@@ -720,8 +745,8 @@
       sourceMode: String(raw.sourceMode || 'ocr')
     };
 
-    // Tự khôi phục DT quy đổi lũy kế nếu OCR bỏ sót (tính chéo từ TB3T, Cùng kỳ SSG hoặc DT dự kiến & ngày chốt)
-    if (m.dtQuyDoi === null) {
+    // Tự khôi phục DT quy đổi lũy kế nếu OCR bỏ sót (chỉ áp dụng tỉ lệ ngày tháng cho Lũy kế)
+    if (m.dtQuyDoi === null && m.period !== 'realtime') {
       const estTb3t = (m.tb3tVal !== null && m.tb3tVal > 0 && m.ttTb3tPct !== null && Math.abs(m.ttTb3tPct) <= 300)
         ? Math.round(m.tb3tVal * (1 + m.ttTb3tPct / 100))
         : null;
@@ -756,7 +781,13 @@
     }
 
     // Tự kiểm tra chéo & sửa lỗi dấu chấm / dấu âm từ OCR
-    if (m.dtDuKien !== null && m.targetDt !== null && m.targetDt > 0) {
+    if (m.period === 'realtime') {
+      const rtNum = m.dtQuyDoi !== null ? m.dtQuyDoi : m.dtDuKien;
+      if (rtNum !== null && m.targetDt !== null && m.targetDt > 0) {
+        const exp = (rtNum / m.targetDt) * 100;
+        m.htTargetDtPct = m.htTargetDtPct === null ? Math.round(exp * 10) / 10 : repairDecimalIfNeeded(m.htTargetDtPct, exp);
+      }
+    } else if (m.dtDuKien !== null && m.targetDt !== null && m.targetDt > 0) {
       const exp = (m.dtDuKien / m.targetDt) * 100;
       m.htTargetDtPct = repairDecimalIfNeeded(m.htTargetDtPct, exp);
     }
@@ -790,8 +821,18 @@
     return m;
   }
 
-  function parseSucKhoeCardsText(cardTexts, existingStoreName = '') {
+  function parseSucKhoeCardsText(cardTexts, existingStoreName = '', preferredPeriod = '') {
+    const list = Array.isArray(cardTexts) ? cardTexts : [cardTexts];
+    const allNorm = stripDiacritics(list.join(' ')).toLowerCase();
+    const hasRtCue = /realtime|hom\s*nay|trong\s*ngay|target\s*ngay|\bht\s*ngay\b|dt\s*ngay|tlpvtc\s*ngay/.test(allNorm);
+    const hasCumCue = /luy\s*ke|du\s*kien\s*thang|tb\s*3\s*thang|tb3t|cung\s*ky/.test(allNorm);
+    let detectedPeriod = null;
+    if (hasRtCue && !hasCumCue) detectedPeriod = 'realtime';
+    else if (hasCumCue && !hasRtCue) detectedPeriod = 'cumulative';
+    const finalPeriod = detectedPeriod || normStorePeriod(preferredPeriod || skState.storePeriod);
+
     const draft = {
+      period: finalPeriod,
       storeName: existingStoreName || 'SIÊU THỊ ĐIỆN MÁY XANH',
       reportDate: '',
       dtQuyDoi: null,
@@ -828,7 +869,9 @@
     };
 
     (cardTexts || []).forEach((txt) => parseSingleCardIntoMetrics(txt, draft));
-    return selfHealMetrics(draft);
+    const healed = selfHealMetrics(draft);
+    if (detectedPeriod) healed._detectedPeriod = detectedPeriod;
+    return healed;
   }
 
   // ---------------- TÍNH ĐIỂM SỨC KHOẺ & TỰ SINH NHẬN XÉT QUẢN TRỊ ----------------
@@ -1147,16 +1190,30 @@
       if (isContest) {
         const parsedContest = await tdMod.analyzeContestImageCanvas(srcCanvas, dataUrl, {
           ensureTesseract: ensureTesseractLoaded,
+          preferredPeriod: skState.storePeriod,
           onProgress: (msg, pct) => setProgressUI(true, msg, pct)
         });
-        if (parsedContest && parsedContest.storePath && skState.current && (!skState.current.storeName || skState.current.storeName.startsWith('SIÊU THỊ '))) {
-          skState.current.storeName = parsedContest.storePath.toLocaleUpperCase('vi-VN');
+        const targetPeriod = normStorePeriod(parsedContest && parsedContest.period ? parsedContest.period : skState.storePeriod);
+        const switchedPeriod = targetPeriod !== skState.storePeriod;
+        if (switchedPeriod) {
+          skState.storePeriod = targetPeriod;
+          syncStorePeriodToUrl(targetPeriod);
+        }
+        const curMetrics = getActiveMetrics(targetPeriod);
+        if (parsedContest && parsedContest.storePath && curMetrics && (!curMetrics.storeName || curMetrics.storeName.startsWith('SIÊU THỊ '))) {
+          curMetrics.storeName = cleanStoreNameLabel(parsedContest.storePath);
         }
         renderDashboard();
         await syncActiveStoreToCloud();
         setProgressUI(false, '', 100);
         const cnt = parsedContest && parsedContest.items ? parsedContest.items.length : 0;
-        showSkToast(`Phân tích xong bảng BC Thi đua (${cnt} chương trình) & đã đồng bộ!`, 'success');
+        const pTag = targetPeriod === 'realtime' ? '⚡ REALTIME' : '📊 LŨY KẾ';
+        showSkToast(
+          switchedPeriod
+            ? `Tự nhận diện bảng BC Thi đua ${pTag} (${cnt} chương trình) — đã chuyển mục & đồng bộ!`
+            : `Phân tích xong bảng BC Thi đua ${pTag} (${cnt} chương trình) & đã đồng bộ!`,
+          'success'
+        );
         return;
       }
 
@@ -1201,9 +1258,18 @@
       setProgressUI(true, 'Đang kiểm tra chéo & dựng Dashboard phân tích...', 97);
       skState.rawOcrCards = cardTexts;
       const defaultStoreTitle = skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'SIÊU THỊ ĐIỆN MÁY XANH';
-      const existingStore = (skState.current && skState.current.storeName) || defaultStoreTitle;
-      const parsed = parseSucKhoeCardsText(cardTexts, existingStore);
-      skState.current = parsed;
+      const prevAny = getActiveMetrics() || skState.current || skState.realtimeCurrent;
+      const existingStore = (prevAny && prevAny.storeName) || defaultStoreTitle;
+      const parsed = parseSucKhoeCardsText(cardTexts, existingStore, skState.storePeriod);
+      const targetPeriod = normStorePeriod(parsed.period);
+      const switchedPeriod = targetPeriod !== skState.storePeriod;
+      delete parsed._detectedPeriod;
+      setActiveMetrics(parsed, targetPeriod);
+      if (switchedPeriod) {
+        skState.storePeriod = targetPeriod;
+        if (tdMod && typeof tdMod.setPeriod === 'function') tdMod.setPeriod(targetPeriod);
+        syncStorePeriodToUrl(targetPeriod);
+      }
       skState.activeSavedId = null;
       renderDashboard();
       await syncActiveStoreToCloud();
@@ -1215,11 +1281,17 @@
         parsed.ttTb3tPct, parsed.ssgPct, parsed.tlpvtcPct, parsed.htLnqdPct,
         parsed.ebillPct, parsed.comboCount
       ].filter((v) => v !== null).length;
+      const pTag = targetPeriod === 'realtime' ? '⚡ REALTIME' : '📊 LŨY KẾ';
 
       if (recognizedCount >= 4) {
-        showSkToast(`Phân tích xong ${recognizedCount} chỉ số & đã đồng bộ mã ST ${skState.storeCode}!`, 'success');
+        showSkToast(
+          switchedPeriod
+            ? `Tự nhận diện ${recognizedCount} chỉ số ${pTag} — đã chuyển mục & đồng bộ mã ST ${skState.storeCode}!`
+            : `Phân tích xong ${recognizedCount} chỉ số (${pTag}) & đã đồng bộ mã ST ${skState.storeCode}!`,
+          'success'
+        );
       } else {
-        showSkToast(`Đọc được ${recognizedCount} chỉ số. Bạn bấm "Chỉnh số liệu" để bổ sung nếu ảnh bị mờ.`, 'info');
+        showSkToast(`Đọc được ${recognizedCount} chỉ số (${pTag}). Bạn có thể thử ảnh rõ nét hơn.`, 'info');
       }
     } catch (err) {
       setProgressUI(false, '', 0);
@@ -1231,12 +1303,13 @@
 
   // ---------------- DỰNG BIỂU ĐỒ SVG & DASHBOARD HTML ----------------
   function buildRevenueBarChartSvg(m) {
+    const isRt = m && m.period === 'realtime';
     const items = [
-      { label: 'Target DT', val: m.targetDt, color: '#94a3b8' },
+      { label: isRt ? 'Target ngày' : 'Target DT', val: m.targetDt, color: '#94a3b8' },
       { label: `Cùng kỳ ${m.cungKyYear || ''}`.trim(), val: m.cungKyVal, color: '#64748b' },
       { label: 'TB 3 tháng', val: m.tb3tVal, color: '#38bdf8' },
-      { label: 'DT Lũy kế', val: m.dtQuyDoi, color: '#1d4ed8' },
-      { label: 'DT Dự kiến', val: m.dtDuKien, color: '#16a34a' }
+      { label: isRt ? 'DT Realtime' : 'DT Lũy kế', val: m.dtQuyDoi, color: '#1d4ed8' },
+      { label: isRt ? 'DK ngày' : 'DT Dự kiến', val: m.dtDuKien, color: '#16a34a' }
     ].filter((it) => it.val !== null && it.val > 0);
 
     if (!items.length) {
@@ -1308,7 +1381,7 @@
         tone: m.ttTb3tPct === null ? 'is-muted' : (m.ttTb3tPct >= 0 ? 'is-green' : 'is-red')
       },
       {
-        name: `SSG Lũy kế (so cùng kỳ ${m.cungKyYear || 'năm trước'})`,
+        name: `${m && m.period === 'realtime' ? 'SSG Ngày' : 'SSG Lũy kế'} (so cùng kỳ ${m.cungKyYear || 'năm trước'})`,
         val: m.ssgPct,
         display: fmtSignedPct(m.ssgPct),
         barPct: m.ssgPct !== null ? Math.min(100, Math.max(8, Math.abs(m.ssgPct) * 2.2)) : 0,
@@ -1361,11 +1434,18 @@
         const found = skState.savedReports.find((x) => x.id === id);
         if (!found) return;
         const kpiData = found.current !== undefined ? found.current : found;
-        skState.current = kpiData ? selfHealMetrics(kpiData) : null;
+        skState.current = kpiData ? selfHealMetrics({ ...kpiData, period: 'cumulative' }) : null;
+        if (found.realtimeCurrent !== undefined) {
+          skState.realtimeCurrent = found.realtimeCurrent ? selfHealMetrics({ ...found.realtimeCurrent, period: 'realtime' }) : null;
+        }
         skState.activeSavedId = found.id;
         if (window.SucKhoeThiDuaModule) {
-          if (found.contest) window.SucKhoeThiDuaModule.setContest(found.contest);
-          else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') window.SucKhoeThiDuaModule.clearContest();
+          if (found.contest) window.SucKhoeThiDuaModule.setContest(found.contest, 'cumulative');
+          else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') window.SucKhoeThiDuaModule.clearContest('cumulative');
+          if (found.realtimeContest !== undefined) {
+            if (found.realtimeContest) window.SucKhoeThiDuaModule.setContest(found.realtimeContest, 'realtime');
+            else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') window.SucKhoeThiDuaModule.clearContest('realtime');
+          }
         }
         if (window.SucKhoeNhanVienModule) {
           if (found.staffHealth) window.SucKhoeNhanVienModule.setData(found.staffHealth);
@@ -1392,6 +1472,116 @@
   }
 
   const SK_SUBTAB_STORAGE_KEY = 'PHANCA_SUCKHOE_SUBTAB_V1';
+  const SK_PERIOD_STORAGE_KEY = 'PHANCA_SUCKHOE_PERIOD_V1';
+
+  function readInitialStorePeriod() {
+    try {
+      const p = new URLSearchParams(window.location.search || '');
+      const fromUrl = String(p.get('skmode') || '').trim().toLowerCase();
+      if (fromUrl === 'realtime' || fromUrl === 'rt') return 'realtime';
+      if (fromUrl === 'cumulative' || fromUrl === 'luyke') return 'cumulative';
+    } catch (e) { }
+    try {
+      const saved = sessionStorage.getItem(SK_PERIOD_STORAGE_KEY);
+      if (saved === 'realtime' || saved === 'cumulative') return saved;
+    } catch (e) { }
+    return 'cumulative';
+  }
+
+  function syncStorePeriodToUrl(period) {
+    const clean = normStorePeriod(period);
+    try { sessionStorage.setItem(SK_PERIOD_STORAGE_KEY, clean); } catch (e) { }
+    try {
+      if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return;
+      const sec = document.getElementById('sectionSucKhoeSieuThi');
+      if (!sec || sec.style.display === 'none') return;
+      const url = new URL(window.location.href);
+      if (clean === 'realtime') url.searchParams.set('skmode', 'realtime');
+      else url.searchParams.delete('skmode');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch (e) { }
+  }
+
+  function updatePeriodBarUi() {
+    const isRt = skState.storePeriod === 'realtime';
+    const btnRt = document.getElementById('skPeriodBtnRealtime');
+    const btnCum = document.getElementById('skPeriodBtnCumulative');
+    const badgeRt = document.getElementById('skPeriodBadgeRealtime');
+    const badgeCum = document.getElementById('skPeriodBadgeCumulative');
+    const uploadCard = document.getElementById('skUploadCard');
+    const uploadTitle = document.getElementById('skUploadTitle');
+    const uploadDesc = document.getElementById('skUploadDesc');
+    const emptyTitle = document.getElementById('skEmptyTitle');
+    const emptySub = document.getElementById('skEmptySub');
+
+    if (btnRt) {
+      btnRt.classList.toggle('is-active', isRt);
+      btnRt.setAttribute('aria-selected', isRt ? 'true' : 'false');
+    }
+    if (btnCum) {
+      btnCum.classList.toggle('is-active', !isRt);
+      btnCum.setAttribute('aria-selected', !isRt ? 'true' : 'false');
+    }
+
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    const rtContest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest('realtime') : null;
+    const cumContest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest('cumulative') : null;
+
+    const fmtBadge = (kpi, contest, isRealtime) => {
+      const hasK = Boolean(kpi);
+      const hasC = Boolean(contest && Array.isArray(contest.items) && contest.items.length);
+      if (!hasK && !hasC) return 'Trống';
+      if (hasK && kpi.reportDate) {
+        if (isRealtime) {
+          const hm = String(kpi.reportDate).match(/\d{1,2}:\d{2}/);
+          return hm ? hm[0] : kpi.reportDate;
+        }
+        return kpi.reportDate;
+      }
+      if (hasC && contest.capturedAt) {
+        const hm = String(contest.capturedAt).match(/\d{1,2}:\d{2}/);
+        return isRealtime && hm ? hm[0] : `${contest.items.length} CT`;
+      }
+      if (hasC) return `${contest.items.length} CT`;
+      return isRealtime ? 'Hôm nay' : 'Đã có';
+    };
+
+    if (badgeRt) badgeRt.textContent = fmtBadge(skState.realtimeCurrent, rtContest, true);
+    if (badgeCum) badgeCum.textContent = fmtBadge(skState.current, cumContest, false);
+
+    if (uploadCard) uploadCard.classList.toggle('is-realtime', isRt);
+    if (uploadTitle) {
+      uploadTitle.textContent = isRt
+        ? 'Tải ảnh KPI Realtime hoặc BC Thi Đua Ngày (Realtime)'
+        : 'Tải ảnh Chỉ số KPI hoặc Bảng BC Thi Đua (Lũy kế)';
+    }
+    if (uploadDesc) {
+      uploadDesc.innerHTML = isRt
+        ? 'Chọn hoặc <strong>dán ảnh báo cáo REALTIME</strong> (KPI trong ngày, BC Thi đua cột <strong>Target ngày / % HT ngày</strong>) — lưu &amp; đồng bộ riêng không ảnh hưởng số Lũy kế.'
+        : 'Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — tự nhận diện <strong>Realtime / Lũy kế</strong> &amp; đồng bộ ngay theo mã siêu thị.';
+    }
+    if (emptyTitle) {
+      emptyTitle.textContent = isRt
+        ? 'CHƯA CÓ DỮ LIỆU REALTIME HÔM NAY'
+        : 'SIÊU THỊ NÀY CHƯA CÓ DỮ LIỆU LŨY KẾ';
+    }
+    if (emptySub) {
+      emptySub.innerHTML = isRt
+        ? 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong>, <strong>"Dán ảnh"</strong> hoặc <strong>"Thêm ảnh BC Thi đua"</strong> chụp màn hình <strong>REALTIME</strong> để theo dõi tiến độ trong ngày.'
+        : 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Thêm ảnh BC Thi đua"</strong> để hệ thống tự động phân tích thành Dashboard Lũy kế và đồng bộ ngay tới tất cả thiết bị.';
+    }
+  }
+
+  function setStorePeriod(period, updateUrl = true) {
+    const next = normStorePeriod(period);
+    skState.storePeriod = next;
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    if (tdMod && typeof tdMod.setPeriod === 'function') {
+      tdMod.setPeriod(next);
+    }
+    if (updateUrl) syncStorePeriodToUrl(next);
+    renderDashboard();
+  }
 
   function readInitialSubTab() {
     try {
@@ -1485,19 +1675,25 @@
     const contestHost = document.getElementById('skContestHost');
     if (!dashEl) return;
 
+    const isRt = skState.storePeriod === 'realtime';
+    const activeMetrics = getActiveMetrics(skState.storePeriod);
+
+    updatePeriodBarUi();
     renderHistoryBar();
 
     const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
-    if (tdMod && typeof tdMod.renderContestSection === 'function') {
+    if (tdMod && typeof tdMod.setPeriod === 'function' && tdMod.getPeriod && tdMod.getPeriod() !== skState.storePeriod) {
+      tdMod.setPeriod(skState.storePeriod);
+    } else if (tdMod && typeof tdMod.renderContestSection === 'function') {
       tdMod.renderContestSection(contestHost);
     }
     const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
     if (nvMod && typeof nvMod.render === 'function') {
       nvMod.render();
     }
-    const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest());
+    const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest(skState.storePeriod));
 
-    if (!skState.current) {
+    if (!activeMetrics) {
       if (uploadCard) uploadCard.classList.toggle('is-compact', hasContest);
       if (emptyEl) emptyEl.style.display = hasContest ? 'none' : 'flex';
       dashEl.classList.remove('is-visible');
@@ -1509,7 +1705,7 @@
     if (emptyEl) emptyEl.style.display = 'none';
     dashEl.classList.add('is-visible');
 
-    const m = selfHealMetrics(skState.current);
+    const m = selfHealMetrics({ ...activeMetrics, period: skState.storePeriod });
     const analysis = computeHealthAnalysis(m);
 
     // Vòng cung điểm sức khoẻ SVG
@@ -1530,7 +1726,7 @@
     const dtQdParts = fmtRevParts(m.dtQuyDoi);
     dashEl.innerHTML = `
       <!-- HERO HEALTH BANNER -->
-      <section class="sk-hero">
+      <section class="sk-hero${isRt ? ' is-realtime' : ''}">
         <div class="sk-gauge-wrap" aria-label="Điểm sức khoẻ ${analysis.score} trên 100">
           <svg class="sk-gauge-svg" viewBox="0 0 132 132">
             <circle cx="66" cy="66" r="${radius}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="11" />
@@ -1545,8 +1741,9 @@
 
         <div class="sk-hero-info">
           <div class="sk-hero-badges">
+            <span class="sk-period-pill ${isRt ? 'is-realtime' : 'is-cumulative'}">${isRt ? '⚡ REALTIME' : '📊 LŨY KẾ'}</span>
             <span class="sk-grade-pill ${analysis.gradeClass}">● ${escapeHtml(analysis.grade)}</span>
-            ${m.reportDate ? `<span class="sk-date-pill">📅 Chốt tới ${escapeHtml(m.reportDate)}</span>` : ''}
+            ${m.reportDate ? `<span class="sk-date-pill">${isRt ? '🕒' : '📅'} ${isRt ? escapeHtml(m.reportDate) : `Chốt tới ${escapeHtml(m.reportDate)}`}</span>` : (isRt ? `<span class="sk-date-pill">🕒 Trong ngày</span>` : '')}
             ${m.sourceMode === 'sample' ? `<span class="sk-date-pill">⚡ Dữ liệu mẫu</span>` : ''}
           </div>
           <h2 class="sk-hero-title">${escapeHtml(m.storeName)}</h2>
@@ -1571,7 +1768,7 @@
 
       <!-- KHU VỰC 1: DOANH THU & LỢI NHUẬN CHÍNH -->
       <div class="sk-sec-head">
-        <h3 class="sk-sec-title"><span class="sk-sec-dot"></span>1. Tổng quan Doanh thu &amp; Lợi nhuận</h3>
+        <h3 class="sk-sec-title"><span class="sk-sec-dot"></span>1. Tổng quan Doanh thu &amp; Lợi nhuận (${isRt ? 'Realtime' : 'Lũy kế'})</h3>
         <button type="button" class="sk-btn sk-btn-sm" id="skBtnQuickTargetM1" hidden style="display:none;">🎯 Chỉnh Target DT</button>
       </div>
 
@@ -1579,12 +1776,12 @@
         <article class="sk-kpi-card tone-blue">
           <div class="sk-kpi-bar-top"></div>
           <div class="sk-kpi-top">
-            <span class="sk-kpi-label">DT Quy Đổi Lũy Kế</span>
-            <span class="sk-kpi-tag is-neutral">${m.reportDate ? `Tới ${escapeHtml(m.reportDate)}` : 'Lũy kế'}</span>
+            <span class="sk-kpi-label">${isRt ? 'DT Quy Đổi Realtime' : 'DT Quy Đổi Lũy Kế'}</span>
+            <span class="sk-kpi-tag is-neutral">${isRt ? (m.reportDate ? escapeHtml(m.reportDate) : 'Hôm nay') : (m.reportDate ? `Tới ${escapeHtml(m.reportDate)}` : 'Lũy kế')}</span>
           </div>
           <div class="sk-kpi-val">${dtQdParts.text}${dtQdParts.unit ? `<span class="sk-kpi-unit">${dtQdParts.unit}</span>` : ''}</div>
           <div class="sk-kpi-sub">
-            DT dự kiến tháng: <strong>${fmtRev(m.dtDuKien)}</strong><br>
+            ${isRt ? 'DT dự kiến ngày' : 'DT dự kiến tháng'}: <strong>${fmtRev(m.dtDuKien)}</strong><br>
             Khoản vay QĐ: <strong>${fmtRev(m.dtKhoanVay)}</strong>${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}
           </div>
         </article>
@@ -1592,7 +1789,7 @@
         <article class="sk-kpi-card ${dtTone}">
           <div class="sk-kpi-bar-top"></div>
           <div class="sk-kpi-top">
-            <span class="sk-kpi-label">% HT Target DT</span>
+            <span class="sk-kpi-label">${isRt ? '% HT Target Ngày' : '% HT Target DT'}</span>
             <span class="sk-kpi-tag ${m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? 'is-good' : (m.htTargetDtPct !== null && m.htTargetDtPct < 88 ? 'is-bad' : 'is-warn')}">
               ${m.htTargetDtPct !== null ? (m.htTargetDtPct >= 100 ? 'Vượt target' : 'Chưa đạt') : 'Chưa có'}
             </span>
@@ -1605,7 +1802,7 @@
               style="width:${m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0}%;"></div>
           </div>
           <div class="sk-kpi-sub">
-            Dự kiến <strong>${fmtRev(m.dtDuKien)}</strong> / Target <strong>${fmtRev(m.targetDt)}</strong>
+            ${isRt ? 'Thực hiện' : 'Dự kiến'} <strong>${fmtRev(isRt ? (m.dtQuyDoi !== null ? m.dtQuyDoi : m.dtDuKien) : m.dtDuKien)}</strong> / ${isRt ? 'Target ngày' : 'Target'} <strong>${fmtRev(m.targetDt)}</strong>
             ${(m.origTargetDt && m.targetDt !== null && Math.abs(m.targetDt - m.origTargetDt) >= 0.5)
               ? `<br><span class="sk-target-adj-badge">🎯 Đã chỉnh (Gốc: ${fmtRev(m.origTargetDt)})</span>`
               : ''}
@@ -1647,7 +1844,7 @@
               <span class="sk-growth-mini-sub">TB3T: ${fmtRev(m.tb3tVal)}</span>
             </div>
             <div class="sk-growth-mini">
-              <span class="sk-growth-mini-lbl">SSG Lũy kế</span>
+              <span class="sk-growth-mini-lbl">${isRt ? 'SSG Ngày' : 'SSG Lũy kế'}</span>
               <span class="sk-growth-mini-val ${m.ssgPct !== null ? (m.ssgPct >= 0 ? 'is-green' : 'is-red') : 'is-muted'}">${fmtSignedPct(m.ssgPct)}</span>
               <span class="sk-growth-mini-sub">CK ${escapeHtml(m.cungKyYear || '')}: ${fmtRev(m.cungKyVal)}</span>
             </div>
@@ -1690,7 +1887,7 @@
         <article class="sk-kpi-card tone-blue">
           <div class="sk-kpi-bar-top"></div>
           <div class="sk-kpi-top">
-            <span class="sk-kpi-label">TLPVTC Lũy Kế</span>
+            <span class="sk-kpi-label">${isRt ? 'TLPVTC Realtime' : 'TLPVTC Lũy Kế'}</span>
             <span class="sk-kpi-tag ${m.tlpvtcPct !== null && m.tlpvtcPct >= 10 ? 'is-good' : 'is-neutral'}">Chuyển đổi</span>
           </div>
           <div class="sk-kpi-val">${m.tlpvtcPct !== null ? `${fmtDec(m.tlpvtcPct)}%` : '—'}</div>
@@ -1797,8 +1994,9 @@
   }
 
   function copyZaloReport() {
-    if (!skState.current) return;
-    const txt = formatZaloSummary(selfHealMetrics(skState.current));
+    const activeM = getActiveMetrics();
+    if (!activeM) return;
+    const txt = formatZaloSummary(selfHealMetrics(activeM));
     const ok = () => showSkToast('Đã copy báo cáo Sức Khoẻ Siêu Thị để dán vào Zalo!', 'success');
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(txt).then(ok).catch(() => {
@@ -1837,8 +2035,10 @@
   }
 
   async function exportDashboardPng() {
-    if (!skState.current) return;
-    const m = selfHealMetrics(skState.current);
+    const activeM = getActiveMetrics();
+    if (!activeM) return;
+    const isRt = skState.storePeriod === 'realtime';
+    const m = selfHealMetrics({ ...activeM, period: skState.storePeriod });
     const a = computeHealthAnalysis(m);
     if (document.fonts && document.fonts.ready) {
       try { await document.fonts.ready; } catch (e) { }
@@ -1860,7 +2060,7 @@
     const heroGrad = ctx.createLinearGradient(40, 32, W - 40, 224);
     heroGrad.addColorStop(0, '#0f172a');
     heroGrad.addColorStop(0.55, '#1e293b');
-    heroGrad.addColorStop(1, '#064e3b');
+    heroGrad.addColorStop(1, isRt ? '#7c2d12' : '#064e3b');
     drawRoundRect(ctx, 40, 32, W - 80, 196, 24);
     ctx.fillStyle = heroGrad;
     ctx.fill();
@@ -1909,7 +2109,7 @@
 
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 32px ${FONT}`;
-    ctx.fillText(`DASHBOARD SỨC KHOẺ — ${m.storeName}`, 250, 132);
+    ctx.fillText(`DASHBOARD SỨC KHOẺ (${isRt ? 'REALTIME' : 'LŨY KẾ'}) — ${m.storeName}`, 250, 132, W - 310);
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = `400 18px ${FONT}`;
@@ -1928,18 +2128,18 @@
     const kpi4 = [
       {
         accent: '#1c9ee8',
-        label: 'DT QUY ĐỔI LŨY KẾ',
+        label: isRt ? 'DT QUY ĐỔI REALTIME' : 'DT QUY ĐỔI LŨY KẾ',
         val: fmtRev(m.dtQuyDoi),
         valColor: '#000000',
-        sub1: `DT dự kiến: ${fmtRev(m.dtDuKien)}`,
+        sub1: `${isRt ? 'DT dự kiến ngày' : 'DT dự kiến'}: ${fmtRev(m.dtDuKien)}`,
         sub2: `Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)}`
       },
       {
         accent: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : '#dc2626',
-        label: '% HT TARGET DT',
+        label: isRt ? '% HT TARGET NGÀY' : '% HT TARGET DT',
         val: m.htTargetDtPct !== null ? `${fmtDec(m.htTargetDtPct)}%` : '—',
         valColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#15803d' : '#dc2626',
-        sub1: `Dự kiến ${fmtRev(m.dtDuKien)} / Target ${fmtRev(m.targetDt)}`,
+        sub1: `${isRt ? 'Thực hiện' : 'Dự kiến'} ${fmtRev(isRt ? (m.dtQuyDoi !== null ? m.dtQuyDoi : m.dtDuKien) : m.dtDuKien)} / ${isRt ? 'Target ngày' : 'Target'} ${fmtRev(m.targetDt)}`,
         sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${fmtSignedRev(a.dtDiffTarget)}` : ''
       },
       {
@@ -2138,13 +2338,15 @@
   }
 
   async function exportCombined1And5Png() {
-    const hasKpi = Boolean(skState.current);
+    const isRt = skState.storePeriod === 'realtime';
+    const activeM = getActiveMetrics(skState.storePeriod);
+    const hasKpi = Boolean(activeM);
     const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
-    const contest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest() : null;
+    const contest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest(skState.storePeriod) : null;
     const hasContest = Boolean(contest && Array.isArray(contest.items) && contest.items.length);
 
     if (!hasKpi && !hasContest) {
-      showSkToast('Chưa có dữ liệu Mục 1 hoặc Mục 5 để xuất ảnh.', 'info');
+      showSkToast(`Chưa có dữ liệu ${isRt ? 'Realtime' : 'Lũy kế'} Mục 1 hoặc Mục 5 để xuất ảnh.`, 'info');
       return;
     }
     if (hasKpi && !hasContest) {
@@ -2157,7 +2359,7 @@
       try { await document.fonts.ready; } catch (e) { }
     }
 
-    const m = hasKpi ? selfHealMetrics(skState.current) : null;
+    const m = hasKpi ? selfHealMetrics({ ...activeM, period: skState.storePeriod }) : null;
     const a = m ? computeHealthAnalysis(m) : null;
     const cStats = (hasContest && tdMod && typeof tdMod.computeContestAnalytics === 'function')
       ? tdMod.computeContestAnalytics(contest)
@@ -2188,7 +2390,7 @@
     const heroGrad = ctx.createLinearGradient(36, cursorY, W - 36, cursorY + headerH);
     heroGrad.addColorStop(0, '#0f172a');
     heroGrad.addColorStop(0.55, '#1e293b');
-    heroGrad.addColorStop(1, '#064e3b');
+    heroGrad.addColorStop(1, isRt ? '#7c2d12' : '#064e3b');
     drawRoundRect(ctx, 36, cursorY, W - 72, headerH, 22);
     ctx.fillStyle = heroGrad;
     ctx.fill();
@@ -2262,7 +2464,7 @@
 
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 30px ${FONT}`;
-    ctx.fillText(`BÁO CÁO SỨC KHOẺ & THI ĐUA — ${storeTitle}`, textLeftX, cursorY + 96, W - textLeftX - 60);
+    ctx.fillText(`BÁO CÁO ${isRt ? 'REALTIME' : 'LŨY KẾ'} — ${storeTitle}`, textLeftX, cursorY + 96, W - textLeftX - 60);
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = `400 17px ${FONT}`;
@@ -2293,8 +2495,8 @@
       const kpi4 = [
         {
           accent: '#1c9ee8',
-          label: 'DT QUY ĐỔI LŨY KẾ',
-          tag: m.reportDate ? `Tới ${m.reportDate}` : 'Lũy kế',
+          label: isRt ? 'DT QUY ĐỔI REALTIME' : 'DT QUY ĐỔI LŨY KẾ',
+          tag: isRt ? (m.reportDate || 'Hôm nay') : (m.reportDate ? `Tới ${m.reportDate}` : 'Lũy kế'),
           tagBg: '#f1f5f9', tagFg: '#475569',
           val: fmtRev(m.dtQuyDoi),
           valColor: '#000000',
@@ -2507,10 +2709,10 @@
       ctx.fillText('CHƯƠNG TRÌNH', 102, tblY + 30);
       ctx.textAlign = 'right';
       ctx.fillText('THỰC HIỆN', 760, tblY + 30);
-      ctx.fillText('TARGET', 920, tblY + 30);
+      ctx.fillText(isRt ? 'TARGET NGÀY' : 'TARGET', 920, tblY + 30);
       ctx.fillText('CÒN THIẾU / VƯỢT', 1140, tblY + 30);
       ctx.textAlign = 'left';
-      ctx.fillText('% LŨY KẾ & DỰ KIẾN HT', 1178, tblY + 30);
+      ctx.fillText(isRt ? '% HT NGÀY' : '% LŨY KẾ & DỰ KIẾN HT', 1178, tblY + 30);
       ctx.textAlign = 'right';
       ctx.fillText('HẠNG', 1536, tblY + 30);
       ctx.textAlign = 'left';
@@ -2748,7 +2950,7 @@
   function openEditModal() {
     const modal = document.getElementById('skEditModal');
     if (!modal) return;
-    const m = selfHealMetrics(skState.current || SK_SAMPLE_DATA);
+    const m = selfHealMetrics(getActiveMetrics() || { ...SK_SAMPLE_DATA, period: skState.storePeriod });
     setVal('skEdStoreName', m.storeName);
     setVal('skEdReportDate', m.reportDate);
     setVal('skEdDtQuyDoi', m.dtQuyDoi);
@@ -2789,7 +2991,7 @@
   }
 
   function submitEditModal() {
-    const prev = skState.current || {};
+    const prev = getActiveMetrics() || {};
     const nextDtDuKien = getNumVal('skEdDtDuKien');
     const nextTargetDt = getNumVal('skEdTargetDt');
     let nextHtTargetDtPct = getNumVal('skEdHtTargetDtPct');
@@ -2836,9 +3038,10 @@
       comboCE: getNumVal('skEdComboCE'),
       comboGD: getNumVal('skEdComboGD'),
       updatedAt: Date.now(),
-      sourceMode: 'edited'
+      sourceMode: 'edited',
+      period: skState.storePeriod
     });
-    skState.current = updated;
+    setActiveMetrics(updated, skState.storePeriod);
     renderDashboard();
     closeEditModal();
     syncActiveStoreToCloud();
@@ -3142,9 +3345,10 @@
     const modal = document.getElementById('skTargetAdjustModal');
     if (!modal) return;
 
-    const m = skState.current ? selfHealMetrics(skState.current) : null;
+    const activeM = getActiveMetrics();
+    const m = activeM ? selfHealMetrics({ ...activeM, period: skState.storePeriod }) : null;
     const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
-    const contest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest() : null;
+    const contest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest(skState.storePeriod) : null;
     const hasM1 = Boolean(m);
     const hasM5 = Boolean(contest && Array.isArray(contest.items) && contest.items.length);
 
@@ -3235,7 +3439,8 @@
     let changedM1 = false;
     let changedM5Count = 0;
 
-    if (taState.hasM1 && skState.current) {
+    const activeM = getActiveMetrics();
+    if (taState.hasM1 && activeM) {
       const dtInp = document.getElementById('skTaTargetDtInput');
       const parsedDt = formatTargetDtDigits(dtInp ? dtInp.value : taState.m1DraftTargetDt).num;
       if (parsedDt === null || parsedDt <= 0) {
@@ -3243,21 +3448,24 @@
         if (dtInp) dtInp.focus();
         return;
       }
-      const prev = selfHealMetrics(skState.current);
-      const nextHtPct = (prev.dtDuKien !== null && parsedDt > 0)
-        ? Math.round(((prev.dtDuKien / parsedDt) * 100) * 10) / 10
+      const prev = selfHealMetrics({ ...activeM, period: skState.storePeriod });
+      const refNum = skState.storePeriod === 'realtime'
+        ? (prev.dtQuyDoi !== null ? prev.dtQuyDoi : prev.dtDuKien)
+        : prev.dtDuKien;
+      const nextHtPct = (refNum !== null && parsedDt > 0)
+        ? Math.round(((refNum / parsedDt) * 100) * 10) / 10
         : prev.htTargetDtPct;
       if (prev.targetDt === null || Math.abs(parsedDt - prev.targetDt) >= 0.01) {
         changedM1 = true;
       }
-      skState.current = selfHealMetrics({
+      setActiveMetrics({
         ...prev,
         targetDt: parsedDt,
         origTargetDt: taState.m1OrigTargetDt || prev.origTargetDt || prev.targetDt || parsedDt,
         htTargetDtPct: nextHtPct,
         updatedAt: Date.now(),
         sourceMode: 'target_adjusted'
-      });
+      }, skState.storePeriod);
     }
 
     if (taState.hasM5) {
@@ -3285,7 +3493,8 @@
     await syncActiveStoreToCloud();
 
     const parts = [];
-    if (changedM1) parts.push(`Target DT: ${fmtRev(skState.current.targetDt)}`);
+    const curAfter = getActiveMetrics();
+    if (changedM1 && curAfter) parts.push(`Target DT: ${fmtRev(curAfter.targetDt)}`);
     if (changedM5Count > 0) parts.push(`${changedM5Count} ngành hàng Mục 5`);
     const detail = parts.length ? ` (${parts.join(' • ')})` : '';
     showSkToast(`Đã lưu & đồng bộ Target mới${detail} cho mã ST ${skState.storeCode}!`, 'success');
@@ -3326,7 +3535,10 @@
     if (!skState.storeCode) return;
     try {
       const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
-        ? window.SucKhoeThiDuaModule.getContest()
+        ? window.SucKhoeThiDuaModule.getContest('cumulative')
+        : null;
+      const realtimeContestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
+        ? window.SucKhoeThiDuaModule.getContest('realtime')
         : null;
       const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
         ? window.SucKhoeNhanVienModule.getData()
@@ -3341,7 +3553,9 @@
         storeCode: skState.storeCode,
         passwordHash: skState.storePasswordHash || '',
         current: skState.current || null,
+        realtimeCurrent: skState.realtimeCurrent || null,
         contest: contestObj || null,
+        realtimeContest: realtimeContestObj || null,
         staffHealth: staffObj || null,
         staffRoster: rosterObj || null,
         staffContest: staffContestObj || null,
@@ -3422,13 +3636,19 @@
     }
 
     skState.storePasswordHash = remoteHash;
-    skState.current = data.current ? selfHealMetrics(data.current) : null;
+    skState.current = data.current ? selfHealMetrics({ ...data.current, period: 'cumulative' }) : null;
+    skState.realtimeCurrent = data.realtimeCurrent ? selfHealMetrics({ ...data.realtimeCurrent, period: 'realtime' }) : null;
     skState.savedReports = Array.isArray(data.reports) ? data.reports : [];
     if (window.SucKhoeThiDuaModule) {
       if (data.contest) {
-        window.SucKhoeThiDuaModule.setContest(data.contest);
+        window.SucKhoeThiDuaModule.setContest(data.contest, 'cumulative');
       } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
-        window.SucKhoeThiDuaModule.clearContest();
+        window.SucKhoeThiDuaModule.clearContest('cumulative');
+      }
+      if (data.realtimeContest) {
+        window.SucKhoeThiDuaModule.setContest(data.realtimeContest, 'realtime');
+      } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
+        window.SucKhoeThiDuaModule.clearContest('realtime');
       }
     }
     if (window.SucKhoeNhanVienModule) {
@@ -3507,7 +3727,10 @@
     skState.syncState = 'syncing';
     renderAuthViewState();
     const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
-      ? window.SucKhoeThiDuaModule.getContest()
+      ? window.SucKhoeThiDuaModule.getContest('cumulative')
+      : null;
+    const realtimeContestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
+      ? window.SucKhoeThiDuaModule.getContest('realtime')
       : null;
     const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
       ? window.SucKhoeNhanVienModule.getData()
@@ -3522,8 +3745,10 @@
       await db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode)).set({
         storeCode: skState.storeCode,
         passwordHash: skState.storePasswordHash || '',
-        current: skState.current ? selfHealMetrics(skState.current) : null,
+        current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
+        realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
         contest: contestObj || null,
+        realtimeContest: realtimeContestObj || null,
         staffHealth: staffObj || null,
         staffRoster: rosterObj || null,
         staffContest: staffContestObj || null,
@@ -3543,7 +3768,10 @@
   async function saveSnapshotToHistory() {
     if (!skState.storeCode) return;
     const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
-      ? window.SucKhoeThiDuaModule.getContest()
+      ? window.SucKhoeThiDuaModule.getContest('cumulative')
+      : null;
+    const realtimeContestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
+      ? window.SucKhoeThiDuaModule.getContest('realtime')
       : null;
     const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
       ? window.SucKhoeNhanVienModule.getData()
@@ -3551,15 +3779,17 @@
     const staffContestObj = (window.SucKhoeThiDuaNhanVienModule && window.SucKhoeThiDuaNhanVienModule.getData)
       ? window.SucKhoeThiDuaNhanVienModule.getData()
       : null;
-    if (!skState.current && !contestObj && !staffObj && !staffContestObj) {
+    if (!skState.current && !skState.realtimeCurrent && !contestObj && !realtimeContestObj && !staffObj && !staffContestObj) {
       showSkToast('Chưa có dữ liệu KPI, BC Thi đua hoặc Sức khoẻ nhân viên để lưu mốc lịch sử.', 'info');
       return;
     }
     const entry = {
       id: 'sk_' + Date.now().toString(36),
-      reportDate: (skState.current && skState.current.reportDate) || (contestObj && contestObj.capturedAt) || (staffObj && staffObj.reportDate) || (staffContestObj && staffContestObj.capturedAt) || 'Hôm nay',
-      current: skState.current ? selfHealMetrics(skState.current) : null,
+      reportDate: (skState.current && skState.current.reportDate) || (skState.realtimeCurrent && skState.realtimeCurrent.reportDate) || (contestObj && contestObj.capturedAt) || (realtimeContestObj && realtimeContestObj.capturedAt) || (staffObj && staffObj.reportDate) || (staffContestObj && staffContestObj.capturedAt) || 'Hôm nay',
+      current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
+      realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
       contest: contestObj || null,
+      realtimeContest: realtimeContestObj || null,
       staffHealth: staffObj || null,
       staffContest: staffContestObj || null,
       updatedAt: Date.now()
@@ -3603,13 +3833,14 @@
 
   function clearActiveStoreInMemory() {
     skState.current = null;
+    skState.realtimeCurrent = null;
     skState.sourceImageUrl = '';
     skState.rawOcrCards = [];
     skState.savedReports = [];
     skState.activeSavedId = null;
     skState.storePasswordHash = '';
     if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
-      window.SucKhoeThiDuaModule.clearContest();
+      window.SucKhoeThiDuaModule.clearContest('all');
     }
     if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearData === 'function') {
       window.SucKhoeNhanVienModule.clearData();
@@ -3682,10 +3913,12 @@
 
       const seed = remoteDocData || localCached;
       if (seed) {
-        skState.current = seed.current ? selfHealMetrics(seed.current) : null;
+        skState.current = seed.current ? selfHealMetrics({ ...seed.current, period: 'cumulative' }) : null;
+        skState.realtimeCurrent = seed.realtimeCurrent ? selfHealMetrics({ ...seed.realtimeCurrent, period: 'realtime' }) : null;
         skState.savedReports = Array.isArray(seed.reports) ? seed.reports : [];
-        if (window.SucKhoeThiDuaModule && seed.contest) {
-          window.SucKhoeThiDuaModule.setContest(seed.contest);
+        if (window.SucKhoeThiDuaModule) {
+          if (seed.contest) window.SucKhoeThiDuaModule.setContest(seed.contest, 'cumulative');
+          if (seed.realtimeContest) window.SucKhoeThiDuaModule.setContest(seed.realtimeContest, 'realtime');
         }
         if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
           window.SucKhoeNhanVienModule.setRoster(seed.staffRoster || null);
@@ -3856,6 +4089,13 @@
       });
     });
 
+    // Period switcher: REALTIME / LŨY KẾ
+    document.querySelectorAll('[data-sk-period]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setStorePeriod(btn.getAttribute('data-sk-period') || 'cumulative', true);
+      });
+    });
+
     // Login screen events
     const loginForm = document.getElementById('skLoginForm');
     const loginCodeInp = document.getElementById('skLoginCode');
@@ -3902,19 +4142,47 @@
 
     const loadSample = async () => {
       const storeLabel = skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'ĐML_CMA_LVL - 155A NGUYỄN TẤT THÀNH';
-      skState.current = selfHealMetrics({
-        ...SK_SAMPLE_DATA,
-        storeName: storeLabel,
-        updatedAt: Date.now(),
-        sourceMode: 'sample'
-      });
+      const isRt = skState.storePeriod === 'realtime';
+      const samplePayload = isRt
+        ? {
+          ...SK_SAMPLE_DATA,
+          period: 'realtime',
+          storeName: storeLabel,
+          reportDate: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' hôm nay',
+          dtQuyDoi: 245,
+          dtDuKien: 295,
+          targetDt: 240,
+          origTargetDt: 240,
+          htTargetDtPct: 102.1,
+          dtKhoanVay: 18,
+          bills: 36,
+          customers: 195,
+          tlpvtcPct: 18.5,
+          ebillCount: 35,
+          ebillTotal: 36,
+          ebillPct: 97.2,
+          comboCount: 4,
+          comboProjected: 5,
+          comboCE: 2,
+          comboGD: 2,
+          updatedAt: Date.now(),
+          sourceMode: 'sample'
+        }
+        : {
+          ...SK_SAMPLE_DATA,
+          period: 'cumulative',
+          storeName: storeLabel,
+          updatedAt: Date.now(),
+          sourceMode: 'sample'
+        };
+      setActiveMetrics(samplePayload, skState.storePeriod);
       skState.activeSavedId = null;
       if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.loadSample === 'function') {
-        window.SucKhoeThiDuaModule.loadSample();
+        window.SucKhoeThiDuaModule.loadSample(skState.storePeriod);
       }
       renderDashboard();
       await syncActiveStoreToCloud();
-      showSkToast(`Đã nạp dữ liệu mẫu (11 KPI + 21 CT Thi đua) cho mã ST ${skState.storeCode}!`, 'success');
+      showSkToast(`Đã nạp dữ liệu mẫu ${isRt ? '⚡ REALTIME' : '📊 LŨY KẾ'} cho mã ST ${skState.storeCode}!`, 'success');
     };
     if (btnSample) btnSample.addEventListener('click', loadSample);
     if (btnSampleEmpty) btnSampleEmpty.addEventListener('click', loadSample);
@@ -4231,10 +4499,12 @@
     const cached = readStoreLocalCache(sess.storeCode);
     if (cached) {
       skState.storePasswordHash = cached.passwordHash || '';
-      skState.current = cached.current ? selfHealMetrics(cached.current) : null;
+      skState.current = cached.current ? selfHealMetrics({ ...cached.current, period: 'cumulative' }) : null;
+      skState.realtimeCurrent = cached.realtimeCurrent ? selfHealMetrics({ ...cached.realtimeCurrent, period: 'realtime' }) : null;
       skState.savedReports = Array.isArray(cached.reports) ? cached.reports : [];
-      if (window.SucKhoeThiDuaModule && cached.contest) {
-        window.SucKhoeThiDuaModule.setContest(cached.contest);
+      if (window.SucKhoeThiDuaModule) {
+        if (cached.contest) window.SucKhoeThiDuaModule.setContest(cached.contest, 'cumulative');
+        if (cached.realtimeContest) window.SucKhoeThiDuaModule.setContest(cached.realtimeContest, 'realtime');
       }
       if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
         window.SucKhoeNhanVienModule.setRoster(cached.staffRoster || null);
@@ -4246,6 +4516,7 @@
         window.SucKhoeThiDuaNhanVienModule.setData(cached.staffContest);
       }
     }
+    setStorePeriod(readInitialStorePeriod(), false);
     setSubTab(readInitialSubTab(), false);
     renderAuthViewState();
     renderDashboard();
@@ -4258,12 +4529,14 @@
     skState.initialized = true;
 
     bindEvents();
+    setStorePeriod(readInitialStorePeriod(), false);
     setSubTab(readInitialSubTab(), false);
     restoreSessionIfAvailable();
   }
 
   function onOpen() {
     initSucKhoeModule();
+    setStorePeriod(readInitialStorePeriod(), false);
     setSubTab(readInitialSubTab(), false);
     if (skState.storeCode) {
       if (!skUnsub) startStoreRealtimeSync(skState.storeCode);
@@ -4284,6 +4557,8 @@
     onOpen,
     setSubTab,
     getActiveSubTab: () => skState.activeSubTab,
+    setStorePeriod,
+    getStorePeriod: () => skState.storePeriod,
     ensureTesseractLoaded,
     loginWithStoreCode,
     logoutStore,
@@ -4304,15 +4579,17 @@
     openTargetAdjustModal,
     openPngPreview: openPngPreviewModal,
     copyPreviewPngToClipboard,
-    loadData: (obj) => {
-      skState.current = selfHealMetrics(obj);
+    loadData: (obj, period) => {
+      setActiveMetrics(obj, period || skState.storePeriod);
       renderDashboard();
       if (skState.storeCode) syncActiveStoreToCloud();
     },
     getState: () => ({
       storeCode: skState.storeCode,
       syncState: skState.syncState,
+      storePeriod: skState.storePeriod,
       current: skState.current,
+      realtimeCurrent: skState.realtimeCurrent,
       savedCount: skState.savedReports.length
     })
   };

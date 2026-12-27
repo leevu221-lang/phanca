@@ -47,13 +47,20 @@
   };
 
   const tdState = {
-    contest: null,
+    activePeriod: 'cumulative', // 'cumulative' | 'realtime'
+    contests: { cumulative: null, realtime: null },
+    get contest() { return this.contests[this.activePeriod] || null; },
+    set contest(v) { this.contests[this.activePeriod] = v || null; },
     sourceImageUrl: '',
     rawOcrDump: '',
     filter: 'all', // 'all' | 'star' | 'pass' | 'near' | 'miss'
     sortBy: 'default', // 'default' | 'proj_asc' | 'proj_desc' | 'gap_desc'
     editDraftItems: []
   };
+
+  function normPeriod(p) {
+    return p === 'realtime' ? 'realtime' : 'cumulative';
+  }
 
   function esc(val) {
     return String(val == null ? '' : val)
@@ -256,12 +263,18 @@
     return chars.slice(0, cutIdx).join('').replace(/[-–—·•|,:\s]+$/g, '').trim();
   }
 
-  function normalizeContestData(raw) {
+  function normalizeContestData(raw, fallbackPeriod) {
     if (!raw || typeof raw !== 'object') return null;
     const items = Array.isArray(raw.items) ? raw.items.map(normalizeContestItem).filter(Boolean) : [];
     if (!items.length) return null;
+    const rawTitle = String(raw.title || (fallbackPeriod === 'realtime' ? 'BC THI ĐUA · REALTIME' : 'BC THI ĐUA · LŨY KẾ')).trim().toLocaleUpperCase('vi-VN');
+    const inferredRealtime = /realtime|trong ngay|ht ngay|target ngay/i.test(stripVn(rawTitle));
+    const period = (raw.period === 'realtime' || raw.period === 'cumulative')
+      ? raw.period
+      : (fallbackPeriod ? normPeriod(fallbackPeriod) : (inferredRealtime ? 'realtime' : 'cumulative'));
     return {
-      title: String(raw.title || 'BC THI ĐUA · LŨY KẾ').trim().toLocaleUpperCase('vi-VN'),
+      title: rawTitle,
+      period,
       storePath: cleanStorePath(raw.storePath),
       capturedAt: String(raw.capturedAt || '').trim(),
       updatedAt: Number(raw.updatedAt) || Date.now(),
@@ -525,16 +538,25 @@
     return { name: s, unit };
   }
 
-  function parseContestHeader(headerText) {
+  function parseContestHeader(headerText, preferredPeriod) {
     const raw = String(headerText || '').trim();
     const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const flat = lines.join(' ');
     const norm = stripVn(flat);
 
-    let title = 'BC THI ĐUA · LŨY KẾ';
+    const hasRealtimeCue = /realtime|target\s*ngay|%\s*ht\s*ngay|\bht\s*ngay\b|trong\s*ngay|hom\s*nay/i.test(norm);
+    const hasCumCue = /luy\s*ke|du\s*kien\s*hoan\s*thanh|%\s*du\s*kien/i.test(norm);
+    let detectedPeriod = null;
+    if (hasRealtimeCue && !hasCumCue) detectedPeriod = 'realtime';
+    else if (hasCumCue && !hasRealtimeCue) detectedPeriod = 'cumulative';
+    const period = detectedPeriod || normPeriod(preferredPeriod || tdState.activePeriod);
+
+    let title = period === 'realtime' ? 'BC THI ĐUA · REALTIME' : 'BC THI ĐUA · LŨY KẾ';
     const monthM = norm.match(/Thang\s*(\d{1,2}\/\d{4})/i);
     if (monthM) {
-      title = `BC THI ĐUA · THÁNG ${monthM[1]} · LŨY KẾ`;
+      title = period === 'realtime'
+        ? `BC THI ĐUA · THÁNG ${monthM[1]} · REALTIME`
+        : `BC THI ĐUA · THÁNG ${monthM[1]} · LŨY KẾ`;
     }
 
     let capturedAt = '';
@@ -550,21 +572,26 @@
       if (codeM) storePath = cleanStorePath(codeM[1]);
     }
 
-    return { title, storePath, capturedAt };
+    return { title, storePath, capturedAt, period, detectedPeriod };
   }
 
-  // Tự sửa % dự kiến bị OCR đọc thiếu dấu chấm (VD: 475% thay vì 47.5%) bằng hệ số nhân trung vị của cả bảng
-  function reconcileContestProjection(items) {
-    const ratios = [];
-    items.forEach((it) => {
-      if (it.cumPct && it.cumPct > 5 && it.projPct && it.projPct > 5) {
-        const r = it.projPct / it.cumPct;
-        if (r >= 0.95 && r <= 3.5) ratios.push(r);
-      }
-    });
-    if (!ratios.length) return items;
-    ratios.sort((a, b) => a - b);
-    const medianRatio = ratios[Math.floor(ratios.length / 2)];
+  // Tự sửa % bị OCR đọc thiếu dấu chấm (VD: 475% thay vì 47.5%)
+  // Với REALTIME (% HT ngày): đối chiếu trực tiếp tỷ lệ Thực hiện / Target ngày (hệ số 1.0)
+  // Với LŨY KẾ (% Dự kiến HT): đối chiếu theo hệ số nhân trung vị của cả bảng
+  function reconcileContestProjection(items, isRealtime = false) {
+    let medianRatio = 1;
+    if (!isRealtime) {
+      const ratios = [];
+      items.forEach((it) => {
+        if (it.cumPct && it.cumPct > 5 && it.projPct && it.projPct > 5) {
+          const r = it.projPct / it.cumPct;
+          if (r >= 0.95 && r <= 3.5) ratios.push(r);
+        }
+      });
+      if (!ratios.length) return items;
+      ratios.sort((a, b) => a - b);
+      medianRatio = ratios[Math.floor(ratios.length / 2)];
+    }
 
     return items.map((it) => {
       if (!it.cumPct || it.cumPct <= 0) return it;
@@ -575,15 +602,14 @@
       } else if (Math.abs(nextProj / 10 - expected) <= 3.5 && Math.abs(nextProj - expected) > 15) {
         nextProj = Math.round((nextProj / 10) * 10) / 10;
       } else if (Math.abs(nextProj - expected) > Math.max(25, expected * 0.35)) {
-        // Nếu OCR đọc lệch hẳn do nhiễu -> dùng mốc nội suy toán học chính xác
         nextProj = expected;
       }
       return normalizeContestItem({ ...it, projPct: nextProj });
     }).filter(Boolean);
   }
 
-  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr }) {
-    const head = parseContestHeader(headerText);
+  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr, preferredPeriod }) {
+    const head = parseContestHeader(headerText, preferredPeriod);
     const rawItems = [];
     for (let i = 0; i < rowMeta.length; i++) {
       const { name, unit } = cleanProgramNameAndUnit(nameArr[i] || '');
@@ -605,15 +631,18 @@
       if (item) rawItems.push(item);
     }
 
-    const reconciled = reconcileContestProjection(rawItems);
-    return normalizeContestData({
+    const reconciled = reconcileContestProjection(rawItems, head.period === 'realtime');
+    const normalized = normalizeContestData({
       title: head.title,
+      period: head.period,
       storePath: head.storePath,
       capturedAt: head.capturedAt,
       updatedAt: Date.now(),
       sourceMode: 'ocr',
       items: reconciled
-    });
+    }, head.period);
+    if (normalized) normalized.detectedPeriod = head.detectedPeriod;
+    return normalized;
   }
 
   async function analyzeContestImageCanvas(srcCanvas, dataUrl, callbacks) {
@@ -703,14 +732,17 @@
       actualArr,
       targetArr,
       projArr,
-      rankArr
+      rankArr,
+      preferredPeriod: callbacks && callbacks.preferredPeriod
     });
 
     if (!parsed || !parsed.items.length) {
       throw new Error('Không đọc được dòng thi đua nào từ ảnh. Vui lòng thử ảnh rõ nét hơn.');
     }
 
-    tdState.contest = parsed;
+    const targetPeriod = normPeriod(parsed.period);
+    tdState.contests[targetPeriod] = parsed;
+    tdState.activePeriod = targetPeriod;
     tdState.filter = 'all';
     tdState.sortBy = 'default';
     saveContestLocal();
@@ -779,6 +811,7 @@
 
     targetHost.classList.add('is-visible');
     const c = tdState.contest;
+    const isRt = c.period === 'realtime';
     const stats = computeContestAnalytics(c);
     const rows = getFilteredSortedContestItems(c);
 
@@ -788,7 +821,8 @@
 
     const rowsHtml = rows.map((it, idx) => {
       const tone = it.status === 'pass' ? 'is-pass' : (it.status === 'near' ? 'is-near' : 'is-miss');
-      const barW = Math.min(100, Math.max(4, it.cumPct || 0));
+      const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
+      const barW = Math.min(100, Math.max(4, barPctVal));
       let gapHtml = '<span class="sk-td-gap-muted">—</span>';
       if (it.gap !== null) {
         if (it.gap > 0) {
@@ -808,7 +842,7 @@
             </div>
           </td>
           <td class="sk-td-num" data-td-cell="actual" data-label="Thực hiện">${fmtVal(it.actual, it.unit)}</td>
-          <td class="sk-td-num sk-td-target" data-td-cell="target" data-label="Target">
+          <td class="sk-td-num sk-td-target" data-td-cell="target" data-label="${isRt ? 'Target ngày' : 'Target'}">
             ${fmtVal(it.target, it.unit)}
             ${(it.origTarget && it.target !== null && Math.abs(it.target - it.origTarget) >= 0.005)
               ? `<span class="sk-td-target-orig" title="Target gốc trước khi điều chỉnh">Gốc: ${fmtVal(it.origTarget, it.unit)}</span>`
@@ -819,7 +853,7 @@
             <div class="sk-td-prog-wrap">
               <div class="sk-td-bar-box">
                 <div class="sk-td-bar-top">
-                  <span>Lũy kế: <strong>${fmtPct(it.cumPct)}</strong></span>
+                  <span>${isRt ? 'HT ngày' : 'Lũy kế'}: <strong>${fmtPct(isRt ? barPctVal : it.cumPct)}</strong></span>
                 </div>
                 <div class="sk-td-bar-track">
                   <div class="sk-td-bar-fill ${tone}" style="width:${barW.toFixed(1)}%;"></div>
@@ -850,13 +884,13 @@
 
     targetHost.innerHTML = `
       <div class="sk-sec-head" style="margin-top:6px;">
-        <h3 class="sk-sec-title"><span class="sk-sec-dot is-amber"></span>5. Phân tích Bảng Thi Đua Siêu Thị (BC Thi đua)</h3>
+        <h3 class="sk-sec-title"><span class="sk-sec-dot is-amber"></span>5. Phân tích Bảng Thi Đua Siêu Thị (${isRt ? 'BC Thi đua Realtime' : 'BC Thi đua Lũy kế'})</h3>
       </div>
 
-      <section class="sk-td-card">
+      <section class="sk-td-card${isRt ? ' is-realtime' : ''}">
         <div class="sk-td-header">
           <div class="sk-td-header-left">
-            <h4 class="sk-td-title">🏆 ${esc(c.title)}</h4>
+            <h4 class="sk-td-title">🏆 ${esc(c.title)}<span class="sk-td-period-chip ${isRt ? 'is-realtime' : 'is-cumulative'}">${isRt ? '⚡ REALTIME' : '📊 LŨY KẾ'}</span></h4>
             <div class="sk-td-sub">
               ${c.storePath ? `<span>🏬 ${esc(c.storePath)}</span>` : ''}
               ${c.capturedAt ? `<span>🕒 Chụp lúc ${esc(c.capturedAt)}</span>` : ''}
@@ -936,9 +970,9 @@
                 <th class="sk-ct-th-stt"><span class="sk-th-desk">STT</span><span class="sk-th-mob">#</span></th>
                 <th class="sk-ct-th-name">CHƯƠNG TRÌNH</th>
                 <th class="sk-td-num sk-ct-th-actual"><span class="sk-th-desk">THỰC HIỆN</span><span class="sk-th-mob">TH</span></th>
-                <th class="sk-td-num sk-ct-th-target">TARGET</th>
+                <th class="sk-td-num sk-ct-th-target"><span class="sk-th-desk">${isRt ? 'TARGET NGÀY' : 'TARGET'}</span><span class="sk-th-mob">TARGET</span></th>
                 <th class="sk-td-num sk-ct-th-gap"><span class="sk-th-desk">CÒN THIẾU / VƯỢT</span><span class="sk-th-mob">THIẾU/DƯ</span></th>
-                <th class="sk-ct-th-prog"><span class="sk-th-desk">% LŨY KẾ &amp; DỰ KIẾN HT</span><span class="sk-th-mob">% DK</span></th>
+                <th class="sk-ct-th-prog"><span class="sk-th-desk">${isRt ? '% HT NGÀY' : '% LŨY KẾ &amp; DỰ KIẾN HT'}</span><span class="sk-th-mob">${isRt ? '% HT' : '% DK'}</span></th>
                 <th class="sk-td-rank">HẠNG</th>
               </tr>
             </thead>
@@ -1105,9 +1139,10 @@
     ctx.fillRect(0, 0, W, H);
 
     // Header banner
+    const isRt = c.period === 'realtime';
     const grad = ctx.createLinearGradient(36, 28, W - 36, 178);
     grad.addColorStop(0, '#0f172a');
-    grad.addColorStop(1, '#1e3a8a');
+    grad.addColorStop(1, isRt ? '#9a3412' : '#1e3a8a');
     rrect(ctx, 36, 28, W - 72, 134, 20);
     ctx.fillStyle = grad;
     ctx.fill();
@@ -1167,10 +1202,10 @@
     ctx.fillText('CHƯƠNG TRÌNH', 102, tblY + 31);
     ctx.textAlign = 'right';
     ctx.fillText('THỰC HIỆN', 760, tblY + 31);
-    ctx.fillText('TARGET', 920, tblY + 31);
+    ctx.fillText(isRt ? 'TARGET NGÀY' : 'TARGET', 920, tblY + 31);
     ctx.fillText('CÒN THIẾU / VƯỢT', 1140, tblY + 31);
     ctx.textAlign = 'left';
-    ctx.fillText('% DỰ KIẾN HT', 1180, tblY + 31);
+    ctx.fillText(isRt ? '% HT NGÀY' : '% DỰ KIẾN HT', 1180, tblY + 31);
     ctx.textAlign = 'right';
     ctx.fillText('HẠNG', 1536, tblY + 31);
     ctx.textAlign = 'left';
@@ -1257,7 +1292,7 @@
     if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
       window.SucKhoeModule.openPngPreview({
         title: `Xem Trước Ảnh ${c.title || 'BC Thi Đua'}`,
-        fileName: 'bc-thi-dua-sieu-thi.png',
+        fileName: isRt ? 'bc-thi-dua-realtime.png' : 'bc-thi-dua-sieu-thi.png',
         dataUrl,
         blob
       });
@@ -1463,28 +1498,63 @@
     renderContestSection,
     formatContestZaloText,
     exportContestPng,
-    loadSample: () => {
-      tdState.contest = normalizeContestData({ ...SK_SAMPLE_CONTEST, updatedAt: Date.now(), sourceMode: 'sample' });
+    loadSample: (period) => {
+      const p = normPeriod(period || tdState.activePeriod);
+      const isRt = p === 'realtime';
+      const baseItems = isRt
+        ? SK_SAMPLE_CONTEST.items.map((it) => {
+          const dayTarget = it.unit === 'SL' ? Math.max(1, Math.round(it.target / 30)) : Math.round((it.target / 30) * 100) / 100;
+          const dayActual = it.unit === 'SL' ? Math.max(0, Math.round(dayTarget * (it.projPct / 100))) : Math.round((dayTarget * (it.projPct / 100)) * 100) / 100;
+          const pct = dayTarget > 0 ? Math.round(((dayActual / dayTarget) * 100) * 10) / 10 : 0;
+          return { ...it, actual: dayActual, target: dayTarget, cumPct: pct, projPct: pct };
+        })
+        : SK_SAMPLE_CONTEST.items;
+      tdState.contests[p] = normalizeContestData({
+        ...SK_SAMPLE_CONTEST,
+        title: isRt ? 'BC THI ĐUA · THÁNG 12/2026 · REALTIME' : SK_SAMPLE_CONTEST.title,
+        period: p,
+        updatedAt: Date.now(),
+        sourceMode: 'sample',
+        items: baseItems
+      }, p);
+      tdState.activePeriod = p;
       tdState.filter = 'all';
       tdState.sortBy = 'default';
       renderContestSection();
-      return tdState.contest;
+      return tdState.contests[p];
     },
-    setContest: (data) => {
-      tdState.contest = normalizeContestData(data);
+    setPeriod: (period) => {
+      tdState.activePeriod = normPeriod(period);
       tdState.filter = 'all';
       tdState.sortBy = 'default';
       renderContestSection();
-      return tdState.contest;
+      return tdState.activePeriod;
     },
-    clearContest: () => {
-      tdState.contest = null;
+    getPeriod: () => tdState.activePeriod,
+    setContest: (data, period) => {
+      const p = period ? normPeriod(period) : tdState.activePeriod;
+      tdState.contests[p] = data ? normalizeContestData(data, p) : null;
+      if (p === tdState.activePeriod) {
+        tdState.filter = 'all';
+        tdState.sortBy = 'default';
+        renderContestSection();
+      }
+      return tdState.contests[p];
+    },
+    clearContest: (period) => {
+      if (period === 'all') {
+        tdState.contests.cumulative = null;
+        tdState.contests.realtime = null;
+      } else {
+        const p = period ? normPeriod(period) : tdState.activePeriod;
+        tdState.contests[p] = null;
+      }
       tdState.sourceImageUrl = '';
       tdState.rawOcrDump = '';
       tdState.filter = 'all';
       tdState.sortBy = 'default';
       renderContestSection();
     },
-    getContest: () => tdState.contest
+    getContest: (period) => tdState.contests[period ? normPeriod(period) : tdState.activePeriod] || null
   };
 })();
