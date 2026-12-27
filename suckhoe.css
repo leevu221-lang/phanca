@@ -134,6 +134,19 @@
   color: #ffffff;
 }
 
+.sk-btn-paste {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+}
+
+.sk-btn-paste:hover,
+.sk-btn-paste.is-active {
+  background: #dbeafe;
+  border-color: #1d4ed8;
+  color: #1e3a8a;
+}
+
 .sk-btn-sm {
   padding: 6px 11px;
   font-size: 0.76rem;
@@ -173,6 +186,94 @@
   border-color: #16a34a;
   background: #dcfce7;
   transform: scale(1.005);
+}
+
+.sk-upload-card.is-pasted {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+}
+
+/* Inline Direct Image Paste Catcher */
+.sk-paste-catcher {
+  display: none;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1.5px dashed #3b82f6;
+  background: #eff6ff;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sk-paste-catcher.is-open {
+  display: flex;
+}
+
+.sk-paste-catcher-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: #1e3a8a;
+  line-height: 1.45;
+}
+
+.sk-paste-catcher-top strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sk-paste-catcher-close {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid #bfdbfe;
+  background: #ffffff;
+  color: #1e40af;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sk-paste-catcher-close:hover {
+  background: #dbeafe;
+}
+
+.sk-paste-editable {
+  min-height: 50px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 2px dashed #60a5fa;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  outline: none;
+  cursor: text;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sk-paste-editable:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.sk-paste-editable:empty::before {
+  content: attr(data-placeholder);
+  color: #64748b;
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.sk-paste-editable img {
+  max-height: 44px;
+  border-radius: 6px;
 }
 
 .sk-upload-inner {

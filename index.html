@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v17">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v18">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261227_v186';
+        window.__PHANCA_APP_VERSION = '20261227_v187';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -796,7 +796,7 @@
                 </div>
                 <div>
                   <h3 class="sk-upload-title">Tải ảnh Chỉ số KPI hoặc Bảng BC Thi đua</h3>
-                  <p class="sk-upload-desc">Chọn 1 hoặc cả 2 ảnh cùng lúc, kéo thả vào đây hoặc nhấn <strong>Ctrl+V /
+                  <p class="sk-upload-desc">Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây hoặc nhấn <strong>Ctrl+V /
                       Cmd+V</strong> — kết quả tự đồng bộ ngay lên mọi thiết bị đang đăng nhập cùng mã siêu thị.</p>
                 </div>
               </div>
@@ -805,9 +805,21 @@
                 <input type="file" id="skInputContestFile" class="sk-file-hidden" accept="image/*">
                 <button type="button" class="sk-btn sk-btn-primary" id="skBtnPickImage">📷 Chọn ảnh KPI / Thi
                   đua</button>
+                <button type="button" class="sk-btn sk-btn-paste" id="skBtnPasteImage"
+                  title="Dán trực tiếp ảnh KPI hoặc BC Thi đua từ bộ nhớ tạm (Ctrl+V / Cmd+V)">📋 Dán ảnh</button>
                 <button type="button" class="sk-btn sk-btn-blue" id="skBtnPickContest">🏆 Thêm ảnh BC Thi đua</button>
                 <button type="button" class="sk-btn" id="skBtnLoadSample">⚡ Dữ liệu mẫu</button>
               </div>
+            </div>
+
+            <div class="sk-paste-catcher" id="skPasteCatcher" aria-live="polite">
+              <div class="sk-paste-catcher-top">
+                <span>📋 <strong>Dán ảnh trực tiếp:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại).</span>
+                <button type="button" class="sk-paste-catcher-close" id="skPasteCatcherClose" aria-label="Đóng ô dán ảnh">✕</button>
+              </div>
+              <div class="sk-paste-editable" id="skPasteEditable" contenteditable="true" role="textbox"
+                aria-label="Khung dán ảnh KPI hoặc Thi đua"
+                data-placeholder="Chạm vào đây rồi nhấn Ctrl+V (hoặc chạm giữ → chọn Dán ảnh)..."></div>
             </div>
 
             <div class="sk-progress-box" id="skProgressBox" role="status" aria-live="polite">
@@ -862,16 +874,28 @@
                 </div>
                 <div>
                   <h3 class="sk-upload-title">Doanh Thu Quy Đổi Nhân Viên</h3>
-                  <p class="sk-upload-desc">Tải ảnh chụp bảng <strong>Doanh thu hợp nhất · Nhân viên · DT quy đổi</strong> (hoặc nhấn <strong>Ctrl+V</strong>), tự lọc watermark và tách đủ cột — đồng bộ ngay theo mã siêu thị.</p>
+                  <p class="sk-upload-desc">Tải ảnh chụp bảng <strong>Doanh thu hợp nhất · Nhân viên · DT quy đổi</strong>, bấm <strong>Dán ảnh</strong> hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — tự lọc watermark, tách đủ cột và đồng bộ ngay theo mã siêu thị.</p>
                 </div>
               </div>
               <div class="sk-upload-btns">
                 <input type="file" id="skNvInputFile" class="sk-file-hidden" accept="image/*">
                 <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnPickImg">📷 Chọn ảnh DT QĐ NV</button>
+                <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnPasteImg"
+                  title="Dán trực tiếp ảnh bảng Doanh thu QĐ Nhân viên từ bộ nhớ tạm (Ctrl+V / Cmd+V)">📋 Dán ảnh</button>
                 <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnOpenRoster">⚙️ Cấu hình DS NV<span id="skNvRosterBtnBadge" class="sk-nv-btn-count" style="display:none;">0</span></button>
                 <button type="button" class="sk-btn" id="skNvBtnOpenEditor">➕ Nhập / Dán bảng NV</button>
                 <button type="button" class="sk-btn" id="skNvBtnLoadSample">⚡ Dữ liệu mẫu (20 NV)</button>
               </div>
+            </div>
+
+            <div class="sk-paste-catcher" id="skNvPasteCatcher" aria-live="polite">
+              <div class="sk-paste-catcher-top">
+                <span>📋 <strong>Dán ảnh trực tiếp:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại).</span>
+                <button type="button" class="sk-paste-catcher-close" id="skNvPasteCatcherClose" aria-label="Đóng ô dán ảnh">✕</button>
+              </div>
+              <div class="sk-paste-editable" id="skNvPasteEditable" contenteditable="true" role="textbox"
+                aria-label="Khung dán ảnh Doanh thu QĐ Nhân viên"
+                data-placeholder="Chạm vào đây rồi nhấn Ctrl+V (hoặc chạm giữ → chọn Dán ảnh)..."></div>
             </div>
 
             <div class="sk-progress-box" id="skNvProgressBox" role="status" aria-live="polite">
@@ -888,10 +912,9 @@
           <!-- Empty State Nhân Viên -->
           <div class="sk-empty-state" id="skNvEmptyState">
             <h3 class="sk-empty-title">CHƯA CÓ DỮ LIỆU SỨC KHOẺ NHÂN VIÊN</h3>
-            <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh bảng NV"</strong>, <strong>"Nhập / Dán bảng NV"</strong>
-              từ Excel hoặc xem trước bằng <strong>"Dữ liệu mẫu NV"</strong> để theo dõi tiến độ từng nhân sự trong siêu
-              thị.</p>
+            <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh DT QĐ NV"</strong>, bấm <strong>"Dán ảnh"</strong> (hoặc nhấn <strong>Ctrl+V / Cmd+V</strong>), <strong>"Nhập / Dán bảng NV"</strong> từ Excel hoặc xem trước bằng <strong>"Dữ liệu mẫu NV"</strong>.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+              <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnEmptyPaste">📋 Dán ảnh trực tiếp</button>
               <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnEmptyRoster">⚙️ Cấu hình DS NV</button>
               <button type="button" class="sk-btn" id="skNvBtnEmptyEditor">➕ Nhập / Dán bảng NV</button>
               <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnEmptySample">⚡ Xem thử mẫu NV</button>
@@ -7281,8 +7304,8 @@ RẺ HƠN</textarea>
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261227_v7"></script>
-  <script src="suckhoe-nhanvien.js?v=20261227_v10"></script>
-  <script src="suckhoe.js?v=20261227_v13"></script>
+  <script src="suckhoe-nhanvien.js?v=20261227_v11"></script>
+  <script src="suckhoe.js?v=20261227_v14"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

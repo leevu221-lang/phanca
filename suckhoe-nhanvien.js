@@ -974,7 +974,11 @@
     const pctEl = document.getElementById('skNvProgressPct');
     const fill = document.getElementById('skNvProgressFill');
     if (!box) return;
+    const wasVisible = box.classList.contains('is-visible');
     box.classList.toggle('is-visible', Boolean(visible));
+    if (visible && !wasVisible) {
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
+    }
     if (lbl && text !== undefined) lbl.textContent = text;
     const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
     if (pctEl) pctEl.textContent = `${clamped}%`;
@@ -2434,12 +2438,277 @@
     );
   }
 
+  // ---------------- HỖ TRỢ DÁN ẢNH TRỰC TIẾP TỪ BỘ NHỚ TẠM (MÁY TÍNH & ĐIỆN THOẠI) ----------------
+  function dataUrlToImageFile(dataUrl, baseName) {
+    try {
+      const m = String(dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/i);
+      if (!m) return null;
+      const mime = m[1].toLowerCase();
+      const bin = atob(m[2]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const ext = (mime.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+      const name = `${baseName || 'pasted-image'}.${ext}`;
+      if (typeof File === 'function') {
+        return new File([bytes], name, { type: mime });
+      }
+      const blob = new Blob([bytes], { type: mime });
+      blob.name = name;
+      return blob;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isImageLikeFile(file) {
+    if (!file) return false;
+    if (file.type && String(file.type).toLowerCase().startsWith('image/')) return true;
+    return /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(String(file.name || ''));
+  }
+
+  function extractImagesFromClipboardData(clipboardData) {
+    if (!clipboardData) return [];
+    const out = [];
+    const seen = new Set();
+    const pushFile = (f) => {
+      if (!isImageLikeFile(f)) return;
+      const key = `${f.name || ''}|${f.size || 0}|${f.type || ''}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(f);
+    };
+
+    const items = clipboardData.items;
+    if (items && items.length) {
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (!it) continue;
+        if ((it.type && it.type.startsWith('image/')) || it.kind === 'file') {
+          try {
+            const f = it.getAsFile();
+            if (f) pushFile(f);
+          } catch (e) { }
+        }
+      }
+    }
+
+    const files = clipboardData.files;
+    if (files && files.length) {
+      for (let i = 0; i < files.length; i++) {
+        pushFile(files[i]);
+      }
+    }
+
+    if (!out.length && typeof clipboardData.getData === 'function') {
+      try {
+        const html = clipboardData.getData('text/html') || '';
+        const re = /<img[^>]+src=["'](data:image\/[^"']+)["']/gi;
+        let match;
+        let idx = 0;
+        while ((match = re.exec(html)) !== null) {
+          const f = dataUrlToImageFile(match[1], `pasted-html-${++idx}`);
+          if (f) pushFile(f);
+        }
+      } catch (e) { }
+    }
+
+    return out;
+  }
+
+  async function extractImagesFromEditableDom(el) {
+    if (!el) return [];
+    const imgs = Array.from(el.querySelectorAll('img'));
+    const out = [];
+    for (let i = 0; i < imgs.length; i++) {
+      const src = String(imgs[i].getAttribute('src') || imgs[i].src || '');
+      if (!src) continue;
+      if (src.startsWith('data:image/')) {
+        const f = dataUrlToImageFile(src, `pasted-dom-${i + 1}`);
+        if (f) out.push(f);
+      } else if (src.startsWith('blob:')) {
+        try {
+          const resp = await fetch(src);
+          const blob = await resp.blob();
+          if (blob && blob.type && blob.type.startsWith('image/')) {
+            const ext = (blob.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+            out.push(typeof File === 'function' ? new File([blob], `pasted-blob-${i + 1}.${ext}`, { type: blob.type }) : blob);
+          }
+        } catch (e) { }
+      }
+    }
+    el.innerHTML = '';
+    return out;
+  }
+
+  async function readImagesFromSystemClipboard() {
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+      return { status: 'fallback', files: [] };
+    }
+    try {
+      const clipItems = await navigator.clipboard.read();
+      const files = [];
+      for (let i = 0; i < clipItems.length; i++) {
+        const item = clipItems[i];
+        const types = Array.isArray(item.types) ? item.types : [];
+        const imgType = types.find((t) => t === 'image/png')
+          || types.find((t) => t === 'image/jpeg')
+          || types.find((t) => t === 'image/webp')
+          || types.find((t) => String(t).startsWith('image/'));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          if (blob && blob.size > 0) {
+            const ext = (imgType.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+            files.push(typeof File === 'function' ? new File([blob], `clipboard-${i + 1}.${ext}`, { type: imgType }) : blob);
+          }
+          continue;
+        }
+        if (types.includes('text/html')) {
+          try {
+            const htmlBlob = await item.getType('text/html');
+            const html = await htmlBlob.text();
+            const re = /<img[^>]+src=["'](data:image\/[^"']+)["']/gi;
+            let m;
+            let idx = 0;
+            while ((m = re.exec(html)) !== null) {
+              const f = dataUrlToImageFile(m[1], `clipboard-html-${++idx}`);
+              if (f) files.push(f);
+            }
+          } catch (e) { }
+        }
+      }
+      return files.length ? { status: 'ok', files } : { status: 'empty', files: [] };
+    } catch (err) {
+      return { status: 'fallback', files: [], error: err };
+    }
+  }
+
+  function bindPasteImageControl(opts) {
+    const buttons = (opts.buttons || []).filter(Boolean);
+    const catcher = opts.catcher || null;
+    const closeBtn = opts.closeBtn || null;
+    const editable = opts.editable || null;
+    const uploadCard = opts.uploadCard || null;
+    const onImages = opts.onImages;
+    const notify = opts.notify || showToastMsg;
+    let handlingDom = false;
+
+    const flashCard = () => {
+      if (!uploadCard) return;
+      uploadCard.classList.add('is-pasted');
+      setTimeout(() => uploadCard.classList.remove('is-pasted'), 750);
+    };
+
+    const closeCatcher = () => {
+      if (catcher) catcher.classList.remove('is-open');
+      buttons.forEach((b) => b.classList.remove('is-active'));
+      if (editable) editable.innerHTML = '';
+    };
+
+    const openCatcher = () => {
+      if (catcher) {
+        catcher.classList.add('is-open');
+        try { catcher.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
+      }
+      buttons.forEach((b) => b.classList.add('is-active'));
+      if (editable) {
+        editable.innerHTML = '';
+        setTimeout(() => {
+          try { editable.focus({ preventScroll: true }); } catch (e) { try { editable.focus(); } catch (e2) { } }
+        }, 30);
+      }
+    };
+
+    const processFiles = async (files) => {
+      if (!files || !files.length || typeof onImages !== 'function') return;
+      closeCatcher();
+      flashCard();
+      notify('📋 Đã nhận ảnh dán — đang phân tích...', 'info');
+      await onImages(files);
+    };
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const res = await readImagesFromSystemClipboard();
+        if (res.status === 'ok' && res.files.length) {
+          await processFiles(res.files);
+          return;
+        }
+        openCatcher();
+        if (res.status === 'empty') {
+          notify('Chưa thấy ảnh trong bộ nhớ tạm. Hãy copy ảnh trước, hoặc nhấn Ctrl+V / chạm giữ vào khung bên dưới để Dán.', 'info');
+        } else {
+          notify('Nhấn Ctrl+V / Cmd+V (hoặc chạm giữ vào khung bên dưới → chọn Dán) để dán ảnh trực tiếp.', 'info');
+        }
+      });
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', closeCatcher);
+    }
+
+    if (editable) {
+      editable.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeCatcher();
+        }
+      });
+      editable.addEventListener('paste', async (e) => {
+        e.stopPropagation();
+        const directFiles = extractImagesFromClipboardData(e.clipboardData);
+        if (directFiles.length) {
+          e.preventDefault();
+          editable.innerHTML = '';
+          await processFiles(directFiles);
+          return;
+        }
+        handlingDom = true;
+        setTimeout(async () => {
+          try {
+            const domFiles = await extractImagesFromEditableDom(editable);
+            if (domFiles.length) {
+              await processFiles(domFiles);
+            } else {
+              editable.innerHTML = '';
+              notify('Nội dung vừa dán không phải hình ảnh. Hãy sao chép ảnh chụp màn hình trước khi dán.', 'error');
+            }
+          } finally {
+            handlingDom = false;
+          }
+        }, 80);
+      });
+      editable.addEventListener('input', () => {
+        if (handlingDom) return;
+        if (editable.querySelector('img')) {
+          handlingDom = true;
+          setTimeout(async () => {
+            try {
+              const domFiles = await extractImagesFromEditableDom(editable);
+              if (domFiles.length) await processFiles(domFiles);
+            } finally {
+              handlingDom = false;
+            }
+          }, 60);
+        }
+      });
+    }
+
+    return { openCatcher, closeCatcher, flashCard, processFiles };
+  }
+
+  let nvPasteCtrl = null;
+
   function bindEvents() {
     if (nvState.initialized) return;
     nvState.initialized = true;
 
     const fileInp = document.getElementById('skNvInputFile');
     const btnPick = document.getElementById('skNvBtnPickImg');
+    const btnPaste = document.getElementById('skNvBtnPasteImg');
+    const btnEmptyPaste = document.getElementById('skNvBtnEmptyPaste');
+    const pasteCatcher = document.getElementById('skNvPasteCatcher');
+    const pasteCatcherClose = document.getElementById('skNvPasteCatcherClose');
+    const pasteEditable = document.getElementById('skNvPasteEditable');
     const btnOpenRos = document.getElementById('skNvBtnOpenRoster');
     const btnEmptyRos = document.getElementById('skNvBtnEmptyRoster');
     const btnOpenEd = document.getElementById('skNvBtnOpenEditor');
@@ -2447,6 +2716,18 @@
     const btnEmptyEd = document.getElementById('skNvBtnEmptyEditor');
     const btnEmptySample = document.getElementById('skNvBtnEmptySample');
     const uploadCard = document.getElementById('skNvUploadCard');
+
+    nvPasteCtrl = bindPasteImageControl({
+      buttons: [btnPaste, btnEmptyPaste],
+      catcher: pasteCatcher,
+      closeBtn: pasteCatcherClose,
+      editable: pasteEditable,
+      uploadCard,
+      notify: showToastMsg,
+      onImages: async (files) => {
+        if (files && files[0]) await analyzeStaffImageFile(files[0]);
+      }
+    });
 
     const loadSampleFn = async () => {
       const hasRoster = Boolean(nvState.roster && nvState.roster.members && nvState.roster.members.length > 0);
@@ -2702,6 +2983,15 @@
     parsePastedRosterLines,
     findRosterMatch,
     resolveTargetAllocations,
+    clipboardUtils: {
+      dataUrlToImageFile,
+      extractImagesFromClipboardData,
+      extractImagesFromEditableDom,
+      readImagesFromSystemClipboard,
+      bindPasteImageControl
+    },
+    closePasteCatcher: () => { if (nvPasteCtrl) nvPasteCtrl.closeCatcher(); },
+    flashUploadCard: () => { if (nvPasteCtrl) nvPasteCtrl.flashCard(); },
     render,
     getRoster: () => nvState.roster,
     setRoster: (raw) => {

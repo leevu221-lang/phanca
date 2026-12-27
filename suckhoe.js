@@ -3655,6 +3655,10 @@
     const fileInput = document.getElementById('skInputFile');
     const contestFileInput = document.getElementById('skInputContestFile');
     const btnPick = document.getElementById('skBtnPickImage');
+    const btnPasteImg = document.getElementById('skBtnPasteImage');
+    const pasteCatcher = document.getElementById('skPasteCatcher');
+    const pasteCatcherClose = document.getElementById('skPasteCatcherClose');
+    const pasteEditable = document.getElementById('skPasteEditable');
     const btnPickContest = document.getElementById('skBtnPickContest');
     const btnSample = document.getElementById('skBtnLoadSample');
     const btnSampleEmpty = document.getElementById('skBtnEmptySample');
@@ -3662,6 +3666,23 @@
     const btnChangePass = document.getElementById('skBtnChangePass');
     const btnLogout = document.getElementById('skBtnLogoutStore');
     const uploadCard = document.getElementById('skUploadCard');
+
+    const clipUtils = window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.clipboardUtils;
+    const storePasteCtrl = (clipUtils && typeof clipUtils.bindPasteImageControl === 'function')
+      ? clipUtils.bindPasteImageControl({
+        buttons: [btnPasteImg],
+        catcher: pasteCatcher,
+        closeBtn: pasteCatcherClose,
+        editable: pasteEditable,
+        uploadCard,
+        notify: showSkToast,
+        onImages: async (files) => {
+          for (let i = 0; i < files.length; i++) {
+            await analyzeUploadedImageFile(files[i], 'auto');
+          }
+        }
+      })
+      : null;
 
     // Sub-tabs: Sức Khoẻ Siêu Thị / Sức Khoẻ Nhân Viên
     document.querySelectorAll('[data-sk-subtab]').forEach((btn) => {
@@ -3802,21 +3823,41 @@
           (nvModal && nvModal.classList.contains('is-open')) ||
           (nvAllocModal && nvAllocModal.classList.contains('is-open')) ||
           (nvRosterModal && nvRosterModal.classList.contains('is-open'))) return;
-      const items = e.clipboardData && e.clipboardData.items;
-      if (!items) return;
-      const pasted = [];
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].type && items[i].type.startsWith('image/')) {
-          const f = items[i].getAsFile();
-          if (f) pasted.push(f);
+
+      let pasted = [];
+      if (clipUtils && typeof clipUtils.extractImagesFromClipboardData === 'function') {
+        pasted = clipUtils.extractImagesFromClipboardData(e.clipboardData);
+      } else {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (items) {
+          for (let i = 0; i < items.length; i++) {
+            if (items[i].type && items[i].type.startsWith('image/')) {
+              const f = items[i].getAsFile();
+              if (f) pasted.push(f);
+            }
+          }
         }
       }
       if (pasted.length) {
         e.preventDefault();
-        if (skState.activeSubTab === 'staff' && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.analyzeStaffImageFile === 'function') {
+        const staffPanel = document.getElementById('skPanelStaff');
+        const isStaffTab = skState.activeSubTab === 'staff' || Boolean(staffPanel && staffPanel.classList.contains('is-active'));
+        if (isStaffTab && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.analyzeStaffImageFile === 'function') {
+          if (typeof window.SucKhoeNhanVienModule.closePasteCatcher === 'function') {
+            window.SucKhoeNhanVienModule.closePasteCatcher();
+          }
+          if (typeof window.SucKhoeNhanVienModule.flashUploadCard === 'function') {
+            window.SucKhoeNhanVienModule.flashUploadCard();
+          }
+          showSkToast('📋 Đã nhận ảnh dán — đang phân tích bảng nhân viên...', 'info');
           await window.SucKhoeNhanVienModule.analyzeStaffImageFile(pasted[0]);
           return;
         }
+        if (storePasteCtrl) {
+          storePasteCtrl.closeCatcher();
+          storePasteCtrl.flashCard();
+        }
+        showSkToast('📋 Đã nhận ảnh dán — đang phân tích...', 'info');
         for (let i = 0; i < pasted.length; i++) {
           await analyzeUploadedImageFile(pasted[i], 'auto');
         }
