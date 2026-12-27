@@ -1938,7 +1938,7 @@
 }
 
 .sk-ta-unit-field .sk-ta-big-input {
-  padding-right: 48px;
+  padding-right: 58px;
 }
 
 .sk-ta-unit-suffix {
@@ -1949,6 +1949,10 @@
   color: #15803d;
   pointer-events: none;
   user-select: none;
+}
+
+.sk-ta-unit-suffix.is-tr {
+  color: #1d4ed8;
 }
 
 .sk-ta-big-input {

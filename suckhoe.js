@@ -139,15 +139,29 @@
     return Math.round(Number(n)).toLocaleString('en-US');
   }
 
-  // Định dạng đơn vị tỷ theo chuẩn Việt Nam (5000 triệu -> "5,000", 4896 -> "4,896", 444 -> "0,444")
-  function fmtTy(n) {
-    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+  // Quy tắc hiển thị doanh thu: |n| < 1000 -> "999 tr", |n| >= 1000 -> "1,000 tỷ"
+  function fmtRevParts(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return { text: '—', unit: '' };
     const num = Math.round(Number(n));
-    const sign = num < 0 ? '-' : '';
     const abs = Math.abs(num);
+    const sign = num < 0 ? '-' : '';
+    if (abs < 1000) {
+      return { text: `${sign}${abs}`, unit: 'tr' };
+    }
     const whole = Math.floor(abs / 1000);
     const frac = String(abs % 1000).padStart(3, '0');
-    return `${sign}${whole.toLocaleString('en-US')},${frac}`;
+    return { text: `${sign}${whole.toLocaleString('en-US')},${frac}`, unit: 'tỷ' };
+  }
+
+  function fmtRev(n) {
+    const p = fmtRevParts(n);
+    return p.unit ? `${p.text} ${p.unit}` : p.text;
+  }
+
+  function fmtSignedRev(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    const num = Math.round(Number(n));
+    return `${num > 0 ? '+' : ''}${fmtRev(num)}`;
   }
 
   function formatTargetDtDigits(rawVal) {
@@ -808,14 +822,14 @@
 
     if (m.htTargetDtPct !== null) {
       if (m.htTargetDtPct >= 100) {
-        const diffTxt = dtDiffTarget !== null ? ` (vượt <strong>+${fmtInt(dtDiffTarget)} tr</strong> so với target ${fmtInt(m.targetDt)} tr)` : '';
+        const diffTxt = dtDiffTarget !== null ? ` (vượt <strong>${fmtSignedRev(dtDiffTarget)}</strong> so với target ${fmtRev(m.targetDt)})` : '';
         insights.push({
           type: 'is-good',
           icon: '🚀',
-          html: `<strong>Doanh thu vượt chỉ tiêu:</strong> DT dự kiến đạt <strong>${fmtInt(m.dtDuKien)} tr</strong> (<strong>${fmtDec(m.htTargetDtPct)}%</strong> target)${diffTxt}.`
+          html: `<strong>Doanh thu vượt chỉ tiêu:</strong> DT dự kiến đạt <strong>${fmtRev(m.dtDuKien)}</strong> (<strong>${fmtDec(m.htTargetDtPct)}%</strong> target)${diffTxt}.`
         });
       } else {
-        const gapTxt = dtDiffTarget !== null ? ` (còn thiếu <strong>${fmtInt(Math.abs(dtDiffTarget))} tr</strong>)` : '';
+        const gapTxt = dtDiffTarget !== null ? ` (còn thiếu <strong>${fmtRev(Math.abs(dtDiffTarget))}</strong>)` : '';
         insights.push({
           type: 'is-risk',
           icon: '⚠️',
@@ -837,8 +851,8 @@
 
     if (m.ttTb3tPct !== null || m.ssgPct !== null) {
       const parts = [];
-      if (m.ttTb3tPct !== null) parts.push(`<strong>${fmtSignedPct(m.ttTb3tPct)}</strong> vs TB 3 tháng${dtDiffTb3t !== null ? ` (${dtDiffTb3t >= 0 ? '+' : ''}${fmtInt(dtDiffTb3t)} tr)` : ''}`);
-      if (m.ssgPct !== null) parts.push(`SSG <strong>${fmtSignedPct(m.ssgPct)}</strong> so cùng kỳ ${escapeHtml(m.cungKyYear || 'năm trước')}${dtDiffCungKy !== null ? ` (${dtDiffCungKy >= 0 ? '+' : ''}${fmtInt(dtDiffCungKy)} tr)` : ''}`);
+      if (m.ttTb3tPct !== null) parts.push(`<strong>${fmtSignedPct(m.ttTb3tPct)}</strong> vs TB 3 tháng${dtDiffTb3t !== null ? ` (${fmtSignedRev(dtDiffTb3t)})` : ''}`);
+      if (m.ssgPct !== null) parts.push(`SSG <strong>${fmtSignedPct(m.ssgPct)}</strong> so cùng kỳ ${escapeHtml(m.cungKyYear || 'năm trước')}${dtDiffCungKy !== null ? ` (${fmtSignedRev(dtDiffCungKy)})` : ''}`);
       const isUp = (m.ttTb3tPct === null || m.ttTb3tPct >= 0) && (m.ssgPct === null || m.ssgPct >= 0);
       insights.push({
         type: isUp ? 'is-good' : 'is-warn',
@@ -1297,6 +1311,7 @@
     const cePct = Math.round((ceCount / ceGdTot) * 100);
     const gdPct = 100 - cePct;
 
+    const dtQdParts = fmtRevParts(m.dtQuyDoi);
     dashEl.innerHTML = `
       <!-- HERO HEALTH BANNER -->
       <section class="sk-hero">
@@ -1351,10 +1366,10 @@
             <span class="sk-kpi-label">DT Quy Đổi Lũy Kế</span>
             <span class="sk-kpi-tag is-neutral">${m.reportDate ? `Tới ${escapeHtml(m.reportDate)}` : 'Lũy kế'}</span>
           </div>
-          <div class="sk-kpi-val">${fmtInt(m.dtQuyDoi)}<span class="sk-kpi-unit">tr</span></div>
+          <div class="sk-kpi-val">${dtQdParts.text}${dtQdParts.unit ? `<span class="sk-kpi-unit">${dtQdParts.unit}</span>` : ''}</div>
           <div class="sk-kpi-sub">
-            DT dự kiến tháng: <strong>${fmtInt(m.dtDuKien)} tr</strong><br>
-            Khoản vay QĐ: <strong>${fmtInt(m.dtKhoanVay)} tr</strong>${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}
+            DT dự kiến tháng: <strong>${fmtRev(m.dtDuKien)}</strong><br>
+            Khoản vay QĐ: <strong>${fmtRev(m.dtKhoanVay)}</strong>${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}
           </div>
         </article>
 
@@ -1374,11 +1389,11 @@
               style="width:${m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0}%;"></div>
           </div>
           <div class="sk-kpi-sub">
-            Dự kiến <strong>${fmtTy(m.dtDuKien)}</strong> / Target <strong>${fmtTy(m.targetDt)} tỷ</strong>
+            Dự kiến <strong>${fmtRev(m.dtDuKien)}</strong> / Target <strong>${fmtRev(m.targetDt)}</strong>
             ${(m.origTargetDt && m.targetDt !== null && Math.abs(m.targetDt - m.origTargetDt) >= 0.5)
-              ? `<br><span class="sk-target-adj-badge">🎯 Đã chỉnh (Gốc: ${fmtTy(m.origTargetDt)} tỷ)</span>`
+              ? `<br><span class="sk-target-adj-badge">🎯 Đã chỉnh (Gốc: ${fmtRev(m.origTargetDt)})</span>`
               : ''}
-            ${analysis.dtDiffTarget !== null ? `<br>Chênh lệch: <strong>${analysis.dtDiffTarget >= 0 ? '+' : ''}${fmtTy(analysis.dtDiffTarget)} tỷ</strong>` : ''}
+            ${analysis.dtDiffTarget !== null ? `<br>Chênh lệch: <strong>${fmtSignedRev(analysis.dtDiffTarget)}</strong>` : ''}
           </div>
         </article>
 
@@ -1413,12 +1428,12 @@
             <div class="sk-growth-mini">
               <span class="sk-growth-mini-lbl">vs TB 3 tháng</span>
               <span class="sk-growth-mini-val ${m.ttTb3tPct !== null ? (m.ttTb3tPct >= 0 ? 'is-green' : 'is-red') : 'is-muted'}">${fmtSignedPct(m.ttTb3tPct)}</span>
-              <span class="sk-growth-mini-sub">TB3T: ${fmtInt(m.tb3tVal)}</span>
+              <span class="sk-growth-mini-sub">TB3T: ${fmtRev(m.tb3tVal)}</span>
             </div>
             <div class="sk-growth-mini">
               <span class="sk-growth-mini-lbl">SSG Lũy kế</span>
               <span class="sk-growth-mini-val ${m.ssgPct !== null ? (m.ssgPct >= 0 ? 'is-green' : 'is-red') : 'is-muted'}">${fmtSignedPct(m.ssgPct)}</span>
-              <span class="sk-growth-mini-sub">CK ${escapeHtml(m.cungKyYear || '')}: ${fmtInt(m.cungKyVal)}</span>
+              <span class="sk-growth-mini-sub">CK ${escapeHtml(m.cungKyYear || '')}: ${fmtRev(m.cungKyVal)}</span>
             </div>
           </div>
         </article>
@@ -1434,8 +1449,8 @@
           <div class="sk-chart-head">
             <h4 class="sk-chart-title">So Sánh Các Mốc Doanh Thu</h4>
             <div class="sk-chart-meta-right">
-              ${m.targetDt !== null ? `<span class="sk-target-legend">--- Mốc Target: ${fmtInt(m.targetDt)} tr</span>` : ''}
-              <span class="sk-chart-unit">Đơn vị: Triệu đồng</span>
+              ${m.targetDt !== null ? `<span class="sk-target-legend">--- Mốc Target: ${fmtRev(m.targetDt)}</span>` : ''}
+              <span class="sk-chart-unit">Đơn vị: tr / tỷ</span>
             </div>
           </div>
           ${buildRevenueBarChartSvg(m)}
@@ -1550,11 +1565,11 @@
       `⭐ Điểm sức khoẻ: ${a.score}/100 (${a.grade})`,
       ``,
       `📊 DOANH THU & LỢI NHUẬN:`,
-      `• DT quy đổi lũy kế: ${fmtInt(m.dtQuyDoi)} tr (Khoản vay QĐ: ${fmtInt(m.dtKhoanVay)} tr)`,
-      `• DT dự kiến: ${fmtInt(m.dtDuKien)} tr / Target ${fmtInt(m.targetDt)} tr → ${m.htTargetDtPct !== null ? fmtDec(m.htTargetDtPct) + '%' : '—'}`,
+      `• DT quy đổi lũy kế: ${fmtRev(m.dtQuyDoi)} (Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)})`,
+      `• DT dự kiến: ${fmtRev(m.dtDuKien)} / Target ${fmtRev(m.targetDt)} → ${m.htTargetDtPct !== null ? fmtDec(m.htTargetDtPct) + '%' : '—'}`,
       `• LNQĐ: ${fmtInt(m.lnqdActual)} / Target ${fmtInt(m.lnqdTarget)} → ${m.htLnqdPct !== null ? fmtDec(m.htLnqdPct) + '%' : '—'}`,
-      `• TT vs TB 3 tháng: ${fmtSignedPct(m.ttTb3tPct)} (TB3T: ${fmtInt(m.tb3tVal)})`,
-      `• SSG lũy kế: ${fmtSignedPct(m.ssgPct)} (Cùng kỳ ${m.cungKyYear || ''}: ${fmtInt(m.cungKyVal)})`,
+      `• TT vs TB 3 tháng: ${fmtSignedPct(m.ttTb3tPct)} (TB3T: ${fmtRev(m.tb3tVal)})`,
+      `• SSG lũy kế: ${fmtSignedPct(m.ssgPct)} (Cùng kỳ ${m.cungKyYear || ''}: ${fmtRev(m.cungKyVal)})`,
       ``,
       `🛒 VẬN HÀNH & BÁN HÀNG:`,
       `• TLPVTC: ${m.tlpvtcPct !== null ? fmtDec(m.tlpvtcPct) + '%' : '—'} (${fmtInt(m.bills)} bill / ${fmtInt(m.customers)} khách${a.avgBillVal !== null ? `, TB ${fmtDec(a.avgBillVal, 2)} tr/bill` : ''})`,
@@ -1698,18 +1713,18 @@
       {
         accent: '#1c9ee8',
         label: 'DT QUY ĐỔI LŨY KẾ',
-        val: `${fmtInt(m.dtQuyDoi)} tr`,
+        val: fmtRev(m.dtQuyDoi),
         valColor: '#000000',
-        sub1: `DT dự kiến: ${fmtInt(m.dtDuKien)} tr`,
-        sub2: `Khoản vay QĐ: ${fmtInt(m.dtKhoanVay)} tr`
+        sub1: `DT dự kiến: ${fmtRev(m.dtDuKien)}`,
+        sub2: `Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)}`
       },
       {
         accent: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : '#dc2626',
         label: '% HT TARGET DT',
         val: m.htTargetDtPct !== null ? `${fmtDec(m.htTargetDtPct)}%` : '—',
         valColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#15803d' : '#dc2626',
-        sub1: `Dự kiến ${fmtInt(m.dtDuKien)} / Target ${fmtInt(m.targetDt)}`,
-        sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${a.dtDiffTarget >= 0 ? '+' : ''}${fmtInt(a.dtDiffTarget)} tr` : ''
+        sub1: `Dự kiến ${fmtRev(m.dtDuKien)} / Target ${fmtRev(m.targetDt)}`,
+        sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${fmtSignedRev(a.dtDiffTarget)}` : ''
       },
       {
         accent: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#16a34a' : '#d97706',
@@ -1724,8 +1739,8 @@
         label: 'TĂNG TRƯỞNG (TB3T / SSG)',
         val: `${fmtSignedPct(m.ttTb3tPct)} | ${fmtSignedPct(m.ssgPct)}`,
         valColor: '#15803d',
-        sub1: `TB 3 tháng: ${fmtInt(m.tb3tVal)} tr`,
-        sub2: `Cùng kỳ ${m.cungKyYear || ''}: ${fmtInt(m.cungKyVal)} tr`
+        sub1: `TB 3 tháng: ${fmtRev(m.tb3tVal)}`,
+        sub2: `Cùng kỳ ${m.cungKyYear || ''}: ${fmtRev(m.cungKyVal)}`
       }
     ];
 
@@ -2065,11 +2080,11 @@
           label: 'DT QUY ĐỔI LŨY KẾ',
           tag: m.reportDate ? `Tới ${m.reportDate}` : 'Lũy kế',
           tagBg: '#f1f5f9', tagFg: '#475569',
-          val: `${fmtInt(m.dtQuyDoi)} tr`,
+          val: fmtRev(m.dtQuyDoi),
           valColor: '#000000',
           barPct: null, barColor: '#1c9ee8',
-          sub1: `DT dự kiến tháng: ${fmtInt(m.dtDuKien)} tr`,
-          sub2: `Khoản vay QĐ: ${fmtInt(m.dtKhoanVay)} tr${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}`
+          sub1: `DT dự kiến tháng: ${fmtRev(m.dtDuKien)}`,
+          sub2: `Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)}${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}`
         },
         {
           accent: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : (m.htTargetDtPct !== null && m.htTargetDtPct >= 88 ? '#f59e0b' : '#dc2626'),
@@ -2081,8 +2096,8 @@
           valColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#15803d' : '#dc2626',
           barPct: m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0,
           barColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : '#dc2626',
-          sub1: `Dự kiến ${fmtTy(m.dtDuKien)} / Target ${fmtTy(m.targetDt)} tỷ`,
-          sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${a.dtDiffTarget >= 0 ? '+' : ''}${fmtTy(a.dtDiffTarget)} tỷ` : ''
+          sub1: `Dự kiến ${fmtRev(m.dtDuKien)} / Target ${fmtRev(m.targetDt)}`,
+          sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${fmtSignedRev(a.dtDiffTarget)}` : ''
         },
         {
           accent: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#16a34a' : '#d97706',
@@ -2105,10 +2120,10 @@
           isGrowthDual: true,
           tbPct: fmtSignedPct(m.ttTb3tPct),
           tbColor: m.ttTb3tPct !== null && m.ttTb3tPct < 0 ? '#dc2626' : '#15803d',
-          tbSub: `TB3T: ${fmtInt(m.tb3tVal)}`,
+          tbSub: `TB3T: ${fmtRev(m.tb3tVal)}`,
           ssgPct: fmtSignedPct(m.ssgPct),
           ssgColor: m.ssgPct !== null && m.ssgPct < 0 ? '#dc2626' : '#15803d',
-          ssgSub: `CK ${m.cungKyYear || ''}: ${fmtInt(m.cungKyVal)}`
+          ssgSub: `CK ${m.cungKyYear || ''}: ${fmtRev(m.cungKyVal)}`
         }
       ];
 
@@ -2642,6 +2657,7 @@
     const prevEl = document.getElementById('skTaM1LivePreview');
     const badgeEl = document.getElementById('skTaM1StatusBadge');
     const inpEl = document.getElementById('skTaTargetDtInput');
+    const unitEl = document.getElementById('skTaTargetDtUnit');
     if (!taState.hasM1) return;
 
     const dtProj = taState.m1DtDuKien;
@@ -2649,12 +2665,25 @@
     const nextT = taState.m1DraftTargetDt;
     const valid = nextT !== null && Number.isFinite(nextT) && nextT > 0;
 
+    if (unitEl) {
+      if (!valid) {
+        unitEl.textContent = 'tr / tỷ';
+        unitEl.classList.add('is-tr');
+      } else if (Math.abs(Math.round(nextT)) < 1000) {
+        unitEl.textContent = 'tr';
+        unitEl.classList.add('is-tr');
+      } else {
+        unitEl.textContent = 'tỷ';
+        unitEl.classList.remove('is-tr');
+      }
+    }
+
     if (metaEl) {
       metaEl.innerHTML = `
-        <span>DT Lũy kế: <strong>${fmtTy(taState.m1DtQuyDoi)} tỷ</strong></span>
+        <span>DT Lũy kế: <strong>${fmtRev(taState.m1DtQuyDoi)}</strong></span>
         <span>•</span>
-        <span>DT Dự kiến: <strong>${fmtTy(dtProj)} tỷ</strong></span>
-        ${orig ? `<span>•</span><span>Target gốc: <strong>${fmtTy(orig)} tỷ</strong></span>` : ''}`;
+        <span>DT Dự kiến: <strong>${fmtRev(dtProj)}</strong></span>
+        ${orig ? `<span>•</span><span>Target gốc: <strong>${fmtRev(orig)}</strong></span>` : ''}`;
     }
 
     if (inpEl) {
@@ -2671,7 +2700,7 @@
         prevEl.className = 'sk-ta-m1-preview';
         prevEl.innerHTML = `<div class="sk-ta-prev-lbl">Mô phỏng % HT Target DT</div>
           <div class="sk-ta-prev-pct">—</div>
-          <div class="sk-ta-prev-sub">Gõ số target (VD: <strong>5000</strong> → <strong>5,000 tỷ</strong>) để xem % hoàn thành mới ngay lập tức.</div>`;
+          <div class="sk-ta-prev-sub">Gõ số target (VD: <strong>999</strong> → <strong>999 tr</strong>, <strong>1000</strong> → <strong>1,000 tỷ</strong>) để xem % hoàn thành mới ngay lập tức.</div>`;
       }
       return;
     }
@@ -2695,8 +2724,8 @@
         <div class="sk-ta-prev-pct ${tone}">${fmtDec(newPct)}%</div>
         <div class="sk-ta-prev-sub">
           ${changedPct ? `Trước đó: <strong>${fmtDec(taState.m1OldHtPct)}%</strong> → Mới: <strong>${fmtDec(newPct)}%</strong><br>` : ''}
-          Target mới: <strong>${fmtTy(nextT)} tỷ</strong> • ${diff >= 0 ? `Vượt <strong>+${fmtTy(diff)} tỷ</strong>` : `Thiếu <strong>${fmtTy(Math.abs(diff))} tỷ</strong>`}
-          ${orig && Math.abs(deltaPctVsOrig) >= 0.1 ? `<br>So Target gốc: <strong>${deltaPctVsOrig > 0 ? '+' : ''}${fmtDec(deltaPctVsOrig)}%</strong> (${fmtTy(orig)} → ${fmtTy(nextT)} tỷ)` : ''}
+          Target mới: <strong>${fmtRev(nextT)}</strong> • ${diff >= 0 ? `Vượt <strong>${fmtSignedRev(diff)}</strong>` : `Thiếu <strong>${fmtRev(Math.abs(diff))}</strong>`}
+          ${orig && Math.abs(deltaPctVsOrig) >= 0.1 ? `<br>So Target gốc: <strong>${deltaPctVsOrig > 0 ? '+' : ''}${fmtDec(deltaPctVsOrig)}%</strong> (${fmtRev(orig)} → ${fmtRev(nextT)})` : ''}
         </div>`;
     }
   }
@@ -2988,7 +3017,7 @@
     await syncActiveStoreToCloud();
 
     const parts = [];
-    if (changedM1) parts.push(`Target DT: ${fmtTy(skState.current.targetDt)} tỷ`);
+    if (changedM1) parts.push(`Target DT: ${fmtRev(skState.current.targetDt)}`);
     if (changedM5Count > 0) parts.push(`${changedM5Count} ngành hàng Mục 5`);
     const detail = parts.length ? ` (${parts.join(' • ')})` : '';
     showSkToast(`Đã lưu & đồng bộ Target mới${detail} cho mã ST ${skState.storeCode}!`, 'success');
