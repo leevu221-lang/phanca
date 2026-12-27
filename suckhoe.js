@@ -441,6 +441,7 @@
   function extractCardPrimaryRevenue(lines) {
     const cleanNumLine = (line) => {
       const stripped = String(line || '')
+        .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
         .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
         .replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ')
         .trim();
@@ -473,6 +474,7 @@
         return !n.includes('khoan vay') && !n.includes('giai ngan');
       })
       .join(' ')
+      .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
       .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
       .replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ');
     const nums = extractBigNumbers(safeText);
@@ -488,15 +490,18 @@
     const norm = stripDiacritics(flat).toLowerCase();
     const firstLineNorm = stripDiacritics(lines[0] || '').toLowerCase();
 
-    // Tách ngày chốt / giờ cập nhật nếu xuất hiện (VD: "tới 26/12", "15:48 27/12", "tới hết ngày 26")
+    // Tách ngày chốt / ngày realtime nếu xuất hiện (VD: "tới 26/12", "số trong ngày 27/12", "15:48 27/12", "tới hết ngày 26")
     const timeDateM = flat.match(/(\d{1,2}:\d{2}(?:\s+\d{1,2}\/\d{1,2})?)/);
     const fullDateM = norm.match(/toi\s+(\d{1,2}\/\d{1,2})/);
+    const inDayDateM = norm.match(/(?:trong\s*)?ngay\s+(\d{1,2}\/\d{1,2})(?!\/\d{4})/);
     if (fullDateM && !metrics.reportDate) {
       metrics.reportDate = fullDateM[1];
-    } else if (timeDateM && !metrics.reportDate && /realtime|hom\s*nay|trong\s*ngay|luc\s*\d{1,2}:\d{2}/.test(norm)) {
+    } else if (inDayDateM && !metrics.reportDate) {
+      metrics.reportDate = inDayDateM[1];
+    } else if (timeDateM && !metrics.reportDate && /realtime|hom\s*nay|trong\s*ngay|luc\s*\d{1,2}:\d{2}/.test(norm) && !/khung\s*gio/.test(norm)) {
       metrics.reportDate = timeDateM[1];
     } else if (!metrics.reportDate) {
-      const dayOnlyM = norm.match(/ngay\s+(\d{1,2})\b/);
+      const dayOnlyM = norm.match(/ngay\s+(\d{1,2})\b(?!\/\d)/);
       if (dayOnlyM) metrics.reportDate = `Ngày ${dayOnlyM[1]}`;
     }
 
@@ -535,8 +540,8 @@
       return;
     }
 
-    // 3. DT dự kiến
-    if (norm.includes('dt du kien') || (norm.includes('du kien') && norm.includes('khoan vay'))) {
+    // 3. DT dự kiến (tháng hoặc ngày: "DT dự kiến ngày • Khung giờ 08:00 - 22:00")
+    if (norm.includes('dt du kien') || norm.includes('du kien ngay') || (norm.includes('du kien') && norm.includes('khoan vay')) || (norm.includes('du kien') && norm.includes('khung gio'))) {
       const revVal = extractCardPrimaryRevenue(lines);
       if (revVal !== null) metrics.dtDuKien = revVal;
       const kvM = norm.match(/qd\s*[:\s]*(\d[\d.,]*)/);
@@ -571,14 +576,18 @@
       return;
     }
 
-    // 6. SSG lũy kế
+    // 6. SSG lũy kế / SSG hôm nay (VD: "Ngày 27/12/2025: 412 triệu đồng" hoặc "Cùng kỳ 2025: 4,969")
     if (norm.includes('ssg') || norm.includes('cung ky')) {
       const pct = extractFirstPercent(flat);
       if (pct !== null) metrics.ssgPct = pct;
       const ckM = norm.match(/cung\s*ky\s*(20\d{2})?\s*[:\-]?\s*(\d[\d.,]{2,})/);
+      const dayCkM = !ckM ? norm.match(/ngay\s*\d{1,2}\/\d{1,2}\/(20\d{2})\s*[:\-]?\s*(\d[\d.,]+)/) : null;
       if (ckM) {
         if (ckM[1]) metrics.cungKyYear = ckM[1];
         metrics.cungKyVal = parseFormattedNumber(ckM[2]);
+      } else if (dayCkM) {
+        metrics.cungKyYear = dayCkM[1];
+        metrics.cungKyVal = parseFormattedNumber(dayCkM[2]);
       }
       return;
     }
@@ -824,11 +833,12 @@
   function parseSucKhoeCardsText(cardTexts, existingStoreName = '', preferredPeriod = '') {
     const list = Array.isArray(cardTexts) ? cardTexts : [cardTexts];
     const allNorm = stripDiacritics(list.join(' ')).toLowerCase();
-    const hasRtCue = /realtime|hom\s*nay|trong\s*ngay|target\s*ngay|\bht\s*ngay\b|dt\s*ngay|tlpvtc\s*ngay/.test(allNorm);
-    const hasCumCue = /luy\s*ke|du\s*kien\s*thang|tb\s*3\s*thang|tb3t|cung\s*ky/.test(allNorm);
+    // Chú ý: "TB3T cùng cửa sổ" xuất hiện ở CẢ màn hình Realtime nên không xếp vào dấu hiệu Lũy kế!
+    const hasRtCue = /realtime|so\s*trong\s*ngay|du\s*kien\s*ngay|target\s*ngay|\bht\s*ngay\b|ssg\s*hom\s*nay|tlpvtc\s*hom\s*nay|khung\s*gio\s*\d{1,2}:\d{2}|hom\s*nay|trong\s*ngay/.test(allNorm);
+    const hasCumCue = /luy\s*ke|du\s*kien\s*thang/.test(allNorm);
     let detectedPeriod = null;
-    if (hasRtCue && !hasCumCue) detectedPeriod = 'realtime';
-    else if (hasCumCue && !hasRtCue) detectedPeriod = 'cumulative';
+    if (hasRtCue) detectedPeriod = 'realtime';
+    else if (hasCumCue) detectedPeriod = 'cumulative';
     const finalPeriod = detectedPeriod || normStorePeriod(preferredPeriod || skState.storePeriod);
 
     const draft = {
@@ -958,7 +968,9 @@
       ? m.dtQuyDoi / m.bills
       : null;
 
-    const dtDiffTarget = (m.dtDuKien !== null && m.targetDt !== null) ? m.dtDuKien - m.targetDt : null;
+    const isRtAnalysis = m.period === 'realtime';
+    const dtRefTarget = isRtAnalysis ? (m.dtQuyDoi !== null ? m.dtQuyDoi : m.dtDuKien) : m.dtDuKien;
+    const dtDiffTarget = (dtRefTarget !== null && m.targetDt !== null) ? dtRefTarget - m.targetDt : null;
     const lnqdDiffTarget = (m.lnqdActual !== null && m.lnqdTarget !== null) ? m.lnqdActual - m.lnqdTarget : null;
     const dtDiffTb3t = (m.dtQuyDoi !== null && m.tb3tVal !== null) ? m.dtQuyDoi - m.tb3tVal : null;
     const dtDiffCungKy = (m.dtQuyDoi !== null && m.cungKyVal !== null) ? m.dtQuyDoi - m.cungKyVal : null;
@@ -968,18 +980,19 @@
 
     if (m.htTargetDtPct !== null) {
       if (m.htTargetDtPct >= 100) {
-        const diffTxt = dtDiffTarget !== null ? ` (vượt <strong>${fmtSignedRev(dtDiffTarget)}</strong> so với target ${fmtRev(m.targetDt)})` : '';
+        const diffTxt = dtDiffTarget !== null ? ` (vượt <strong>${fmtSignedRev(dtDiffTarget)}</strong> so với ${isRtAnalysis ? 'target ngày' : 'target'} ${fmtRev(m.targetDt)})` : '';
+        const projTail = (isRtAnalysis && m.dtDuKien !== null) ? ` — dự kiến cả ngày <strong>${fmtRev(m.dtDuKien)}</strong>` : '';
         insights.push({
           type: 'is-good',
           icon: '🚀',
-          html: `<strong>Doanh thu vượt chỉ tiêu:</strong> DT dự kiến đạt <strong>${fmtRev(m.dtDuKien)}</strong> (<strong>${fmtDec(m.htTargetDtPct)}%</strong> target)${diffTxt}.`
+          html: `<strong>Doanh thu vượt chỉ tiêu:</strong> ${isRtAnalysis ? 'DT thực hiện trong ngày' : 'DT dự kiến'} đạt <strong>${fmtRev(dtRefTarget)}</strong> (<strong>${fmtDec(m.htTargetDtPct)}%</strong> ${isRtAnalysis ? 'target ngày' : 'target'})${diffTxt}${projTail}.`
         });
       } else {
         const gapTxt = dtDiffTarget !== null ? ` (còn thiếu <strong>${fmtRev(Math.abs(dtDiffTarget))}</strong>)` : '';
         insights.push({
           type: 'is-risk',
           icon: '⚠️',
-          html: `<strong>Doanh thu chưa đạt target:</strong> DT dự kiến mới đạt <strong>${fmtDec(m.htTargetDtPct)}%</strong>${gapTxt}, cần tăng tốc doanh số những ngày cuối kỳ.`
+          html: `<strong>Doanh thu chưa đạt target:</strong> ${isRtAnalysis ? 'DT trong ngày' : 'DT dự kiến'} mới đạt <strong>${fmtDec(m.htTargetDtPct)}%</strong>${gapTxt}, cần tăng tốc doanh số${isRtAnalysis ? ' trong khung giờ còn lại' : ' những ngày cuối kỳ'}.`
         });
       }
     }

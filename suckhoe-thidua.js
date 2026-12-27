@@ -298,6 +298,135 @@
       return { r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b, sat: Math.max(r, g, b) - Math.min(r, g, b) };
     }
 
+    // 0. Kiểm tra cấu trúc Bảng Kẻ Ô 5 Cột (BC Thi Đua REALTIME: CHƯƠNG TRÌNH | THỰC HIỆN | TARGET NGÀY | % HT NGÀY | HẠNG VÙNG)
+    const vRaw = [];
+    const yV0 = Math.round(h * 0.08);
+    const yV1 = Math.round(h * 0.94);
+    const yVStep = Math.max(2, Math.floor((yV1 - yV0) / 280));
+    const yVCount = Math.max(1, Math.ceil((yV1 - yV0) / yVStep));
+    for (let x = Math.round(w * 0.22); x < Math.round(w * 0.96); x++) {
+      let gCnt = 0;
+      for (let y = yV0; y < yV1; y += yVStep) {
+        const p = pxAt(x, y);
+        if (p.lum >= 192 && p.lum <= 248 && p.sat <= 16) gCnt++;
+      }
+      if (gCnt / yVCount >= 0.68) vRaw.push(x);
+    }
+    const vLines = [];
+    vRaw.forEach((x) => {
+      if (!vLines.length || x - vLines[vLines.length - 1][vLines[vLines.length - 1].length - 1] > 6) {
+        vLines.push([x]);
+      } else {
+        vLines[vLines.length - 1].push(x);
+      }
+    });
+    const vCenters = vLines.map((c) => Math.round(c.reduce((a, b) => a + b, 0) / c.length));
+
+    const hRaw = [];
+    const xH0 = Math.round(w * 0.03);
+    const xH1 = Math.round(w * 0.97);
+    const xHStep = Math.max(2, Math.floor((xH1 - xH0) / 240));
+    const xHCount = Math.max(1, Math.ceil((xH1 - xH0) / xHStep));
+    for (let y = 0; y < h; y++) {
+      let gCnt = 0;
+      for (let x = xH0; x < xH1; x += xHStep) {
+        const p = pxAt(x, y);
+        if (p.lum >= 192 && p.lum <= 248 && p.sat <= 16) gCnt++;
+      }
+      if (gCnt / xHCount >= 0.68) hRaw.push(y);
+    }
+    const hLines = [];
+    hRaw.forEach((y) => {
+      if (!hLines.length || y - hLines[hLines.length - 1][hLines[hLines.length - 1].length - 1] > 5) {
+        hLines.push([y]);
+      } else {
+        hLines[hLines.length - 1].push(y);
+      }
+    });
+    const hCenters = hLines.map((c) => Math.round(c.reduce((a, b) => a + b, 0) / c.length));
+
+    // Khớp 4 đường kẻ dọc của 5 cột Realtime (v0~39%, v1~56%, v2~73%, v3~86%)
+    const gridV0 = vCenters.find((x) => x >= w * 0.26 && x <= w * 0.46);
+    const gridV1 = gridV0 ? vCenters.find((x) => x >= Math.max(gridV0 + w * 0.08, w * 0.47) && x <= w * 0.64) : null;
+    const gridV2 = gridV1 ? vCenters.find((x) => x >= Math.max(gridV1 + w * 0.08, w * 0.63) && x <= w * 0.80) : null;
+    const gridV3 = gridV2 ? vCenters.find((x) => x >= Math.max(gridV2 + w * 0.07, w * 0.78) && x <= w * 0.94) : null;
+
+    if (gridV0 && gridV1 && gridV2 && gridV3 && hCenters.length >= 6) {
+      // Xác định dòng tiêu đề bảng (thường là ô đầu tiên ở trên cùng)
+      const headerTopY = hCenters[0] < h * 0.14 ? hCenters[0] : 0;
+      const headerBottomY = hCenters[0] < h * 0.14 ? hCenters[1] : hCenters[0];
+      const startRowIdx = hCenters[0] < h * 0.14 ? 1 : 0;
+
+      const gridRows = [];
+      let coloredPctRows = 0;
+
+      for (let i = startRowIdx; i < hCenters.length - 1; i++) {
+        const cellY0 = hCenters[i] + 2;
+        const cellY1 = hCenters[i + 1] - 2;
+        if (cellY1 - cellY0 < 20) continue;
+
+        // Kiểm tra có chữ đậm trong ô tên + kiểm tra sao vàng ★ (x = 5%..14%) + kiểm tra chữ % màu (đỏ/cam/xanh lá) ở cột 4
+        let darkNamePx = 0;
+        let goldPx = 0;
+        let greenPx = 0;
+        let amberPx = 0;
+        let redPx = 0;
+
+        for (let y = cellY0 + 3; y < cellY1 - 3; y += 2) {
+          for (let x = Math.round(w * 0.068); x < gridV0 - 6; x += 3) {
+            const p = pxAt(x, y);
+            if (p.lum < 155) darkNamePx++;
+          }
+          for (let x = Math.round(w * 0.05); x < Math.round(w * 0.14); x++) {
+            const p = pxAt(x, y);
+            if (p.r > 185 && p.g > 130 && p.b < 95) goldPx++;
+          }
+          for (let x = gridV2 + 4; x < gridV3 - 4; x += 2) {
+            const p = pxAt(x, y);
+            if (p.sat < 48 || p.lum > 220) continue;
+            if (p.g > p.r + 22 && p.g > p.b + 12) greenPx++;
+            else if (p.r > 175 && p.g > 100 && p.g < 205 && p.b < 85) amberPx++;
+            else if (p.r > 165 && p.g < 105 && p.b < 110) redPx++;
+          }
+        }
+        if (darkNamePx < 8) continue;
+
+        const barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 5)
+          ? 'green'
+          : ((amberPx >= redPx && amberPx >= 5) ? 'amber' : (redPx >= 5 ? 'red' : 'none'));
+        if (barColor !== 'none') coloredPctRows++;
+
+        gridRows.push({
+          y0: cellY0,
+          y1: cellY1,
+          cellY0,
+          cellY1,
+          cy: Math.round((cellY0 + cellY1) / 2),
+          star: goldPx >= 10,
+          barColor
+        });
+      }
+
+      if (gridRows.length >= 4 && coloredPctRows >= 3) {
+        return {
+          layout: 'realtime_grid',
+          width: w,
+          height: h,
+          headerTopY,
+          headerBottomY,
+          rows: gridRows,
+          coloredBarRows: coloredPctRows,
+          colMap: {
+            name: { x0: Math.round(w * 0.068), x1: gridV0 - 4 },
+            actual: { x0: gridV0 + 4, x1: gridV1 - 4 },
+            target: { x0: gridV1 + 4, x1: gridV2 - 4 },
+            projected: { x0: gridV2 + 4, x1: gridV3 - 4 },
+            rank: { x0: gridV3 + 4, x1: Math.min(w - 3, w - Math.round(w * 0.008)) }
+          }
+        };
+      }
+    }
+
     // 1. Tìm dải thanh tiêu đề xám nhạt liên tục (cao >= 20px, y trong khoảng 4%..22% chiều cao)
     // Tránh nhầm với đường kẻ ngang 1px giữa các dòng bảng!
     let tableStartY = Math.round(h * 0.115);
@@ -424,8 +553,10 @@
     };
 
     return {
+      layout: 'cumulative_bar',
       width: w,
       height: h,
+      headerTopY: 0,
       headerBottomY: tableStartY,
       rows,
       coloredBarRows,
@@ -436,12 +567,13 @@
   function isContestTableImage(canvas) {
     if (!canvas) return false;
     const geom = detectContestTableGeometry(canvas);
-    // Bảng BC Thi đua luôn có >= 4 dòng chương trình VÀ >= 3 dòng có thanh tiến độ màu đỏ/vàng/xanh
+    // Hỗ trợ cả Bảng Lũy kế (thanh tiến độ màu) và Bảng Realtime (lưới 5 cột + cột % HT ngày có màu)
     return geom.rows.length >= 4 && geom.coloredBarRows >= 3;
   }
 
   // ---------------- TẠO ẢNH CỘT SẠCH WATERMARK (XÓA 100% CHỮ MỜ 43751 / LINH VŨ) ----------------
-  function renderWatermarkFreeStripCanvas(srcCanvas, rect, scale = 1.8) {
+  function renderWatermarkFreeStripCanvas(srcCanvas, rect, scale = 1.8, opts = {}) {
+    const stripGoldStars = Boolean(opts && opts.stripGoldStars);
     const pad = 20;
     const sw = Math.max(10, Math.round(rect.x1 - rect.x0));
     const sh = Math.max(10, Math.round(rect.y1 - rect.y0));
@@ -470,9 +602,10 @@
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
       // Xóa tuyệt đối watermark xám nhạt (lum > 170 và độ bão hòa thấp < 38)
-      // Giữ chữ đen bảng (lum <= 170) và chữ % đỏ/cam/xanh lá (sat >= 42 && lum <= 212) thành mực đen sắc nét
-      const isColoredInk = sat >= 42 && lum <= 212;
-      const isDarkInk = lum <= 168;
+      // Ở cột tên: xóa luôn biểu tượng sao vàng ★ (đã nhận diện bằng màu pixel trước đó) để OCR không đọc nhầm thành # / ®
+      const isGoldStar = stripGoldStars && r > 180 && g > 125 && b < 105;
+      const isColoredInk = !isGoldStar && sat >= 42 && lum <= 212;
+      const isDarkInk = !isGoldStar && lum <= 168;
 
       if (isColoredInk) {
         d[i] = d[i + 1] = d[i + 2] = 20;
@@ -503,16 +636,23 @@
       const centerInStrip = (ln.bbox.y0 + ln.bbox.y1) / 2;
       const origY = stripMeta.originY + (centerInStrip - stripMeta.pad) / stripMeta.scale;
 
-      let bestIdx = -1;
-      let bestDist = Infinity;
-      rowMetaList.forEach((rm, idx) => {
-        const dist = Math.abs(rm.cy - origY);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestIdx = idx;
-        }
-      });
-      if (bestIdx !== -1 && bestDist <= maxDist) {
+      // Ưu tiên khớp chính xác theo ranh giới ô [cellY0, cellY1] (bảng kẻ lưới Realtime - hỗ trợ tên xuống 2 dòng!)
+      let bestIdx = rowMetaList.findIndex((rm) => (
+        rm.cellY0 !== undefined && rm.cellY1 !== undefined &&
+        origY >= rm.cellY0 - 3 && origY <= rm.cellY1 + 3
+      ));
+      if (bestIdx === -1) {
+        let bestDist = Infinity;
+        rowMetaList.forEach((rm, idx) => {
+          const dist = Math.abs(rm.cy - origY);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = idx;
+          }
+        });
+        if (bestDist > maxDist) bestIdx = -1;
+      }
+      if (bestIdx !== -1) {
         out[bestIdx] = out[bestIdx] ? `${out[bestIdx]} ${txt}` : txt;
       }
     });
@@ -521,20 +661,21 @@
 
   function cleanProgramNameAndUnit(rawName) {
     let s = String(rawName || '').trim();
-    // Bỏ ký tự +, ★, *, bullet ở đầu dòng
-    s = s.replace(/^[+\-*•★☆■□·.\s]+/, '').trim();
+    // Bỏ ký tự +, ★, *, #, ®, bullet do icon đầu dòng sinh ra
+    s = s.replace(/^[+\-*•★☆■□·.#®@©\s]+/, '').trim();
     let unit = 'DT';
     const unitMatch = s.match(/\b(DT|SL)\s*$/i);
     if (unitMatch) {
       unit = unitMatch[1].toUpperCase();
       s = s.slice(0, unitMatch.index).trim();
-    } else if (/\bSL\b/.test(s)) {
+    } else if (/\bSL\b/.test(s) || /\b(?:si|s1|5l)\s*$/i.test(s)) {
       unit = 'SL';
-      s = s.replace(/\bSL\b/g, '').trim();
+      s = s.replace(/\b(?:SL|si|s1|5l)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
     } else {
-      s = s.replace(/\bDT\b\s*$/i, '').trim();
+      // Lọc lỗi OCR khung viền pill [DT] ở cuối tên (VD: oT, ot, 0T, DI, D1, pr, Dpr, ort, b1)
+      s = s.replace(/\s+(?:DT|oT|ot|0T|DI|D1|pr|Dpr|ort|b1|Dr)\s*$/i, '').trim();
     }
-    s = s.replace(/\s{2,}/g, ' ').trim();
+    s = s.replace(/[.\s]+$/, '').replace(/\s{2,}/g, ' ').trim();
     return { name: s, unit };
   }
 
@@ -576,22 +717,40 @@
   }
 
   // Tự sửa % bị OCR đọc thiếu dấu chấm (VD: 475% thay vì 47.5%)
-  // Với REALTIME (% HT ngày): đối chiếu trực tiếp tỷ lệ Thực hiện / Target ngày (hệ số 1.0)
-  // Với LŨY KẾ (% Dự kiến HT): đối chiếu theo hệ số nhân trung vị của cả bảng
+  // Với REALTIME (% HT ngày): giữ nguyên % chính xác của BI cho ngành SL số nhỏ (target <= 5),
+  // chỉ sửa mất dấu chấm / thiếu số, và ép 0% khi Thực hiện = 0.
+  // Với LŨY KẾ (% Dự kiến HT): đối chiếu theo hệ số nhân trung vị của cả bảng.
   function reconcileContestProjection(items, isRealtime = false) {
-    let medianRatio = 1;
-    if (!isRealtime) {
-      const ratios = [];
-      items.forEach((it) => {
-        if (it.cumPct && it.cumPct > 5 && it.projPct && it.projPct > 5) {
-          const r = it.projPct / it.cumPct;
-          if (r >= 0.95 && r <= 3.5) ratios.push(r);
+    if (isRealtime) {
+      return items.map((it) => {
+        if (it.actual !== null && it.actual <= 0) {
+          return normalizeContestItem({ ...it, projPct: 0, cumPct: 0 });
         }
-      });
-      if (!ratios.length) return items;
-      ratios.sort((a, b) => a - b);
-      medianRatio = ratios[Math.floor(ratios.length / 2)];
+        if (it.cumPct === null || it.cumPct <= 0) return it;
+        const expected = it.cumPct;
+        let nextProj = it.projPct;
+        const isSmallSl = it.unit === 'SL' && it.target !== null && it.target <= 5;
+        if (nextProj === null) {
+          nextProj = expected;
+        } else if (Math.abs(nextProj / 10 - expected) <= 5 && Math.abs(nextProj - expected) > 15) {
+          nextProj = Math.round((nextProj / 10) * 10) / 10;
+        } else if (!isSmallSl && Math.abs(nextProj - expected) > Math.max(25, expected * 0.35)) {
+          nextProj = expected;
+        }
+        return normalizeContestItem({ ...it, projPct: nextProj });
+      }).filter(Boolean);
     }
+
+    const ratios = [];
+    items.forEach((it) => {
+      if (it.cumPct && it.cumPct > 5 && it.projPct && it.projPct > 5) {
+        const r = it.projPct / it.cumPct;
+        if (r >= 0.95 && r <= 3.5) ratios.push(r);
+      }
+    });
+    if (!ratios.length) return items;
+    ratios.sort((a, b) => a - b);
+    const medianRatio = ratios[Math.floor(ratios.length / 2)];
 
     return items.map((it) => {
       if (!it.cumPct || it.cumPct <= 0) return it;
@@ -608,8 +767,13 @@
     }).filter(Boolean);
   }
 
-  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr, preferredPeriod }) {
-    const head = parseContestHeader(headerText, preferredPeriod);
+  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr, preferredPeriod, layout }) {
+    const head = parseContestHeader(headerText, layout === 'realtime_grid' ? 'realtime' : preferredPeriod);
+    if (layout === 'realtime_grid' && !head.detectedPeriod) {
+      head.period = 'realtime';
+      head.detectedPeriod = 'realtime';
+      if (!/REALTIME/i.test(head.title)) head.title = 'BC THI ĐUA · REALTIME';
+    }
     const rawItems = [];
     for (let i = 0; i < rowMeta.length; i++) {
       const { name, unit } = cleanProgramNameAndUnit(nameArr[i] || '');
@@ -677,18 +841,22 @@
     let rankArr = [];
 
     try {
-      const yTop = Math.max(0, (geom.rows[0] ? geom.rows[0].y0 : geom.headerBottomY) - 14);
-      const yBot = Math.min(geom.height, (geom.rows[rowCount - 1] ? geom.rows[rowCount - 1].y1 : geom.height) + 18);
+      const yTop = geom.layout === 'realtime_grid'
+        ? Math.max(0, geom.rows[0].cellY0 - 4)
+        : Math.max(0, (geom.rows[0] ? geom.rows[0].y0 : geom.headerBottomY) - 14);
+      const yBot = geom.layout === 'realtime_grid'
+        ? Math.min(geom.height, geom.rows[rowCount - 1].cellY1 + 4)
+        : Math.min(geom.height, (geom.rows[rowCount - 1] ? geom.rows[rowCount - 1].y1 : geom.height) + 18);
 
       // 1. Header
       onProgress('Đang đọc tiêu đề & thông tin siêu thị (1/5)...', 32);
-      const headStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: 0, y0: 0, x1: geom.width, y1: Math.max(60, geom.headerBottomY) }, 1.6);
+      const headStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: 0, y0: geom.headerTopY || 0, x1: geom.width, y1: Math.max(50, geom.headerBottomY) }, 1.6);
       const headRes = await worker.recognize(headStrip.canvas);
       headerText = (headRes && headRes.data && headRes.data.text) || '';
 
-      // 2. Cột Chương trình (có dấu tiếng Việt)
+      // 2. Cột Chương trình (có dấu tiếng Việt, xóa sao vàng ★ đã bắt bằng pixel để chống nhiễu # / ®)
       onProgress(`Đang đọc tên ${rowCount} chương trình thi đua (2/5)...`, 48);
-      const nameStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.name.x0, y0: yTop, x1: geom.colMap.name.x1, y1: yBot }, 1.85);
+      const nameStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.name.x0, y0: yTop, x1: geom.colMap.name.x1, y1: yBot }, 1.85, { stripGoldStars: true });
       const nameRes = await worker.recognize(nameStrip.canvas);
       nameArr = matchLinesToRows(nameRes && nameRes.data && nameRes.data.lines, geom.rows, nameStrip);
 
@@ -733,6 +901,7 @@
       targetArr,
       projArr,
       rankArr,
+      layout: geom.layout,
       preferredPeriod: callbacks && callbacks.preferredPeriod
     });
 
