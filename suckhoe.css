@@ -1675,29 +1675,42 @@
 
 @media (min-width: 721px) {
   .sk-td-table-scroll.sk-nv-table-scroll {
-    width: fit-content;
+    width: 100%;
     max-width: 100%;
   }
   .sk-td-table.sk-nv-table {
-    width: auto;
+    width: 100%;
     min-width: 0;
   }
   .sk-td-table.sk-nv-table thead th,
   .sk-td-table.sk-nv-table tbody td {
-    width: auto;
     white-space: nowrap;
-    padding-left: 14px;
-    padding-right: 14px;
+    padding-left: 16px;
+    padding-right: 16px;
   }
   .sk-td-table.sk-nv-table .sk-nv-th-rank,
   .sk-td-table.sk-nv-table .sk-nv-td-rank {
+    width: 80px;
     text-align: center;
-    padding-left: 12px;
-    padding-right: 12px;
+    padding-left: 14px;
+    padding-right: 14px;
   }
   .sk-td-table.sk-nv-table .sk-nv-th-name,
   .sk-td-table.sk-nv-table .sk-nv-td-name {
-    padding-right: 22px;
+    width: auto;
+    padding-right: 24px;
+  }
+  .sk-td-table.sk-nv-table .sk-nv-th-target,
+  .sk-td-table.sk-nv-table .sk-nv-td-target {
+    width: 16%;
+  }
+  .sk-td-table.sk-nv-table .sk-nv-th-dt,
+  .sk-td-table.sk-nv-table .sk-nv-td-dt {
+    width: 17%;
+  }
+  .sk-td-table.sk-nv-table .sk-nv-th-ht,
+  .sk-td-table.sk-nv-table .sk-nv-td-ht {
+    width: 17%;
   }
   .sk-td-table.sk-nv-table .sk-nv-code-pill {
     min-width: 58px;
