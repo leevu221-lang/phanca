@@ -2063,11 +2063,10 @@
             <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'program' ? ' is-active' : ''}" data-tdnv-view="program">📋 Theo chương trình (${stats.total})</button>
             <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'staff' ? ' is-active' : ''}" data-tdnv-view="staff">👤 Theo nhân viên (${stats.staffMatrix.length})</button>
           </div>
+          ${(tdnvState.viewMode === 'staff' && exportTargetStaff.length > 0) ? `
           <div class="sk-tdnv-view-right">
-            ${exportTargetStaff.length > 0 ? `<button type="button" class="sk-btn sk-btn-sm sk-btn-primary sk-tdnv-export-all-btn" id="skTdNvBtnExportAllStaff" title="Xuất ảnh PNG riêng cho từng nhân viên (tải .ZIP, tải từng file PNG hoặc Copy dán Zalo)">📦 ${tdnvState.viewMode === 'staff' && q && exportTargetStaff.length < stats.staffMatrix.length ? `Xuất ${exportTargetStaff.length} NV` : `Xuất all NV (${exportTargetStaff.length} ảnh)`}</button>` : ''}
-            <input type="search" id="skTdNvSearchInput" class="sk-input sk-ta-search sk-tdnv-search"
-              value="${esc(tdnvState.search)}" placeholder="🔍 Tìm chương trình hoặc tên NV...">
-          </div>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary sk-tdnv-export-all-btn" id="skTdNvBtnExportAllStaff" title="Xuất ảnh PNG riêng cho từng nhân viên (tải .ZIP, tải từng file PNG hoặc Copy dán Zalo)">📦 Xuất all NV (${exportTargetStaff.length} ảnh)</button>
+          </div>` : ''}
         </div>
 
         ${tdnvState.viewMode === 'program' ? `
