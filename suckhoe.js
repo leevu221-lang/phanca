@@ -1492,7 +1492,7 @@
       <!-- KHU VỰC 1: DOANH THU & LỢI NHUẬN CHÍNH -->
       <div class="sk-sec-head">
         <h3 class="sk-sec-title"><span class="sk-sec-dot"></span>1. Tổng quan Doanh thu &amp; Lợi nhuận</h3>
-        <button type="button" class="sk-btn sk-btn-sm" id="skBtnQuickTargetM1">🎯 Chỉnh Target DT</button>
+        <button type="button" class="sk-btn sk-btn-sm" id="skBtnQuickTargetM1" hidden style="display:none;">🎯 Chỉnh Target DT</button>
       </div>
 
       <section class="sk-kpi-grid-4">
