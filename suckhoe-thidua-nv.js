@@ -2085,8 +2085,9 @@
     const stats = computeStats(d);
     const expanded = stats.programs.filter((p) => p.staff && p.staff.length);
     const targets = expanded.length ? expanded : stats.programs.slice(0, 10);
+    const numberedTitle = /^\s*2\./.test(d.title || '') ? d.title : `2. ${d.title}`;
     const lines = [
-      `🏆 ${d.title}`,
+      `🏆 ${numberedTitle}`,
       d.capturedAt ? `🕒 Chụp lúc ${d.capturedAt} • ${stats.expandedCount}/${stats.total} CT có chi tiết NV` : '',
       stats.topStars.length ? `⭐ Top dẫn đầu: ${stats.topStars.map((r) => `${r.name} (${r.passCount}/${r.entries.length} CT)`).join(' • ')}` : '',
       stats.nearQuickWins.length ? `⚡ Cận đích 80–99%: ${stats.nearQuickWins.slice(0, 3).map((q) => `${q.staffName} - ${q.progName} (${fmtPct(q.projPct)})`).join(' • ')}` : '',
@@ -2305,9 +2306,10 @@
     ctx.fillStyle = grad;
     ctx.fill();
 
+    const numberedTitle = /^\s*2\./.test(d.title || '') ? d.title : `2. ${d.title}`;
     const titleStr = singleProg
-      ? `🏆 THI ĐUA NV · ${singleProg.name.toUpperCase()} [${singleProg.unit}]`
-      : `🏆 ${d.title}`;
+      ? `🏆 2. THI ĐUA NV · ${singleProg.name.toUpperCase()} [${singleProg.unit}]`
+      : `🏆 ${numberedTitle}`;
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 18.5px ${FONT}`;
     ctx.fillText(titleStr, padX + 20, bannerTop + 36, innerW - 40);

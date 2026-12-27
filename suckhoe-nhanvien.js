@@ -1567,8 +1567,9 @@
     const d = nvState.data;
     const s = computeStaffAnalytics(d);
     const ranked = [...s.items].sort((a, b) => (b.dtQd || 0) - (a.dtQd || 0));
+    const numberedTitle = /^\s*1\./.test(d.title || '') ? d.title : `1. ${d.title}`;
     const lines = [
-      `👥 ${d.title}`,
+      `👥 ${numberedTitle}`,
       `📊 Tổng DT QĐ: ${fmtRev(s.totalDt)}${s.effectiveStoreTarget ? ` / Target ST: ${fmtRev(s.effectiveStoreTarget)} (Dự kiến ${fmtPct(s.storeProjPct)} • ${s.projInfo.shortLabel})` : ` (Dự kiến ${fmtRev(s.totalDtProjected)} • ${s.projInfo.shortLabel})`}`,
       s.targetedCount > 0
         ? `🎯 Target QĐ/NV: ${s.autoTargetPerStaff !== null ? fmtRev(s.autoTargetPerStaff) : `TB ${fmtRev(s.avgEnabledTarget)}`} (${s.enabledCount} NV) • Dự kiến đạt ≥100%: ${s.passCount}/${s.targetedCount} NV`
@@ -1753,7 +1754,8 @@
 
     const bannerPadX = 22;
     const bannerTextMaxW = innerW - bannerPadX * 2;
-    const fullTitle = `👥 ${d.title}`;
+    const numberedTitle = /^\s*1\./.test(d.title || '') ? d.title : `1. ${d.title}`;
+    const fullTitle = `👥 ${numberedTitle}`;
     let titleFont = `700 19.5px ${FONT}`;
     let titleLines;
     if (measureW(fullTitle, titleFont) <= bannerTextMaxW) {
