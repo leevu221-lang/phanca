@@ -1201,42 +1201,249 @@
     grid-template-columns: 1fr;
     text-align: center;
     justify-items: center;
-    padding: 20px 16px;
+    padding: 18px 14px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+  .sk-gauge-wrap {
+    width: 108px;
+    height: 108px;
+  }
+  .sk-gauge-score {
+    font-size: 1.78rem;
+  }
+  .sk-gauge-sub {
+    font-size: 0.64rem;
+  }
+  .sk-hero-store {
+    font-size: 1rem;
+    line-height: 1.28;
+  }
+  .sk-hero-summary {
+    font-size: 0.78rem;
+    line-height: 1.42;
   }
   .sk-hero-badges,
   .sk-hero-counters {
     justify-content: center;
+    gap: 5px;
   }
   .sk-hero-actions {
     width: 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
   .sk-hero-actions .sk-btn {
-    width: auto;
-    flex: 1 1 140px;
+    width: 100%;
+    padding: 9px 8px;
+    font-size: 0.74rem;
+    border-radius: 10px;
+    gap: 5px;
+  }
+  .sk-hero-actions #skBtnExportCombinedPng {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    padding: 10px 12px;
   }
   .sk-insights-list {
     grid-template-columns: 1fr;
+    gap: 8px;
   }
 }
 
 @media (max-width: 600px) {
-  .sk-wrap {
-    padding: 0 8px;
+  .sk-wrap,
+  .sk-shell {
+    padding: 0 8px 18px;
   }
-  .sk-kpi-grid-4,
-  .sk-ops-grid,
+  .sk-app-workspace {
+    gap: 10px;
+  }
+  .sk-dashboard,
+  .sk-contest-host,
+  .sk-nv-host {
+    gap: 11px;
+  }
   .sk-form-grid,
   .sk-form-grid-3 {
     grid-template-columns: 1fr;
   }
+  /* Topbar gọn đẹp 2 tầng: Thông tin ST + 3 nút 1 hàng đều nhau */
   .sk-topbar {
-    padding: 13px 14px;
+    padding: 10px 11px;
+    border-radius: 14px;
+    gap: 9px;
+  }
+  .sk-topbar-left {
+    gap: 9px;
+    width: 100%;
+  }
+  .sk-head-icon {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 11px;
   }
   .sk-head-title {
-    font-size: 1.06rem;
+    font-size: 0.94rem;
+    line-height: 1.2;
+  }
+  .sk-store-meta-row {
+    gap: 5px;
+    margin-top: 3px;
+  }
+  .sk-store-pill,
+  .sk-sync-pill {
+    font-size: 0.67rem;
+    padding: 2px 7px;
+  }
+  .sk-topbar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sk-topbar-actions .sk-btn {
+    width: 100%;
+    padding: 6px 4px;
+    font-size: 0.67rem;
+    gap: 3px;
+    border-radius: 9px;
+  }
+
+  /* Upload Card gọn đẹp: ẩn mô tả dài khi đã có dữ liệu, nút xếp lưới 2 cột cân đối */
+  .sk-upload-card {
+    padding: 12px 11px;
+    border-radius: 14px;
+  }
+  .sk-upload-card.is-compact {
+    padding: 10px 11px;
+  }
+  .sk-upload-inner {
+    gap: 9px;
+  }
+  .sk-upload-left {
+    gap: 9px;
+    flex: 1 1 100%;
+  }
+  .sk-upload-icon {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 10px;
+  }
+  .sk-upload-icon svg {
+    width: 19px;
+    height: 19px;
+  }
+  .sk-upload-title {
+    font-size: 0.85rem;
+    margin-bottom: 1px;
+  }
+  .sk-upload-desc {
+    font-size: 0.72rem;
+    line-height: 1.38;
+  }
+  .sk-upload-card.is-compact .sk-upload-desc {
+    display: none;
+  }
+  .sk-upload-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .sk-upload-btns .sk-btn {
+    width: 100%;
+    padding: 9px 7px;
+    font-size: 0.74rem;
+    border-radius: 10px;
+    gap: 5px;
+  }
+  #skNvBtnOpenRoster {
+    grid-column: 1 / -1;
+  }
+
+  /* Tab 1 KPI Grid 2x2 sắc nét + Ops Grid 2 cột (thẻ 3 tràn ngang) */
+  .sk-sec-head {
+    gap: 6px;
+  }
+  .sk-sec-title {
+    font-size: 0.84rem;
+  }
+  .sk-kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sk-ops-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sk-ops-grid > .sk-kpi-card:last-child {
+    grid-column: 1 / -1;
+  }
+  .sk-kpi-card {
+    padding: 11px 10px 10px;
+    border-radius: 13px;
+    gap: 6px;
+  }
+  .sk-kpi-top {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .sk-kpi-label {
+    font-size: 0.66rem;
+    line-height: 1.25;
+  }
+  .sk-kpi-tag {
+    font-size: 0.59rem;
+    padding: 1.5px 6px;
+  }
+  .sk-kpi-val {
+    font-size: 1.26rem;
+  }
+  .sk-kpi-unit {
+    font-size: 0.72rem;
+  }
+  .sk-kpi-sub {
+    font-size: 0.68rem;
+    line-height: 1.35;
+  }
+  .sk-kpi-grid-4 .sk-growth-pair {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .sk-kpi-grid-4 .sk-growth-mini {
+    padding: 5px 7px;
+    border-radius: 9px;
+    gap: 1px;
+  }
+  .sk-kpi-grid-4 .sk-growth-mini-lbl {
+    font-size: 0.58rem;
+  }
+  .sk-kpi-grid-4 .sk-growth-mini-val {
+    font-size: 0.94rem;
+  }
+  .sk-kpi-grid-4 .sk-growth-mini-sub {
+    font-size: 0.6rem;
+  }
+  .sk-combo-legend {
+    font-size: 0.64rem;
+    gap: 4px 8px;
+    flex-wrap: wrap;
+  }
+  .sk-chart-card,
+  .sk-insights-card {
+    padding: 12px 11px;
+    border-radius: 14px;
+  }
+  .sk-insight-item {
+    padding: 9px 10px;
+    border-radius: 11px;
+    gap: 8px;
+    font-size: 0.73rem;
+    line-height: 1.42;
   }
 }
 
@@ -2987,42 +3194,143 @@
   .sk-th-mob {
     display: inline;
   }
+  .sk-btn {
+    -webkit-tap-highlight-color: transparent;
+  }
   .sk-td-card {
-    padding: 12px 9px;
-    border-radius: 14px;
-    gap: 11px;
+    padding: 12px 10px;
+    border-radius: 15px;
+    gap: 10px;
+  }
+  .sk-td-header {
+    gap: 9px;
+    padding-bottom: 10px;
+  }
+  .sk-td-title {
+    font-size: 0.88rem;
+    line-height: 1.32;
+  }
+  .sk-td-sub {
+    gap: 4px 10px;
+    font-size: 0.71rem;
+    margin-top: 4px;
   }
   .sk-td-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 7px;
   }
   .sk-td-stat {
-    padding: 10px 10px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    gap: 2px;
+  }
+  .sk-td-stat-lbl {
+    font-size: 0.62rem;
   }
   .sk-td-stat-val {
-    font-size: 1.15rem !important;
+    font-size: 1.12rem !important;
   }
+  .sk-td-stat-sub {
+    font-size: 0.66rem;
+    line-height: 1.32;
+  }
+  /* Nút thao tác trong thẻ bảng: nút Xuất ảnh chính full-width trên cùng, còn lại chia lưới 2 cột đều nhau */
   .sk-td-header-actions {
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
   .sk-td-header-actions .sk-btn {
-    flex: 1 1 auto;
+    width: 100%;
     justify-content: center;
+    padding: 8px 4px;
+    font-size: 0.69rem;
+    gap: 3px;
+    border-radius: 9px;
+    letter-spacing: -0.01em;
   }
+  #skNvBtnExportPng,
+  #skTdBtnExportCombined {
+    order: -1;
+    grid-column: 1 / -1;
+    padding: 9px 10px;
+    font-size: 0.77rem;
+  }
+
+  /* Thanh lọc danh sách & liên kết Target gọn gàng trên mobile */
+  .sk-nv-roster-bar,
+  .sk-nv-target-link-banner {
+    padding: 8px 10px;
+    border-radius: 11px;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    gap: 7px;
+  }
+  .sk-nv-roster-bar-actions {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+  }
+  .sk-nv-roster-bar-actions .sk-btn,
+  .sk-nv-target-link-banner .sk-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 0.7rem;
+  }
+
+  .sk-td-seg-legend {
+    gap: 4px 10px;
+    font-size: 0.69rem;
+  }
+
+  /* Thanh lọc trạng thái vuốt ngang 1 hàng mượt mà kiểu app di động */
   .sk-td-toolbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 7px;
+  }
+  .sk-td-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .sk-td-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .sk-td-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 10px;
+    font-size: 0.71rem;
+  }
+  /* Sửa triệt để lỗi select cao 140px trong flex-column */
+  .sk-td-toolbar > .sk-td-sort {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    padding: 7px 10px;
+    font-size: 0.75rem;
   }
   .sk-nv-toolbar-right {
     width: 100%;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 6px;
   }
   .sk-nv-toolbar-right .sk-ta-search,
-  .sk-td-toolbar .sk-td-sort {
+  .sk-nv-toolbar-right .sk-td-sort {
     width: 100%;
+    min-width: 0;
     max-width: none;
-    flex: 1 1 140px;
+    flex: none;
+    height: auto;
+    padding: 7px 9px;
+    font-size: 0.73rem;
   }
 
   /* Hiển thị TRỌN VẸN toàn bộ bảng trên Mobile (100% chiều rộng, không cuộn ngang, không cắt cột) */
@@ -3040,41 +3348,47 @@
   .sk-td-table.sk-nv-table thead th,
   .sk-td-table.sk-contest-table thead th {
     padding: 8px 4px;
-    font-size: 0.64rem;
+    font-size: 0.63rem;
     letter-spacing: 0;
     white-space: nowrap;
   }
   .sk-td-table.sk-nv-table tbody td,
   .sk-td-table.sk-contest-table tbody td {
-    padding: 7px 4px;
+    padding: 8px 4px;
     font-size: 0.72rem;
     vertical-align: middle;
   }
+  .sk-td-table.sk-nv-table tbody tr:nth-child(even):not(.is-neg-row),
+  .sk-td-table.sk-contest-table tbody tr:nth-child(even):not(.is-star-row) {
+    background: #f8fafc;
+  }
 
-  /* Bảng Doanh Thu & Target QĐ Nhân Viên (5 cột vừa khít 100% màn hình mobile 360px+) */
+  /* Bảng Doanh Thu & Target QĐ Nhân Viên (5 cột tỷ lệ vàng cho màn hình 360px+) */
   .sk-nv-th-rank { width: 11%; text-align: center !important; }
-  .sk-nv-th-name { width: 37%; }
-  .sk-nv-th-target { width: 17%; }
-  .sk-nv-th-dt { width: 17%; }
-  .sk-nv-th-ht { width: 18%; }
+  .sk-nv-th-name { width: 41%; }
+  .sk-nv-th-target { width: 14.5%; }
+  .sk-nv-th-dt { width: 15.5%; }
+  .sk-nv-th-ht { width: 18%; padding-right: 6px !important; }
 
   .sk-nv-td-rank {
     text-align: center;
-    padding-left: 2px !important;
+    padding-left: 3px !important;
     padding-right: 2px !important;
   }
   .sk-nv-td-rank .sk-nv-rank-badge {
-    min-width: 24px;
+    min-width: 28px;
     height: 22px;
-    padding: 0 3px;
+    padding: 0 4px;
     border-radius: 6px;
-    font-size: 0.65rem;
+    font-size: 0.63rem;
+    white-space: nowrap;
   }
   .sk-nv-rank-mob {
     display: none !important;
   }
   .sk-nv-td-name {
     min-width: 0;
+    padding-right: 3px !important;
   }
   .sk-nv-td-name .sk-td-prog-cell {
     flex-direction: column-reverse;
@@ -3083,16 +3397,16 @@
   }
   .sk-nv-td-name .sk-td-prog-name {
     font-size: 0.75rem;
-    line-height: 1.22;
+    line-height: 1.24;
     word-break: break-word;
   }
   .sk-nv-td-name .sk-nv-code-pill {
-    font-size: 0.6rem;
+    font-size: 0.59rem;
     padding: 1px 5px;
     border-radius: 5px;
   }
   .sk-nv-td-name .sk-nv-role-chip {
-    font-size: 0.56rem;
+    font-size: 0.55rem;
     padding: 1px 4px;
     border-radius: 4px;
   }
@@ -3114,7 +3428,7 @@
   .sk-td-table tbody td.sk-nv-td-target,
   .sk-td-table tbody td.sk-nv-td-dt {
     white-space: nowrap;
-    font-size: 0.72rem;
+    font-size: 0.71rem;
     padding-left: 2px !important;
     padding-right: 3px !important;
   }
@@ -3130,11 +3444,11 @@
   }
   .sk-nv-td-ht {
     padding-left: 2px !important;
-    padding-right: 4px !important;
+    padding-right: 6px !important;
   }
   .sk-nv-td-ht .sk-nv-ht-pill {
-    min-width: 44px;
-    padding: 2px 5px;
+    min-width: 48px;
+    padding: 2.5px 6px;
     font-size: 0.67rem;
   }
 
@@ -3142,35 +3456,59 @@
   .sk-contest-table .sk-td-rank {
     display: none !important;
   }
-  .sk-ct-th-name { width: 34%; }
-  .sk-ct-th-actual { width: 16%; }
-  .sk-ct-th-target { width: 16%; }
+  .sk-ct-th-name { width: 33%; padding-left: 6px !important; }
+  .sk-ct-th-actual { width: 16.5%; }
+  .sk-ct-th-target { width: 16.5%; }
   .sk-ct-th-gap { width: 17%; }
-  .sk-ct-th-prog { width: 17%; text-align: right !important; }
+  .sk-ct-th-prog { width: 17%; text-align: right !important; padding-right: 6px !important; }
 
+  .sk-contest-table .sk-td-col-name {
+    padding-left: 6px !important;
+  }
   .sk-contest-table .sk-td-col-name .sk-td-prog-cell {
-    flex-wrap: wrap;
-    gap: 3px 4px;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    column-gap: 4px;
+    row-gap: 2px;
+    align-items: start;
+  }
+  .sk-contest-table .sk-td-star {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 0.78rem;
+    margin-top: 1px;
+  }
+  .sk-contest-table .sk-td-dot {
+    grid-column: 1;
+    grid-row: 1;
+    width: 7px;
+    height: 7px;
+    margin-top: 4px;
+    margin-left: 2px;
   }
   .sk-contest-table .sk-td-prog-name {
+    grid-column: 2;
+    grid-row: 1;
     font-size: 0.71rem;
-    line-height: 1.22;
+    line-height: 1.24;
     word-break: break-word;
   }
   .sk-contest-table .sk-td-unit-tag {
-    font-size: 0.58rem;
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    font-size: 0.56rem;
     padding: 1px 4px;
   }
   .sk-contest-table td[data-td-cell="actual"],
   .sk-contest-table td[data-td-cell="target"] {
-    font-size: 0.68rem;
+    font-size: 0.63rem;
     white-space: nowrap;
     padding-left: 2px !important;
-    padding-right: 3px !important;
+    padding-right: 4px !important;
   }
   .sk-contest-table .sk-td-target-orig {
-    font-size: 0.58rem;
+    font-size: 0.57rem;
   }
   .sk-contest-table td[data-td-cell="gap"] {
     padding-left: 2px !important;
@@ -3180,7 +3518,7 @@
   .sk-contest-table td[data-td-cell="gap"] .sk-td-gap {
     display: inline-block;
     padding: 2px 4px;
-    font-size: 0.6rem;
+    font-size: 0.59rem;
     line-height: 1.18;
     white-space: normal;
     text-align: center;
@@ -3188,7 +3526,7 @@
   .sk-contest-table .sk-td-col-prog {
     min-width: 0 !important;
     padding-left: 3px !important;
-    padding-right: 4px !important;
+    padding-right: 6px !important;
   }
   .sk-contest-table .sk-td-prog-wrap {
     flex-direction: column-reverse;
@@ -3261,13 +3599,25 @@
 
 @media (max-width: 640px) {
   .sk-tabs-bar {
-    gap: 6px;
-    padding: 5px;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
   }
   .sk-tab-btn {
-    padding: 10px 8px;
-    font-size: 0.78rem;
-    gap: 5px;
+    padding: 9px 4px;
+    font-size: 0.67rem;
+    gap: 3px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .sk-tab-ico {
+    font-size: 0.85rem;
+  }
+  .sk-tab-count {
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 0.6rem;
   }
   .sk-nv-ed-row {
     grid-template-columns: 1fr 1fr;
