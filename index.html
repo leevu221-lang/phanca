@@ -61,6 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
+  <link rel="stylesheet" href="suckhoe.css?v=20261227_v1">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -105,7 +106,7 @@
         window.__PHANCA_APP_ROOT_PATH = appRootPath;
         window.__PHANCA_APP_ROOT_HREF = appRootHref;
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
-        window.__PHANCA_APP_VERSION = '20261227_v166';
+        window.__PHANCA_APP_VERSION = '20261227_v167';
         if (directTab) {
           document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
           if (isHttp && directTab !== '8nttt' && document.head && typeof document.createElement === 'function') {
@@ -600,7 +601,7 @@
           </a>
 
           <!-- Ô 6: SỨC KHOẺ SIÊU THỊ -->
-          <a href="suckhoesieuthi/" class="hp-card is-green" data-portal-tab="suckhoesieuthi" data-portal-empty="true"
+          <a href="suckhoesieuthi/" class="hp-card is-green" data-portal-tab="suckhoesieuthi"
             aria-label="Mở mục SỨC KHOẺ SIÊU THỊ">
             <div class="hp-illus" aria-hidden="true">
               <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -652,19 +653,77 @@
     </div>
   </main>
 
-  <!-- Sức Khoẻ Siêu Thị View (/phanca/suckhoesieuthi/) -->
-  <main class="main-content trienkhai-main" id="sectionSucKhoeSieuThi" style="display: none;">
-    <div class="tk-wrap">
-      <div class="st-trienkhai-empty" style="border-color: #86efac;">
-        <div class="st-trienkhai-empty-icon" style="background: #dcfce7; color: #15803d;" aria-hidden="true">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
-            <path d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+  <!-- Sức Khoẻ Siêu Thị View (/phanca/suckhoesieuthi/) — Phân tích ảnh chỉ số thành Executive Dashboard -->
+  <main class="main-content sk-main" id="sectionSucKhoeSieuThi" style="display: none;">
+    <div class="sk-wrap">
+      <!-- Topbar -->
+      <div class="sk-topbar">
+        <div class="sk-topbar-left">
+          <div class="sk-head-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="sk-head-title">SỨC KHOẺ SIÊU THỊ</h2>
+            <p class="sk-head-sub">Tải ảnh chụp chỉ số siêu thị để tự động đọc số liệu và dựng Dashboard phân tích</p>
+          </div>
         </div>
-        <div class="st-trienkhai-empty-title">CHỨC NĂNG ĐANG XÂY DỰNG</div>
-        <div class="st-trienkhai-empty-sub">Mục SỨC KHOẺ SIÊU THỊ hiện chưa có nội dung và đang trong quá trình hoàn thiện. Vui lòng quay lại sau!</div>
+        <div class="sk-topbar-actions">
+          <button type="button" class="sk-btn" id="skBtnPublishCloud" title="Lưu Dashboard hiện tại lên hệ thống cho toàn siêu thị xem (Admin)">☁️ Lưu lên hệ thống</button>
+        </div>
       </div>
+
+      <!-- Upload / Paste Zone -->
+      <div class="sk-upload-card" id="skUploadCard">
+        <div class="sk-upload-inner">
+          <div class="sk-upload-left">
+            <div class="sk-upload-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="17 8 12 3 7 8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                <line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="sk-upload-title">Tải ảnh chụp màn hình chỉ số siêu thị</h3>
+              <p class="sk-upload-desc">Chọn ảnh từ điện thoại / máy tính, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> để dán trực tiếp — hệ thống sẽ tự tách từng ô KPI và dựng Dashboard.</p>
+            </div>
+          </div>
+          <div class="sk-upload-btns">
+            <input type="file" id="skInputFile" class="sk-file-hidden" accept="image/*">
+            <button type="button" class="sk-btn sk-btn-primary" id="skBtnPickImage">📷 Chọn ảnh phân tích</button>
+            <button type="button" class="sk-btn" id="skBtnLoadSample">⚡ Dữ liệu mẫu</button>
+          </div>
+        </div>
+
+        <div class="sk-progress-box" id="skProgressBox" role="status" aria-live="polite">
+          <div class="sk-progress-row">
+            <span id="skProgressLabel">Đang phân tích ảnh...</span>
+            <span id="skProgressPct">0%</span>
+          </div>
+          <div class="sk-progress-track">
+            <div class="sk-progress-fill" id="skProgressFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Reports History Strip -->
+      <div class="sk-history-bar" id="skHistoryBar">
+        <span class="sk-history-label">📂 Báo cáo đã lưu:</span>
+        <div class="sk-history-chips" id="skHistoryChips"></div>
+      </div>
+
+      <!-- Empty State -->
+      <div class="sk-empty-state" id="skEmptyState">
+        <h3 class="sk-empty-title">CHƯA CÓ DỮ LIỆU PHÂN TÍCH</h3>
+        <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh phân tích"</strong> (hoặc dán ảnh chụp chỉ số DT quy đổi, % HT Target, SSG, TLPVTC, LNQĐ, E-bill, Combo...) để hệ thống tự động tạo Dashboard Sức Khoẻ Siêu Thị kèm biểu đồ và đề xuất hành động.</p>
+        <button type="button" class="sk-btn sk-btn-primary" id="skBtnEmptySample">⚡ Xem thử Dashboard mẫu</button>
+      </div>
+
+      <!-- Dynamic Dashboard Container -->
+      <div class="sk-dashboard" id="skDashboardHost"></div>
     </div>
   </main>
 
@@ -6507,14 +6566,175 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Chỉnh Sửa Nhanh Số Liệu Sức Khoẻ Siêu Thị -->
+  <div id="skEditModal" class="sk-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="skEditModalTitle"
+    aria-hidden="true">
+    <div class="sk-modal-card">
+      <div class="sk-modal-head">
+        <h3 id="skEditModalTitle">Chỉnh Sửa Số Liệu Dashboard</h3>
+        <button type="button" class="sk-modal-close" id="skBtnCloseEdit" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <div class="sk-form-grid">
+          <div class="sk-field">
+            <label class="sk-label" for="skEdStoreName">Tên siêu thị / Tiêu đề</label>
+            <input type="text" id="skEdStoreName" class="sk-input" placeholder="SIÊU THỊ ĐIỆN MÁY XANH">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdReportDate">Ngày chốt số liệu</label>
+            <input type="text" id="skEdReportDate" class="sk-input" placeholder="VD: 26/12">
+          </div>
+        </div>
+
+        <div class="sk-form-section-lbl">1. Doanh thu &amp; Tăng trưởng (Triệu đồng / %)</div>
+        <div class="sk-form-grid-3">
+          <div class="sk-field">
+            <label class="sk-label" for="skEdDtQuyDoi">DT quy đổi lũy kế</label>
+            <input type="text" id="skEdDtQuyDoi" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdDtDuKien">DT dự kiến</label>
+            <input type="text" id="skEdDtDuKien" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdTargetDt">Target DT</label>
+            <input type="text" id="skEdTargetDt" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdHtTargetDtPct">% HT Target DT</label>
+            <input type="text" id="skEdHtTargetDtPct" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdDtKhoanVay">DT quy đổi khoản vay</label>
+            <input type="text" id="skEdDtKhoanVay" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdTtTb3tPct">TT vs TB 3 tháng (%)</label>
+            <input type="text" id="skEdTtTb3tPct" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdTb3tVal">Mốc TB 3 tháng</label>
+            <input type="text" id="skEdTb3tVal" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdSsgPct">SSG lũy kế (%)</label>
+            <input type="text" id="skEdSsgPct" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdCungKyVal">DT cùng kỳ năm trước</label>
+            <input type="text" id="skEdCungKyVal" class="sk-input" inputmode="decimal">
+          </div>
+        </div>
+
+        <div class="sk-form-section-lbl">2. Lợi nhuận QĐ &amp; Hiệu suất phục vụ</div>
+        <div class="sk-form-grid-3">
+          <div class="sk-field">
+            <label class="sk-label" for="skEdHtLnqdPct">% HT LNQĐ</label>
+            <input type="text" id="skEdHtLnqdPct" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdLnqdActual">LNQĐ đạt</label>
+            <input type="text" id="skEdLnqdActual" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdLnqdTarget">Target LNQĐ</label>
+            <input type="text" id="skEdLnqdTarget" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdTlpvtcPct">TLPVTC lũy kế (%)</label>
+            <input type="text" id="skEdTlpvtcPct" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdBills">Số bill</label>
+            <input type="text" id="skEdBills" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdCustomers">Số lượt khách</label>
+            <input type="text" id="skEdCustomers" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdEbillPct">Tỷ lệ E-bill (%)</label>
+            <input type="text" id="skEdEbillPct" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdEbillCount">Đơn E-bill</label>
+            <input type="text" id="skEdEbillCount" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdEbillTotal">Tổng đơn</label>
+            <input type="text" id="skEdEbillTotal" class="sk-input" inputmode="numeric">
+          </div>
+        </div>
+
+        <div class="sk-form-section-lbl">3. Combo Nhà Mới &amp; Trả Chậm</div>
+        <div class="sk-form-grid-3">
+          <div class="sk-field">
+            <label class="sk-label" for="skEdComboCount">Combo đạt</label>
+            <input type="text" id="skEdComboCount" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdComboProjected">Combo dự kiến</label>
+            <input type="text" id="skEdComboProjected" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdComboGrowthPct">Combo % so kỳ trước</label>
+            <input type="text" id="skEdComboGrowthPct" class="sk-input" inputmode="decimal">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdComboPrevCount">Combo kỳ trước</label>
+            <input type="text" id="skEdComboPrevCount" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdComboCE">Combo CE</label>
+            <input type="text" id="skEdComboCE" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdComboGD">Combo GD</label>
+            <input type="text" id="skEdComboGD" class="sk-input" inputmode="numeric">
+          </div>
+          <div class="sk-field">
+            <label class="sk-label" for="skEdTraChamPct">Tỷ trọng trả chậm (%) — để trống nếu chưa có</label>
+            <input type="text" id="skEdTraChamPct" class="sk-input" inputmode="decimal" placeholder="Để trống nếu —">
+          </div>
+        </div>
+      </div>
+      <div class="sk-modal-foot">
+        <button type="button" class="sk-btn" id="skBtnCancelEdit">Hủy</button>
+        <button type="button" class="sk-btn sk-btn-primary" id="skBtnSaveEdit">Cập nhật Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xem Ảnh Gốc & Nội Dung OCR Đối Chiếu -->
+  <div id="skSourceModal" class="sk-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="skSourceModalTitle"
+    aria-hidden="true">
+    <div class="sk-modal-card">
+      <div class="sk-modal-head">
+        <h3 id="skSourceModalTitle">Đối Chiếu Ảnh Gốc &amp; Dữ Liệu OCR</h3>
+        <button type="button" class="sk-modal-close" id="skBtnCloseSource" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <img id="skSourceImgEl" class="sk-source-img-preview" alt="Ảnh chỉ số gốc đã tải lên">
+        <div class="sk-field">
+          <label class="sk-label">Văn bản đọc được từ từng ô KPI (OCR):</label>
+          <div id="skOcrRawText" class="sk-ocr-raw-box"></div>
+        </div>
+      </div>
+      <div class="sk-modal-foot">
+        <button type="button" class="sk-btn sk-btn-primary" id="skBtnDoneSource">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Application Script -->
   <script src="app.js?v=20261029_fb_opt"></script>
 
-  <!-- Triển Khai Module Script (nạp trước flyer.js để sẵn sàng khi mở trực tiếp /phanca/trienkhai/) -->
+  <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261225_v9"></script>
+  <script src="suckhoe.js?v=20261227_v1"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261227_portal_v8"></script>
+  <script src="flyer.js?v=20261227_portal_v9"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>

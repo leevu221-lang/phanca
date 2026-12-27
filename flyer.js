@@ -1584,6 +1584,9 @@ function setupFlyerNavTabs() {
     } else if (target === 'suckhoesieuthi') {
       if (sectionSucKhoeSieuThi) sectionSucKhoeSieuThi.style.display = 'block';
       if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+      if (window.SucKhoeModule && typeof window.SucKhoeModule.onOpen === 'function') {
+        window.SucKhoeModule.onOpen();
+      }
     } else {
       if (tabSchedule) tabSchedule.classList.add('active');
       if (sectionSchedule) sectionSchedule.style.display = 'block';

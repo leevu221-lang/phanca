@@ -1,0 +1,2099 @@
+/* ==========================================================================
+   MODULE: SỨC KHOẺ SIÊU THỊ — OCR PHÂN TÍCH ẢNH & EXECUTIVE DASHBOARD
+   - Tải ảnh chụp chỉ số siêu thị (hoặc dán Ctrl+V) -> Tự nhận diện từng ô KPI
+     bằng bộ tách thẻ Canvas + OCR Tesseract.js v5 (chạy hoàn toàn trên máy)
+   - Tự kiểm tra chéo & chuẩn hóa số liệu bằng công thức toán học
+   - Dựng Dashboard trực quan (Điểm sức khoẻ, Biểu đồ so sánh DT, Tiến độ KPI,
+     Hiệu suất bán hàng, Combo CE/GD, Nhận xét & đề xuất hành động)
+   - Hỗ trợ chỉnh sửa số liệu nhanh, xuất ảnh PNG sắc nét gửi Zalo, Copy báo cáo
+     Zalo, và lưu lịch sử báo cáo lên Firebase (Admin PIN: 43751)
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const SK_FIRESTORE_DOC = 'suckhoe_master';
+  const SK_LOCAL_KEY = 'PHANCA_SUCKHOE_LAST_V1';
+  const SK_TESSERACT_URLS = [
+    'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+    'https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'
+  ];
+  const SK_ADMIN_SESSION_KEY = 'PHANCA_TRIENKHAI_ADMIN_UNLOCKED_V1';
+  const SK_DEFAULT_PIN = '43751';
+
+  const SK_SAMPLE_DATA = {
+    storeName: 'SIÊU THỊ ĐIỆN MÁY XANH',
+    reportDate: '26/12',
+    dtQuyDoi: 6422,
+    dtKhoanVay: 2,
+    giaiNganKhoanVay: 0,
+    dtDuKien: 7556,
+    htTargetDtPct: 154.3,
+    targetDt: 4896,
+    ttTb3tPct: 22.8,
+    tb3tVal: 5231,
+    ssgPct: 26.5,
+    cungKyVal: 5077,
+    cungKyYear: '2025',
+    tlpvtcPct: 9.2,
+    bills: 1412,
+    customers: 15397,
+    traChamPct: null,
+    traChamNote: 'Tính trên DT thực — cần quyền xem',
+    htLnqdPct: 106.7,
+    lnqdActual: 1154,
+    lnqdTarget: 1082,
+    ebillPct: 5.5,
+    ebillCount: 51,
+    ebillTotal: 920,
+    comboCount: 7,
+    comboProjected: 8,
+    comboGrowthPct: -61.1,
+    comboPrevLabel: '01–26/11',
+    comboPrevCount: 18,
+    comboCE: 5,
+    comboGD: 2,
+    updatedAt: Date.now(),
+    sourceMode: 'sample'
+  };
+
+  const skState = {
+    current: null,
+    sourceImageUrl: '',
+    rawOcrCards: [],
+    savedReports: [],
+    activeSavedId: null,
+    scanning: false,
+    initialized: false
+  };
+
+  let skTesseractPromise = null;
+  let skDb = null;
+  let skUnsub = null;
+
+  function escapeHtml(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showSkToast(msg, type = 'info') {
+    if (typeof window.showToast === 'function') {
+      window.showToast(msg, type);
+    }
+  }
+
+  function numOrNull(v) {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function fmtInt(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    return Math.round(Number(n)).toLocaleString('en-US');
+  }
+
+  function fmtDec(n, digits = 1) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    const num = Number(n);
+    return num.toLocaleString('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits
+    });
+  }
+
+  function fmtSignedPct(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    const num = Number(n);
+    const sign = num > 0 ? '+' : '';
+    return `${sign}${num.toFixed(1)}%`;
+  }
+
+  function stripDiacritics(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D');
+  }
+
+  function parseFormattedNumber(rawStr) {
+    if (!rawStr) return null;
+    let s = String(rawStr)
+      .replace(/[Oo]/g, '0')
+      .replace(/[lI|]/g, '1')
+      .replace(/\s+/g, '')
+      .replace(/[−–—]/g, '-');
+    // Nhận diện dấu phẩy hàng nghìn (6,422 / 15,397) vs dấu thập phân (154.3 / 9,2)
+    if (/^[+-]?\d{1,3}(,\d{3})+$/.test(s)) {
+      s = s.replace(/,/g, '');
+    } else if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(s)) {
+      s = s.replace(/\./g, '');
+    } else if (/^[+-]?\d+,\d{1,2}$/.test(s)) {
+      s = s.replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // ---------------- BỘ TÁCH THẺ KPI & TĂNG TƯƠNG PHẢN ẢNH TRÊN CANVAS ----------------
+  function detectKpiCardBoxes(canvas) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const imgData = ctx.getImageData(0, 0, w, h).data;
+
+    // Ước lượng độ sáng nền trắng thực tế của ảnh (chống ảnh hơi tối hoặc nén JPEG)
+    const lumSamples = [];
+    const stepX = Math.max(2, Math.floor(w / 120));
+    const stepY = Math.max(2, Math.floor(h / 160));
+    for (let y = 0; y < h; y += stepY) {
+      for (let x = 0; x < w; x += stepX) {
+        const idx = (y * w + x) * 4;
+        lumSamples.push((imgData[idx] + imgData[idx + 1] + imgData[idx + 2]) / 3);
+      }
+    }
+    lumSamples.sort((a, b) => a - b);
+    const whiteRef = lumSamples[Math.floor(lumSamples.length * 0.88)] || 252;
+    const whiteThresh = Math.max(232, Math.min(251, whiteRef - 4));
+
+    function isPureWhite(x, y) {
+      const idx = (y * w + x) * 4;
+      return imgData[idx] >= whiteThresh && imgData[idx + 1] >= whiteThresh && imgData[idx + 2] >= whiteThresh;
+    }
+
+    // 1. Tìm rãnh dọc chia cột (hỗ trợ 2 cột chuẩn mobile, hoặc 3-4 cột tablet, hoặc 1 cột)
+    const colFrac = new Float32Array(w);
+    const ySampleStep = Math.max(4, Math.floor(h / 180));
+    const yCount = Math.ceil(h / ySampleStep);
+    for (let x = 0; x < w; x++) {
+      let wc = 0;
+      for (let y = 0; y < h; y += ySampleStep) {
+        if (isPureWhite(x, y)) wc++;
+      }
+      colFrac[x] = wc / yCount;
+    }
+
+    // Tìm các rãnh dọc bên trong vùng [18%..82%] chiều rộng
+    const vGutters = [];
+    let inG = false;
+    let gStart = 0;
+    const xMinG = Math.floor(w * 0.18);
+    const xMaxG = Math.floor(w * 0.82);
+    for (let x = xMinG; x <= xMaxG; x++) {
+      const isGutter = colFrac[x] <= 0.04;
+      if (isGutter && !inG) {
+        inG = true;
+        gStart = x;
+      } else if (!isGutter && inG) {
+        if (x - gStart >= Math.max(6, Math.floor(w * 0.008))) {
+          vGutters.push(Math.floor((gStart + x) / 2));
+        }
+        inG = false;
+      }
+    }
+
+    // Dựng danh sách các cột [x0, x1]
+    const colRanges = [];
+    const cuts = [0, ...vGutters, w];
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const c0 = cuts[i];
+      const c1 = cuts[i + 1];
+      if (c1 - c0 >= Math.max(140, Math.floor(w * 0.2))) {
+        colRanges.push([c0, c1]);
+      }
+    }
+    if (!colRanges.length) colRanges.push([0, w]);
+
+    // 2. Trong mỗi cột, tách các thẻ ngang dựa trên vùng trắng đặc trưng của thẻ
+    const boxes = [];
+    colRanges.forEach(([cx0, cx1], colIdx) => {
+      const padX = Math.max(8, Math.floor((cx1 - cx0) * 0.06));
+      const sx0 = Math.min(cx1 - 1, cx0 + padX);
+      const sx1 = Math.max(sx0 + 1, cx1 - padX);
+      const xStep = Math.max(2, Math.floor((sx1 - sx0) / 80));
+
+      const rowIsCard = new Uint8Array(h);
+      for (let y = 0; y < h; y++) {
+        let wc = 0;
+        let tot = 0;
+        for (let x = sx0; x < sx1; x += xStep) {
+          tot++;
+          if (isPureWhite(x, y)) wc++;
+        }
+        if (tot > 0 && wc / tot >= 0.18) {
+          rowIsCard[y] = 1;
+        }
+      }
+
+      const bands = [];
+      let inB = false;
+      let bStart = 0;
+      for (let y = 0; y < h; y++) {
+        if (rowIsCard[y] && !inB) {
+          inB = true;
+          bStart = y;
+        } else if (!rowIsCard[y] && inB) {
+          bands.push([bStart, y]);
+          inB = false;
+        }
+      }
+      if (inB) bands.push([bStart, h]);
+
+      // Gộp các khe nhỏ bên trong cùng 1 thẻ (<= 12px)
+      const merged = [];
+      bands.forEach((b) => {
+        if (merged.length && b[0] - merged[merged.length - 1][1] <= 12) {
+          merged[merged.length - 1][1] = b[1];
+        } else {
+          merged.push([b[0], b[1]]);
+        }
+      });
+
+      const minCardH = Math.max(60, Math.floor(h * 0.055));
+      merged.forEach(([y0, y1]) => {
+        if (y1 - y0 >= minCardH) {
+          boxes.push({
+            col: colIdx,
+            x: Math.max(0, cx0 + 4),
+            y: Math.max(0, y0 - 2),
+            w: Math.max(40, (cx1 - cx0) - 8),
+            h: Math.min(h - Math.max(0, y0 - 2), (y1 - y0) + 4)
+          });
+        }
+      });
+    });
+
+    // Sắp xếp theo thứ tự đọc tự nhiên (trên xuống dưới, trái sang phải)
+    boxes.sort((a, b) => {
+      if (Math.abs(a.y - b.y) > 40) return a.y - b.y;
+      return a.x - b.x;
+    });
+    return boxes;
+  }
+
+  function renderCrispOcrCardCanvas(sourceCanvas, box) {
+    const pad = 26;
+    const scale = Math.min(2.6, Math.max(1.35, 680 / Math.max(1, box.w)));
+    const outW = Math.round(box.w * scale) + pad * 2;
+    const outH = Math.round(box.h * scale) + pad * 2;
+    const c = document.createElement('canvas');
+    c.width = outW;
+    c.height = outH;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(sourceCanvas, box.x, box.y, box.w, box.h, pad, pad, Math.round(box.w * scale), Math.round(box.h * scale));
+
+    // Xử lý tương phản thông minh: giữ cả chữ đen, chữ xám đậm, SỐ XANH LÁ (+154.3%, +22.8%) & SỐ ĐỎ (-61.1%)
+    // thành mực đen sắc nét trên nền trắng tinh, đồng thời rửa sạch nền pastel mờ của icon
+    const img = ctx.getImageData(0, 0, outW, outH);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC - minC;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      // Màu xanh lá / đỏ đậm của con số KPI (bão hòa cao, không quá chói sáng) -> ép đậm xuống đen
+      const isColoredText = sat >= 42 && lum <= 212;
+      const isDarkText = lum <= 198;
+
+      if (isColoredText) {
+        const ink = Math.max(0, Math.min(255, Math.round((lum - 85) * 1.15)));
+        d[i] = d[i + 1] = d[i + 2] = Math.min(ink, 45);
+      } else if (isDarkText) {
+        // Kéo giãn tương phản mượt giữ anti-aliasing cho Tesseract
+        const v = Math.max(0, Math.min(255, Math.round((lum - 60) * 1.85)));
+        d[i] = d[i + 1] = d[i + 2] = v;
+      } else {
+        d[i] = d[i + 1] = d[i + 2] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  // ---------------- BỘ PHÂN TÍCH SỐ LIỆU KPI & TỰ KIỂM TRA CHÉO ----------------
+  function extractFirstPercent(str) {
+    const m = String(str || '').match(/([+-]?\s*\d{1,4}(?:[.,]\d{1,2})?)\s*%/);
+    if (!m) return null;
+    return parseFormattedNumber(m[1]);
+  }
+
+  function extractBigNumbers(str) {
+    const out = [];
+    const re = /[+-]?\d[\d.,]*/g;
+    let m;
+    while ((m = re.exec(String(str || ''))) !== null) {
+      const val = parseFormattedNumber(m[0]);
+      if (val !== null) out.push({ raw: m[0], val, index: m.index });
+    }
+    return out;
+  }
+
+  function parseSingleCardIntoMetrics(rawText, metrics) {
+    const text = String(rawText || '').trim();
+    if (!text) return;
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const flat = lines.join(' ');
+    const norm = stripDiacritics(flat).toLowerCase();
+
+    // Tách ngày chốt nếu xuất hiện (VD: "tới 26/12", "tới hết ngày 26")
+    const fullDateM = norm.match(/toi\s+(\d{1,2}\/\d{1,2})/);
+    if (fullDateM && !metrics.reportDate) {
+      metrics.reportDate = fullDateM[1];
+    } else if (!metrics.reportDate) {
+      const dayOnlyM = norm.match(/ngay\s+(\d{1,2})\b/);
+      if (dayOnlyM) metrics.reportDate = `Ngày ${dayOnlyM[1]}`;
+    }
+
+    // 1. DT quy đổi khoản vay (khớp trước DT quy đổi)
+    if (norm.includes('khoan vay') && !norm.includes('du kien')) {
+      const valLine = lines.find((l, i) => i > 0 && /^\d[\d.,]*$/.test(l.replace(/\s+/g, '')));
+      if (valLine) {
+        metrics.dtKhoanVay = parseFormattedNumber(valLine);
+      } else {
+        const nums = extractBigNumbers(lines.slice(1).join(' '));
+        if (nums.length) metrics.dtKhoanVay = nums[0].val;
+      }
+      const gnM = norm.match(/giai\s*ngan\s*(\d[\d.,]*)/);
+      if (gnM) metrics.giaiNganKhoanVay = parseFormattedNumber(gnM[1]);
+      return;
+    }
+
+    // 2. DT quy đổi
+    if (norm.includes('dt quy doi') || (norm.includes('quy doi') && norm.includes('luy ke'))) {
+      const valLine = lines.find((l, i) => i > 0 && /^[\d.,\s]+$/.test(l));
+      if (valLine) {
+        metrics.dtQuyDoi = parseFormattedNumber(valLine);
+      } else {
+        const nums = extractBigNumbers(lines.slice(1).join(' '));
+        const big = nums.find((x) => x.val >= 50) || nums[0];
+        if (big) metrics.dtQuyDoi = big.val;
+      }
+      return;
+    }
+
+    // 3. DT dự kiến
+    if (norm.includes('dt du kien') || (norm.includes('du kien') && norm.includes('khoan vay'))) {
+      const valLine = lines.find((l, i) => i > 0 && /^[\d.,\s]+$/.test(l));
+      if (valLine) {
+        metrics.dtDuKien = parseFormattedNumber(valLine);
+      } else {
+        const nums = extractBigNumbers(lines.slice(1).join(' '));
+        const big = nums.find((x) => x.val >= 50) || nums[0];
+        if (big) metrics.dtDuKien = big.val;
+      }
+      const kvM = norm.match(/qd\s*(\d[\d.,]*)/);
+      if (kvM && metrics.dtKhoanVay === null) {
+        metrics.dtKhoanVay = parseFormattedNumber(kvM[1]);
+      }
+      return;
+    }
+
+    // 4. % HT target DT
+    if (norm.includes('target dt') || (norm.includes('ht') && norm.includes('target') && !norm.includes('lnqd'))) {
+      const pct = extractFirstPercent(flat);
+      if (pct !== null) metrics.htTargetDtPct = pct;
+      const tM = norm.match(/target\s*[:\s]*(\d[\d.,]*)/);
+      if (tM) metrics.targetDt = parseFormattedNumber(tM[1]);
+      return;
+    }
+
+    // 5. TT vs TB 3 tháng
+    if (norm.includes('tb 3') || norm.includes('tb3t') || norm.includes('3 thang')) {
+      const pct = extractFirstPercent(flat);
+      if (pct !== null) metrics.ttTb3tPct = pct;
+      const refM = norm.match(/(?:cua\s*so|tb3t)[^0-9]*(\d[\d.,]{2,})/);
+      if (refM) {
+        metrics.tb3tVal = parseFormattedNumber(refM[1]);
+      } else {
+        const nums = extractBigNumbers(flat.replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' '));
+        const big = nums.find((x) => x.val >= 100);
+        if (big) metrics.tb3tVal = big.val;
+      }
+      return;
+    }
+
+    // 6. SSG lũy kế
+    if (norm.includes('ssg') || norm.includes('cung ky')) {
+      const pct = extractFirstPercent(flat);
+      if (pct !== null) metrics.ssgPct = pct;
+      const ckM = norm.match(/cung\s*ky\s*(20\d{2})?\s*[:\-]?\s*(\d[\d.,]{2,})/);
+      if (ckM) {
+        if (ckM[1]) metrics.cungKyYear = ckM[1];
+        metrics.cungKyVal = parseFormattedNumber(ckM[2]);
+      }
+      return;
+    }
+
+    // 7. TLPVTC lũy kế
+    if (norm.includes('tlpvtc') || norm.includes('bill') && norm.includes('khach')) {
+      const pct = extractFirstPercent(flat);
+      if (pct !== null) metrics.tlpvtcPct = pct;
+      const bkM = norm.match(/(\d[\d.,]*)\s*bill\s*\/\s*(\d[\d.,]*)\s*khach/);
+      if (bkM) {
+        metrics.bills = parseFormattedNumber(bkM[1]);
+        metrics.customers = parseFormattedNumber(bkM[2]);
+      }
+      return;
+    }
+
+    // 8. Tỷ trọng trả chậm
+    if (norm.includes('tra cham') || norm.includes('dt thuc')) {
+      const pct = extractFirstPercent(flat);
+      if (pct !== null) {
+        metrics.traChamPct = pct;
+        metrics.traChamNote = 'Tính trên doanh thu thực';
+      } else {
+        metrics.traChamPct = null;
+        metrics.traChamNote = norm.includes('quye') ? 'Tính trên DT thực — cần quyền xem' : 'Chưa có dữ liệu';
+      }
+      return;
+    }
+
+    // 9. % HT LNQĐ
+    if (norm.includes('lnqd') || norm.includes('lnq') || (norm.includes('dat') && norm.includes('target'))) {
+      const pct = extractFirstPercent(flat);
+      if (pct !== null) metrics.htLnqdPct = pct;
+      const datM = norm.match(/dat\s*[:\s]*(\d[\d.,]*)/);
+      if (datM) metrics.lnqdActual = parseFormattedNumber(datM[1]);
+      const tgM = norm.match(/target\s*[:\s]*(\d[\d.,]*)/);
+      if (tgM) metrics.lnqdTarget = parseFormattedNumber(tgM[1]);
+      return;
+    }
+
+    // 10. Tỷ lệ E bill
+    if (norm.includes('e bill') || norm.includes('ebill') || norm.includes('e-bill') || (norm.includes('don') && norm.includes('/'))) {
+      const pct = extractFirstPercent(flat);
+      if (pct !== null) metrics.ebillPct = pct;
+      const ratioM = norm.match(/(\d[\d.,]*)\s*\/\s*(\d[\d.,]*)\s*don/);
+      if (ratioM) {
+        metrics.ebillCount = parseFormattedNumber(ratioM[1]);
+        metrics.ebillTotal = parseFormattedNumber(ratioM[2]);
+      }
+      const dM = norm.match(/toi\s+(\d{1,2}\/\d{1,2})/);
+      if (dM) metrics.reportDate = dM[1];
+      return;
+    }
+
+    // 11. Combo nhà mới CE + Gia dụng
+    if (norm.includes('combo') || (norm.includes('ce') && norm.includes('gd'))) {
+      const cntM = norm.match(/(\d[\d.,]*)\s*combo/);
+      if (cntM) metrics.comboCount = parseFormattedNumber(cntM[1]);
+      const projM = norm.match(/du\s*kien\s*[:\s]*(\d[\d.,]*)/);
+      if (projM) metrics.comboProjected = parseFormattedNumber(projM[1]);
+      const pctM = flat.match(/([+-]?\s*\d{1,3}(?:[.,]\d{1,2})?)\s*%/);
+      if (pctM) {
+        let val = parseFormattedNumber(pctM[1]);
+        if (val !== null) {
+          // Nếu có ký hiệu tam giác giảm (▼ / v) mà OCR mất dấu trừ
+          if ((/[▼▾v]/i.test(flat.slice(0, pctM.index + 2)) || norm.includes('-')) && val > 0) {
+            // Sẽ được cross-check chính xác theo comboCount vs comboPrevCount bên dưới
+          }
+          metrics.comboGrowthPct = val;
+        }
+      }
+      const prevM = norm.match(/so\s*([0-9]{1,2}\s*[-–—]\s*[0-9]{1,2}\/[0-9]{1,2})\s*[:\s]*(\d[\d.,]*)/);
+      if (prevM) {
+        metrics.comboPrevLabel = prevM[1].replace(/\s+/g, '');
+        metrics.comboPrevCount = parseFormattedNumber(prevM[2]);
+      } else {
+        const prevSimple = norm.match(/:\s*(\d{1,4})\b/);
+        if (prevSimple) metrics.comboPrevCount = parseFormattedNumber(prevSimple[1]);
+      }
+      const ceM = norm.match(/\bce\s*[:\s]*(\d+)/);
+      const gdM = norm.match(/\bgd\s*[:\s]*(\d+)/);
+      if (ceM) metrics.comboCE = parseFormattedNumber(ceM[1]);
+      if (gdM) metrics.comboGD = parseFormattedNumber(gdM[1]);
+    }
+  }
+
+  function repairDecimalIfNeeded(parsedPct, expectedPct) {
+    if (expectedPct === null || !Number.isFinite(expectedPct)) return parsedPct;
+    if (parsedPct === null || !Number.isFinite(parsedPct)) {
+      return Math.round(expectedPct * 10) / 10;
+    }
+    // Nếu OCR bỏ sót dấu chấm thập phân (VD: 1543 thay vì 154.3, hoặc 92 thay vì 9.2)
+    if (Math.abs(parsedPct / 10 - expectedPct) <= 1.2 && Math.abs(parsedPct - expectedPct) > 8) {
+      return Math.round((parsedPct / 10) * 10) / 10;
+    }
+    // Nếu OCR mất dấu âm (VD: +61.1 thay vì -61.1 khi thực tế giảm)
+    if (expectedPct < 0 && parsedPct > 0 && Math.abs(-parsedPct - expectedPct) <= 2.5) {
+      return -parsedPct;
+    }
+    return parsedPct;
+  }
+
+  function selfHealMetrics(raw) {
+    const m = {
+      storeName: String(raw.storeName || 'SIÊU THỊ ĐIỆN MÁY XANH').trim().toLocaleUpperCase('vi-VN'),
+      reportDate: String(raw.reportDate || '').trim(),
+      dtQuyDoi: numOrNull(raw.dtQuyDoi),
+      dtKhoanVay: numOrNull(raw.dtKhoanVay),
+      giaiNganKhoanVay: numOrNull(raw.giaiNganKhoanVay),
+      dtDuKien: numOrNull(raw.dtDuKien),
+      htTargetDtPct: numOrNull(raw.htTargetDtPct),
+      targetDt: numOrNull(raw.targetDt),
+      ttTb3tPct: numOrNull(raw.ttTb3tPct),
+      tb3tVal: numOrNull(raw.tb3tVal),
+      ssgPct: numOrNull(raw.ssgPct),
+      cungKyVal: numOrNull(raw.cungKyVal),
+      cungKyYear: String(raw.cungKyYear || '2025').trim(),
+      tlpvtcPct: numOrNull(raw.tlpvtcPct),
+      bills: numOrNull(raw.bills),
+      customers: numOrNull(raw.customers),
+      traChamPct: numOrNull(raw.traChamPct),
+      traChamNote: String(raw.traChamNote || 'Tính trên DT thực — cần quyền xem').trim(),
+      htLnqdPct: numOrNull(raw.htLnqdPct),
+      lnqdActual: numOrNull(raw.lnqdActual),
+      lnqdTarget: numOrNull(raw.lnqdTarget),
+      ebillPct: numOrNull(raw.ebillPct),
+      ebillCount: numOrNull(raw.ebillCount),
+      ebillTotal: numOrNull(raw.ebillTotal),
+      comboCount: numOrNull(raw.comboCount),
+      comboProjected: numOrNull(raw.comboProjected),
+      comboGrowthPct: numOrNull(raw.comboGrowthPct),
+      comboPrevLabel: String(raw.comboPrevLabel || 'kỳ trước').trim(),
+      comboPrevCount: numOrNull(raw.comboPrevCount),
+      comboCE: numOrNull(raw.comboCE),
+      comboGD: numOrNull(raw.comboGD),
+      updatedAt: Number(raw.updatedAt) || Date.now(),
+      sourceMode: String(raw.sourceMode || 'ocr')
+    };
+
+    // Tự kiểm tra chéo & sửa lỗi dấu chấm / dấu âm từ OCR
+    if (m.dtDuKien !== null && m.targetDt !== null && m.targetDt > 0) {
+      const exp = (m.dtDuKien / m.targetDt) * 100;
+      m.htTargetDtPct = repairDecimalIfNeeded(m.htTargetDtPct, exp);
+    }
+    if (m.lnqdActual !== null && m.lnqdTarget !== null && m.lnqdTarget > 0) {
+      const exp = (m.lnqdActual / m.lnqdTarget) * 100;
+      m.htLnqdPct = repairDecimalIfNeeded(m.htLnqdPct, exp);
+    }
+    if (m.dtQuyDoi !== null && m.tb3tVal !== null && m.tb3tVal > 0) {
+      const exp = ((m.dtQuyDoi - m.tb3tVal) / m.tb3tVal) * 100;
+      m.ttTb3tPct = repairDecimalIfNeeded(m.ttTb3tPct, exp);
+    }
+    if (m.dtQuyDoi !== null && m.cungKyVal !== null && m.cungKyVal > 0) {
+      const exp = ((m.dtQuyDoi - m.cungKyVal) / m.cungKyVal) * 100;
+      m.ssgPct = repairDecimalIfNeeded(m.ssgPct, exp);
+    }
+    if (m.bills !== null && m.customers !== null && m.customers > 0) {
+      const exp = (m.bills / m.customers) * 100;
+      m.tlpvtcPct = repairDecimalIfNeeded(m.tlpvtcPct, exp);
+    }
+    if (m.ebillCount !== null && m.ebillTotal !== null && m.ebillTotal > 0) {
+      const exp = (m.ebillCount / m.ebillTotal) * 100;
+      m.ebillPct = repairDecimalIfNeeded(m.ebillPct, exp);
+    }
+    if (m.comboCount === null && m.comboCE !== null && m.comboGD !== null) {
+      m.comboCount = m.comboCE + m.comboGD;
+    }
+    if (m.comboCount !== null && m.comboPrevCount !== null && m.comboPrevCount > 0) {
+      const exp = ((m.comboCount - m.comboPrevCount) / m.comboPrevCount) * 100;
+      m.comboGrowthPct = repairDecimalIfNeeded(m.comboGrowthPct, exp);
+    }
+    return m;
+  }
+
+  function parseSucKhoeCardsText(cardTexts, existingStoreName = '') {
+    const draft = {
+      storeName: existingStoreName || 'SIÊU THỊ ĐIỆN MÁY XANH',
+      reportDate: '',
+      dtQuyDoi: null,
+      dtKhoanVay: null,
+      giaiNganKhoanVay: null,
+      dtDuKien: null,
+      htTargetDtPct: null,
+      targetDt: null,
+      ttTb3tPct: null,
+      tb3tVal: null,
+      ssgPct: null,
+      cungKyVal: null,
+      cungKyYear: '2025',
+      tlpvtcPct: null,
+      bills: null,
+      customers: null,
+      traChamPct: null,
+      traChamNote: 'Tính trên DT thực — cần quyền xem',
+      htLnqdPct: null,
+      lnqdActual: null,
+      lnqdTarget: null,
+      ebillPct: null,
+      ebillCount: null,
+      ebillTotal: null,
+      comboCount: null,
+      comboProjected: null,
+      comboGrowthPct: null,
+      comboPrevLabel: 'kỳ trước',
+      comboPrevCount: null,
+      comboCE: null,
+      comboGD: null,
+      updatedAt: Date.now(),
+      sourceMode: 'ocr'
+    };
+
+    (cardTexts || []).forEach((txt) => parseSingleCardIntoMetrics(txt, draft));
+    return selfHealMetrics(draft);
+  }
+
+  // ---------------- TÍNH ĐIỂM SỨC KHOẺ & TỰ SINH NHẬN XÉT QUẢN TRỊ ----------------
+  function computeHealthAnalysis(m) {
+    let weightedSum = 0;
+    let weightTotal = 0;
+    let passCount = 0;
+    let warnCount = 0;
+    let riskCount = 0;
+    let neutralCount = 0;
+
+    function addScore(weight, score, bucket) {
+      weightedSum += weight * Math.max(0, Math.min(100, score));
+      weightTotal += weight;
+      if (bucket === 'pass') passCount++;
+      else if (bucket === 'warn') warnCount++;
+      else if (bucket === 'risk') riskCount++;
+    }
+
+    // 1. % HT Target DT (trọng số 30%)
+    if (m.htTargetDtPct !== null) {
+      const s = m.htTargetDtPct >= 115 ? 100 : (m.htTargetDtPct >= 100 ? 88 + ((m.htTargetDtPct - 100) / 15) * 12 : Math.max(20, m.htTargetDtPct * 0.85));
+      addScore(30, s, m.htTargetDtPct >= 100 ? 'pass' : (m.htTargetDtPct >= 88 ? 'warn' : 'risk'));
+    } else neutralCount++;
+
+    // 2. % HT LNQĐ (trọng số 25%)
+    if (m.htLnqdPct !== null) {
+      const s = m.htLnqdPct >= 110 ? 100 : (m.htLnqdPct >= 100 ? 88 + ((m.htLnqdPct - 100) / 10) * 12 : Math.max(20, m.htLnqdPct * 0.85));
+      addScore(25, s, m.htLnqdPct >= 100 ? 'pass' : (m.htLnqdPct >= 90 ? 'warn' : 'risk'));
+    } else neutralCount++;
+
+    // 3. TT vs TB 3 tháng (trọng số 15%)
+    if (m.ttTb3tPct !== null) {
+      const s = m.ttTb3tPct >= 15 ? 100 : (m.ttTb3tPct >= 0 ? 78 + (m.ttTb3tPct / 15) * 22 : Math.max(20, 75 + m.ttTb3tPct * 1.8));
+      addScore(15, s, m.ttTb3tPct >= 0 ? 'pass' : (m.ttTb3tPct >= -10 ? 'warn' : 'risk'));
+    } else neutralCount++;
+
+    // 4. SSG lũy kế (trọng số 15%)
+    if (m.ssgPct !== null) {
+      const s = m.ssgPct >= 15 ? 100 : (m.ssgPct >= 0 ? 78 + (m.ssgPct / 15) * 22 : Math.max(20, 75 + m.ssgPct * 1.8));
+      addScore(15, s, m.ssgPct >= 0 ? 'pass' : (m.ssgPct >= -10 ? 'warn' : 'risk'));
+    } else neutralCount++;
+
+    // 5. Combo nhà mới (trọng số 8%)
+    if (m.comboGrowthPct !== null) {
+      const s = m.comboGrowthPct >= 0 ? 95 : Math.max(25, 78 + m.comboGrowthPct * 0.85);
+      addScore(8, s, m.comboGrowthPct >= 0 ? 'pass' : (m.comboGrowthPct >= -20 ? 'warn' : 'risk'));
+    } else if (m.comboCount !== null) {
+      addScore(8, m.comboCount >= 10 ? 90 : 65, m.comboCount >= 10 ? 'pass' : 'warn');
+    } else neutralCount++;
+
+    // 6. TLPVTC & E-Bill (trọng số 7%)
+    if (m.tlpvtcPct !== null) {
+      const s = m.tlpvtcPct >= 12 ? 95 : (m.tlpvtcPct >= 8 ? 82 : 65);
+      addScore(4, s, m.tlpvtcPct >= 10 ? 'pass' : 'warn');
+    } else neutralCount++;
+
+    if (m.ebillPct !== null) {
+      const s = m.ebillPct >= 15 ? 95 : (m.ebillPct >= 5 ? 72 : 55);
+      addScore(3, s, m.ebillPct >= 10 ? 'pass' : 'warn');
+    } else neutralCount++;
+
+    if (m.traChamPct === null) neutralCount++;
+
+    const score = weightTotal > 0 ? Math.round(weightedSum / weightTotal) : 0;
+    let grade = 'TRUNG BÌNH';
+    let gradeClass = 'is-warn';
+    let gaugeColor = '#f59e0b';
+    if (score >= 85) {
+      grade = 'SỨC KHOẺ RẤT TỐT';
+      gradeClass = 'is-excellent';
+      gaugeColor = '#22c55e';
+    } else if (score >= 70) {
+      grade = 'SỨC KHOẺ TỐT';
+      gradeClass = 'is-good';
+      gaugeColor = '#38bdf8';
+    } else if (score < 55) {
+      grade = 'CẦN BÁO ĐỘNG';
+      gradeClass = 'is-alert';
+      gaugeColor = '#ef4444';
+    }
+
+    const avgBillVal = (m.dtQuyDoi !== null && m.bills !== null && m.bills > 0)
+      ? m.dtQuyDoi / m.bills
+      : null;
+
+    const dtDiffTarget = (m.dtDuKien !== null && m.targetDt !== null) ? m.dtDuKien - m.targetDt : null;
+    const lnqdDiffTarget = (m.lnqdActual !== null && m.lnqdTarget !== null) ? m.lnqdActual - m.lnqdTarget : null;
+    const dtDiffTb3t = (m.dtQuyDoi !== null && m.tb3tVal !== null) ? m.dtQuyDoi - m.tb3tVal : null;
+    const dtDiffCungKy = (m.dtQuyDoi !== null && m.cungKyVal !== null) ? m.dtQuyDoi - m.cungKyVal : null;
+
+    // Sinh nhận xét tự động sát thực tế
+    const insights = [];
+
+    if (m.htTargetDtPct !== null) {
+      if (m.htTargetDtPct >= 100) {
+        const diffTxt = dtDiffTarget !== null ? ` (vượt <strong>+${fmtInt(dtDiffTarget)} tr</strong> so với target ${fmtInt(m.targetDt)} tr)` : '';
+        insights.push({
+          type: 'is-good',
+          icon: '🚀',
+          html: `<strong>Doanh thu vượt chỉ tiêu:</strong> DT dự kiến đạt <strong>${fmtInt(m.dtDuKien)} tr</strong> (<strong>${fmtDec(m.htTargetDtPct)}%</strong> target)${diffTxt}.`
+        });
+      } else {
+        const gapTxt = dtDiffTarget !== null ? ` (còn thiếu <strong>${fmtInt(Math.abs(dtDiffTarget))} tr</strong>)` : '';
+        insights.push({
+          type: 'is-risk',
+          icon: '⚠️',
+          html: `<strong>Doanh thu chưa đạt target:</strong> DT dự kiến mới đạt <strong>${fmtDec(m.htTargetDtPct)}%</strong>${gapTxt}, cần tăng tốc doanh số những ngày cuối kỳ.`
+        });
+      }
+    }
+
+    if (m.htLnqdPct !== null) {
+      const diffTxt = lnqdDiffTarget !== null
+        ? (lnqdDiffTarget >= 0 ? ` (vượt <strong>+${fmtInt(lnqdDiffTarget)}</strong>)` : ` (thiếu <strong>${fmtInt(Math.abs(lnqdDiffTarget))}</strong>)`)
+        : '';
+      insights.push({
+        type: m.htLnqdPct >= 100 ? 'is-good' : 'is-warn',
+        icon: m.htLnqdPct >= 100 ? '💰' : '📉',
+        html: `<strong>Lợi nhuận quy đổi (LNQĐ):</strong> Đạt <strong>${fmtInt(m.lnqdActual)} / ${fmtInt(m.lnqdTarget)}</strong> (<strong>${fmtDec(m.htLnqdPct)}%</strong> target)${diffTxt}.`
+      });
+    }
+
+    if (m.ttTb3tPct !== null || m.ssgPct !== null) {
+      const parts = [];
+      if (m.ttTb3tPct !== null) parts.push(`<strong>${fmtSignedPct(m.ttTb3tPct)}</strong> vs TB 3 tháng${dtDiffTb3t !== null ? ` (${dtDiffTb3t >= 0 ? '+' : ''}${fmtInt(dtDiffTb3t)} tr)` : ''}`);
+      if (m.ssgPct !== null) parts.push(`SSG <strong>${fmtSignedPct(m.ssgPct)}</strong> so cùng kỳ ${escapeHtml(m.cungKyYear || 'năm trước')}${dtDiffCungKy !== null ? ` (${dtDiffCungKy >= 0 ? '+' : ''}${fmtInt(dtDiffCungKy)} tr)` : ''}`);
+      const isUp = (m.ttTb3tPct === null || m.ttTb3tPct >= 0) && (m.ssgPct === null || m.ssgPct >= 0);
+      insights.push({
+        type: isUp ? 'is-good' : 'is-warn',
+        icon: isUp ? '📈' : '📊',
+        html: `<strong>Động lực tăng trưởng:</strong> ${parts.join(' • ')}.`
+      });
+    }
+
+    if (m.comboCount !== null) {
+      if (m.comboGrowthPct !== null && m.comboGrowthPct < -15) {
+        const ceGd = (m.comboCE !== null || m.comboGD !== null) ? ` (CE: ${fmtInt(m.comboCE)} • GD: ${fmtInt(m.comboGD)})` : '';
+        insights.push({
+          type: 'is-risk',
+          icon: '🎯',
+          html: `<strong>Điểm nghẽn — Combo nhà mới:</strong> Đạt <strong>${fmtInt(m.comboCount)} combo</strong> (dự kiến ${fmtInt(m.comboProjected)}), giảm mạnh <strong>${fmtSignedPct(m.comboGrowthPct)}</strong> so kỳ ${escapeHtml(m.comboPrevLabel)} (${fmtInt(m.comboPrevCount)} combo)${ceGd}. Cần đẩy mạnh tư vấn gói combo CE + Gia dụng.`
+        });
+      } else {
+        insights.push({
+          type: 'is-info',
+          icon: '🏠',
+          html: `<strong>Combo nhà mới CE + GD:</strong> Đạt <strong>${fmtInt(m.comboCount)} combo</strong> (dự kiến ${fmtInt(m.comboProjected)}) — CE ${fmtInt(m.comboCE)} • GD ${fmtInt(m.comboGD)}.`
+        });
+      }
+    }
+
+    if (m.tlpvtcPct !== null || m.ebillPct !== null) {
+      const ops = [];
+      if (m.tlpvtcPct !== null) {
+        ops.push(`TLPVTC <strong>${fmtDec(m.tlpvtcPct)}%</strong> (${fmtInt(m.bills)} bill / ${fmtInt(m.customers)} khách${avgBillVal !== null ? `, TB <strong>${fmtDec(avgBillVal, 2)} tr/bill</strong>` : ''})`);
+      }
+      if (m.ebillPct !== null) {
+        ops.push(`E-bill <strong>${fmtDec(m.ebillPct)}%</strong> (${fmtInt(m.ebillCount)}/${fmtInt(m.ebillTotal)} đơn)`);
+      }
+      insights.push({
+        type: 'is-info',
+        icon: '🛒',
+        html: `<strong>Hiệu suất phục vụ & vận hành:</strong> ${ops.join(' • ')}.`
+      });
+    }
+
+    const summaryLine = score >= 85
+      ? `Siêu thị đang vận hành vượt trội ở các chỉ tiêu doanh thu & lợi nhuận${riskCount > 0 ? `, cần tập trung cải thiện ${riskCount} điểm nghẽn đang đỏ` : ''}.`
+      : (score >= 70
+          ? `Tình hình kinh doanh ổn định${warnCount + riskCount > 0 ? `, lưu ý bám sát ${warnCount + riskCount} chỉ tiêu còn dư địa tăng trưởng` : ''}.`
+          : `Cần rà soát gấp các chỉ tiêu doanh thu, lợi nhuận và chuyển đổi khách hàng.`);
+
+    return {
+      score,
+      grade,
+      gradeClass,
+      gaugeColor,
+      passCount,
+      warnCount,
+      riskCount,
+      neutralCount,
+      avgBillVal,
+      dtDiffTarget,
+      lnqdDiffTarget,
+      dtDiffTb3t,
+      dtDiffCungKy,
+      insights,
+      summaryLine
+    };
+  }
+
+  // ---------------- NẠP TESSERACT.JS V5 & CHẠY OCR TRÊN ẢNH TẢI LÊN ----------------
+  function loadExternalScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('Không tải được thư viện OCR: ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureTesseractLoaded() {
+    if (typeof window !== 'undefined' && window.Tesseract) return window.Tesseract;
+    if (skTesseractPromise) return skTesseractPromise;
+    skTesseractPromise = (async () => {
+      let lastErr = null;
+      for (let i = 0; i < SK_TESSERACT_URLS.length; i++) {
+        try {
+          await loadExternalScript(SK_TESSERACT_URLS[i]);
+          if (window.Tesseract) return window.Tesseract;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      skTesseractPromise = null;
+      throw lastErr || new Error('Không thể tải bộ đọc chữ OCR (vui lòng kiểm tra mạng).');
+    })();
+    return skTesseractPromise;
+  }
+
+  function setProgressUI(visible, text, pct) {
+    const box = document.getElementById('skProgressBox');
+    const lbl = document.getElementById('skProgressLabel');
+    const pctEl = document.getElementById('skProgressPct');
+    const fill = document.getElementById('skProgressFill');
+    if (!box) return;
+    box.classList.toggle('is-visible', Boolean(visible));
+    if (lbl && text !== undefined) lbl.textContent = text;
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    if (pctEl) pctEl.textContent = `${clamped}%`;
+    if (fill) fill.style.width = `${clamped}%`;
+  }
+
+  function fileToImageElement(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const img = new Image();
+        img.onerror = () => reject(new Error('Tệp không phải hình ảnh hợp lệ.'));
+        img.onload = () => resolve({ img, dataUrl });
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function analyzeUploadedImageFile(file) {
+    if (!file || skState.scanning) return;
+    skState.scanning = true;
+    setProgressUI(true, 'Đang nạp ảnh & tách từng ô chỉ số KPI...', 8);
+
+    try {
+      const { img, dataUrl } = await fileToImageElement(file);
+      skState.sourceImageUrl = dataUrl;
+
+      // Vẽ ảnh gốc ra canvas để tách bounding box từng thẻ KPI
+      const srcCanvas = document.createElement('canvas');
+      const maxW = 1600;
+      const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
+      srcCanvas.width = Math.round(img.naturalWidth * scale);
+      srcCanvas.height = Math.round(img.naturalHeight * scale);
+      const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
+
+      const boxes = detectKpiCardBoxes(srcCanvas);
+      setProgressUI(true, `Đã tách ${boxes.length} ô KPI • Đang khởi tạo bộ đọc OCR...`, 18);
+
+      const Tesseract = await ensureTesseractLoaded();
+      let worker = null;
+      try {
+        worker = await Tesseract.createWorker('vie+eng', 1, {
+          logger: (m) => {
+            if (m && m.status === 'loading language traineddata' && typeof m.progress === 'number') {
+              setProgressUI(true, 'Đang tải gói ngôn ngữ Tiếng Việt (lần đầu ~3 giây)...', 18 + Math.round(m.progress * 14));
+            }
+          }
+        });
+      } catch (langErr) {
+        worker = await Tesseract.createWorker('eng');
+      }
+
+      const cardTexts = [];
+      try {
+        const targets = boxes.length >= 3
+          ? boxes
+          : [{ col: 0, x: 0, y: 0, w: srcCanvas.width, h: srcCanvas.height }];
+
+        for (let i = 0; i < targets.length; i++) {
+          const pct = 32 + Math.round(((i + 0.5) / targets.length) * 62);
+          setProgressUI(true, `Đang đọc chỉ số ô ${i + 1}/${targets.length}...`, pct);
+          const cardCanvas = renderCrispOcrCardCanvas(srcCanvas, targets[i]);
+          const res = await worker.recognize(cardCanvas);
+          const txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+          if (txt) cardTexts.push(txt);
+        }
+      } finally {
+        if (worker && typeof worker.terminate === 'function') {
+          try { await worker.terminate(); } catch (e) { }
+        }
+      }
+
+      setProgressUI(true, 'Đang kiểm tra chéo & dựng Dashboard phân tích...', 97);
+      skState.rawOcrCards = cardTexts;
+      const existingStore = (skState.current && skState.current.storeName) || 'SIÊU THỊ ĐIỆN MÁY XANH';
+      const parsed = parseSucKhoeCardsText(cardTexts, existingStore);
+      skState.current = parsed;
+      skState.activeSavedId = null;
+      saveLocalLastReport();
+      renderDashboard();
+      setProgressUI(false, '', 100);
+
+      // Đếm số chỉ tiêu đọc được để thông báo rõ ràng
+      const recognizedCount = [
+        parsed.dtQuyDoi, parsed.dtKhoanVay, parsed.dtDuKien, parsed.htTargetDtPct,
+        parsed.ttTb3tPct, parsed.ssgPct, parsed.tlpvtcPct, parsed.htLnqdPct,
+        parsed.ebillPct, parsed.comboCount
+      ].filter((v) => v !== null).length;
+
+      if (recognizedCount >= 4) {
+        showSkToast(`Phân tích xong! Đã đọc ${recognizedCount} nhóm chỉ số từ ảnh.`, 'success');
+      } else {
+        showSkToast(`Đọc được ${recognizedCount} chỉ số. Bạn bấm "Chỉnh số liệu" để bổ sung nếu ảnh bị mờ.`, 'info');
+      }
+    } catch (err) {
+      setProgressUI(false, '', 0);
+      showSkToast('Lỗi phân tích ảnh: ' + (err && err.message ? err.message : err), 'error');
+    } finally {
+      skState.scanning = false;
+    }
+  }
+
+  // ---------------- DỰNG BIỂU ĐỒ SVG & DASHBOARD HTML ----------------
+  function buildRevenueBarChartSvg(m) {
+    const items = [
+      { label: 'Target DT', val: m.targetDt, color: '#94a3b8' },
+      { label: `Cùng kỳ ${m.cungKyYear || ''}`.trim(), val: m.cungKyVal, color: '#64748b' },
+      { label: 'TB 3 tháng', val: m.tb3tVal, color: '#38bdf8' },
+      { label: 'DT Lũy kế', val: m.dtQuyDoi, color: '#1d4ed8' },
+      { label: 'DT Dự kiến', val: m.dtDuKien, color: '#16a34a' }
+    ].filter((it) => it.val !== null && it.val > 0);
+
+    if (!items.length) {
+      return `<div style="padding:36px 12px;text-align:center;color:#64748b;font-size:0.84rem;">Chưa có số liệu doanh thu để vẽ biểu đồ.</div>`;
+    }
+
+    const svgW = 540;
+    const svgH = 248;
+    const padTop = 36;
+    const padBottom = 42;
+    const padX = 22;
+    const chartH = svgH - padTop - padBottom;
+    const maxVal = Math.max(...items.map((i) => i.val), 1) * 1.12;
+    const slotW = (svgW - padX * 2) / items.length;
+    const barW = Math.min(58, Math.round(slotW * 0.56));
+
+    // Đường chuẩn Target (nếu có) — chỉ vẽ đường nét đứt thanh mảnh, nhãn nằm gọn trong header chống đè cột
+    let targetLineHtml = '';
+    if (m.targetDt !== null && m.targetDt > 0) {
+      const ty = Math.round(padTop + chartH - (m.targetDt / maxVal) * chartH);
+      targetLineHtml = `<line x1="${padX}" y1="${ty}" x2="${svgW - padX}" y2="${ty}" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="6 4" />`;
+    }
+
+    const gridHtml = [0, 0.25, 0.5, 0.75, 1].map((frac) => {
+      const y = Math.round(padTop + chartH * (1 - frac));
+      return `<line x1="${padX}" y1="${y}" x2="${svgW - padX}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`;
+    }).join('');
+
+    const barsHtml = items.map((it, idx) => {
+      const cx = Math.round(padX + slotW * idx + slotW / 2);
+      const bh = Math.max(8, Math.round((it.val / maxVal) * chartH));
+      const bx = Math.round(cx - barW / 2);
+      const by = Math.round(padTop + chartH - bh);
+      return `
+        <rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="8" fill="${it.color}" />
+        <text x="${cx}" y="${by - 8}" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="700">${fmtInt(it.val)}</text>
+        <text x="${cx}" y="${svgH - 16}" text-anchor="middle" fill="#334155" font-size="11.5" font-weight="700">${escapeHtml(it.label)}</text>`;
+    }).join('');
+
+    return `
+      <svg viewBox="0 0 ${svgW} ${svgH}" class="sk-bar-svg" role="img" aria-label="Biểu đồ so sánh doanh thu">
+        ${gridHtml}
+        ${barsHtml}
+        ${targetLineHtml}
+      </svg>`;
+  }
+
+  function buildHorizontalBarsHtml(m) {
+    const rows = [
+      {
+        name: '% Hoàn thành Target Doanh thu',
+        val: m.htTargetDtPct,
+        display: m.htTargetDtPct !== null ? `${fmtDec(m.htTargetDtPct)}%` : '—',
+        barPct: m.htTargetDtPct !== null ? Math.min(100, Math.max(4, (m.htTargetDtPct / 160) * 100)) : 0,
+        tone: m.htTargetDtPct === null ? 'is-muted' : (m.htTargetDtPct >= 100 ? 'is-green' : (m.htTargetDtPct >= 88 ? 'is-amber' : 'is-red'))
+      },
+      {
+        name: '% Hoàn thành Lợi nhuận QĐ (LNQĐ)',
+        val: m.htLnqdPct,
+        display: m.htLnqdPct !== null ? `${fmtDec(m.htLnqdPct)}%` : '—',
+        barPct: m.htLnqdPct !== null ? Math.min(100, Math.max(4, (m.htLnqdPct / 160) * 100)) : 0,
+        tone: m.htLnqdPct === null ? 'is-muted' : (m.htLnqdPct >= 100 ? 'is-green' : (m.htLnqdPct >= 90 ? 'is-amber' : 'is-red'))
+      },
+      {
+        name: 'Tăng trưởng vs TB 3 tháng',
+        val: m.ttTb3tPct,
+        display: fmtSignedPct(m.ttTb3tPct),
+        barPct: m.ttTb3tPct !== null ? Math.min(100, Math.max(8, Math.abs(m.ttTb3tPct) * 2.2)) : 0,
+        tone: m.ttTb3tPct === null ? 'is-muted' : (m.ttTb3tPct >= 0 ? 'is-green' : 'is-red')
+      },
+      {
+        name: `SSG Lũy kế (so cùng kỳ ${m.cungKyYear || 'năm trước'})`,
+        val: m.ssgPct,
+        display: fmtSignedPct(m.ssgPct),
+        barPct: m.ssgPct !== null ? Math.min(100, Math.max(8, Math.abs(m.ssgPct) * 2.2)) : 0,
+        tone: m.ssgPct === null ? 'is-muted' : (m.ssgPct >= 0 ? 'is-green' : 'is-red')
+      },
+      {
+        name: `Combo nhà mới (so ${m.comboPrevLabel || 'kỳ trước'})`,
+        val: m.comboGrowthPct,
+        display: fmtSignedPct(m.comboGrowthPct),
+        barPct: m.comboGrowthPct !== null ? Math.min(100, Math.max(8, Math.min(100, Math.abs(m.comboGrowthPct)))) : 0,
+        tone: m.comboGrowthPct === null ? 'is-muted' : (m.comboGrowthPct >= 0 ? 'is-green' : (m.comboGrowthPct >= -20 ? 'is-amber' : 'is-red'))
+      }
+    ];
+
+    return `<div class="sk-hbar-list">${rows.map((r) => `
+      <div class="sk-hbar-item">
+        <div class="sk-hbar-meta">
+          <span class="sk-hbar-name">${escapeHtml(r.name)}</span>
+          <span class="sk-hbar-val ${r.tone}">${escapeHtml(r.display)}</span>
+        </div>
+        <div class="sk-hbar-track">
+          <div class="sk-hbar-fill ${r.tone === 'is-muted' ? 'is-blue' : r.tone}" style="width:${r.barPct.toFixed(1)}%;"></div>
+        </div>
+      </div>`).join('')}</div>`;
+  }
+
+  function renderHistoryBar() {
+    const bar = document.getElementById('skHistoryBar');
+    const host = document.getElementById('skHistoryChips');
+    if (!bar || !host) return;
+    if (!skState.savedReports.length) {
+      bar.classList.remove('is-visible');
+      host.innerHTML = '';
+      return;
+    }
+    bar.classList.add('is-visible');
+    host.innerHTML = skState.savedReports.slice(0, 8).map((rep) => {
+      const active = skState.activeSavedId === rep.id;
+      const lbl = `${rep.reportDate || 'Báo cáo'} • ${rep.htTargetDtPct !== null ? fmtDec(rep.htTargetDtPct) + '%' : fmtInt(rep.dtQuyDoi) + 'tr'}`;
+      return `<button type="button" class="sk-history-chip${active ? ' is-active' : ''}" data-sk-load-saved="${escapeHtml(rep.id)}">${escapeHtml(lbl)}</button>`;
+    }).join('');
+
+    host.querySelectorAll('[data-sk-load-saved]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-sk-load-saved');
+        const found = skState.savedReports.find((x) => x.id === id);
+        if (!found) return;
+        skState.current = selfHealMetrics(found);
+        skState.activeSavedId = found.id;
+        saveLocalLastReport();
+        renderDashboard();
+      });
+    });
+  }
+
+  function renderDashboard() {
+    const uploadCard = document.getElementById('skUploadCard');
+    const emptyEl = document.getElementById('skEmptyState');
+    const dashEl = document.getElementById('skDashboardHost');
+    if (!dashEl) return;
+
+    renderHistoryBar();
+
+    if (!skState.current) {
+      if (uploadCard) uploadCard.classList.remove('is-compact');
+      if (emptyEl) emptyEl.style.display = 'flex';
+      dashEl.classList.remove('is-visible');
+      dashEl.innerHTML = '';
+      return;
+    }
+
+    if (uploadCard) uploadCard.classList.add('is-compact');
+    if (emptyEl) emptyEl.style.display = 'none';
+    dashEl.classList.add('is-visible');
+
+    const m = selfHealMetrics(skState.current);
+    const analysis = computeHealthAnalysis(m);
+
+    // Vòng cung điểm sức khoẻ SVG
+    const radius = 54;
+    const circ = 2 * Math.PI * radius;
+    const dashOffset = circ * (1 - analysis.score / 100);
+
+    const dtTone = m.htTargetDtPct === null ? 'tone-slate' : (m.htTargetDtPct >= 100 ? 'tone-green' : (m.htTargetDtPct >= 88 ? 'tone-amber' : 'tone-red'));
+    const lnqdTone = m.htLnqdPct === null ? 'tone-slate' : (m.htLnqdPct >= 100 ? 'tone-green' : (m.htLnqdPct >= 90 ? 'tone-amber' : 'tone-red'));
+    const growthPositive = (m.ttTb3tPct === null || m.ttTb3tPct >= 0) && (m.ssgPct === null || m.ssgPct >= 0);
+    const comboBad = m.comboGrowthPct !== null && m.comboGrowthPct < -15;
+    const ceCount = m.comboCE || 0;
+    const gdCount = m.comboGD || 0;
+    const ceGdTot = Math.max(1, ceCount + gdCount);
+    const cePct = Math.round((ceCount / ceGdTot) * 100);
+    const gdPct = 100 - cePct;
+
+    dashEl.innerHTML = `
+      <!-- HERO HEALTH BANNER -->
+      <section class="sk-hero">
+        <div class="sk-gauge-wrap" aria-label="Điểm sức khoẻ ${analysis.score} trên 100">
+          <svg class="sk-gauge-svg" viewBox="0 0 132 132">
+            <circle cx="66" cy="66" r="${radius}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="11" />
+            <circle cx="66" cy="66" r="${radius}" fill="none" stroke="${analysis.gaugeColor}" stroke-width="11"
+              stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}" />
+          </svg>
+          <div class="sk-gauge-center">
+            <div class="sk-gauge-score">${analysis.score}</div>
+            <div class="sk-gauge-denom">/ 100 ĐIỂM</div>
+          </div>
+        </div>
+
+        <div class="sk-hero-info">
+          <div class="sk-hero-badges">
+            <span class="sk-grade-pill ${analysis.gradeClass}">● ${escapeHtml(analysis.grade)}</span>
+            ${m.reportDate ? `<span class="sk-date-pill">📅 Chốt tới ${escapeHtml(m.reportDate)}</span>` : ''}
+            ${m.sourceMode === 'sample' ? `<span class="sk-date-pill">⚡ Dữ liệu mẫu</span>` : ''}
+          </div>
+          <h2 class="sk-hero-title">${escapeHtml(m.storeName)}</h2>
+          <p class="sk-hero-summary">${escapeHtml(analysis.summaryLine)}</p>
+          <div class="sk-hero-counters">
+            <span class="sk-hero-chip is-pass">✓ ${analysis.passCount} chỉ tiêu tốt</span>
+            ${analysis.warnCount > 0 ? `<span class="sk-hero-chip is-warn">● ${analysis.warnCount} cần theo dõi</span>` : ''}
+            ${analysis.riskCount > 0 ? `<span class="sk-hero-chip is-risk">⚠ ${analysis.riskCount} điểm nghẽn</span>` : ''}
+            ${analysis.neutralCount > 0 ? `<span class="sk-hero-chip is-muted">— ${analysis.neutralCount} chưa có dữ liệu</span>` : ''}
+          </div>
+        </div>
+
+        <div class="sk-hero-actions">
+          <button type="button" class="sk-btn sk-btn-primary" id="skBtnExportPng">📸 Xuất ảnh PNG</button>
+          <button type="button" class="sk-btn sk-btn-blue" id="skBtnCopyZalo">📋 Copy báo cáo Zalo</button>
+          <button type="button" class="sk-btn" id="skBtnEditMetrics">✏️ Chỉnh số liệu</button>
+          ${skState.sourceImageUrl ? `<button type="button" class="sk-btn" id="skBtnViewSource">🖼️ Đối chiếu ảnh gốc</button>` : ''}
+        </div>
+      </section>
+
+      <!-- KHU VỰC 1: DOANH THU & LỢI NHUẬN CHÍNH -->
+      <div class="sk-sec-head">
+        <h3 class="sk-sec-title"><span class="sk-sec-dot"></span>1. Tổng quan Doanh thu &amp; Lợi nhuận</h3>
+      </div>
+
+      <section class="sk-kpi-grid-4">
+        <article class="sk-kpi-card tone-blue">
+          <div class="sk-kpi-bar-top"></div>
+          <div class="sk-kpi-top">
+            <span class="sk-kpi-label">DT Quy Đổi Lũy Kế</span>
+            <span class="sk-kpi-tag is-neutral">${m.reportDate ? `Tới ${escapeHtml(m.reportDate)}` : 'Lũy kế'}</span>
+          </div>
+          <div class="sk-kpi-val">${fmtInt(m.dtQuyDoi)}<span class="sk-kpi-unit">tr</span></div>
+          <div class="sk-kpi-sub">
+            DT dự kiến tháng: <strong>${fmtInt(m.dtDuKien)} tr</strong><br>
+            Khoản vay QĐ: <strong>${fmtInt(m.dtKhoanVay)} tr</strong>${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}
+          </div>
+        </article>
+
+        <article class="sk-kpi-card ${dtTone}">
+          <div class="sk-kpi-bar-top"></div>
+          <div class="sk-kpi-top">
+            <span class="sk-kpi-label">% HT Target DT</span>
+            <span class="sk-kpi-tag ${m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? 'is-good' : (m.htTargetDtPct !== null && m.htTargetDtPct < 88 ? 'is-bad' : 'is-warn')}">
+              ${m.htTargetDtPct !== null ? (m.htTargetDtPct >= 100 ? 'Vượt target' : 'Chưa đạt') : 'Chưa có'}
+            </span>
+          </div>
+          <div class="sk-kpi-val ${m.htTargetDtPct !== null ? (m.htTargetDtPct >= 100 ? 'is-green' : (m.htTargetDtPct < 88 ? 'is-red' : 'is-amber')) : 'is-muted'}">
+            ${m.htTargetDtPct !== null ? `${fmtDec(m.htTargetDtPct)}%` : '—'}
+          </div>
+          <div class="sk-meter">
+            <div class="sk-meter-fill ${m.htTargetDtPct !== null && m.htTargetDtPct < 88 ? 'is-red' : (m.htTargetDtPct !== null && m.htTargetDtPct < 100 ? 'is-amber' : '')}"
+              style="width:${m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0}%;"></div>
+          </div>
+          <div class="sk-kpi-sub">
+            Dự kiến <strong>${fmtInt(m.dtDuKien)}</strong> / Target <strong>${fmtInt(m.targetDt)} tr</strong>
+            ${analysis.dtDiffTarget !== null ? `<br>Chênh lệch: <strong>${analysis.dtDiffTarget >= 0 ? '+' : ''}${fmtInt(analysis.dtDiffTarget)} tr</strong>` : ''}
+          </div>
+        </article>
+
+        <article class="sk-kpi-card ${lnqdTone}">
+          <div class="sk-kpi-bar-top"></div>
+          <div class="sk-kpi-top">
+            <span class="sk-kpi-label">% HT LNQĐ</span>
+            <span class="sk-kpi-tag ${m.htLnqdPct !== null && m.htLnqdPct >= 100 ? 'is-good' : (m.htLnqdPct !== null && m.htLnqdPct < 90 ? 'is-bad' : 'is-warn')}">
+              ${m.htLnqdPct !== null ? (m.htLnqdPct >= 100 ? 'Đạt chuẩn' : 'Cần đẩy') : 'Chưa có'}
+            </span>
+          </div>
+          <div class="sk-kpi-val ${m.htLnqdPct !== null ? (m.htLnqdPct >= 100 ? 'is-green' : (m.htLnqdPct < 90 ? 'is-red' : 'is-amber')) : 'is-muted'}">
+            ${m.htLnqdPct !== null ? `${fmtDec(m.htLnqdPct)}%` : '—'}
+          </div>
+          <div class="sk-meter">
+            <div class="sk-meter-fill ${m.htLnqdPct !== null && m.htLnqdPct < 90 ? 'is-red' : (m.htLnqdPct !== null && m.htLnqdPct < 100 ? 'is-amber' : '')}"
+              style="width:${m.htLnqdPct !== null ? Math.min(100, Math.max(4, m.htLnqdPct)) : 0}%;"></div>
+          </div>
+          <div class="sk-kpi-sub">
+            Đạt <strong>${fmtInt(m.lnqdActual)}</strong> / Target <strong>${fmtInt(m.lnqdTarget)}</strong>
+            ${analysis.lnqdDiffTarget !== null ? `<br>Chênh lệch: <strong>${analysis.lnqdDiffTarget >= 0 ? '+' : ''}${fmtInt(analysis.lnqdDiffTarget)}</strong>` : ''}
+          </div>
+        </article>
+
+        <article class="sk-kpi-card ${growthPositive ? 'tone-green' : 'tone-amber'}">
+          <div class="sk-kpi-bar-top"></div>
+          <div class="sk-kpi-top">
+            <span class="sk-kpi-label">Tăng Trưởng DT</span>
+            <span class="sk-kpi-tag ${growthPositive ? 'is-good' : 'is-warn'}">${growthPositive ? 'Tăng dương' : 'Biến động'}</span>
+          </div>
+          <div class="sk-growth-pair">
+            <div class="sk-growth-mini">
+              <span class="sk-growth-mini-lbl">vs TB 3 tháng</span>
+              <span class="sk-growth-mini-val ${m.ttTb3tPct !== null ? (m.ttTb3tPct >= 0 ? 'is-green' : 'is-red') : 'is-muted'}">${fmtSignedPct(m.ttTb3tPct)}</span>
+              <span class="sk-growth-mini-sub">TB3T: ${fmtInt(m.tb3tVal)}</span>
+            </div>
+            <div class="sk-growth-mini">
+              <span class="sk-growth-mini-lbl">SSG Lũy kế</span>
+              <span class="sk-growth-mini-val ${m.ssgPct !== null ? (m.ssgPct >= 0 ? 'is-green' : 'is-red') : 'is-muted'}">${fmtSignedPct(m.ssgPct)}</span>
+              <span class="sk-growth-mini-sub">CK ${escapeHtml(m.cungKyYear || '')}: ${fmtInt(m.cungKyVal)}</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- KHU VỰC 2: BIỂU ĐỒ TRỰC QUAN -->
+      <div class="sk-sec-head">
+        <h3 class="sk-sec-title"><span class="sk-sec-dot is-blue"></span>2. Biểu đồ So sánh &amp; Tiến độ Chỉ tiêu</h3>
+      </div>
+
+      <section class="sk-charts-grid">
+        <div class="sk-chart-card">
+          <div class="sk-chart-head">
+            <h4 class="sk-chart-title">So Sánh Các Mốc Doanh Thu</h4>
+            <div class="sk-chart-meta-right">
+              ${m.targetDt !== null ? `<span class="sk-target-legend">--- Mốc Target: ${fmtInt(m.targetDt)} tr</span>` : ''}
+              <span class="sk-chart-unit">Đơn vị: Triệu đồng</span>
+            </div>
+          </div>
+          ${buildRevenueBarChartSvg(m)}
+        </div>
+
+        <div class="sk-chart-card">
+          <div class="sk-chart-head">
+            <h4 class="sk-chart-title">Hoàn Thành Target &amp; Tăng Trưởng</h4>
+            <span class="sk-chart-unit">Đơn vị: %</span>
+          </div>
+          ${buildHorizontalBarsHtml(m)}
+        </div>
+      </section>
+
+      <!-- KHU VỰC 3: HIỆU SUẤT VẬN HÀNH & BÁN HÀNG -->
+      <div class="sk-sec-head">
+        <h3 class="sk-sec-title"><span class="sk-sec-dot is-amber"></span>3. Chỉ số Hiệu suất Phục vụ &amp; Vận hành</h3>
+      </div>
+
+      <section class="sk-ops-grid">
+        <article class="sk-kpi-card tone-blue">
+          <div class="sk-kpi-bar-top"></div>
+          <div class="sk-kpi-top">
+            <span class="sk-kpi-label">TLPVTC Lũy Kế</span>
+            <span class="sk-kpi-tag ${m.tlpvtcPct !== null && m.tlpvtcPct >= 10 ? 'is-good' : 'is-neutral'}">Chuyển đổi</span>
+          </div>
+          <div class="sk-kpi-val">${m.tlpvtcPct !== null ? `${fmtDec(m.tlpvtcPct)}%` : '—'}</div>
+          <div class="sk-kpi-sub">
+            <strong>${fmtInt(m.bills)} bill</strong> / <strong>${fmtInt(m.customers)} khách</strong>
+            ${analysis.avgBillVal !== null ? `<br>Giá trị TB / bill: <strong>${fmtDec(analysis.avgBillVal, 2)} tr</strong>` : ''}
+          </div>
+        </article>
+
+        <article class="sk-kpi-card ${comboBad ? 'tone-red' : 'tone-green'}">
+          <div class="sk-kpi-bar-top"></div>
+          <div class="sk-kpi-top">
+            <span class="sk-kpi-label">Combo Nhà Mới CE + GD</span>
+            <span class="sk-kpi-tag ${comboBad ? 'is-bad' : 'is-good'}">${m.comboGrowthPct !== null ? fmtSignedPct(m.comboGrowthPct) : 'Theo dõi'}</span>
+          </div>
+          <div class="sk-kpi-val ${comboBad ? 'is-red' : ''}">${fmtInt(m.comboCount)}<span class="sk-kpi-unit">combo</span></div>
+          <div class="sk-kpi-sub">
+            Dự kiến: <strong>${fmtInt(m.comboProjected)}</strong> • So ${escapeHtml(m.comboPrevLabel || 'kỳ trước')}: <strong>${fmtInt(m.comboPrevCount)}</strong>
+          </div>
+          <div class="sk-combo-split">
+            <div class="sk-combo-bar">
+              <div class="sk-combo-seg-ce" style="width:${cePct}%;"></div>
+              <div class="sk-combo-seg-gd" style="width:${gdPct}%;"></div>
+            </div>
+            <div class="sk-combo-legend">
+              <span class="sk-dot-ce">● CE: ${fmtInt(m.comboCE)} (${cePct}%)</span>
+              <span class="sk-dot-gd">● GD: ${fmtInt(m.comboGD)} (${gdPct}%)</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="sk-kpi-card tone-amber">
+          <div class="sk-kpi-bar-top"></div>
+          <div class="sk-kpi-top">
+            <span class="sk-kpi-label">Tỷ Lệ E-Bill &amp; Trả Chậm</span>
+            <span class="sk-kpi-tag is-neutral">Vận hành</span>
+          </div>
+          <div class="sk-growth-pair">
+            <div class="sk-growth-mini">
+              <span class="sk-growth-mini-lbl">Tỷ lệ E-Bill</span>
+              <span class="sk-growth-mini-val">${m.ebillPct !== null ? `${fmtDec(m.ebillPct)}%` : '—'}</span>
+              <span class="sk-growth-mini-sub">${m.ebillCount !== null ? `${fmtInt(m.ebillCount)}/${fmtInt(m.ebillTotal)} đơn` : 'Chưa có'}</span>
+            </div>
+            <div class="sk-growth-mini">
+              <span class="sk-growth-mini-lbl">Tỷ trọng trả chậm</span>
+              <span class="sk-growth-mini-val ${m.traChamPct === null ? 'is-muted' : ''}">${m.traChamPct !== null ? `${fmtDec(m.traChamPct)}%` : '—'}</span>
+              <span class="sk-growth-mini-sub">${escapeHtml(m.traChamPct !== null ? 'Trên DT thực' : 'Cần quyền xem')}</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- KHU VỰC 4: NHẬN XÉT & ĐỀ XUẤT HÀNH ĐỘNG -->
+      <section class="sk-insights-card">
+        <div class="sk-sec-head" style="margin:0;">
+          <h3 class="sk-sec-title"><span class="sk-sec-dot is-purple"></span>4. Phân tích Nhanh &amp; Gợi ý Hành động</h3>
+        </div>
+        <div class="sk-insights-list">
+          ${analysis.insights.map((ins) => `
+            <div class="sk-insight-item ${ins.type}">
+              <span class="sk-insight-ico">${ins.icon}</span>
+              <div class="sk-insight-body">${ins.html}</div>
+            </div>`).join('')}
+        </div>
+      </section>`;
+
+    const btnExport = document.getElementById('skBtnExportPng');
+    const btnCopy = document.getElementById('skBtnCopyZalo');
+    const btnEdit = document.getElementById('skBtnEditMetrics');
+    const btnSrc = document.getElementById('skBtnViewSource');
+    if (btnExport) btnExport.addEventListener('click', exportDashboardPng);
+    if (btnCopy) btnCopy.addEventListener('click', copyZaloReport);
+    if (btnEdit) btnEdit.addEventListener('click', openEditModal);
+    if (btnSrc) btnSrc.addEventListener('click', openSourceModal);
+  }
+
+  // ---------------- COPY BÁO CÁO ZALO ----------------
+  function formatZaloSummary(m) {
+    const a = computeHealthAnalysis(m);
+    const lines = [
+      `💚 BÁO CÁO SỨC KHOẺ SIÊU THỊ — ${m.storeName}${m.reportDate ? ` (Tới ${m.reportDate})` : ''}`,
+      `⭐ Điểm sức khoẻ: ${a.score}/100 (${a.grade})`,
+      ``,
+      `📊 DOANH THU & LỢI NHUẬN:`,
+      `• DT quy đổi lũy kế: ${fmtInt(m.dtQuyDoi)} tr (Khoản vay QĐ: ${fmtInt(m.dtKhoanVay)} tr)`,
+      `• DT dự kiến: ${fmtInt(m.dtDuKien)} tr / Target ${fmtInt(m.targetDt)} tr → ${m.htTargetDtPct !== null ? fmtDec(m.htTargetDtPct) + '%' : '—'}`,
+      `• LNQĐ: ${fmtInt(m.lnqdActual)} / Target ${fmtInt(m.lnqdTarget)} → ${m.htLnqdPct !== null ? fmtDec(m.htLnqdPct) + '%' : '—'}`,
+      `• TT vs TB 3 tháng: ${fmtSignedPct(m.ttTb3tPct)} (TB3T: ${fmtInt(m.tb3tVal)})`,
+      `• SSG lũy kế: ${fmtSignedPct(m.ssgPct)} (Cùng kỳ ${m.cungKyYear || ''}: ${fmtInt(m.cungKyVal)})`,
+      ``,
+      `🛒 VẬN HÀNH & BÁN HÀNG:`,
+      `• TLPVTC: ${m.tlpvtcPct !== null ? fmtDec(m.tlpvtcPct) + '%' : '—'} (${fmtInt(m.bills)} bill / ${fmtInt(m.customers)} khách${a.avgBillVal !== null ? `, TB ${fmtDec(a.avgBillVal, 2)} tr/bill` : ''})`,
+      `• Tỷ lệ E-bill: ${m.ebillPct !== null ? fmtDec(m.ebillPct) + '%' : '—'} (${fmtInt(m.ebillCount)}/${fmtInt(m.ebillTotal)} đơn)`,
+      `• Combo nhà mới CE+GD: ${fmtInt(m.comboCount)} combo (DK ${fmtInt(m.comboProjected)}, ${fmtSignedPct(m.comboGrowthPct)} so ${m.comboPrevLabel || 'kỳ trước'}: ${fmtInt(m.comboPrevCount)} | CE ${fmtInt(m.comboCE)} • GD ${fmtInt(m.comboGD)})`,
+      `• Tỷ trọng trả chậm: ${m.traChamPct !== null ? fmtDec(m.traChamPct) + '%' : '— (cần quyền xem)'}`
+    ];
+    return lines.join('\n');
+  }
+
+  function copyZaloReport() {
+    if (!skState.current) return;
+    const txt = formatZaloSummary(selfHealMetrics(skState.current));
+    const ok = () => showSkToast('Đã copy báo cáo Sức Khoẻ Siêu Thị để dán vào Zalo!', 'success');
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(txt).then(ok).catch(() => {
+        fallbackCopy(txt);
+        ok();
+      });
+    } else {
+      fallbackCopy(txt);
+      ok();
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e) { }
+  }
+
+  // ---------------- XUẤT ẢNH PNG DASHBOARD SẮC NÉT (1600px CANVAS, UTM AVO BOLD) ----------------
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  async function exportDashboardPng() {
+    if (!skState.current) return;
+    const m = selfHealMetrics(skState.current);
+    const a = computeHealthAnalysis(m);
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) { }
+    }
+
+    const W = 1600;
+    const H = 1040;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
+
+    // Background
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, W, H);
+
+    // 1. Hero Header
+    const heroGrad = ctx.createLinearGradient(40, 32, W - 40, 224);
+    heroGrad.addColorStop(0, '#0f172a');
+    heroGrad.addColorStop(0.55, '#1e293b');
+    heroGrad.addColorStop(1, '#064e3b');
+    drawRoundRect(ctx, 40, 32, W - 80, 196, 24);
+    ctx.fillStyle = heroGrad;
+    ctx.fill();
+
+    // Circular Gauge
+    const gcx = 148;
+    const gcy = 130;
+    const gr = 64;
+    ctx.beginPath();
+    ctx.arc(gcx, gcy, gr, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(gcx, gcy, gr, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * (a.score / 100)));
+    ctx.strokeStyle = a.gaugeColor;
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 42px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(a.score), gcx, gcy + 10);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = `700 14px ${FONT}`;
+    ctx.fillText('/ 100 ĐIỂM', gcx, gcy + 34);
+
+    // Hero Texts
+    ctx.textAlign = 'left';
+    drawRoundRect(ctx, 250, 56, 220, 32, 16);
+    ctx.fillStyle = a.gaugeColor;
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 15px ${FONT}`;
+    ctx.fillText(`● ${a.grade}`, 266, 77);
+
+    if (m.reportDate) {
+      drawRoundRect(ctx, 484, 56, 190, 32, 16);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`Chốt tới: ${m.reportDate}`, 502, 77);
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 32px ${FONT}`;
+    ctx.fillText(`DASHBOARD SỨC KHOẺ — ${m.storeName}`, 250, 132);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = `400 19px ${FONT}`;
+    ctx.fillText(a.summaryLine.slice(0, 105), 250, 168);
+
+    ctx.fillStyle = '#86efac';
+    ctx.font = `700 17px ${FONT}`;
+    ctx.fillText(`✓ ${a.passCount} chỉ tiêu tốt   |   ⚠ ${a.riskCount} điểm nghẽn   |   ● ${a.warnCount} cần theo dõi`, 250, 202);
+
+    // 2. Row 1: 4 Big KPI Cards
+    const row1Y = 252;
+    const cardGap = 22;
+    const cardW4 = (W - 80 - cardGap * 3) / 4;
+    const cardH4 = 178;
+
+    const kpi4 = [
+      {
+        accent: '#1c9ee8',
+        label: 'DT QUY ĐỔI LŨY KẾ',
+        val: `${fmtInt(m.dtQuyDoi)} tr`,
+        valColor: '#000000',
+        sub1: `DT dự kiến: ${fmtInt(m.dtDuKien)} tr`,
+        sub2: `Khoản vay QĐ: ${fmtInt(m.dtKhoanVay)} tr`
+      },
+      {
+        accent: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : '#dc2626',
+        label: '% HT TARGET DT',
+        val: m.htTargetDtPct !== null ? `${fmtDec(m.htTargetDtPct)}%` : '—',
+        valColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#15803d' : '#dc2626',
+        sub1: `Dự kiến ${fmtInt(m.dtDuKien)} / Target ${fmtInt(m.targetDt)}`,
+        sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${a.dtDiffTarget >= 0 ? '+' : ''}${fmtInt(a.dtDiffTarget)} tr` : ''
+      },
+      {
+        accent: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#16a34a' : '#d97706',
+        label: '% HT LNQĐ',
+        val: m.htLnqdPct !== null ? `${fmtDec(m.htLnqdPct)}%` : '—',
+        valColor: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#15803d' : '#b45309',
+        sub1: `Đạt ${fmtInt(m.lnqdActual)} / Target ${fmtInt(m.lnqdTarget)}`,
+        sub2: a.lnqdDiffTarget !== null ? `Chênh lệch: ${a.lnqdDiffTarget >= 0 ? '+' : ''}${fmtInt(a.lnqdDiffTarget)}` : ''
+      },
+      {
+        accent: '#16a34a',
+        label: 'TĂNG TRƯỞNG (TB3T / SSG)',
+        val: `${fmtSignedPct(m.ttTb3tPct)} | ${fmtSignedPct(m.ssgPct)}`,
+        valColor: '#15803d',
+        sub1: `TB 3 tháng: ${fmtInt(m.tb3tVal)} tr`,
+        sub2: `Cùng kỳ ${m.cungKyYear || ''}: ${fmtInt(m.cungKyVal)} tr`
+      }
+    ];
+
+    kpi4.forEach((c, i) => {
+      const x = 40 + i * (cardW4 + cardGap);
+      drawRoundRect(ctx, x, row1Y, cardW4, cardH4, 18);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      drawRoundRect(ctx, x, row1Y, cardW4, 7, 4);
+      ctx.fillStyle = c.accent;
+      ctx.fill();
+
+      ctx.fillStyle = '#475569';
+      ctx.font = `700 16px ${FONT}`;
+      ctx.fillText(c.label, x + 22, row1Y + 40);
+
+      ctx.fillStyle = c.valColor;
+      ctx.font = `700 ${c.val.length > 12 ? 26 : 40}px ${FONT}`;
+      ctx.fillText(c.val, x + 22, row1Y + 96);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = `700 16px ${FONT}`;
+      ctx.fillText(c.sub1, x + 22, row1Y + 134);
+      ctx.fillStyle = '#64748b';
+      ctx.font = `400 15px ${FONT}`;
+      ctx.fillText(c.sub2, x + 22, row1Y + 158);
+    });
+
+    // 3. Row 2: Left = Revenue Bar Chart, Right = Operational KPIs
+    const row2Y = 456;
+    const row2H = 344;
+    const leftW = 780;
+    const rightX = 40 + leftW + 24;
+    const rightW = W - 40 - rightX;
+
+    // Left Chart Card
+    drawRoundRect(ctx, 40, row2Y, leftW, row2H, 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.stroke();
+
+    ctx.fillStyle = '#000000';
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillText('SO SÁNH CÁC MỐC DOANH THU (TRIỆU ĐỒNG)', 66, row2Y + 40);
+
+    const bars = [
+      { label: 'Target DT', val: m.targetDt, color: '#94a3b8' },
+      { label: `CK ${m.cungKyYear || ''}`.trim(), val: m.cungKyVal, color: '#64748b' },
+      { label: 'TB 3 tháng', val: m.tb3tVal, color: '#38bdf8' },
+      { label: 'DT Lũy kế', val: m.dtQuyDoi, color: '#1d4ed8' },
+      { label: 'DT Dự kiến', val: m.dtDuKien, color: '#16a34a' }
+    ].filter((b) => b.val !== null && b.val > 0);
+
+    if (bars.length) {
+      const bMax = Math.max(...bars.map((b) => b.val), 1) * 1.15;
+      const baseLineY = row2Y + row2H - 48;
+      const chartAreaH = 200;
+      const slot = (leftW - 72) / bars.length;
+      const bw = 78;
+
+      bars.forEach((b, idx) => {
+        const cx = 76 + idx * slot + slot / 2;
+        const bh = Math.max(12, Math.round((b.val / bMax) * chartAreaH));
+        const by = baseLineY - bh;
+        drawRoundRect(ctx, cx - bw / 2, by, bw, bh, 10);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000000';
+        ctx.font = `700 18px ${FONT}`;
+        ctx.fillText(fmtInt(b.val), cx, by - 10);
+        ctx.fillStyle = '#334155';
+        ctx.font = `700 15px ${FONT}`;
+        ctx.fillText(b.label, cx, baseLineY + 26);
+      });
+      ctx.textAlign = 'left';
+    }
+
+    // Right Operational Card
+    drawRoundRect(ctx, rightX, row2Y, rightW, row2H, 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.stroke();
+
+    ctx.fillStyle = '#000000';
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillText('HIỆU SUẤT PHỤC VỤ & VẬN HÀNH', rightX + 26, row2Y + 40);
+
+    const opsRows = [
+      { k: 'TLPVTC Lũy kế', v: `${m.tlpvtcPct !== null ? fmtDec(m.tlpvtcPct) + '%' : '—'}`, sub: `${fmtInt(m.bills)} bill / ${fmtInt(m.customers)} khách${a.avgBillVal ? ` • TB ${fmtDec(a.avgBillVal, 2)} tr/bill` : ''}`, c: '#1d4ed8' },
+      { k: 'Combo nhà mới CE + GD', v: `${fmtInt(m.comboCount)} combo (${fmtSignedPct(m.comboGrowthPct)})`, sub: `Dự kiến ${fmtInt(m.comboProjected)} • So ${m.comboPrevLabel || 'kỳ trước'}: ${fmtInt(m.comboPrevCount)} | CE ${fmtInt(m.comboCE)} • GD ${fmtInt(m.comboGD)}`, c: (m.comboGrowthPct !== null && m.comboGrowthPct < -15) ? '#dc2626' : '#15803d' },
+      { k: 'Tỷ lệ E-Bill', v: `${m.ebillPct !== null ? fmtDec(m.ebillPct) + '%' : '—'}`, sub: `${fmtInt(m.ebillCount)}/${fmtInt(m.ebillTotal)} đơn`, c: '#0f172a' },
+      { k: 'Tỷ trọng trả chậm', v: `${m.traChamPct !== null ? fmtDec(m.traChamPct) + '%' : '—'}`, sub: m.traChamPct !== null ? 'Tính trên DT thực' : 'Tính trên DT thực — cần quyền xem', c: '#64748b' }
+    ];
+
+    opsRows.forEach((row, i) => {
+      const ry = row2Y + 64 + i * 66;
+      drawRoundRect(ctx, rightX + 22, ry, rightW - 44, 56, 12);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = `700 15px ${FONT}`;
+      ctx.fillText(row.k, rightX + 38, ry + 23);
+      ctx.fillStyle = '#64748b';
+      ctx.font = `400 13.5px ${FONT}`;
+      ctx.fillText(row.sub, rightX + 38, ry + 45);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = row.c;
+      ctx.font = `700 20px ${FONT}`;
+      ctx.fillText(row.v, rightX + rightW - 38, ry + 35);
+      ctx.textAlign = 'left';
+    });
+
+    // 4. Bottom Insights Banner
+    const botY = 824;
+    const botH = 180;
+    drawRoundRect(ctx, 40, botY, W - 80, botH, 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.stroke();
+
+    ctx.fillStyle = '#000000';
+    ctx.font = `700 19px ${FONT}`;
+    ctx.fillText('NHẬN XÉT NHANH & ĐỀ XUẤT HÀNH ĐỘNG', 66, botY + 36);
+
+    a.insights.slice(0, 4).forEach((ins, idx) => {
+      const plain = ins.html.replace(/<[^>]+>/g, '');
+      const iy = botY + 70 + idx * 28;
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `400 16px ${FONT}`;
+      ctx.fillText(`${ins.icon}  ${plain.slice(0, 128)}`, 66, iy);
+    });
+
+    const dataUrl = canvas.toDataURL('image/png');
+    const safeDate = (m.reportDate || 'hom-nay').replace(/[^0-9a-zA-Z]+/g, '-');
+    const aEl = document.createElement('a');
+    aEl.href = dataUrl;
+    aEl.download = `suc-khoe-sieu-thi-${safeDate}.png`;
+    document.body.appendChild(aEl);
+    aEl.click();
+    setTimeout(() => { if (aEl.parentNode) aEl.parentNode.removeChild(aEl); }, 400);
+    showSkToast('Đã xuất ảnh PNG Dashboard Sức Khoẻ Siêu Thị!', 'success');
+  }
+
+  // ---------------- MODALS: CHỈNH SỐ LIỆU & XEM ẢNH GỐC ----------------
+  function setVal(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.value = (v === null || v === undefined) ? '' : String(v);
+  }
+
+  function getNumVal(id) {
+    const el = document.getElementById(id);
+    if (!el || String(el.value).trim() === '') return null;
+    return parseFormattedNumber(el.value);
+  }
+
+  function openEditModal() {
+    const modal = document.getElementById('skEditModal');
+    if (!modal) return;
+    const m = selfHealMetrics(skState.current || SK_SAMPLE_DATA);
+    setVal('skEdStoreName', m.storeName);
+    setVal('skEdReportDate', m.reportDate);
+    setVal('skEdDtQuyDoi', m.dtQuyDoi);
+    setVal('skEdDtDuKien', m.dtDuKien);
+    setVal('skEdTargetDt', m.targetDt);
+    setVal('skEdHtTargetDtPct', m.htTargetDtPct);
+    setVal('skEdDtKhoanVay', m.dtKhoanVay);
+    setVal('skEdTtTb3tPct', m.ttTb3tPct);
+    setVal('skEdTb3tVal', m.tb3tVal);
+    setVal('skEdSsgPct', m.ssgPct);
+    setVal('skEdCungKyVal', m.cungKyVal);
+    setVal('skEdLnqdActual', m.lnqdActual);
+    setVal('skEdLnqdTarget', m.lnqdTarget);
+    setVal('skEdHtLnqdPct', m.htLnqdPct);
+    setVal('skEdTlpvtcPct', m.tlpvtcPct);
+    setVal('skEdBills', m.bills);
+    setVal('skEdCustomers', m.customers);
+    setVal('skEdEbillPct', m.ebillPct);
+    setVal('skEdEbillCount', m.ebillCount);
+    setVal('skEdEbillTotal', m.ebillTotal);
+    setVal('skEdTraChamPct', m.traChamPct);
+    setVal('skEdComboCount', m.comboCount);
+    setVal('skEdComboProjected', m.comboProjected);
+    setVal('skEdComboGrowthPct', m.comboGrowthPct);
+    setVal('skEdComboPrevCount', m.comboPrevCount);
+    setVal('skEdComboCE', m.comboCE);
+    setVal('skEdComboGD', m.comboGD);
+
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeEditModal() {
+    const modal = document.getElementById('skEditModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function submitEditModal() {
+    const prev = skState.current || {};
+    const updated = selfHealMetrics({
+      ...prev,
+      storeName: String((document.getElementById('skEdStoreName') || {}).value || 'SIÊU THỊ ĐIỆN MÁY XANH').trim(),
+      reportDate: String((document.getElementById('skEdReportDate') || {}).value || '').trim(),
+      dtQuyDoi: getNumVal('skEdDtQuyDoi'),
+      dtDuKien: getNumVal('skEdDtDuKien'),
+      targetDt: getNumVal('skEdTargetDt'),
+      htTargetDtPct: getNumVal('skEdHtTargetDtPct'),
+      dtKhoanVay: getNumVal('skEdDtKhoanVay'),
+      ttTb3tPct: getNumVal('skEdTtTb3tPct'),
+      tb3tVal: getNumVal('skEdTb3tVal'),
+      ssgPct: getNumVal('skEdSsgPct'),
+      cungKyVal: getNumVal('skEdCungKyVal'),
+      lnqdActual: getNumVal('skEdLnqdActual'),
+      lnqdTarget: getNumVal('skEdLnqdTarget'),
+      htLnqdPct: getNumVal('skEdHtLnqdPct'),
+      tlpvtcPct: getNumVal('skEdTlpvtcPct'),
+      bills: getNumVal('skEdBills'),
+      customers: getNumVal('skEdCustomers'),
+      ebillPct: getNumVal('skEdEbillPct'),
+      ebillCount: getNumVal('skEdEbillCount'),
+      ebillTotal: getNumVal('skEdEbillTotal'),
+      traChamPct: getNumVal('skEdTraChamPct'),
+      comboCount: getNumVal('skEdComboCount'),
+      comboProjected: getNumVal('skEdComboProjected'),
+      comboGrowthPct: getNumVal('skEdComboGrowthPct'),
+      comboPrevCount: getNumVal('skEdComboPrevCount'),
+      comboCE: getNumVal('skEdComboCE'),
+      comboGD: getNumVal('skEdComboGD'),
+      updatedAt: Date.now(),
+      sourceMode: 'edited'
+    });
+    skState.current = updated;
+    saveLocalLastReport();
+    renderDashboard();
+    closeEditModal();
+    showSkToast('Đã cập nhật số liệu Dashboard!', 'success');
+  }
+
+  function openSourceModal() {
+    const modal = document.getElementById('skSourceModal');
+    const imgEl = document.getElementById('skSourceImgEl');
+    const rawEl = document.getElementById('skOcrRawText');
+    if (!modal) return;
+    if (imgEl) imgEl.src = skState.sourceImageUrl || '';
+    if (rawEl) {
+      rawEl.textContent = skState.rawOcrCards.length
+        ? skState.rawOcrCards.map((t, i) => `--- Ô ${i + 1} ---\n${t}`).join('\n\n')
+        : 'Chưa có dữ liệu OCR thô.';
+    }
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSourceModal() {
+    const modal = document.getElementById('skSourceModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  // ---------------- LƯU LOCAL & ĐỒNG BỘ FIREBASE (LỊCH SỬ BÁO CÁO) ----------------
+  function saveLocalLastReport() {
+    try {
+      if (!skState.current) return;
+      localStorage.setItem(SK_LOCAL_KEY, JSON.stringify(skState.current));
+    } catch (e) { }
+  }
+
+  function readLocalLastReport() {
+    try {
+      const raw = localStorage.getItem(SK_LOCAL_KEY);
+      if (!raw) return null;
+      return selfHealMetrics(JSON.parse(raw));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getFirestoreCol() {
+    return (typeof window !== 'undefined' && window.FIRESTORE_COLLECTION) ? window.FIRESTORE_COLLECTION : 'phanca_system';
+  }
+
+  function getSkDb() {
+    if (skDb) return skDb;
+    try {
+      if (typeof firebase === 'undefined' || !firebase.firestore) return null;
+      if (!firebase.apps || !firebase.apps.length) {
+        if (window.FIREBASE_CONFIG) firebase.initializeApp(window.FIREBASE_CONFIG);
+        else return null;
+      }
+      skDb = firebase.firestore();
+      return skDb;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function startRealtimeSync() {
+    if (skUnsub) return;
+    const db = getSkDb();
+    if (!db) return;
+    try {
+      skUnsub = db.collection(getFirestoreCol()).doc(SK_FIRESTORE_DOC).onSnapshot((doc) => {
+        if (!doc || !doc.exists) return;
+        const data = doc.data() || {};
+        if (Array.isArray(data.reports)) {
+          skState.savedReports = data.reports.map((r) => ({ id: r.id || ('sk_' + (r.updatedAt || Date.now())), ...selfHealMetrics(r) }));
+          if (!skState.current && skState.savedReports.length) {
+            skState.current = selfHealMetrics(skState.savedReports[0]);
+            skState.activeSavedId = skState.savedReports[0].id;
+          }
+          renderDashboard();
+        }
+      }, () => { });
+    } catch (e) { }
+  }
+
+  async function publishCurrentToFirebase() {
+    if (!skState.current) {
+      showSkToast('Vui lòng tải ảnh chỉ số hoặc nhập số liệu trước khi lưu.', 'info');
+      return;
+    }
+    const isAdminUnlocked = (() => {
+      try { return sessionStorage.getItem(SK_ADMIN_SESSION_KEY) === '1'; } catch (e) { return false; }
+    })();
+    if (!isAdminUnlocked) {
+      const entered = typeof window.prompt === 'function' ? window.prompt('Nhập mã PIN Admin để lưu công khai báo cáo Sức Khoẻ Siêu Thị cho mọi người xem:') : '';
+      if (String(entered || '').trim() !== SK_DEFAULT_PIN) {
+        if (entered !== null) showSkToast('Mã PIN Admin chưa chính xác.', 'error');
+        return;
+      }
+      try { sessionStorage.setItem(SK_ADMIN_SESSION_KEY, '1'); } catch (e) { }
+    }
+
+    const db = getSkDb();
+    if (!db) {
+      showSkToast('Chưa kết nối được Firebase (dữ liệu đã lưu tạm trên máy).', 'info');
+      return;
+    }
+    const entry = {
+      id: 'sk_' + Date.now().toString(36),
+      ...selfHealMetrics(skState.current),
+      updatedAt: Date.now()
+    };
+    const nextList = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 15);
+    try {
+      await db.collection(getFirestoreCol()).doc(SK_FIRESTORE_DOC).set({
+        reports: nextList,
+        updatedAt: Date.now()
+      }, { merge: true });
+      skState.savedReports = nextList;
+      skState.activeSavedId = entry.id;
+      renderHistoryBar();
+      showSkToast('Đã lưu báo cáo Sức Khoẻ Siêu Thị lên hệ thống!', 'success');
+    } catch (err) {
+      showSkToast('Lỗi lưu Firebase: ' + (err && err.message ? err.message : err), 'error');
+    }
+  }
+
+  // ---------------- BIND EVENTS & INIT ----------------
+  function bindEvents() {
+    const fileInput = document.getElementById('skInputFile');
+    const btnPick = document.getElementById('skBtnPickImage');
+    const btnSample = document.getElementById('skBtnLoadSample');
+    const btnSampleEmpty = document.getElementById('skBtnEmptySample');
+    const btnPublish = document.getElementById('skBtnPublishCloud');
+    const uploadCard = document.getElementById('skUploadCard');
+
+    if (btnPick && fileInput) {
+      btnPick.addEventListener('click', () => fileInput.click());
+    }
+    if (fileInput) {
+      fileInput.addEventListener('change', async (e) => {
+        const f = e.target && e.target.files && e.target.files[0];
+        if (!f) return;
+        await analyzeUploadedImageFile(f);
+        fileInput.value = '';
+      });
+    }
+
+    const loadSample = () => {
+      skState.current = selfHealMetrics({ ...SK_SAMPLE_DATA, updatedAt: Date.now(), sourceMode: 'sample' });
+      skState.activeSavedId = null;
+      saveLocalLastReport();
+      renderDashboard();
+      showSkToast('Đã nạp dữ liệu mẫu vào Dashboard!', 'success');
+    };
+    if (btnSample) btnSample.addEventListener('click', loadSample);
+    if (btnSampleEmpty) btnSampleEmpty.addEventListener('click', loadSample);
+    if (btnPublish) btnPublish.addEventListener('click', publishCurrentToFirebase);
+
+    // Drag & drop ảnh trực tiếp vào vùng tải ảnh
+    if (uploadCard) {
+      ['dragenter', 'dragover'].forEach((evt) => {
+        uploadCard.addEventListener(evt, (e) => {
+          e.preventDefault();
+          uploadCard.classList.add('is-dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        uploadCard.addEventListener(evt, (e) => {
+          e.preventDefault();
+          uploadCard.classList.remove('is-dragover');
+        });
+      });
+      uploadCard.addEventListener('drop', async (e) => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f && f.type && f.type.startsWith('image/')) {
+          await analyzeUploadedImageFile(f);
+        }
+      });
+    }
+
+    // Dán trực tiếp ảnh chụp màn hình (Ctrl+V / Cmd+V) khi đang mở trang Sức Khoẻ Siêu Thị
+    document.addEventListener('paste', async (e) => {
+      const sec = document.getElementById('sectionSucKhoeSieuThi');
+      if (!sec || sec.style.display === 'none') return;
+      const editModal = document.getElementById('skEditModal');
+      if (editModal && editModal.classList.contains('is-open')) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.startsWith('image/')) {
+          const f = items[i].getAsFile();
+          if (f) {
+            e.preventDefault();
+            await analyzeUploadedImageFile(f);
+            return;
+          }
+        }
+      }
+    });
+
+    // Edit Modal controls
+    const editModal = document.getElementById('skEditModal');
+    const btnCloseEdit = document.getElementById('skBtnCloseEdit');
+    const btnCancelEdit = document.getElementById('skBtnCancelEdit');
+    const btnSaveEdit = document.getElementById('skBtnSaveEdit');
+    if (btnCloseEdit) btnCloseEdit.addEventListener('click', closeEditModal);
+    if (btnCancelEdit) btnCancelEdit.addEventListener('click', closeEditModal);
+    if (btnSaveEdit) btnSaveEdit.addEventListener('click', submitEditModal);
+    if (editModal) {
+      editModal.addEventListener('click', (e) => {
+        if (e.target === editModal) closeEditModal();
+      });
+    }
+
+    // Source Image Modal controls
+    const srcModal = document.getElementById('skSourceModal');
+    const btnCloseSrc = document.getElementById('skBtnCloseSource');
+    const btnDoneSrc = document.getElementById('skBtnDoneSource');
+    if (btnCloseSrc) btnCloseSrc.addEventListener('click', closeSourceModal);
+    if (btnDoneSrc) btnDoneSrc.addEventListener('click', closeSourceModal);
+    if (srcModal) {
+      srcModal.addEventListener('click', (e) => {
+        if (e.target === srcModal) closeSourceModal();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (editModal && editModal.classList.contains('is-open')) closeEditModal();
+      else if (srcModal && srcModal.classList.contains('is-open')) closeSourceModal();
+    });
+  }
+
+  function initSucKhoeModule() {
+    if (skState.initialized) return;
+    if (!document.getElementById('sectionSucKhoeSieuThi')) return;
+    skState.initialized = true;
+
+    const cached = readLocalLastReport();
+    if (cached) skState.current = cached;
+
+    bindEvents();
+    renderDashboard();
+  }
+
+  function onOpen() {
+    initSucKhoeModule();
+    startRealtimeSync();
+    renderDashboard();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSucKhoeModule);
+  } else {
+    initSucKhoeModule();
+  }
+
+  window.SucKhoeModule = {
+    onOpen,
+    detectKpiCardBoxes,
+    renderCrispOcrCardCanvas,
+    parseSucKhoeCardsText,
+    selfHealMetrics,
+    computeHealthAnalysis,
+    analyzeUploadedImageFile,
+    exportDashboardPng,
+    loadData: (obj) => {
+      skState.current = selfHealMetrics(obj);
+      renderDashboard();
+    },
+    getState: () => ({
+      current: skState.current,
+      savedCount: skState.savedReports.length
+    })
+  };
+})();
