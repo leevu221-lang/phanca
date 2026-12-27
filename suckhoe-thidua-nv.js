@@ -1056,6 +1056,14 @@
 
     const total = tdnvState.queue.length;
     wrap.classList.toggle('is-open', total > 0);
+    const emptyEl = document.getElementById('skTdNvEmptyState');
+    if (emptyEl) {
+      const hasData = Boolean(tdnvState.data && Array.isArray(tdnvState.data.programs) && tdnvState.data.programs.length);
+      emptyEl.style.display = (!hasData && total === 0) ? 'flex' : 'none';
+    }
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.updateStaffSectionBar === 'function') {
+      window.SucKhoeModule.updateStaffSectionBar();
+    }
     if (!total) {
       grid.innerHTML = '';
       if (btnRun) btnRun.style.display = 'none';
@@ -1743,18 +1751,21 @@
 
   function render() {
     const uploadCard = document.getElementById('skTdNvUploadCard');
+    const emptyEl = document.getElementById('skTdNvEmptyState');
     const host = document.getElementById('skTdNvDashboardHost');
     renderQueueUi();
     if (!host) return;
 
     if (!tdnvState.data || !tdnvState.data.programs.length) {
       if (uploadCard) uploadCard.classList.remove('is-compact');
+      if (emptyEl) emptyEl.style.display = tdnvState.queue.length > 0 ? 'none' : 'flex';
       host.classList.remove('is-visible');
       host.innerHTML = '';
       return;
     }
 
     if (uploadCard) uploadCard.classList.add('is-compact');
+    if (emptyEl) emptyEl.style.display = 'none';
     host.classList.add('is-visible');
 
     const d = tdnvState.data;
@@ -1907,7 +1918,7 @@
       <section class="sk-td-card sk-tdnv-card">
         <div class="sk-td-header">
           <div class="sk-td-header-left">
-            <h4 class="sk-td-title">🏆 ${esc(d.title)}</h4>
+            <h4 class="sk-td-title">🏆 ${/^\s*2\./.test(d.title || '') ? esc(d.title) : `2. ${esc(d.title)}`}</h4>
             <div class="sk-td-sub">
               ${storeCode ? `<span>🏬 MÃ ST: ${esc(storeCode)}</span>` : ''}
               ${d.capturedAt ? `<span>🕒 Chụp lúc ${esc(d.capturedAt)}</span>` : ''}
@@ -2527,6 +2538,8 @@
     const fileInp = document.getElementById('skTdNvInputFile');
     const btnPick = document.getElementById('skTdNvBtnPickImg');
     const btnPaste = document.getElementById('skTdNvBtnPasteImg');
+    const btnEmptyPick = document.getElementById('skTdNvBtnEmptyPick');
+    const btnEmptyPaste = document.getElementById('skTdNvBtnEmptyPaste');
     const btnAddMore = document.getElementById('skTdNvQueueAddMore');
     const btnPasteMore = document.getElementById('skTdNvQueuePasteMore');
     const btnClearQueue = document.getElementById('skTdNvQueueClear');
@@ -2537,6 +2550,7 @@
     const uploadCard = document.getElementById('skTdNvUploadCard');
 
     if (btnPick && fileInp) btnPick.addEventListener('click', () => fileInp.click());
+    if (btnEmptyPick && fileInp) btnEmptyPick.addEventListener('click', () => fileInp.click());
     if (btnAddMore && fileInp) btnAddMore.addEventListener('click', () => fileInp.click());
     if (fileInp) {
       fileInp.addEventListener('change', async (e) => {
@@ -2562,7 +2576,7 @@
     const clipUtils = window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.clipboardUtils;
     if (clipUtils && typeof clipUtils.bindPasteImageControl === 'function') {
       tdnvPasteCtrl = clipUtils.bindPasteImageControl({
-        buttons: [btnPaste, btnPasteMore],
+        buttons: [btnPaste, btnPasteMore, btnEmptyPaste],
         catcher,
         closeBtn,
         editable,

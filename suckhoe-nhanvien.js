@@ -17,7 +17,7 @@
   'use strict';
 
   const SK_SAMPLE_STAFF = {
-    title: 'DOANH THU HỢP NHẤT · NHÂN VIÊN · LŨY KẾ (TỚI HẾT NGÀY 26/12) · DT QUY ĐỔI',
+    title: 'DOANH THU HỢP NHẤT · NHÂN VIÊN · LŨY KẾ (TỚI 26/12) · DT QUY ĐỔI',
     subtitle: 'Toàn công ty · trang 1/1 (20 nhân viên)',
     reportDate: 'Tới 26/12',
     capturedAt: '07:45 27/12/2026',
@@ -1193,6 +1193,9 @@
         rosBadge.style.display = 'none';
       }
     }
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.updateStaffSectionBar === 'function') {
+      window.SucKhoeModule.updateStaffSectionBar();
+    }
   }
 
   function getDisplayRows(stats) {
@@ -1380,7 +1383,7 @@
       <section class="sk-td-card">
         <div class="sk-td-header">
           <div class="sk-td-header-left">
-            <h4 class="sk-td-title">👥 ${esc(d.title)}</h4>
+            <h4 class="sk-td-title">👥 ${/^\s*1\./.test(d.title || '') ? esc(d.title) : `1. ${esc(d.title)}`}</h4>
             <div class="sk-td-sub">
               ${storeCode ? `<span>🏬 MÃ ST: ${esc(storeCode)}</span>` : ''}
               ${d.capturedAt ? `<span>🕒 Chụp lúc ${esc(d.capturedAt)}</span>` : (d.reportDate ? `<span>📅 ${esc(d.reportDate)}</span>` : '')}
