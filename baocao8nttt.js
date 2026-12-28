@@ -38,8 +38,11 @@
 
   const BC8_DEFAULT_PIN = '43751';
   const BC8_MAX_PHOTOS_PER_REPORT = 12;
-  const BC8_MAX_HD_BYTES = 400 * 1024;
-  const BC8_MAX_DAY_INLINE_BUDGET = 680 * 1024;
+  const BC8_MAX_HD_BYTES = 380 * 1024;
+  const BC8_MAX_INLINE_THUMBS_PER_MEMBER = 4;
+  const BC8_MAX_DAY_INLINE_BUDGET = 620 * 1024;
+  const BC8_UPLOAD_CONCURRENCY = 3;
+  const BC8_COMPRESS_CONCURRENCY = 2;
   const BC8_CANVAS_FONT = '"UTM Avo", "Be Vietnam Pro", "Montserrat", sans-serif';
 
   // ========================================================================
@@ -432,6 +435,84 @@
   let unsubDay = null;
   let subscribedDayKey = '';
   let rootHostEl = null;
+  let snapshotRenderTimer = null;
+  let dayCacheWriteTimer = null;
+  let lastRenderedReportsSig = '';
+  // Bảo vệ bản ghi lạc quan đang tải lên nền khỏi bị snapshot cũ của người khác ghi đè gây nháy mất thẻ
+  const pendingLocalWrites = new Map(); // `${dateKey}::${memberId}` -> { type: 'set' | 'delete', record, ts }
+
+  function yieldToMain() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  async function withRetry(fn, maxAttempts = 3, baseDelayMs = 350) {
+    let lastErr = null;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        return await fn(attempt);
+      } catch (err) {
+        lastErr = err;
+        const msg = String((err && err.message) || err || '').toLowerCase();
+        // Lỗi vượt kích thước doc 1MB không retry y nguyên (tầng gọi sẽ tự rút gọn inline thumb)
+        if (msg.includes('maximum size') || msg.includes('exceeds') || msg.includes('permission-denied')) {
+          throw err;
+        }
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, baseDelayMs * Math.pow(2, attempt)));
+        }
+      }
+    }
+    throw lastErr;
+  }
+
+  function computeReportsSignature(reportsMap) {
+    if (!reportsMap || typeof reportsMap !== 'object') return '';
+    return Object.keys(reportsMap).sort().map((k) => {
+      const r = reportsMap[k];
+      if (!r || r.deleted === true) return '';
+      const pLen = Array.isArray(r.photos) ? r.photos.length : 0;
+      return `${k}:${r.status || ''}:${r.updatedAt || 0}:${pLen}:${r.note || ''}`;
+    }).filter(Boolean).join('|');
+  }
+
+  function mergeIncomingWithPending(dateKey, incoming) {
+    const merged = Object.assign({}, incoming || {});
+    const prefix = `${dateKey}::`;
+    pendingLocalWrites.forEach((entry, key) => {
+      if (!key.startsWith(prefix)) return;
+      const memberId = key.slice(prefix.length);
+      if (entry.type === 'delete') {
+        delete merged[memberId];
+      } else if (entry.type === 'set' && entry.record) {
+        const remote = merged[memberId];
+        if (!remote || (Number(remote.updatedAt) || 0) < entry.ts) {
+          merged[memberId] = entry.record;
+        }
+      }
+    });
+    return merged;
+  }
+
+  function scheduleWriteDayCache(isoDate, reportsMap) {
+    if (dayCacheWriteTimer) clearTimeout(dayCacheWriteTimer);
+    dayCacheWriteTimer = setTimeout(() => {
+      dayCacheWriteTimer = null;
+      const run = () => writeDayCache(isoDate, reportsMap);
+      if (typeof requestIdleCallback === 'function') {
+        try { requestIdleCallback(run, { timeout: 1500 }); return; } catch (e) { }
+      }
+      run();
+    }, 1000);
+  }
+
+  function scheduleCoalescedBoardRender() {
+    if (snapshotRenderTimer) return;
+    snapshotRenderTimer = setTimeout(() => {
+      snapshotRenderTimer = null;
+      // Chỉ cập nhật bảng chính — TUYỆT ĐỐI không vẽ lại modal đang mở để người đang chụp ảnh / gõ chữ không bị gián đoạn!
+      renderAll({ preserveModals: true });
+    }, 240);
+  }
 
   // ========================================================================
   // LOCAL & SESSION STORAGE
@@ -659,7 +740,7 @@
             reconcileCurrentMemberWithConfig();
             writeConfigCache();
           }
-          renderAll();
+          renderAll({ preserveModals: true });
         },
         (err) => {
           state.configLoaded = true;
@@ -681,8 +762,9 @@
       unsubDay = null;
     }
     subscribedDayKey = targetDate;
-    state.reportsMap = readDayCache(targetDate);
-    renderAll();
+    lastRenderedReportsSig = '';
+    state.reportsMap = mergeIncomingWithPending(targetDate, readDayCache(targetDate));
+    renderAll({ preserveModals: true });
 
     const db = getDb();
     if (!db) {
@@ -697,12 +779,18 @@
         (snap) => {
           if (targetDate !== state.selectedDate) return;
           const data = (snap && snap.exists) ? (snap.data() || {}) : {};
-          const incoming = (data.reportsMap && typeof data.reportsMap === 'object') ? data.reportsMap : {};
+          const rawIncoming = (data.reportsMap && typeof data.reportsMap === 'object') ? data.reportsMap : {};
+          const incoming = mergeIncomingWithPending(targetDate, rawIncoming);
           hydrateThumbCacheFromReportsMap(incoming);
+          const nextSig = computeReportsSignature(incoming);
           state.reportsMap = incoming;
-          writeDayCache(targetDate, incoming);
+          scheduleWriteDayCache(targetDate, incoming);
           setSyncIndicator('online', 'Đã đồng bộ realtime');
-          renderAll();
+          // Chống bão re-render khi 20–30 NV nộp ảnh cùng lúc: gộp cụm 240ms & bỏ qua nếu không có thay đổi thực tế
+          if (nextSig !== lastRenderedReportsSig) {
+            lastRenderedReportsSig = nextSig;
+            scheduleCoalescedBoardRender();
+          }
           prefetchMissingThumbs();
         },
         (err) => {
@@ -824,7 +912,7 @@
       });
     });
     if (!missing.length) return;
-    runWithConcurrency(missing, 6, (pid) => loadPhotoHd(pid));
+    runWithConcurrency(missing, 4, (pid) => loadPhotoHd(pid));
   }
 
   async function runWithConcurrency(items, concurrency, workerFn) {
@@ -892,7 +980,11 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(drawable.source, 0, 0, w, h);
-    return canvas.toDataURL(mime, quality);
+    const out = canvas.toDataURL(mime, quality);
+    // Giải phóng ngay bộ nhớ GPU canvas (tránh tràn 224MB pool trên iPhone Safari khi chụp 10–12 tấm liên tiếp!)
+    canvas.width = 0;
+    canvas.height = 0;
+    return out;
   }
 
   async function compressPhotoDual(file) {
@@ -902,20 +994,23 @@
       const useWebp = supportsWebpEncoding();
       const mime = useWebp ? 'image/webp' : 'image/jpeg';
 
-      // 1. Micro-thumbnail cực nhẹ (~6–10KB) để nhúng inline hiển thị tức thì 0-waterfall
-      const thumbUrl = renderScaledDataUrl(drawable, 220, mime, useWebp ? 0.60 : 0.56);
+      // 1. Micro-thumbnail siêu nhẹ (~3.5–5KB ở 160px) -> chịu tải đồng thời 40+ NV/PG trong 1 doc ngày!
+      const thumbUrl = renderScaledDataUrl(drawable, 160, mime, useWebp ? 0.54 : 0.52);
 
-      // 2. Ảnh HD sắc nét (ưu tiên <= 260KB, giới hạn cứng <= 400KB) để lưu & mở zoom
+      // Nhường 1 nhịp main-thread giữa bước tạo thumb và ảnh HD để giao diện mượt 60fps trên máy yếu
+      await yieldToMain();
+
+      // 2. Ảnh HD sắc nét (ưu tiên <= 240KB, giới hạn cứng <= 380KB) để lưu tách doc & mở zoom rõ nét
       const presets = useWebp
         ? [
-          { maxEdge: 1280, quality: 0.78 },
-          { maxEdge: 1080, quality: 0.70 },
-          { maxEdge: 900, quality: 0.62 }
+          { maxEdge: 1280, quality: 0.76 },
+          { maxEdge: 1060, quality: 0.68 },
+          { maxEdge: 880, quality: 0.60 }
         ]
         : [
-          { maxEdge: 1240, quality: 0.75 },
-          { maxEdge: 1024, quality: 0.68 },
-          { maxEdge: 860, quality: 0.60 }
+          { maxEdge: 1220, quality: 0.74 },
+          { maxEdge: 1000, quality: 0.66 },
+          { maxEdge: 840, quality: 0.58 }
         ];
 
       let fullUrl = '';
@@ -956,8 +1051,8 @@
     renderReportModal();
 
     try {
-      // Nén SONG SONG 3 ảnh cùng lúc -> nhanh gấp 3x khi chọn nhiều ảnh từ thư viện!
-      await runWithConcurrency(batch, 3, async (file) => {
+      // Nén 2 ảnh/nhịp + nhường main-thread: nhanh nhưng tránh vọt RAM khi chọn 12 ảnh 12MP trên điện thoại!
+      await runWithConcurrency(batch, BC8_COMPRESS_CONCURRENCY, async (file) => {
         try {
           const item = await compressPhotoDual(file);
           state.reportDraftPhotos.push(item);
@@ -970,6 +1065,7 @@
         } finally {
           state.reportCompressingCount = Math.max(0, state.reportCompressingCount - 1);
           renderReportModal();
+          await yieldToMain();
         }
       });
     } catch (e) {
@@ -1052,14 +1148,15 @@
     const draftPhotosSnapshot = [...state.reportDraftPhotos];
     const noteText = String(state.reportDraftNote || '').trim();
 
-    // Tự kiểm tra ngân sách dung lượng doc ngày (< 680KB) để quyết định nhúng inline thumbUrl hay chỉ lưu photoId
+    // Tự kiểm tra ngân sách dung lượng doc ngày (< 620KB) & tối đa 4 inline thumb/người để 40+ NV chụp cùng lúc vẫn < 1MB!
     const baseDayBytes = estimateDayDocBytesExcluding(member.id);
     const estInlineThumbs = status === 'off'
       ? 0
-      : draftPhotosSnapshot.reduce((acc, p) => acc + (p.thumbUrl ? p.thumbUrl.length : 0), 0);
+      : draftPhotosSnapshot.slice(0, BC8_MAX_INLINE_THUMBS_PER_MEMBER)
+        .reduce((acc, p) => acc + (p.thumbUrl ? p.thumbUrl.length : 0), 0);
     const keepInlineThumbs = (baseDayBytes + estInlineThumbs) <= BC8_MAX_DAY_INLINE_BUDGET;
 
-    const record = {
+    const buildRecord = (allowInline) => ({
       id: member.id,
       memberId: member.id,
       memberName: member.name,
@@ -1070,21 +1167,26 @@
       note: noteText,
       photos: status === 'off'
         ? []
-        : draftPhotosSnapshot.map((p) => ({
+        : draftPhotosSnapshot.map((p, idx) => ({
           id: p.photoId,
-          thumbUrl: keepInlineThumbs ? (p.thumbUrl || '') : ''
+          thumbUrl: (allowInline && idx < BC8_MAX_INLINE_THUMBS_PER_MEMBER) ? (p.thumbUrl || '') : ''
         })),
       createdAt: existingRec ? existingRec.createdAt : now,
       updatedAt: now
-    };
+    });
 
-    // CẬP NHẬT LẠC QUAN & ĐÓNG FORM NGAY LẬP TỨC (0ms) — KHÔNG BẮT NGƯỜI DÙNG CHỜ SPINNER!
+    const record = buildRecord(keepInlineThumbs);
+    const pendingKey = `${dateKey}::${member.id}`;
+
+    // CẬP NHẬT LẠC QUAN & ĐÓNG FORM NGAY LẬP TỨC (0ms) — ĐĂNG KÝ VÀO pendingLocalWrites CHỐNG NHÁY MẤT THẺ!
     newPhotos.forEach((ph) => {
       state.thumbCache.set(ph.photoId, ph.thumbUrl);
       state.hdCache.set(ph.photoId, ph.fullUrl);
       idbPutPhoto(ph.photoId, ph.fullUrl, ph.thumbUrl);
     });
+    pendingLocalWrites.set(pendingKey, { type: 'set', record, ts: now });
     state.reportsMap = Object.assign({}, state.reportsMap, { [member.id]: record });
+    lastRenderedReportsSig = computeReportsSignature(state.reportsMap);
     writeDayCache(dateKey, state.reportsMap);
 
     state.reportSubmitting = false;
@@ -1104,48 +1206,69 @@
       'success'
     );
 
-    if (!db) return true;
+    if (!db) {
+      pendingLocalWrites.delete(pendingKey);
+      return true;
+    }
 
     try {
       setSyncIndicator(
         'syncing',
         status === 'off'
           ? 'Đang đồng bộ trạng thái OFF...'
-          : (newPhotos.length ? `⚡ Đang tải song song ${newPhotos.length} ảnh...` : 'Đang đồng bộ báo cáo...')
+          : (newPhotos.length ? `⚡ Đang tải ${newPhotos.length} ảnh...` : 'Đang đồng bộ báo cáo...')
       );
       const col = db.collection(getCollectionName());
 
-      // UPLOAD SONG SONG TẤT CẢ ẢNH MỚI CÙNG LÚC (nhanh gấp 4–6x so với upload tuần tự!)
+      // UPLOAD SONG SONG CÓ GIỚI HẠN (3 ảnh/lượt) + TỰ THỬ LẠI 3 LẦN KHI MẠNG CHẬP CHỜN!
       if (newPhotos.length > 0) {
-        await Promise.all(newPhotos.map((ph) => col.doc(BC8_IMG_DOC_PREFIX + ph.photoId).set({
-          photoId: ph.photoId,
-          date: dateKey,
-          memberId: member.id,
-          memberName: member.name,
-          dataUrl: ph.fullUrl,
-          thumbUrl: ph.thumbUrl,
-          sizeBytes: ph.sizeBytes || ph.fullUrl.length,
-          createdAt: now
-        })));
+        await runWithConcurrency(newPhotos, BC8_UPLOAD_CONCURRENCY, (ph) =>
+          withRetry(() => col.doc(BC8_IMG_DOC_PREFIX + ph.photoId).set({
+            photoId: ph.photoId,
+            date: dateKey,
+            memberId: member.id,
+            memberName: member.name,
+            dataUrl: ph.fullUrl,
+            thumbUrl: ph.thumbUrl,
+            sizeBytes: ph.sizeBytes || ph.fullUrl.length,
+            createdAt: now
+          }), 3, 350)
+        );
       }
 
-      // Gộp riêng theo key memberId -> nhiều NV/PG nộp cùng 1 giây KHÔNG BAO GIỜ ghi đè nhau!
-      await col.doc(BC8_DAY_DOC_PREFIX + dateKey).set({
+      // Gộp riêng theo key memberId + TỰ RÚT GỌN KHÔNG NHÚNG THUMB NẾU DOC NGÀY GẦN CHẠM GIỚI HẠN 1MB FIRESTORE!
+      const writeDayRecord = (recToSave) => withRetry(() => col.doc(BC8_DAY_DOC_PREFIX + dateKey).set({
         date: dateKey,
         updatedAt: now,
         reportsMap: {
-          [member.id]: record
+          [member.id]: recToSave
         }
-      }, { merge: true });
+      }, { merge: true }), 3, 350);
+
+      try {
+        await writeDayRecord(record);
+      } catch (dayErr) {
+        const msg = String((dayErr && dayErr.message) || dayErr || '').toLowerCase();
+        if (keepInlineThumbs && (msg.includes('maximum size') || msg.includes('exceeds') || msg.includes('invalid-argument'))) {
+          const slimRecord = buildRecord(false);
+          await writeDayRecord(slimRecord);
+        } else {
+          throw dayErr;
+        }
+      }
+
+      pendingLocalWrites.delete(pendingKey);
       setSyncIndicator('online', 'Đã đồng bộ realtime');
       return true;
     } catch (err) {
+      pendingLocalWrites.delete(pendingKey);
       console.error('[BaoCao8Nttt] submitCurrentReport failed:', err);
-      // Nếu mạng lỗi thật sự, khôi phục trạng thái cũ & báo người dùng thử lại
+      // Nếu mạng lỗi thật sự sau 3 lần thử lại, khôi phục trạng thái cũ & báo người dùng thử lại
       if (state.selectedDate === dateKey) {
         state.reportsMap = prevReportsMap;
+        lastRenderedReportsSig = computeReportsSignature(prevReportsMap);
         writeDayCache(dateKey, prevReportsMap);
-        renderAll();
+        renderAll({ preserveModals: true });
       }
       setSyncIndicator('error', 'Lỗi gửi báo cáo');
       showBc8Toast('⚠️ Lỗi đồng bộ lên Firebase — vui lòng kiểm tra mạng và thử lại!', 'error');
@@ -1276,35 +1399,44 @@
     const prevMap = Object.assign({}, state.reportsMap);
     const nextMap = Object.assign({}, state.reportsMap);
     delete nextMap[memberId];
+    const pendingKey = `${dateKey}::${memberId}`;
 
-    // Xóa lạc quan ngay lập tức (0ms) trên giao diện rồi đồng bộ nền Firebase
+    // Xóa lạc quan ngay lập tức (0ms) + giữ pendingKey chống snapshot cũ bật lại thẻ
+    pendingLocalWrites.set(pendingKey, { type: 'delete', record: null, ts: Date.now() });
     state.reportsMap = nextMap;
+    lastRenderedReportsSig = computeReportsSignature(nextMap);
     writeDayCache(dateKey, state.reportsMap);
-    renderAll();
+    renderAll({ preserveModals: true });
     showBc8Toast(`🗑️ Đã xóa báo cáo của ${rec.memberName}.`, 'info');
 
     const db = getDb();
-    if (!db) return true;
+    if (!db) {
+      pendingLocalWrites.delete(pendingKey);
+      return true;
+    }
     try {
       setSyncIndicator('syncing', 'Đang xóa báo cáo...');
       const delVal = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete)
         ? firebase.firestore.FieldValue.delete()
         : { deleted: true, updatedAt: Date.now() };
-      await db.collection(getCollectionName()).doc(BC8_DAY_DOC_PREFIX + dateKey).set({
+      await withRetry(() => db.collection(getCollectionName()).doc(BC8_DAY_DOC_PREFIX + dateKey).set({
         date: dateKey,
         updatedAt: Date.now(),
         reportsMap: {
           [memberId]: delVal
         }
-      }, { merge: true });
+      }, { merge: true }), 3, 350);
+      pendingLocalWrites.delete(pendingKey);
       setSyncIndicator('online', 'Đã đồng bộ realtime');
       return true;
     } catch (err) {
+      pendingLocalWrites.delete(pendingKey);
       console.error('[BaoCao8Nttt] deleteMemberReport failed:', err);
       if (state.selectedDate === dateKey) {
         state.reportsMap = prevMap;
+        lastRenderedReportsSig = computeReportsSignature(prevMap);
         writeDayCache(dateKey, prevMap);
-        renderAll();
+        renderAll({ preserveModals: true });
       }
       setSyncIndicator('error', 'Lỗi xóa báo cáo');
       showBc8Toast('Không xóa được báo cáo trên Firebase!', 'error');
@@ -1787,6 +1919,11 @@
     const body = document.getElementById('bc8AppBody');
     if (!body) return;
 
+    // Bảo toàn vị trí con trỏ nếu người dùng đang gõ ô tìm kiếm lúc có snapshot nền đổ về
+    const activeEl = (typeof document !== 'undefined') ? document.activeElement : null;
+    const keepSearchFocus = Boolean(opts.preserveModals && activeEl && activeEl.id === 'bc8BoardSearch');
+    const searchCaret = keepSearchFocus ? activeEl.selectionStart : null;
+
     if (!state.members.length && !state.isAdmin) {
       body.innerHTML = renderEmptyConfigScreenHtml();
       bindEmptyConfigEvents();
@@ -1795,6 +1932,20 @@
       body.innerHTML = renderDashboardHtml();
       bindDashboardEvents();
     }
+
+    if (keepSearchFocus) {
+      const nextSearch = document.getElementById('bc8BoardSearch');
+      if (nextSearch) {
+        try {
+          nextSearch.focus();
+          if (searchCaret !== null) nextSearch.setSelectionRange(searchCaret, searchCaret);
+        } catch (e) { }
+      }
+    }
+
+    // Khi cập nhật từ realtime snapshot nền (preserveModals=true): KHÔNG vẽ lại modal đang mở
+    // để nhân viên đang chụp/chọn ảnh hoặc Admin đang nhập tên KHÔNG BAO GIỜ bị văng focus hay nháy form!
+    if (opts.preserveModals && !opts.forceModals) return;
 
     if (opts.forceModals || state.reportModalOpen || (document.getElementById('bc8ReportModalHost') || {}).innerHTML) renderReportModal();
     if (opts.forceModals || state.lightboxOpen || (document.getElementById('bc8LightboxHost') || {}).innerHTML) renderLightbox();
