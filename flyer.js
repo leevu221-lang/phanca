@@ -1197,13 +1197,20 @@ const PHANCA_TAB_META = {
     headerTitle: 'SỨC KHOẺ SIÊU THỊ',
     pageTitle: 'SỨC KHOẺ SIÊU THỊ',
     description: 'Theo dõi chỉ số vận hành & sức khoẻ siêu thị.'
+  },
+  baocaocvst: {
+    slug: 'baocaocvst',
+    label: 'BÁO CÁO CVST',
+    headerTitle: 'BÁO CÁO CVST',
+    pageTitle: 'BÁO CÁO CVST — Công Việc Cuối Ngày',
+    description: 'Báo cáo công việc siêu thị cuối ngày BP Kho & BP Thu Ngân — chụp ảnh báo cáo bắt buộc, đồng bộ realtime.'
   }
 };
 
 const PHANCA_ROOT_META = {
   headerTitle: 'HỆ THỐNG HỖ TRỢ SIÊU THỊ',
   pageTitle: 'Hệ Thống Hỗ Trợ Siêu Thị',
-  description: 'Trang chủ tổng hợp công cụ hỗ trợ in ấn (Pop-up, Sticker, Biểu mẫu) và vận hành (Phân ca hành chính, Tờ rơi, 8NTTT, Tra cứu PMH, Triển khai, Sức khoẻ siêu thị).'
+  description: 'Trang chủ tổng hợp công cụ hỗ trợ in ấn (Pop-up, Sticker, Biểu mẫu) và vận hành (Phân ca hành chính, Tờ rơi, 8NTTT, Tra cứu PMH, Triển khai, Sức khoẻ siêu thị, Báo cáo CVST).'
 };
 
 let currentPhancaActiveTab = 'home';
@@ -1232,7 +1239,9 @@ function resolveDirectTabFromUrl(hashStr = '', searchStr = '') {
       tracuuphieumuahang: 'tracuuphieumuahang',
       pmh: 'tracuuphieumuahang',
       trienkhai: 'trienkhai',
-      suckhoesieuthi: 'suckhoesieuthi'
+      suckhoesieuthi: 'suckhoesieuthi',
+      baocaocvst: 'baocaocvst',
+      cvst: 'baocaocvst'
     };
     return aliasMap[token] || null;
   } catch (e) {
@@ -1253,7 +1262,7 @@ function getTabDirectLink(tabName) {
       ? window.__PHANCA_APP_ROOT_PATH
       : (window.location.pathname || '/')
           .replace(/\/index\.html$/i, '/')
-          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi)\/?$/i, '/');
+          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst)\/?$/i, '/');
     const baseDir = rawRoot.endsWith('/') ? rawRoot : `${rawRoot}/`;
     if (origin && origin !== 'null') {
       return `${origin}${baseDir}${slug}/`;
@@ -1282,7 +1291,8 @@ function applySingleTabDocumentState(tabName) {
     'single-tab-sticker',
     'single-tab-tracuuphieumuahang',
     'single-tab-trienkhai',
-    'single-tab-suckhoesieuthi'
+    'single-tab-suckhoesieuthi',
+    'single-tab-baocaocvst'
   ];
   if (root && root.classList) {
     root.classList.remove('single-tab-mode', ...allTabClasses);
@@ -1375,6 +1385,7 @@ function setupFlyerNavTabs() {
   const sectionTraCuuPmh = document.getElementById('sectionTraCuuPmh');
   const sectionTrienKhai = document.getElementById('sectionTrienKhai');
   const sectionSucKhoeSieuThi = document.getElementById('sectionSucKhoeSieuThi');
+  const sectionBaoCaoCvst = document.getElementById('sectionBaoCaoCvst');
   const iframeTraCuuPmh = document.getElementById('iframeTraCuuPmh');
   const navFlyerQuickActions = document.getElementById('navFlyerQuickActions');
   const headerActions = document.querySelector('.header-actions');
@@ -1536,6 +1547,7 @@ function setupFlyerNavTabs() {
     if (sectionTraCuuPmh) sectionTraCuuPmh.style.display = 'none';
     if (sectionTrienKhai) sectionTrienKhai.style.display = 'none';
     if (sectionSucKhoeSieuThi) sectionSucKhoeSieuThi.style.display = 'none';
+    if (sectionBaoCaoCvst) sectionBaoCaoCvst.style.display = 'none';
 
     if (target === 'home') {
       if (sectionHome) sectionHome.style.display = 'block';
@@ -1620,6 +1632,12 @@ function setupFlyerNavTabs() {
       if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
       if (window.SucKhoeModule && typeof window.SucKhoeModule.onOpen === 'function') {
         window.SucKhoeModule.onOpen();
+      }
+    } else if (target === 'baocaocvst') {
+      if (sectionBaoCaoCvst) sectionBaoCaoCvst.style.display = 'block';
+      if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+      if (window.BaoCaoCvstModule && typeof window.BaoCaoCvstModule.onOpen === 'function') {
+        window.BaoCaoCvstModule.onOpen();
       }
     } else {
       if (tabSchedule) tabSchedule.classList.add('active');
@@ -1814,7 +1832,7 @@ function setupFlyerNavTabs() {
       const rootPath = (typeof window.__PHANCA_APP_ROOT_PATH === 'string' && window.__PHANCA_APP_ROOT_PATH) ? window.__PHANCA_APP_ROOT_PATH : '/';
       const curPath = String(window.location && window.location.pathname || '');
       const subPath = curPath.startsWith(rootPath) ? curPath.slice(rootPath.length) : '';
-      const pathMatch = subPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi)\/?$/i);
+      const pathMatch = subPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst)\/?$/i);
       const fromUrl = pathMatch
         ? resolveDirectTabFromUrl('#' + pathMatch[1], '')
         : resolveDirectTabFromUrl(window.location ? window.location.hash : '', window.location ? window.location.search : '');

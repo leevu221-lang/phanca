@@ -283,7 +283,8 @@ html.single-tab-mode.single-tab-popup #sectionSticker,
 html.single-tab-mode.single-tab-sticker #sectionSticker,
 html.single-tab-mode.single-tab-tracuuphieumuahang #sectionTraCuuPmh,
 html.single-tab-mode.single-tab-trienkhai #sectionTrienKhai,
-html.single-tab-mode.single-tab-suckhoesieuthi #sectionSucKhoeSieuThi {
+html.single-tab-mode.single-tab-suckhoesieuthi #sectionSucKhoeSieuThi,
+html.single-tab-mode.single-tab-baocaocvst #sectionBaoCaoCvst {
   display: block !important;
 }
 
@@ -367,7 +368,8 @@ html.single-tab-mode.single-tab-lottery #syncStatus,
 html.single-tab-mode.single-tab-popup #syncStatus,
 html.single-tab-mode.single-tab-sticker #syncStatus,
 html.single-tab-mode.single-tab-trienkhai #syncStatus,
-html.single-tab-mode.single-tab-suckhoesieuthi #syncStatus {
+html.single-tab-mode.single-tab-suckhoesieuthi #syncStatus,
+html.single-tab-mode.single-tab-baocaocvst #syncStatus {
   display: none !important;
 }
 
@@ -3442,6 +3444,12 @@ html.single-tab-mode.single-tab-suckhoesieuthi #syncStatus {
   --hp-main: #173fa6;
   --hp-cap: #0e2973;
   --hp-shadow: rgba(23, 63, 166, 0.26);
+}
+
+.hp-card.is-indigo {
+  --hp-main: #4338ca;
+  --hp-cap: #312e81;
+  --hp-shadow: rgba(67, 56, 202, 0.28);
 }
 
 .hp-card:not(.hp-card-placeholder):hover {
