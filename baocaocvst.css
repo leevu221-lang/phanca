@@ -412,14 +412,7 @@
 }
 
 .cvst-login-foot {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1.5px dashed #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  display: none !important;
 }
 
 .cvst-custom-name-form {
