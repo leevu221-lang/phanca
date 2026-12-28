@@ -158,6 +158,35 @@
     { name: 'Loa', unit: 'DT', match: (k, c) => /^loa$/.test(k) || c === 'loa' }
   ];
 
+  function isStoreSubtotalName(rawName) {
+    const s = String(rawName || '').trim();
+    if (!s) return false;
+    // Khớp mã siêu thị dạng ĐML_CMA_LVL, bML_CMA_LVL, DMX_HCM_Q1, TGDD_... (kể cả khi OCR đọc nhầm Đ -> b/D/0/O/8/I)
+    if (/(?:[ĐDbB0O8I1]M[LX]|TGDD|BHX)_[A-Z0-9_]{2,}/i.test(s)) return true;
+    if (/\b[A-Za-zĐđ0-9]{2,5}_[A-Za-z0-9]{2,5}_[A-Za-z0-9]{2,5}\b/.test(s)) return true;
+    const norm = stripVn(s);
+    if (/\b\d{1,4}[a-z]?\s+nguyen\s+t[a-z]{1,3}\s+thanh\b/i.test(norm)) return true;
+    return false;
+  }
+
+  function lookupStoreContestProgramByNumbers(actual, target) {
+    if (!Number.isFinite(actual) || !Number.isFinite(target) || target <= 0) return null;
+    try {
+      const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+      const tdData = (tdMod && typeof tdMod.getData === 'function') ? tdMod.getData() : null;
+      const items = (tdData && Array.isArray(tdData.items)) ? tdData.items : [];
+      const matches = items.filter((it) =>
+        it && Number.isFinite(it.actual) && Number.isFinite(it.target) &&
+        Math.abs(it.actual - actual) <= 0.05 && Math.abs(it.target - target) <= 0.05
+      );
+      if (matches.length === 1) {
+        const cleaned = cleanProgramNameAndUnit(matches[0].name, matches[0].unit);
+        return { name: cleaned.name, unit: cleaned.unit || matches[0].unit || 'DT' };
+      }
+    } catch (e) { }
+    return null;
+  }
+
   function splitCodeAndName(rawStr) {
     const cleaned = String(rawStr || '')
       .replace(/^[+\-–—•*·★☆■□|\/\\<>?@#()\[\]{}⊖⊕\s]+/, '')
@@ -643,7 +672,9 @@
     }
 
     const basePrograms = hasExisting
-      ? existing.programs.map((p) => ({ ...p, staff: [...(p.staff || [])] }))
+      ? existing.programs
+        .filter((p) => p && !isStoreSubtotalName(p.name))
+        .map((p) => ({ ...p, staff: [...(p.staff || [])] }))
       : [];
     const byKey = new Map();
     const orderedKeys = [];
@@ -1371,15 +1402,110 @@
     return { canvas: c, slotH, padY };
   }
 
-  function renderSingleNameCellCanvas(srcCanvas, rm, colRect) {
-    const srcY0 = rm.cellY0 !== undefined ? rm.cellY0 : Math.max(0, rm.y0 - 4);
-    const srcY1 = rm.cellY1 !== undefined ? rm.cellY1 : Math.min(srcCanvas.height, rm.y1 + 5);
+  function renderSingleNameCellCanvas(srcCanvas, rm, colRect, opts = {}) {
+    const srcY0 = rm.cellY0 !== undefined ? rm.cellY0 : Math.max(0, rm.y0 - 3);
+    const srcY1 = rm.cellY1 !== undefined ? rm.cellY1 : Math.min(srcCanvas.height, rm.y1 + 4);
     const sw = Math.max(10, Math.round(colRect.x1 - colRect.x0));
     const sh = Math.max(8, srcY1 - srcY0);
-    const scale = 2.4;
-    const pad = 16;
-    const outW = Math.round(sw * scale) + pad * 2;
-    const outH = Math.round(sh * scale) + pad * 2;
+    const boldOnly = Boolean(opts && opts.boldOnly);
+
+    const rawC = document.createElement('canvas');
+    rawC.width = sw;
+    rawC.height = sh;
+    const rawCtx = rawC.getContext('2d', { willReadFrequently: true });
+    rawCtx.fillStyle = '#ffffff';
+    rawCtx.fillRect(0, 0, sw, sh);
+    rawCtx.drawImage(srcCanvas, colRect.x0, srcY0, sw, sh, 0, 0, sw, sh);
+
+    const img = rawCtx.getImageData(0, 0, sw, sh);
+    const d = img.data;
+    const lumThresh = boldOnly ? 142 : 182;
+
+    // 1. Tẩy nền, watermark chéo & sao vàng ★ thành nền trắng tinh, chữ đen sắc nét
+    const colInkCounts = new Int32Array(sw);
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const i = (y * sw + x) * 4;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const isGoldStar = r > 125 && g > 70 && b < 120 && (r - b) >= 40;
+        const isColoredInk = !isGoldStar && sat >= 42 && lum <= 212;
+        const isDarkInk = !isGoldStar && lum <= lumThresh;
+        let v = 255;
+        if (isColoredInk) {
+          v = 18;
+        } else if (isDarkInk) {
+          v = boldOnly
+            ? Math.max(0, Math.min(255, Math.round((lum - 35) * 2.25)))
+            : Math.max(0, Math.min(255, Math.round((lum - 42) * 1.9)));
+        }
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+        if (v < 210) colInkCounts[x]++;
+      }
+    }
+
+    // 2. Xóa nút tròn ⊖ / ⊕ (hoặc cạnh bị cắt sát mép trái x < 42px) nếu ngăn cách với chữ chính bởi khoảng trắng >= 12px
+    let eraseUntilX = 0;
+    let x = 0;
+    const maxIconScanX = Math.min(sw, 56);
+    while (x < maxIconScanX && colInkCounts[x] === 0) x++;
+    if (x < 28) {
+      const iconStart = x;
+      while (x < maxIconScanX && colInkCounts[x] > 0) x++;
+      const iconEnd = x;
+      let gap = 0;
+      while (x < sw && colInkCounts[x] === 0) {
+        gap++;
+        x++;
+      }
+      const iconW = iconEnd - iconStart;
+      if (iconW > 0 && iconW <= 38 && gap >= 12 && x < sw - 20) {
+        eraseUntilX = iconEnd;
+      }
+    }
+    if (eraseUntilX > 0) {
+      for (let y = 0; y < sh; y++) {
+        for (let ex = 0; ex < eraseUntilX; ex++) {
+          const i = (y * sw + ex) * 4;
+          d[i] = d[i + 1] = d[i + 2] = 255;
+        }
+      }
+    }
+
+    // 3. Cắt sát khung mực thực tế để tránh khoảng trắng khổng lồ làm Tesseract PSM-6 bỏ sót dòng!
+    let minX = sw, minY = sh, maxX = -1, maxY = -1, inkPx = 0;
+    for (let y = 0; y < sh; y++) {
+      for (let xx = eraseUntilX; xx < sw; xx++) {
+        const v = d[(y * sw + xx) * 4];
+        if (v < 210) {
+          inkPx++;
+          if (xx < minX) minX = xx;
+          if (xx > maxX) maxX = xx;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    rawCtx.putImageData(img, 0, 0);
+
+    if (inkPx < 16 || maxX < minX || maxY < minY) {
+      return { canvas: null, hasInk: false, inkHeight: 0 };
+    }
+
+    const cropX0 = Math.max(0, minX - 4);
+    const cropY0 = Math.max(0, minY - 4);
+    const cropX1 = Math.min(sw, maxX + 5);
+    const cropY1 = Math.min(sh, maxY + 5);
+    const cw = Math.max(8, cropX1 - cropX0);
+    const ch = Math.max(8, cropY1 - cropY0);
+
+    // Tự co tỉ lệ tối ưu cho Tesseract LSTM (1 dòng cao ~46px, 2–3 dòng giữ scale 1.6–2.3)
+    const scale = ch <= 32 ? Math.min(2.8, Math.max(2.0, 50 / ch)) : Math.min(2.3, Math.max(1.6, 130 / ch));
+    const pad = 20;
+    const outW = Math.round(cw * scale) + pad * 2;
+    const outH = Math.round(ch * scale) + pad * 2;
 
     const c = document.createElement('canvas');
     c.width = outW;
@@ -1389,31 +1515,56 @@
     ctx.fillRect(0, 0, outW, outH);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(srcCanvas, colRect.x0, srcY0, sw, sh, pad, pad, Math.round(sw * scale), Math.round(sh * scale));
+    ctx.drawImage(rawC, cropX0, cropY0, cw, ch, pad, pad, Math.round(cw * scale), Math.round(ch * scale));
 
-    const img = ctx.getImageData(0, 0, outW, outH);
-    const d = img.data;
-    let inkPx = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i], g = d[i + 1], b = d[i + 2];
-      const sat = Math.max(r, g, b) - Math.min(r, g, b);
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const isGoldStar = r > 125 && g > 70 && b < 120 && (r - b) >= 40;
-      const isColoredInk = !isGoldStar && sat >= 42 && lum <= 212;
-      const isDarkInk = !isGoldStar && lum <= 170;
-      if (isColoredInk) {
-        d[i] = d[i + 1] = d[i + 2] = 18;
-        inkPx++;
-      } else if (isDarkInk) {
-        const v = Math.max(0, Math.min(255, Math.round((lum - 42) * 1.95)));
-        d[i] = d[i + 1] = d[i + 2] = v;
-        if (v < 180) inkPx++;
-      } else {
-        d[i] = d[i + 1] = d[i + 2] = 255;
+    return { canvas: c, hasInk: true, inkHeight: ch };
+  }
+
+  async function ocrNameCell(srcCanvas, rm, colRect, workerVie) {
+    if (!colRect || !workerVie) return '';
+    const isUsableText = (txt) => {
+      const t = String(txt || '').trim();
+      if (!t || t.length < 2) return false;
+      const alnum = stripVn(t).replace(/[^a-z0-9]/g, '');
+      if (alnum.length < 2) return false;
+      if (/^(?:dt|sl|ot|or|br)$/i.test(alnum)) return false;
+      return true;
+    };
+    const readTextFromRes = (res) => (res && res.data && res.data.text)
+      ? res.data.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(' ')
+      : '';
+
+    const cell1 = renderSingleNameCellCanvas(srcCanvas, rm, colRect, { boldOnly: false });
+    if (!cell1.hasInk || !cell1.canvas) return '';
+    try {
+      const r1 = await workerVie.recognize(cell1.canvas);
+      const t1 = readTextFromRes(r1);
+      if (isUsableText(t1)) return t1;
+
+      // Lượt dự phòng 2: chỉ giữ chữ đen đậm (tẩy sạch khung pill/dòng id mờ) để đọc sắc nét dòng chính
+      const cell2 = renderSingleNameCellCanvas(srcCanvas, rm, colRect, { boldOnly: true });
+      if (cell2.hasInk && cell2.canvas) {
+        const r2 = await workerVie.recognize(cell2.canvas);
+        const t2 = readTextFromRes(r2);
+        if (isUsableText(t2)) return t2;
+
+        // Lượt dự phòng 3: đổi tạm PSM-7 (single line) cho dòng ngắn như "Sim + VAS DT"
+        if (typeof workerVie.setParameters === 'function') {
+          try {
+            await workerVie.setParameters({ tessedit_pageseg_mode: '7' });
+            const r3 = await workerVie.recognize(cell2.canvas);
+            const t3 = readTextFromRes(r3);
+            await workerVie.setParameters({ tessedit_pageseg_mode: '6' });
+            if (isUsableText(t3)) return t3;
+          } catch (e2) {
+            try { await workerVie.setParameters({ tessedit_pageseg_mode: '6' }); } catch (e3) { }
+          }
+        }
       }
+      return t1;
+    } catch (e) {
+      return '';
     }
-    ctx.putImageData(img, 0, 0);
-    return { canvas: c, hasInk: inkPx >= 20 };
   }
 
   function renderCleanNumericCellCanvas(srcCanvas, rect, opts = {}) {
@@ -1620,18 +1771,20 @@
       const hasStRank = /\(\s*ST\s*\)/i.test(rawRank);
       const sp = splitCodeAndName(rawName);
       const cleanedProgProbe = cleanProgramNameAndUnit(rawName);
-      const hasStoreCode = /(?:ĐML|DML|ĐMX|DMX|TGDD|BHX)_[A-Z0-9_]+/i.test(rawName);
-      const rosterHit = (!cleanedProgProbe.isCanonical && !rm.star && !hasStoreCode && (sp.code || rawName.split(/\s+/).length >= 2))
+      const hasStoreCode = isStoreSubtotalName(rawName);
+      const nextRawName = (i + 1 < rowMeta.length) ? String(nameArr[i + 1] || '').trim() : '';
+      const nextIsStoreRow = isStoreSubtotalName(nextRawName);
+      const rosterHit = (!cleanedProgProbe.isCanonical && !rm.star && !hasStoreCode && !nextIsStoreRow && (sp.code || rawName.split(/\s+/).length >= 2))
         ? matchRosterStaff({ code: sp.code, name: sp.name || rawName }, roster)
         : null;
 
-      // Dòng có sao ★ hoặc khớp trực tiếp tên ngành hàng chuẩn / thẻ [DT]/[SL] (không có mã NV / hạng ST) -> luôn là Chương trình!
+      // Dòng có sao ★, dòng nằm ngay trước dòng tổng siêu thị (ĐML_...), hoặc khớp trực tiếp tên ngành hàng chuẩn / thẻ [DT]/[SL] -> luôn là Chương trình!
       const clearlyProgram = Boolean(
         !hasStRank &&
         !(sp.code && sp.code.length >= 4 && !hasStoreCode) &&
         !hasStoreCode &&
         !rosterHit &&
-        (rm.star || cleanedProgProbe.isCanonical || cleanedProgProbe.hasExplicitUnit)
+        (rm.star || nextIsStoreRow || cleanedProgProbe.isCanonical || cleanedProgProbe.hasExplicitUnit)
       );
 
       const looksLikeStaff = Boolean(
@@ -1657,6 +1810,27 @@
       );
 
       if (looksLikeStore) {
+        // Nếu dòng tên chương trình ngay phía trên bị thiếu nhưng dòng tổng siêu thị có (Thực hiện, Target) khớp bảng BC Thi Đua Siêu thị -> tự khôi phục tên ngành hàng!
+        if (!currentProg && actual !== null && target !== null) {
+          const recovered = lookupStoreContestProgramByNumbers(actual, target);
+          if (recovered && recovered.name) {
+            const recProg = normalizeProgram({
+              name: recovered.name,
+              unit: recovered.unit,
+              star: false,
+              actual,
+              target,
+              cumPct,
+              projPct,
+              storeRank: rawRank,
+              staff: []
+            });
+            if (recProg) {
+              programs.push(recProg);
+              currentProg = recProg;
+            }
+          }
+        }
         if (currentProg) {
           const rNum = rawRank.match(/(\d{1,4})/);
           if (rNum && currentProg.storeRank === '—') currentProg.storeRank = rNum[1];
@@ -1776,33 +1950,29 @@
     const projArr = new Array(totalRows).fill('');
     const rankArr = new Array(totalRows).fill('');
 
+    const isBorderedLayout = geom.layout === 'bordered_6col' || geom.layout === 'bordered_5col';
     const totalBatches = Math.ceil(totalRows / BATCH_SIZE);
     for (let b = 0; b < totalBatches; b++) {
       const startIdx = b * BATCH_SIZE;
       const batch = geom.rows.slice(startIdx, startIdx + BATCH_SIZE);
       if (typeof onStep === 'function') onStep(b + 1, totalBatches, totalRows);
 
-      // 1. Quét cột tên theo lô với khe động chống nén 2–3 dòng & xóa sao vàng ★
-      const sName = buildSlotStripForBatch(srcCanvas, batch, geom.colMap.name, { scale: 2.2, stripGoldStars: true });
-      const rName = await workerVie.recognize(sName.canvas);
-      const mName = mapOcrLinesToSlots(rName && rName.data && rName.data.lines, batch.length, sName.slotH, sName.padY);
+      // 1. Với bảng kẻ ô 5–6 cột: quét RIÊNG từng ô tên đã cắt sát mực & tẩy icon ⊖ (CHỐNG 100% rớt dòng Sim + VAS DT & Nguyễn Tuấn Mi!)
+      //    Với bảng thanh tiến độ cổ điển: quét theo lô rồi tự đọc riêng nếu ô nào bị rớt / quá ngắn.
+      let mName = null;
+      if (!isBorderedLayout) {
+        const sName = buildSlotStripForBatch(srcCanvas, batch, geom.colMap.name, { scale: 2.2, stripGoldStars: true });
+        const rName = await workerVie.recognize(sName.canvas);
+        mName = mapOcrLinesToSlots(rName && rName.data && rName.data.lines, batch.length, sName.slotH, sName.padY);
+      }
 
       for (let j = 0; j < batch.length; j++) {
         const rowIdx = startIdx + j;
         const rm = batch[j];
-        let nm = String(mName[j] || '').trim();
-        // Lưới an toàn chống rớt dòng tên: nếu OCR lô bỏ sót bất kỳ dòng nào có mực -> đọc riêng từng ô ngay!
-        if (nm.length < 2) {
-          const singleCell = renderSingleNameCellCanvas(srcCanvas, rm, geom.colMap.name);
-          if (singleCell.hasInk) {
-            try {
-              const rSingle = await workerVie.recognize(singleCell.canvas);
-              const sTxt = (rSingle && rSingle.data && rSingle.data.text)
-                ? rSingle.data.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(' ')
-                : '';
-              if (sTxt.length >= 2) nm = sTxt;
-            } catch (e) { }
-          }
+        let nm = mName ? String(mName[j] || '').trim() : '';
+        if (isBorderedLayout || nm.length < 3 || /^(?:dt|sl|ot|or|br)$/i.test(stripVn(nm).replace(/[^a-z0-9]/g, ''))) {
+          const cellTxt = await ocrNameCell(srcCanvas, rm, geom.colMap.name, workerVie);
+          if (cellTxt && cellTxt.length >= nm.length) nm = cellTxt;
         }
         nameArr[rowIdx] = nm;
 
