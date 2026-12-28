@@ -1046,9 +1046,18 @@
     }).filter(Boolean);
   }
 
-  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr, preferredPeriod, layout }) {
-    const head = parseContestHeader(headerText, layout === 'realtime_grid' ? 'realtime' : (layout === 'cumulative_bar' ? 'cumulative' : preferredPeriod));
-    if (layout === 'realtime_grid' && !head.detectedPeriod) {
+  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr, preferredPeriod, layout, lockPeriod }) {
+    const lockedPeriod = (lockPeriod && preferredPeriod) ? normPeriod(preferredPeriod) : null;
+    const head = parseContestHeader(headerText, lockedPeriod || (layout === 'realtime_grid' ? 'realtime' : (layout === 'cumulative_bar' ? 'cumulative' : preferredPeriod)));
+    if (lockedPeriod) {
+      head.period = lockedPeriod;
+      head.detectedPeriod = lockedPeriod;
+      if (lockedPeriod === 'cumulative' && /REALTIME/i.test(head.title)) {
+        head.title = head.title.replace(/REALTIME/gi, 'LŨY KẾ');
+      } else if (lockedPeriod === 'realtime' && /LŨY KẾ/i.test(head.title)) {
+        head.title = head.title.replace(/LŨY KẾ/gi, 'REALTIME');
+      }
+    } else if (layout === 'realtime_grid' && !head.detectedPeriod) {
       head.period = 'realtime';
       head.detectedPeriod = 'realtime';
       if (!/REALTIME/i.test(head.title)) head.title = 'BC THI ĐUA · REALTIME';
@@ -1268,7 +1277,8 @@
       projArr,
       rankArr,
       layout: geom.layout,
-      preferredPeriod: callbacks && callbacks.preferredPeriod
+      preferredPeriod: callbacks && callbacks.preferredPeriod,
+      lockPeriod: Boolean(callbacks && callbacks.lockPeriod)
     });
 
     if (!parsed || !parsed.items.length) {

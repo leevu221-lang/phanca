@@ -932,19 +932,27 @@
     return m;
   }
 
-  function parseSucKhoeCardsText(cardTexts, existingStoreName = '', preferredPeriod = '') {
+  function parseSucKhoeCardsText(cardTexts, existingStoreName = '', preferredPeriod = '', lockPeriod = false) {
     const list = Array.isArray(cardTexts) ? cardTexts : [cardTexts];
     const allNorm = stripDiacritics(list.join(' ')).toLowerCase();
-    // Chú ý: "TB3T cùng cửa sổ" xuất hiện ở CẢ màn hình Realtime nên không xếp vào dấu hiệu Lũy kế!
-    // Đồng thời KHÔNG để các từ chung như "hôm nay" / "trong ngày" ghi đè ảnh Lũy kế đang có rõ chữ "lũy kế" / "dự kiến tháng".
-    const hasStrongRtCue = /realtime|so\s*trong\s*ngay|du\s*kien\s*ngay|target\s*ngay|\bht\s*ngay\b|ssg\s*hom\s*nay|tlpvtc\s*hom\s*nay|khung\s*gio\s*\d{1,2}:\d{2}/.test(allNorm);
-    const hasWeakRtCue = /hom\s*nay|trong\s*ngay/.test(allNorm);
-    const hasCumCue = /luy\s*ke|du\s*kien\s*thang|cung\s*ky\s*20\d{2}|toi\s+\d{1,2}\/\d{1,2}/.test(allNorm);
+    // Nếu người dùng đang đứng rõ ở tab Lũy kế hoặc Realtime (lockPeriod = true),
+    // luôn lưu đúng vào tab đang chọn — không tự nhảy nhầm giữa Lũy kế và Realtime do nhiễu OCR.
     let detectedPeriod = null;
-    if (hasStrongRtCue && !hasCumCue) detectedPeriod = 'realtime';
-    else if (hasCumCue && !hasStrongRtCue) detectedPeriod = 'cumulative';
-    else if (!hasCumCue && hasWeakRtCue) detectedPeriod = 'realtime';
-    const finalPeriod = detectedPeriod || normStorePeriod(preferredPeriod || skState.storePeriod);
+    let finalPeriod;
+    if (lockPeriod && preferredPeriod) {
+      finalPeriod = normStorePeriod(preferredPeriod);
+      detectedPeriod = finalPeriod;
+    } else {
+      // Chú ý: "TB3T cùng cửa sổ" xuất hiện ở CẢ màn hình Realtime nên không xếp vào dấu hiệu Lũy kế!
+      // Đồng thời KHÔNG để các từ chung như "hôm nay" / "trong ngày" ghi đè ảnh Lũy kế đang có rõ chữ "lũy kế" / "dự kiến tháng".
+      const hasStrongRtCue = /realtime|so\s*trong\s*ngay|du\s*kien\s*ngay|target\s*ngay|\bht\s*ngay\b|ssg\s*hom\s*nay|tlpvtc\s*hom\s*nay|khung\s*gio\s*\d{1,2}:\d{2}/.test(allNorm);
+      const hasWeakRtCue = /hom\s*nay|trong\s*ngay/.test(allNorm);
+      const hasCumCue = /luy\s*ke|du\s*kien\s*thang|cung\s*ky\s*20\d{2}|toi\s+\d{1,2}\/\d{1,2}/.test(allNorm);
+      if (hasStrongRtCue && !hasCumCue) detectedPeriod = 'realtime';
+      else if (hasCumCue && !hasStrongRtCue) detectedPeriod = 'cumulative';
+      else if (!hasCumCue && hasWeakRtCue) detectedPeriod = 'realtime';
+      finalPeriod = detectedPeriod || normStorePeriod(preferredPeriod || skState.storePeriod);
+    }
 
     const draft = {
       period: finalPeriod,
@@ -1243,6 +1251,7 @@
 
   async function analyzeUploadedImageFile(file, forcedMode = 'auto') {
     if (!file || skState.scanning) return;
+    const lockedStorePeriod = normStorePeriod(skState.storePeriod);
     skState.scanning = true;
     setProgressUI(true, 'Đang nạp ảnh & nhận diện loại báo cáo...', 8);
 
@@ -1331,14 +1340,13 @@
       if (isContest) {
         const parsedContest = await tdMod.analyzeContestImageCanvas(srcCanvas, dataUrl, {
           ensureTesseract: ensureTesseractLoaded,
-          preferredPeriod: skState.storePeriod,
+          preferredPeriod: lockedStorePeriod,
+          lockPeriod: true,
           onProgress: (msg, pct) => setProgressUI(true, msg, pct)
         });
-        const targetPeriod = normStorePeriod(parsedContest && parsedContest.period ? parsedContest.period : skState.storePeriod);
-        const switchedPeriod = targetPeriod !== skState.storePeriod;
-        if (switchedPeriod) {
-          skState.storePeriod = targetPeriod;
-          syncStorePeriodToUrl(targetPeriod);
+        const targetPeriod = lockedStorePeriod;
+        if (tdMod && typeof tdMod.setPeriod === 'function' && tdMod.getPeriod && tdMod.getPeriod() !== targetPeriod) {
+          tdMod.setPeriod(targetPeriod);
         }
         const curMetrics = getActiveMetrics(targetPeriod);
         let updatedStoreName = false;
@@ -1356,9 +1364,7 @@
         const pTag = targetPeriod === 'realtime' ? '⚡ REALTIME' : '📊 LŨY KẾ';
         showSkToast(
           synced
-            ? (switchedPeriod
-              ? `Tự nhận diện bảng BC Thi đua ${pTag} (${cnt} chương trình) — đã chuyển mục & đồng bộ mọi thiết bị!`
-              : `Phân tích xong bảng BC Thi đua ${pTag} (${cnt} chương trình) & đã đồng bộ mọi thiết bị!`)
+            ? `Phân tích xong bảng BC Thi đua ${pTag} (${cnt} chương trình) & đã đồng bộ mọi thiết bị!`
             : `Đã lưu bảng BC Thi đua ${pTag} (${cnt} CT) trên máy — mạng chậm/lỗi nên chưa đồng bộ Cloud (sẽ tự thử lại).`,
           synced ? 'success' : 'info'
         );
@@ -1443,16 +1449,11 @@
       const defaultStoreTitle = skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'SIÊU THỊ ĐIỆN MÁY XANH';
       const prevAny = getActiveMetrics() || skState.current || skState.realtimeCurrent;
       const existingStore = (prevAny && prevAny.storeName) || defaultStoreTitle;
-      const parsed = parseSucKhoeCardsText(cardTexts, existingStore, skState.storePeriod);
-      const targetPeriod = normStorePeriod(parsed.period);
-      const switchedPeriod = targetPeriod !== skState.storePeriod;
+      const parsed = parseSucKhoeCardsText(cardTexts, existingStore, lockedStorePeriod, true);
+      const targetPeriod = lockedStorePeriod;
       delete parsed._detectedPeriod;
+      parsed.period = targetPeriod;
       setActiveMetrics(parsed, targetPeriod);
-      if (switchedPeriod) {
-        skState.storePeriod = targetPeriod;
-        if (tdMod && typeof tdMod.setPeriod === 'function') tdMod.setPeriod(targetPeriod);
-        syncStorePeriodToUrl(targetPeriod);
-      }
       skState.activeSavedId = null;
       renderDashboard();
       const kpiSyncKey = targetPeriod === 'realtime' ? 'realtimeCurrent' : 'current';
@@ -1470,9 +1471,7 @@
       if (recognizedCount >= 4) {
         showSkToast(
           synced
-            ? (switchedPeriod
-              ? `Tự nhận diện ${recognizedCount} chỉ số ${pTag} — đã chuyển mục & đồng bộ mã ST ${skState.storeCode}!`
-              : `Phân tích xong ${recognizedCount} chỉ số (${pTag}) & đã đồng bộ mã ST ${skState.storeCode}!`)
+            ? `Phân tích xong ${recognizedCount} chỉ số (${pTag}) & đã đồng bộ mã ST ${skState.storeCode}!`
             : `Đã đọc ${recognizedCount} chỉ số (${pTag}) trên máy — chưa đồng bộ được Cloud (sẽ tự đẩy lại khi có mạng).`,
           synced ? 'success' : 'info'
         );
@@ -1787,8 +1786,8 @@
     }
     if (uploadDesc) {
       uploadDesc.innerHTML = isRt
-        ? 'Chọn hoặc <strong>dán ảnh báo cáo REALTIME</strong> (KPI trong ngày, BC Thi đua cột <strong>Target ngày / % HT ngày</strong>) — lưu &amp; đồng bộ riêng không ảnh hưởng số Lũy kế.'
-        : 'Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — tự nhận diện <strong>Realtime / Lũy kế</strong> &amp; đồng bộ ngay theo mã siêu thị.';
+        ? 'Chọn hoặc <strong>dán ảnh báo cáo REALTIME</strong> (KPI trong ngày, BC Thi đua cột <strong>Target ngày / % HT ngày</strong>) — lưu &amp; đồng bộ riêng vào tab <strong>REALTIME</strong>.'
+        : 'Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — lưu trực tiếp vào tab <strong>LŨY KẾ</strong> &amp; đồng bộ ngay mọi thiết bị.';
     }
     if (emptyTitle) {
       emptyTitle.textContent = isRt
