@@ -204,9 +204,12 @@
       unit = 'SL';
       s = s.replace(/\b(?:SL|si|s1|5l)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
     } else {
-      // Xóa lặp lại tối đa 2 lần các ký tự nhiễu pill [DT] ở cuối
+      // Xóa lặp lại tối đa 2 lần các ký tự nhiễu pill [DT] ở cuối (kể cả DporT, Dpr, Dpot...)
       for (let pass = 0; pass < 2; pass++) {
-        const next = s.replace(/(?:\s+|\.)(?:DT|oT|ot|0T|or|br|0r|DI|D1|pr|Dpr|ort|b1|Dr|pt|bt|pT)\s*$/i, '').trim();
+        const next = s
+          .replace(/(?:\s+|\.)(?:DT|oT|ot|0T|or|br|0r|DI|D1|pr|Dpr|DporT|Dpor|Dpot|porT|DprT|DpT|DorT|Dor|ort|b1|Dr|pt|bt|pT)\s*$/i, '')
+          .replace(/(?:\s+|\.)D[pbo0r]{1,3}[tT1I]\s*$/i, '')
+          .trim();
         if (next === s) break;
         s = next;
       }
@@ -417,19 +420,20 @@
       return { r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b, sat: Math.max(r, g, b) - Math.min(r, g, b) };
     }
 
-    // 0. Kiểm tra cấu trúc Bảng Kẻ Ô 5 Cột (BC Thi Đua REALTIME: CHƯƠNG TRÌNH | THỰC HIỆN | TARGET NGÀY | % HT NGÀY | HẠNG VÙNG)
+    // 0. Kiểm tra cấu trúc Bảng Kẻ Ô (6 cột LŨY KẾ: CHƯƠNG TRÌNH | THỰC HIỆN | TARGET | % HT | % HT DỰ KIẾN | HẠNG VÙNG
+    //    hoặc 5 cột REALTIME: CHƯƠNG TRÌNH | THỰC HIỆN | TARGET NGÀY | % HT NGÀY | HẠNG VÙNG)
     const vRaw = [];
     const yV0 = Math.round(h * 0.08);
     const yV1 = Math.round(h * 0.94);
     const yVStep = Math.max(2, Math.floor((yV1 - yV0) / 280));
     const yVCount = Math.max(1, Math.ceil((yV1 - yV0) / yVStep));
-    for (let x = Math.round(w * 0.22); x < Math.round(w * 0.96); x++) {
+    for (let x = Math.round(w * 0.22); x < Math.round(w * 0.995); x++) {
       let gCnt = 0;
       for (let y = yV0; y < yV1; y += yVStep) {
         const p = pxAt(x, y);
         if (p.lum >= 192 && p.lum <= 248 && p.sat <= 16) gCnt++;
       }
-      if (gCnt / yVCount >= 0.68) vRaw.push(x);
+      if (gCnt / yVCount >= 0.65) vRaw.push(x);
     }
     const vLines = [];
     vRaw.forEach((x) => {
@@ -452,7 +456,7 @@
         const p = pxAt(x, y);
         if (p.lum >= 192 && p.lum <= 248 && p.sat <= 16) gCnt++;
       }
-      if (gCnt / xHCount >= 0.68) hRaw.push(y);
+      if (gCnt / xHCount >= 0.65) hRaw.push(y);
     }
     const hLines = [];
     hRaw.forEach((y) => {
@@ -464,18 +468,10 @@
     });
     const hCenters = hLines.map((c) => Math.round(c.reduce((a, b) => a + b, 0) / c.length));
 
-    // Khớp 4 đường kẻ dọc của 5 cột Realtime (v0~39%, v1~56%, v2~73%, v3~86%)
-    const gridV0 = vCenters.find((x) => x >= w * 0.26 && x <= w * 0.46);
-    const gridV1 = gridV0 ? vCenters.find((x) => x >= Math.max(gridV0 + w * 0.08, w * 0.47) && x <= w * 0.64) : null;
-    const gridV2 = gridV1 ? vCenters.find((x) => x >= Math.max(gridV1 + w * 0.08, w * 0.63) && x <= w * 0.80) : null;
-    const gridV3 = gridV2 ? vCenters.find((x) => x >= Math.max(gridV2 + w * 0.07, w * 0.78) && x <= w * 0.94) : null;
-
-    if (gridV0 && gridV1 && gridV2 && gridV3 && hCenters.length >= 6) {
-      // Xác định dòng tiêu đề bảng (thường là ô đầu tiên ở trên cùng)
+    function scanBorderedGridRows(nameRightX, pctX0, pctX1) {
       const headerTopY = hCenters[0] < h * 0.14 ? hCenters[0] : 0;
       const headerBottomY = hCenters[0] < h * 0.14 ? hCenters[1] : hCenters[0];
       const startRowIdx = hCenters[0] < h * 0.14 ? 1 : 0;
-
       const gridRows = [];
       let coloredPctRows = 0;
 
@@ -484,15 +480,15 @@
         const cellY1 = hCenters[i + 1] - 2;
         if (cellY1 - cellY0 < 20) continue;
 
-        // Kiểm tra có chữ đậm trong ô tên + kiểm tra sao vàng ★ (x = 5%..14%) + kiểm tra chữ % màu (đỏ/cam/xanh lá) ở cột 4
         let darkNamePx = 0;
         let goldPx = 0;
         let greenPx = 0;
         let amberPx = 0;
         let redPx = 0;
+        let coloredAnyPx = 0;
 
         for (let y = cellY0 + 3; y < cellY1 - 3; y += 2) {
-          for (let x = Math.round(w * 0.068); x < gridV0 - 6; x += 3) {
+          for (let x = Math.round(w * 0.068); x < nameRightX - 6; x += 3) {
             const p = pxAt(x, y);
             if (p.lum < 155) darkNamePx++;
           }
@@ -500,19 +496,20 @@
             const p = pxAt(x, y);
             if (p.r > 185 && p.g > 130 && p.b < 95) goldPx++;
           }
-          for (let x = gridV2 + 4; x < gridV3 - 4; x += 2) {
+          for (let x = pctX0; x < pctX1; x += 2) {
             const p = pxAt(x, y);
-            if (p.sat < 48 || p.lum > 220) continue;
-            if (p.g > p.r + 22 && p.g > p.b + 12) greenPx++;
-            else if (p.r > 175 && p.g > 100 && p.g < 205 && p.b < 85) amberPx++;
-            else if (p.r > 165 && p.g < 105 && p.b < 110) redPx++;
+            if (p.sat < 30 || p.lum > 228) continue;
+            coloredAnyPx++;
+            if (p.g > p.r + 16 && p.g > p.b + 10) greenPx++;
+            else if (p.r > 155 && p.g > 95 && p.g < 215 && p.b < 115 && (p.r - p.b) >= 35) amberPx++;
+            else if (p.r > 145 && (p.r - p.g) >= 22 && (p.r - p.b) >= 22) redPx++;
           }
         }
         if (darkNamePx < 8) continue;
 
         const barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 5)
           ? 'green'
-          : ((amberPx >= redPx && amberPx >= 5) ? 'amber' : (redPx >= 5 ? 'red' : 'none'));
+          : ((amberPx >= redPx && amberPx >= 5) ? 'amber' : ((redPx >= 5 || coloredAnyPx >= 12) ? 'red' : 'none'));
         if (barColor !== 'none') coloredPctRows++;
 
         gridRows.push({
@@ -525,22 +522,64 @@
           barColor
         });
       }
+      return { headerTopY, headerBottomY, gridRows, coloredPctRows };
+    }
 
-      if (gridRows.length >= 4 && coloredPctRows >= 3) {
+    // 0a. Ưu tiên khớp Bảng Kẻ Ô 6 Cột LŨY KẾ (5 đường kẻ dọc bên trong: v0~34%, v1~49%, v2~64%, v3~76%, v4~87%)
+    const g6V0 = vCenters.find((x) => x >= w * 0.22 && x <= w * 0.44);
+    const g6V1 = g6V0 ? vCenters.find((x) => x >= Math.max(g6V0 + w * 0.08, w * 0.38) && x <= w * 0.58) : null;
+    const g6V2 = g6V1 ? vCenters.find((x) => x >= Math.max(g6V1 + w * 0.08, w * 0.52) && x <= w * 0.72) : null;
+    const g6V3 = g6V2 ? vCenters.find((x) => x >= Math.max(g6V2 + w * 0.06, w * 0.65) && x <= w * 0.83) : null;
+    const g6V4 = g6V3 ? vCenters.find((x) => x >= Math.max(g6V3 + w * 0.06, w * 0.77) && x <= w * 0.94) : null;
+    const g6VRight = g6V4 ? vCenters.find((x) => x >= g6V4 + w * 0.05) : null;
+
+    if (g6V0 && g6V1 && g6V2 && g6V3 && g6V4 && hCenters.length >= 6) {
+      const res6 = scanBorderedGridRows(g6V0, g6V3 + 4, g6V4 - 4);
+      if (res6.gridRows.length >= 4 && res6.coloredPctRows >= 3) {
+        return {
+          layout: 'cumulative_grid',
+          width: w,
+          height: h,
+          headerTopY: res6.headerTopY,
+          headerBottomY: res6.headerBottomY,
+          rows: res6.gridRows,
+          coloredBarRows: res6.coloredPctRows,
+          colMap: {
+            name: { x0: Math.round(w * 0.068), x1: g6V0 - 4 },
+            actual: { x0: g6V0 + 4, x1: g6V1 - 4 },
+            target: { x0: g6V1 + 4, x1: g6V2 - 4 },
+            cumPct: { x0: g6V2 + 4, x1: g6V3 - 4 },
+            projected: { x0: g6V3 + 4, x1: g6V4 - 4 },
+            rank: { x0: g6V4 + 4, x1: g6VRight ? (g6VRight - 3) : Math.min(w - 3, w - Math.round(w * 0.008)) }
+          }
+        };
+      }
+    }
+
+    // 0b. Khớp 4 đường kẻ dọc của Bảng Kẻ Ô 5 Cột REALTIME (v0~39%, v1~56%, v2~73%, v3~86%)
+    const gridV0 = vCenters.find((x) => x >= w * 0.26 && x <= w * 0.46);
+    const gridV1 = gridV0 ? vCenters.find((x) => x >= Math.max(gridV0 + w * 0.08, w * 0.47) && x <= w * 0.64) : null;
+    const gridV2 = gridV1 ? vCenters.find((x) => x >= Math.max(gridV1 + w * 0.08, w * 0.63) && x <= w * 0.80) : null;
+    const gridV3 = gridV2 ? vCenters.find((x) => x >= Math.max(gridV2 + w * 0.07, w * 0.78) && x <= w * 0.94) : null;
+    const gridVRight = gridV3 ? vCenters.find((x) => x >= gridV3 + w * 0.05) : null;
+
+    if (gridV0 && gridV1 && gridV2 && gridV3 && hCenters.length >= 6) {
+      const res5 = scanBorderedGridRows(gridV0, gridV2 + 4, gridV3 - 4);
+      if (res5.gridRows.length >= 4 && res5.coloredPctRows >= 3) {
         return {
           layout: 'realtime_grid',
           width: w,
           height: h,
-          headerTopY,
-          headerBottomY,
-          rows: gridRows,
-          coloredBarRows: coloredPctRows,
+          headerTopY: res5.headerTopY,
+          headerBottomY: res5.headerBottomY,
+          rows: res5.gridRows,
+          coloredBarRows: res5.coloredPctRows,
           colMap: {
             name: { x0: Math.round(w * 0.068), x1: gridV0 - 4 },
             actual: { x0: gridV0 + 4, x1: gridV1 - 4 },
             target: { x0: gridV1 + 4, x1: gridV2 - 4 },
             projected: { x0: gridV2 + 4, x1: gridV3 - 4 },
-            rank: { x0: gridV3 + 4, x1: Math.min(w - 3, w - Math.round(w * 0.008)) }
+            rank: { x0: gridV3 + 4, x1: gridVRight ? (gridVRight - 3) : Math.min(w - 3, w - Math.round(w * 0.008)) }
           }
         };
       }
@@ -1046,9 +1085,10 @@
     }).filter(Boolean);
   }
 
-  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr, preferredPeriod, layout, lockPeriod }) {
+  function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, cumArr, projArr, rankArr, preferredPeriod, layout, lockPeriod }) {
     const lockedPeriod = (lockPeriod && preferredPeriod) ? normPeriod(preferredPeriod) : null;
-    const head = parseContestHeader(headerText, lockedPeriod || (layout === 'realtime_grid' ? 'realtime' : (layout === 'cumulative_bar' ? 'cumulative' : preferredPeriod)));
+    const isCumLayout = layout === 'cumulative_bar' || layout === 'cumulative_grid';
+    const head = parseContestHeader(headerText, lockedPeriod || (layout === 'realtime_grid' ? 'realtime' : (isCumLayout ? 'cumulative' : preferredPeriod)));
     if (lockedPeriod) {
       head.period = lockedPeriod;
       head.detectedPeriod = lockedPeriod;
@@ -1061,8 +1101,8 @@
       head.period = 'realtime';
       head.detectedPeriod = 'realtime';
       if (!/REALTIME/i.test(head.title)) head.title = 'BC THI ĐUA · REALTIME';
-    } else if (layout === 'cumulative_bar') {
-      // Bảng có thanh tiến độ ngang luôn là BC Thi đua Lũy kế — không để chữ nhiễu "hôm nay"/"trong ngày" đẩy nhầm sang Realtime
+    } else if (isCumLayout) {
+      // Bảng có thanh tiến độ ngang hoặc bảng kẻ ô 6 cột (% HT | % HT DỰ KIẾN) luôn là BC Thi đua Lũy kế
       const normHead = stripVn(String(headerText || ''));
       const strongRtOnly = /realtime|target\s*ngay|%\s*ht\s*ngay|\bht\s*ngay\b/i.test(normHead) && !/luy\s*ke|du\s*kien/i.test(normHead);
       if (!strongRtOnly) {
@@ -1079,6 +1119,7 @@
       if (!name || name.length < 2) continue;
       const actual = parseTableNum(actualArr[i]);
       const target = parseTableNum(targetArr[i]);
+      const cumPctRaw = cumArr && cumArr[i] !== undefined ? parsePctCell(cumArr[i]) : null;
       const projPct = parsePctCell(projArr[i]);
       const rawRank = String(rankArr && rankArr[i] || '').trim();
       const rank = /^\d{1,3}(?:\/\d{1,3})?$/.test(rawRank) ? rawRank : '—';
@@ -1088,6 +1129,7 @@
         star: Boolean(rowMeta[i] && rowMeta[i].star),
         actual,
         target,
+        cumPct: cumPctRaw,
         projPct,
         rank
       }, head.period);
@@ -1142,117 +1184,122 @@
     let nameArr = [];
     let actualArr = [];
     let targetArr = [];
+    let cumArr = [];
     let projArr = [];
     let rankArr = [];
 
     try {
-      const yTop = geom.layout === 'realtime_grid'
+      const isBorderedGrid = geom.layout === 'realtime_grid' || geom.layout === 'cumulative_grid';
+      const yTop = isBorderedGrid
         ? Math.max(0, geom.rows[0].cellY0 - 4)
         : Math.max(0, (geom.rows[0] ? geom.rows[0].y0 : geom.headerBottomY) - 14);
-      const yBot = geom.layout === 'realtime_grid'
+      const yBot = isBorderedGrid
         ? Math.min(geom.height, geom.rows[rowCount - 1].cellY1 + 4)
         : Math.min(geom.height, (geom.rows[rowCount - 1] ? geom.rows[rowCount - 1].y1 : geom.height) + 18);
 
+      const getRowCellYBounds = (i) => {
+        const rm = geom.rows[i];
+        if (isBorderedGrid && rm.cellY0 !== undefined && rm.cellY1 !== undefined) {
+          return { y0: rm.cellY0 + 1, y1: Math.max(rm.cellY0 + 7, rm.cellY1 - 1) };
+        }
+        const prevMid = i > 0 ? Math.floor((geom.rows[i - 1].y1 + rm.y0) / 2) : (rm.y0 - 10);
+        const nextMid = i < rowCount - 1 ? Math.ceil((rm.y1 + geom.rows[i + 1].y0) / 2) : (rm.y1 + 10);
+        const cy0 = Math.max(0, prevMid, rm.y0 - 10);
+        const cy1 = Math.min(geom.height, nextMid, rm.y1 + 10);
+        return { y0: cy0, y1: Math.max(cy0 + 6, cy1) };
+      };
+
+      const ocrNumericColumnPerCell = async (colRect, numWorker, whitelist, parserFn) => {
+        const out = new Array(rowCount).fill('');
+        if (!colRect) return out;
+        if (numWorker && typeof numWorker.setParameters === 'function') {
+          try {
+            await numWorker.setParameters({
+              tessedit_pageseg_mode: '7',
+              tessedit_char_whitelist: whitelist
+            });
+          } catch (e) { }
+        }
+        for (let i = 0; i < rowCount; i++) {
+          const { y0, y1 } = getRowCellYBounds(i);
+          const cellRect = { x0: colRect.x0, y0, x1: colRect.x1, y1 };
+          const cellImg = renderCleanNumericCellCanvas(srcCanvas, cellRect, { highContrast: false });
+          if (!cellImg.hasInk || !cellImg.canvas) {
+            out[i] = '';
+            continue;
+          }
+          const res = await numWorker.recognize(cellImg.canvas);
+          let txt = (res && res.data && res.data.text) ? res.data.text.replace(/\s+/g, ' ').trim() : '';
+          if (parserFn(txt) === null) {
+            const retryImg = renderCleanNumericCellCanvas(srcCanvas, cellRect, { highContrast: true });
+            if (retryImg.hasInk && retryImg.canvas) {
+              if (typeof numWorker.setParameters === 'function') {
+                try { await numWorker.setParameters({ tessedit_pageseg_mode: '8' }); } catch (e) { }
+              }
+              const res2 = await numWorker.recognize(retryImg.canvas);
+              const txt2 = (res2 && res2.data && res2.data.text) ? res2.data.text.replace(/\s+/g, ' ').trim() : '';
+              if (parserFn(txt2) !== null) txt = txt2;
+              if (typeof numWorker.setParameters === 'function') {
+                try { await numWorker.setParameters({ tessedit_pageseg_mode: '7' }); } catch (e) { }
+              }
+            }
+          }
+          out[i] = txt;
+        }
+        return out;
+      };
+
       // 1. Header
-      onProgress('Đang đọc tiêu đề & thông tin siêu thị (1/5)...', 32);
+      onProgress('Đang đọc tiêu đề & thông tin siêu thị (1/5)...', 26);
       const headStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: 0, y0: geom.headerTopY || 0, x1: geom.width, y1: Math.max(50, geom.headerBottomY) }, 1.6);
       const headRes = await worker.recognize(headStrip.canvas);
       headerText = (headRes && headRes.data && headRes.data.text) || '';
 
       // 2. Cột Chương trình (có dấu tiếng Việt, xóa sao vàng ★ đã bắt bằng pixel để chống nhiễu # / ®)
-      onProgress(`Đang đọc tên ${rowCount} chương trình thi đua (2/5)...`, 48);
+      onProgress(`Đang đọc tên ${rowCount} chương trình thi đua (2/5)...`, 38);
       const nameStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.name.x0, y0: yTop, x1: geom.colMap.name.x1, y1: yBot }, 1.85, { stripGoldStars: true });
       const nameRes = await worker.recognize(nameStrip.canvas);
       nameArr = matchLinesToRows(nameRes && nameRes.data && nameRes.data.lines, geom.rows, nameStrip);
 
-      const numStripWorker = workerNum || worker;
-      if (workerNum && typeof workerNum.setParameters === 'function') {
-        try {
-          await workerNum.setParameters({
-            tessedit_pageseg_mode: '3',
-            tessedit_char_whitelist: '0123456789.,-%/— '
-          });
-        } catch (e) { }
-      }
+      const numCellWorker = workerNum || worker;
 
-      // 3. Cột Thực hiện
-      onProgress('Đang đọc cột Thực hiện (3/5)...', 62);
-      const actStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.actual.x0, y0: yTop, x1: geom.colMap.actual.x1, y1: yBot }, 2.0);
-      const actRes = await numStripWorker.recognize(actStrip.canvas);
-      actualArr = matchLinesToRows(actRes && actRes.data && actRes.data.lines, geom.rows, actStrip);
+      // 3. Cột Thực hiện — đọc từng ô bằng PSM-7 để không bao giờ bị rớt dòng giữa bảng
+      onProgress(`Đang đọc cột Thực hiện (${rowCount} dòng) (3/5)...`, 52);
+      actualArr = await ocrNumericColumnPerCell(geom.colMap.actual, numCellWorker, '0123456789.,-', parseTableNum);
 
-      // 4. Cột Target
-      onProgress('Đang đọc cột Target (4/5)...', 74);
-      const tgStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.target.x0, y0: yTop, x1: geom.colMap.target.x1, y1: yBot }, 2.0);
-      const tgRes = await numStripWorker.recognize(tgStrip.canvas);
-      targetArr = matchLinesToRows(tgRes && tgRes.data && tgRes.data.lines, geom.rows, tgStrip);
+      // 4. Cột Target — đọc từng ô bằng PSM-7
+      onProgress(`Đang đọc cột Target (${rowCount} dòng) (4/5)...`, 68);
+      targetArr = await ocrNumericColumnPerCell(geom.colMap.target, numCellWorker, '0123456789.,-', parseTableNum);
 
       // 5. Cột % Dự kiến hoàn thành — đọc chính xác từng ô bằng PSM-7 trên ảnh gốc (không dùng công thức)
       onProgress(`Đang đọc chính xác từng ô % Dự kiến HT (${rowCount} dòng) (5/5)...`, 84);
-      const projWorker = workerNum || worker;
-      if (projWorker && typeof projWorker.setParameters === 'function') {
-        try {
-          await projWorker.setParameters({
-            tessedit_pageseg_mode: '7',
-            tessedit_char_whitelist: '0123456789.,-%'
-          });
-        } catch (e) { }
-      }
-      projArr = new Array(rowCount).fill('');
-      for (let i = 0; i < rowCount; i++) {
-        const rm = geom.rows[i];
-        let cellY0;
-        let cellY1;
-        if (geom.layout === 'realtime_grid' && rm.cellY0 !== undefined && rm.cellY1 !== undefined) {
-          cellY0 = rm.cellY0 + 1;
-          cellY1 = rm.cellY1 - 1;
-        } else {
-          const prevMid = i > 0 ? Math.floor((geom.rows[i - 1].y1 + rm.y0) / 2) : (rm.y0 - 10);
-          const nextMid = i < rowCount - 1 ? Math.ceil((rm.y1 + geom.rows[i + 1].y0) / 2) : (rm.y1 + 10);
-          cellY0 = Math.max(0, prevMid, rm.y0 - 10);
-          cellY1 = Math.min(geom.height, nextMid, rm.y1 + 10);
-        }
-        const cellRect = {
-          x0: geom.colMap.projected.x0,
-          y0: cellY0,
-          x1: geom.colMap.projected.x1,
-          y1: Math.max(cellY0 + 6, cellY1)
-        };
-        const cellImg = renderCleanNumericCellCanvas(srcCanvas, cellRect, { highContrast: false });
-        if (!cellImg.hasInk || !cellImg.canvas) {
-          projArr[i] = '';
-          continue;
-        }
-        const res = await projWorker.recognize(cellImg.canvas);
-        let txt = (res && res.data && res.data.text) ? res.data.text.replace(/\s+/g, ' ').trim() : '';
-        if (parsePctCell(txt) === null) {
-          const retryImg = renderCleanNumericCellCanvas(srcCanvas, cellRect, { highContrast: true });
-          if (retryImg.hasInk && retryImg.canvas) {
-            if (typeof projWorker.setParameters === 'function') {
-              try { await projWorker.setParameters({ tessedit_pageseg_mode: '8' }); } catch (e) { }
-            }
-            const res2 = await projWorker.recognize(retryImg.canvas);
-            const txt2 = (res2 && res2.data && res2.data.text) ? res2.data.text.replace(/\s+/g, ' ').trim() : '';
-            if (parsePctCell(txt2) !== null) txt = txt2;
-            if (typeof projWorker.setParameters === 'function') {
-              try { await projWorker.setParameters({ tessedit_pageseg_mode: '7' }); } catch (e) { }
-            }
+      projArr = await ocrNumericColumnPerCell(geom.colMap.projected, numCellWorker, '0123456789.,-%', parsePctCell);
+
+      // Nếu bảng có cột % HT riêng (6 cột Lũy kế), chỉ đọc dự phòng cho dòng nào thiếu Thực hiện / Target
+      if (geom.colMap.cumPct) {
+        cumArr = new Array(rowCount).fill('');
+        for (let i = 0; i < rowCount; i++) {
+          if (parseTableNum(actualArr[i]) !== null && parseTableNum(targetArr[i]) !== null) continue;
+          const { y0, y1 } = getRowCellYBounds(i);
+          const cellImg = renderCleanNumericCellCanvas(srcCanvas, { x0: geom.colMap.cumPct.x0, y0, x1: geom.colMap.cumPct.x1, y1 }, { highContrast: false });
+          if (cellImg.hasInk && cellImg.canvas) {
+            const cRes = await numCellWorker.recognize(cellImg.canvas);
+            cumArr[i] = (cRes && cRes.data && cRes.data.text) ? cRes.data.text.replace(/\s+/g, ' ').trim() : '';
           }
         }
-        projArr[i] = txt;
       }
 
       // 6. Cột Hạng vùng (nhanh)
-      if (numStripWorker && typeof numStripWorker.setParameters === 'function') {
+      if (numCellWorker && typeof numCellWorker.setParameters === 'function') {
         try {
-          await numStripWorker.setParameters({
+          await numCellWorker.setParameters({
             tessedit_pageseg_mode: '3',
             tessedit_char_whitelist: '0123456789/— '
           });
         } catch (e) { }
       }
       const rkStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: geom.colMap.rank.x0, y0: yTop, x1: geom.colMap.rank.x1, y1: yBot }, 1.6);
-      const rkRes = await numStripWorker.recognize(rkStrip.canvas);
+      const rkRes = await numCellWorker.recognize(rkStrip.canvas);
       rankArr = matchLinesToRows(rkRes && rkRes.data && rkRes.data.lines, geom.rows, rkStrip);
     } finally {
       if (worker && typeof worker.terminate === 'function') {
@@ -1264,7 +1311,7 @@
     }
 
     tdState.rawOcrDump = [
-      `[HEADER]\n${headerText.trim()}`,
+      `[HEADER | ${geom.layout}]\n${headerText.trim()}`,
       ...geom.rows.map((r, i) => `${i + 1}. ${r.star ? '★ ' : ''}${nameArr[i] || '?'} | TH: ${actualArr[i] || '?'} | TG: ${targetArr[i] || '?'} | DK: ${projArr[i] || '?'}`)
     ].join('\n');
 
@@ -1274,6 +1321,7 @@
       nameArr,
       actualArr,
       targetArr,
+      cumArr,
       projArr,
       rankArr,
       layout: geom.layout,
