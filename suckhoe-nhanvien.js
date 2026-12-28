@@ -2853,6 +2853,9 @@
             if (txt.startsWith('data:image/')) {
               const f = dataUrlToImageFile(txt, `clipboard-text-${i + 1}`);
               if (f) files.push(f);
+            } else if (/^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|bmp)(?:\?\S*)?$/i.test(txt)) {
+              const f = await fetchImageUrlAsFile(txt, `clipboard-url-${i + 1}`);
+              if (f) files.push(f);
             }
           } catch (e) { }
         }
@@ -2983,13 +2986,8 @@
             return;
           }
 
-          if (res.status === 'empty') {
-            closeCatcher();
-            notify('⚠️ Chưa thấy ảnh trong bộ nhớ tạm — hãy chụp/copy ảnh trước rồi bấm "Dán ảnh" lại.', 'info');
-            return;
-          }
-
-          // Fallback tự động qua execCommand('paste') trước khi phải mở ô dán thủ công
+          // Khi navigator.clipboard.read() không thấy image/png (VD: copy file ảnh từ Finder/Zalo/Safari
+          // hoặc trình duyệt chặn quyền), luôn thử fallback execCommand('paste') trước rồi mở ô dán trực tiếp
           const silentFiles = await trySilentExecCommandPaste();
           if (silentFiles.length) {
             await processFiles(silentFiles);
@@ -3006,7 +3004,9 @@
 
           openCatcher();
           if (permState === 'denied') {
-            notify('🔒 Trình duyệt đang chặn quyền đọc Clipboard. Bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Clipboard để bấm "Dán ảnh" tự dán ngay (hoặc nhấn Ctrl+V / Cmd+V).', 'info');
+            notify('🔒 Trình duyệt đang chặn quyền đọc Clipboard. Bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Clipboard, hoặc nhấn Ctrl+V / Cmd+V vào ô bên dưới.', 'info');
+          } else if (res.status === 'empty') {
+            notify('📋 Chưa đọc tự động được ảnh từ bộ nhớ tạm — hãy nhấn Ctrl+V / Cmd+V (hoặc chạm giữ → chọn Dán) ngay vào ô bên dưới.', 'info');
           } else {
             notify('Nhấn Ctrl+V / Cmd+V (hoặc chạm giữ vào khung bên dưới → chọn Dán) để dán ảnh trực tiếp.', 'info');
           }
@@ -3036,6 +3036,18 @@
           editable.innerHTML = '';
           await processFiles(directFiles);
           return;
+        }
+        const htmlStr = (e.clipboardData && typeof e.clipboardData.getData === 'function')
+          ? (e.clipboardData.getData('text/html') || '')
+          : '';
+        if (htmlStr && /<img\b/i.test(htmlStr)) {
+          e.preventDefault();
+          editable.innerHTML = '';
+          const htmlFiles = await extractImageFilesFromHtmlString(htmlStr, 'pasted-html');
+          if (htmlFiles.length) {
+            await processFiles(htmlFiles);
+            return;
+          }
         }
         handlingDom = true;
         setTimeout(async () => {
@@ -3363,6 +3375,8 @@
       dataUrlToImageFile,
       extractImagesFromClipboardData,
       extractImagesFromEditableDom,
+      extractImageFilesFromHtmlString,
+      fetchImageUrlAsFile,
       readImagesFromSystemClipboard,
       bindPasteImageControl
     },

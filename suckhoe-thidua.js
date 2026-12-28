@@ -650,9 +650,9 @@
         }
       }
 
-      const barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 6)
+      const barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 10)
         ? 'green'
-        : ((amberPx >= redPx && amberPx >= 6) ? 'amber' : (redPx >= 6 ? 'red' : 'none'));
+        : ((amberPx >= redPx && amberPx >= 10) ? 'amber' : (redPx >= 10 ? 'red' : 'none'));
       if (barColor !== 'none') coloredBarRows++;
 
       return {
@@ -1047,11 +1047,22 @@
   }
 
   function parseContestFromColumnArrays({ headerText, rowMeta, nameArr, actualArr, targetArr, projArr, rankArr, preferredPeriod, layout }) {
-    const head = parseContestHeader(headerText, layout === 'realtime_grid' ? 'realtime' : preferredPeriod);
+    const head = parseContestHeader(headerText, layout === 'realtime_grid' ? 'realtime' : (layout === 'cumulative_bar' ? 'cumulative' : preferredPeriod));
     if (layout === 'realtime_grid' && !head.detectedPeriod) {
       head.period = 'realtime';
       head.detectedPeriod = 'realtime';
       if (!/REALTIME/i.test(head.title)) head.title = 'BC THI ĐUA · REALTIME';
+    } else if (layout === 'cumulative_bar') {
+      // Bảng có thanh tiến độ ngang luôn là BC Thi đua Lũy kế — không để chữ nhiễu "hôm nay"/"trong ngày" đẩy nhầm sang Realtime
+      const normHead = stripVn(String(headerText || ''));
+      const strongRtOnly = /realtime|target\s*ngay|%\s*ht\s*ngay|\bht\s*ngay\b/i.test(normHead) && !/luy\s*ke|du\s*kien/i.test(normHead);
+      if (!strongRtOnly) {
+        head.period = 'cumulative';
+        head.detectedPeriod = 'cumulative';
+        if (/REALTIME/i.test(head.title)) {
+          head.title = head.title.replace(/REALTIME/gi, 'LŨY KẾ');
+        }
+      }
     }
     const rawItems = [];
     for (let i = 0; i < rowMeta.length; i++) {

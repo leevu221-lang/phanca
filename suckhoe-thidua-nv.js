@@ -683,7 +683,21 @@
   function isStaffContestImage(canvas) {
     if (!canvas) return false;
     const geom = detectStaffContestGeometry(canvas);
-    return geom.rows.length >= 3 && geom.coloredBarRows >= 2 && geom.staffIndentRows >= 2;
+    if (geom.rows.length < 3 || geom.coloredBarRows < 2 || geom.staffIndentRows < 2) return false;
+    // Phân biệt cây Thi đua Nhân viên (có nhiều cấp thụt lề thật: Chương trình / Siêu thị -> Nhân viên)
+    // với bảng BC Thi đua Siêu thị phẳng (tất cả dòng chương trình đều thẳng hàng cùng 1 lề trái, kể cả khi ảnh cắt rộng lề >= 6.4%)
+    const nonStarLefts = geom.rows
+      .filter((r) => !r.star && Number.isFinite(r.leftPct))
+      .map((r) => r.leftPct);
+    const allLefts = geom.rows
+      .filter((r) => Number.isFinite(r.leftPct))
+      .map((r) => r.leftPct);
+    const minLeft = allLefts.length ? Math.min(...allLefts) : 100;
+    const maxNonStarLeft = nonStarLefts.length ? Math.max(...nonStarLefts) : 0;
+    const minNonStarLeft = nonStarLefts.length ? Math.min(...nonStarLefts) : 100;
+    const hasMultiLevelIndent = (maxNonStarLeft - minNonStarLeft) >= 2.0 && minLeft <= 5.2;
+    const hasParentAndStaff = geom.programIndentRows >= 1 && (maxNonStarLeft - minLeft) >= 2.4 && minLeft <= 4.6;
+    return hasMultiLevelIndent || hasParentAndStaff;
   }
 
   // ---------------- DỰNG DẢI ẢNH SLOT SẠCH WATERMARK & CHIA LÔ OCR ----------------

@@ -930,11 +930,14 @@
     const list = Array.isArray(cardTexts) ? cardTexts : [cardTexts];
     const allNorm = stripDiacritics(list.join(' ')).toLowerCase();
     // Chú ý: "TB3T cùng cửa sổ" xuất hiện ở CẢ màn hình Realtime nên không xếp vào dấu hiệu Lũy kế!
-    const hasRtCue = /realtime|so\s*trong\s*ngay|du\s*kien\s*ngay|target\s*ngay|\bht\s*ngay\b|ssg\s*hom\s*nay|tlpvtc\s*hom\s*nay|khung\s*gio\s*\d{1,2}:\d{2}|hom\s*nay|trong\s*ngay/.test(allNorm);
-    const hasCumCue = /luy\s*ke|du\s*kien\s*thang/.test(allNorm);
+    // Đồng thời KHÔNG để các từ chung như "hôm nay" / "trong ngày" ghi đè ảnh Lũy kế đang có rõ chữ "lũy kế" / "dự kiến tháng".
+    const hasStrongRtCue = /realtime|so\s*trong\s*ngay|du\s*kien\s*ngay|target\s*ngay|\bht\s*ngay\b|ssg\s*hom\s*nay|tlpvtc\s*hom\s*nay|khung\s*gio\s*\d{1,2}:\d{2}/.test(allNorm);
+    const hasWeakRtCue = /hom\s*nay|trong\s*ngay/.test(allNorm);
+    const hasCumCue = /luy\s*ke|du\s*kien\s*thang|cung\s*ky\s*20\d{2}|toi\s+\d{1,2}\/\d{1,2}/.test(allNorm);
     let detectedPeriod = null;
-    if (hasRtCue) detectedPeriod = 'realtime';
-    else if (hasCumCue) detectedPeriod = 'cumulative';
+    if (hasStrongRtCue && !hasCumCue) detectedPeriod = 'realtime';
+    else if (hasCumCue && !hasStrongRtCue) detectedPeriod = 'cumulative';
+    else if (!hasCumCue && hasWeakRtCue) detectedPeriod = 'realtime';
     const finalPeriod = detectedPeriod || normStorePeriod(preferredPeriod || skState.storePeriod);
 
     const draft = {
@@ -1291,12 +1294,23 @@
         return;
       }
 
-      // 2. Kiểm tra xem ảnh là bảng BC Thi đua hay ảnh 11 thẻ chỉ số KPI
+      // 2. Kiểm tra xem ảnh là bảng BC Thi đua hay ảnh lưới thẻ chỉ số KPI (tránh nhận nhầm lưới 10-11 thẻ KPI thành bảng Thi đua)
+      const kpiBoxesPre = forcedMode === 'auto' ? detectKpiCardBoxes(srcCanvas) : [];
+      const kpiColsPre = new Set(kpiBoxesPre.map((b) => b.col)).size;
+      const looksLikeMultiColKpiGrid = kpiColsPre >= 2 && kpiBoxesPre.length >= 6;
       const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
-      const isContest = tdMod && (
-        forcedMode === 'contest' ||
-        (forcedMode === 'auto' && typeof tdMod.isContestTableImage === 'function' && tdMod.isContestTableImage(srcCanvas))
-      );
+      let isContest = false;
+      if (tdMod) {
+        if (forcedMode === 'contest') {
+          isContest = true;
+        } else if (forcedMode === 'auto' && typeof tdMod.detectContestTableGeometry === 'function') {
+          const tdGeom = tdMod.detectContestTableGeometry(srcCanvas);
+          const matchContest = tdGeom.rows.length >= 4 && tdGeom.coloredBarRows >= 3;
+          isContest = matchContest && (!looksLikeMultiColKpiGrid || tdGeom.layout === 'realtime_grid');
+        } else if (forcedMode === 'auto' && typeof tdMod.isContestTableImage === 'function') {
+          isContest = !looksLikeMultiColKpiGrid && tdMod.isContestTableImage(srcCanvas);
+        }
+      }
 
       if (isContest) {
         const parsedContest = await tdMod.analyzeContestImageCanvas(srcCanvas, dataUrl, {
@@ -1329,7 +1343,7 @@
       }
 
       skState.sourceImageUrl = dataUrl;
-      const boxes = detectKpiCardBoxes(srcCanvas);
+      const boxes = kpiBoxesPre.length ? kpiBoxesPre : detectKpiCardBoxes(srcCanvas);
       setProgressUI(true, `Đã tách ${boxes.length} ô KPI • Đang khởi tạo bộ đọc OCR...`, 18);
 
       const Tesseract = await ensureTesseractLoaded();
@@ -3912,6 +3926,21 @@
     }
   }
 
+  function sanitizeForFirestore(val) {
+    if (val === undefined) return null;
+    if (val === null || typeof val === 'string' || typeof val === 'boolean') return val;
+    if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+    if (Array.isArray(val)) return val.map((item) => sanitizeForFirestore(item));
+    if (typeof val === 'object') {
+      const out = {};
+      Object.keys(val).forEach((k) => {
+        if (val[k] !== undefined) out[k] = sanitizeForFirestore(val[k]);
+      });
+      return out;
+    }
+    return null;
+  }
+
   async function syncActiveStoreToCloud() {
     if (!skState.storeCode) return false;
     saveStoreLocalCache();
@@ -3938,20 +3967,38 @@
     const staffContestObj = (window.SucKhoeThiDuaNhanVienModule && window.SucKhoeThiDuaNhanVienModule.getData)
       ? window.SucKhoeThiDuaNhanVienModule.getData()
       : null;
+    const payload = sanitizeForFirestore({
+      storeCode: skState.storeCode,
+      passwordHash: skState.storePasswordHash || '',
+      current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
+      realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
+      contest: contestObj || null,
+      realtimeContest: realtimeContestObj || null,
+      staffHealth: staffObj || null,
+      staffRoster: rosterObj || null,
+      staffContest: staffContestObj || null,
+      reports: skState.savedReports || [],
+      updatedAt: Date.now()
+    });
     try {
-      await db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode)).set({
-        storeCode: skState.storeCode,
-        passwordHash: skState.storePasswordHash || '',
-        current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
-        realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
-        contest: contestObj || null,
-        realtimeContest: realtimeContestObj || null,
-        staffHealth: staffObj || null,
-        staffRoster: rosterObj || null,
-        staffContest: staffContestObj || null,
-        reports: skState.savedReports || [],
-        updatedAt: Date.now()
-      }, { merge: true });
+      const writePromise = db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode)).set(payload, { merge: true });
+      const timedOut = await Promise.race([
+        writePromise.then(() => false),
+        new Promise((resolve) => setTimeout(() => resolve(true), 6000))
+      ]);
+      if (timedOut) {
+        // Không treo khóa quét/dán ảnh nếu mạng chậm — Firestore vẫn tiếp tục đồng bộ nền
+        writePromise.then(() => {
+          skState.syncState = 'live';
+          renderAuthViewState();
+        }).catch(() => {
+          skState.syncState = 'offline';
+          renderAuthViewState();
+        });
+        skState.syncState = 'offline';
+        renderAuthViewState();
+        return false;
+      }
       skState.syncState = 'live';
       renderAuthViewState();
       return true;
@@ -4442,7 +4489,9 @@
     document.addEventListener('paste', async (e) => {
       if (!skState.storeCode) return;
       const sec = document.getElementById('sectionSucKhoeSieuThi');
-      if (!sec || sec.style.display === 'none') return;
+      if (!sec) return;
+      const secDisp = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(sec).display : sec.style.display;
+      if (secDisp === 'none') return;
       const editModal = document.getElementById('skEditModal');
       const tdEditModal = document.getElementById('skContestEditModal');
       const chgModal = document.getElementById('skChangePassModal');
@@ -4472,6 +4521,13 @@
           }
         }
       }
+      if (!pasted.length && e.clipboardData && typeof e.clipboardData.getData === 'function' && clipUtils && typeof clipUtils.extractImageFilesFromHtmlString === 'function') {
+        const htmlStr = e.clipboardData.getData('text/html') || '';
+        if (htmlStr && /<img\b/i.test(htmlStr)) {
+          e.preventDefault();
+          pasted = await clipUtils.extractImageFilesFromHtmlString(htmlStr, 'pasted-html');
+        }
+      }
       if (pasted.length) {
         e.preventDefault();
         const staffPanel = document.getElementById('skPanelStaff');
@@ -4497,6 +4553,10 @@
             await window.SucKhoeNhanVienModule.analyzeStaffImageFile(pasted[0]);
             return;
           }
+        }
+        if (skState.scanning) {
+          showSkToast('⏳ Đang phân tích ảnh trước đó, vui lòng đợi xong rồi dán tiếp...', 'info');
+          return;
         }
         if (storePasteCtrl) {
           storePasteCtrl.closeCatcher();
