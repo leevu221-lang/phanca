@@ -2051,11 +2051,7 @@
         <div class="bc8-hero-top">
           <div class="bc8-hero-left">
             <h2 class="bc8-hero-title">📸 BÁO CÁO HÌNH ẢNH 8NTTT</h2>
-            <div class="bc8-hero-user-row">
-              ${state.isAdmin
-                ? `<span class="bc8-user-chip is-admin">👑 Chế độ Quản trị (Cấu hình DS NV / PG)</span>`
-                : `<span class="bc8-user-chip">⚡ Vào thẳng báo cáo • Tên ai người đó bấm chụp</span>`}
-            </div>
+            ${state.isAdmin ? `<div class="bc8-hero-user-row"><span class="bc8-user-chip is-admin">👑 Chế độ Quản trị (Cấu hình DS NV / PG)</span></div>` : ''}
           </div>
           <div class="bc8-hero-actions">
             <button type="button" class="bc8-btn bc8-btn-sm bc8-btn-glass" id="bc8BtnExportPng">🖼️ Xuất ảnh</button>
