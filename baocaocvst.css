@@ -466,13 +466,7 @@
 }
 
 .cvst-sync-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 3px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #475569;
+  display: none !important;
 }
 
 .cvst-sync-dot {
