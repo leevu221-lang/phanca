@@ -70,7 +70,17 @@
       order: 3,
       title: 'Up hình máy cũ.',
       important: false,
-      active: true
+      active: true,
+      schedule: null
+    },
+    {
+      id: 'kho_4',
+      group: 'kho',
+      order: 4,
+      title: 'Báo cáo xuất chuyển PK lỗi về kho 16.',
+      important: false,
+      active: true,
+      schedule: { type: 'weekdays', days: [1, 4] }
     },
     {
       id: 'tn_1',
@@ -78,7 +88,8 @@
       order: 1,
       title: 'Kiểm tra giao dịch lỗi.',
       important: false,
-      active: true
+      active: true,
+      schedule: null
     },
     {
       id: 'tn_2',
@@ -86,7 +97,8 @@
       order: 2,
       title: 'Tạo biên bản kiểm quỹ.',
       important: false,
-      active: true
+      active: true,
+      schedule: null
     },
     {
       id: 'tn_3',
@@ -94,7 +106,17 @@
       order: 3,
       title: 'Bắt buộc kết ca có QL hoặc TCA đồng kiểm đếm tiền.',
       important: true,
-      active: true
+      active: true,
+      schedule: null
+    },
+    {
+      id: 'tn_4',
+      group: 'thungan',
+      order: 4,
+      title: 'Chuyển hoá đơn về cho kế toán.',
+      important: false,
+      active: true,
+      schedule: { type: 'monthdays', days: [1, 16] }
     }
   ];
 
@@ -158,10 +180,72 @@
     return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
   }
 
+  function parseIsoDateLocal(isoDate) {
+    const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return new Date();
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function getWeekdayLabelVn(isoDate) {
+    const dow = parseIsoDateLocal(isoDate).getDay();
+    return dow === 0 ? 'Chủ nhật' : `Thứ ${dow + 1}`;
+  }
+
   function formatDateVn(isoDate) {
     const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) return String(isoDate || '');
     return `${m[3]}/${m[2]}/${m[1]}`;
+  }
+
+  function normalizeTaskSchedule(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const type = String(raw.type || '').trim().toLowerCase();
+    if (type === 'weekdays') {
+      const days = Array.isArray(raw.days)
+        ? Array.from(new Set(raw.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b)
+        : [];
+      return days.length ? { type: 'weekdays', days } : null;
+    }
+    if (type === 'monthdays') {
+      const days = Array.isArray(raw.days)
+        ? Array.from(new Set(raw.days.map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 31))).sort((a, b) => a - b)
+        : [];
+      return days.length ? { type: 'monthdays', days } : null;
+    }
+    return null;
+  }
+
+  function formatScheduleLabel(schedule) {
+    const sc = normalizeTaskSchedule(schedule);
+    if (!sc) return '';
+    if (sc.type === 'weekdays') {
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      const sorted = [...sc.days].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const names = sorted.map((d) => (d === 0 ? 'CN' : `Thứ ${d + 1}`));
+      return `Định kỳ: ${names.join(' & ')}`;
+    }
+    if (sc.type === 'monthdays') {
+      return `Định kỳ: Ngày ${sc.days.join(' & ')} hàng tháng`;
+    }
+    return '';
+  }
+
+  function isTaskVisibleOnDate(task, isoDate) {
+    if (!task || task.active === false) return false;
+    const sc = normalizeTaskSchedule(task.schedule);
+    if (!sc) return true;
+    const dt = parseIsoDateLocal(isoDate);
+    if (sc.type === 'weekdays') {
+      return sc.days.includes(dt.getDay());
+    }
+    if (sc.type === 'monthdays') {
+      return sc.days.includes(dt.getDate());
+    }
+    return true;
+  }
+
+  function getActiveTasksForDate(isoDate) {
+    return state.tasks.filter((t) => isTaskVisibleOnDate(t, isoDate));
   }
 
   function formatTimeHm(ms) {
@@ -243,18 +327,24 @@
     const group = raw.group === 'thungan' ? 'thungan' : 'kho';
     const id = String(raw.id || `${group}_${idx + 1}`).trim();
     const order = Number.isFinite(Number(raw.order)) ? Number(raw.order) : (idx + 1);
+    const defaultMatch = CVST_DEFAULT_TASKS.find((d) => d.id === id);
+    const schedule = raw.schedule !== undefined
+      ? normalizeTaskSchedule(raw.schedule)
+      : (defaultMatch ? normalizeTaskSchedule(defaultMatch.schedule) : null);
     return {
       id,
       group,
       order,
       title,
       important: Boolean(raw.important),
-      active: raw.active !== false
+      active: raw.active !== false,
+      schedule
     };
   }
 
-  function normalizeTaskList(list) {
+  function normalizeTaskList(list, deletedTaskIds = []) {
     const src = Array.isArray(list) && list.length ? list : CVST_DEFAULT_TASKS;
+    const deletedSet = new Set(Array.isArray(deletedTaskIds) ? deletedTaskIds.map(String) : []);
     const seen = new Set();
     const out = [];
     src.forEach((raw, idx) => {
@@ -262,6 +352,16 @@
       if (!item || seen.has(item.id)) return;
       seen.add(item.id);
       out.push(item);
+    });
+    // Tự bổ sung các mục định kỳ chuẩn mới (kho_4: Thứ 2 & Thứ 5; tn_4: Ngày 1 & 16) nếu cấu hình cũ chưa có và Admin chưa chủ động xóa
+    ['kho_4', 'tn_4'].forEach((seedId) => {
+      if (!seen.has(seedId) && !deletedSet.has(seedId)) {
+        const def = CVST_DEFAULT_TASKS.find((d) => d.id === seedId);
+        if (def) {
+          seen.add(seedId);
+          out.push(normalizeTaskItem(def, out.length));
+        }
+      }
     });
     // Nâng cấp tự động thứ tự mặc định cũ của BP KHO (kho_3 lên số 1) mà vẫn giữ nguyên ID để không lệch báo cáo đã nộp
     const k1 = out.find((t) => t.id === 'kho_1');
@@ -355,6 +455,7 @@
     adminPinHash: '',
     staffList: normalizeStaffList(CVST_DEFAULT_STAFF),
     tasks: normalizeTaskList(CVST_DEFAULT_TASKS),
+    deletedTaskIds: [],
     reportsMap: {}, // { [reportId]: ReportRecord }
     imageCache: new Map(), // photoId -> dataUrl
     imageLoading: new Set(),
@@ -459,8 +560,11 @@
       if (parsed && Array.isArray(parsed.staffList) && parsed.staffList.length) {
         state.staffList = normalizeStaffList(parsed.staffList);
       }
+      if (parsed && Array.isArray(parsed.deletedTaskIds)) {
+        state.deletedTaskIds = parsed.deletedTaskIds.map(String);
+      }
       if (parsed && Array.isArray(parsed.tasks) && parsed.tasks.length) {
-        state.tasks = normalizeTaskList(parsed.tasks);
+        state.tasks = normalizeTaskList(parsed.tasks, state.deletedTaskIds);
       }
       if (parsed && typeof parsed.adminPinHash === 'string') {
         state.adminPinHash = parsed.adminPinHash;
@@ -473,6 +577,7 @@
       localStorage.setItem(CVST_CONFIG_CACHE_KEY, JSON.stringify({
         staffList: state.staffList,
         tasks: state.tasks,
+        deletedTaskIds: state.deletedTaskIds,
         adminPinHash: state.adminPinHash,
         cachedAt: Date.now()
       }));
@@ -553,8 +658,11 @@
             if (Array.isArray(data.staffList) && data.staffList.length) {
               state.staffList = normalizeStaffList(data.staffList);
             }
+            if (Array.isArray(data.deletedTaskIds)) {
+              state.deletedTaskIds = data.deletedTaskIds.map(String);
+            }
             if (Array.isArray(data.tasks) && data.tasks.length) {
-              state.tasks = normalizeTaskList(data.tasks);
+              state.tasks = normalizeTaskList(data.tasks, state.deletedTaskIds);
             }
             if (typeof data.adminPinHash === 'string') {
               state.adminPinHash = data.adminPinHash;
@@ -627,6 +735,7 @@
       await db.collection(getCollectionName()).doc(CVST_CONFIG_DOC_ID).set({
         staffList: state.staffList,
         tasks: state.tasks,
+        deletedTaskIds: state.deletedTaskIds,
         adminPinHash: state.adminPinHash || CVST_DEFAULT_PIN_HASH,
         updatedAt: Date.now()
       }, { merge: true });
@@ -1059,7 +1168,7 @@
       } catch (e) { }
     }
 
-    const activeTasks = state.tasks.filter((t) => t.active !== false);
+    const activeTasks = getActiveTasksForDate(state.selectedDate);
     const reports = reportsMapToArray(state.reportsMap);
     const byTask = new Map();
     const allPhotoIds = [];
@@ -1108,7 +1217,8 @@
       const taskLayouts = grpTasks.map((task, idx) => {
         const list = byTask.get(task.id) || [];
         mctx.font = `700 20px ${CVST_CANVAS_FONT}`;
-        const titleLines = wrapCanvasText(mctx, task.title, CONTENT_W - 280);
+        const schedBadge = formatScheduleLabel(task.schedule);
+        const titleLines = wrapCanvasText(mctx, schedBadge ? `${task.title} (${schedBadge})` : task.title, CONTENT_W - 280);
         const topRowH = Math.max(46, titleLines.length * 28 + 14);
 
         const repLayouts = list.map((rep) => {
@@ -1200,7 +1310,7 @@
 
     // Dòng phụ ngày & thời gian xuất (tự co cỡ chữ nếu vượt quá vùng bên trái)
     const exportedHm = formatTimeHm(Date.now());
-    const subText = `Ngày ${formatDateVn(state.selectedDate)}  •  Tổng số lượt báo cáo: ${reports.length}  •  Xuất ảnh lúc ${exportedHm}`;
+    const subText = `${getWeekdayLabelVn(state.selectedDate)}, ngày ${formatDateVn(state.selectedDate)}  •  Tổng số lượt báo cáo: ${reports.length}  •  Xuất ảnh lúc ${exportedHm}`;
     let subFontSize = 16.5;
     while (subFontSize > 12.5) {
       ctx.font = `700 ${subFontSize}px ${CVST_CANVAS_FONT}`;
@@ -1347,13 +1457,16 @@
         ctx.font = `700 20px ${CVST_CANVAS_FONT}`;
         ctx.fillStyle = isDone || isImp ? '#ffffff' : '#334155';
         ctx.textAlign = 'center';
-        ctx.fillText(isDone ? '✓' : (isImp ? '!' : String(tl.task.order || (tl.idx + 1))), iconX + iconS / 2, iconY + 24);
+        ctx.fillText(isDone ? '✓' : (isImp ? '!' : String(tl.idx + 1)), iconX + iconS / 2, iconY + 24);
         ctx.textAlign = 'left';
 
         // Nội dung hạng mục
         ctx.font = `700 20px ${CVST_CANVAS_FONT}`;
         ctx.fillStyle = isImp && !isDone ? '#991b1b' : '#000000';
-        tl.titleLines.forEach((line, lIdx) => {
+        const schedBadge = formatScheduleLabel(tl.task.schedule);
+        const titleWithSched = schedBadge ? `${tl.task.title} (${schedBadge})` : tl.task.title;
+        const finalTitleLines = wrapCanvasText(ctx, titleWithSched, CONTENT_W - 280);
+        finalTitleLines.forEach((line, lIdx) => {
           ctx.fillText(line, iconX + iconS + 14, ty + 40 + lIdx * 28);
         });
 
@@ -1592,7 +1705,7 @@
   }
 
   function buildZaloSummaryText() {
-    const activeTasks = state.tasks.filter((t) => t.active !== false);
+    const activeTasks = getActiveTasksForDate(state.selectedDate);
     const reports = reportsMapToArray(state.reportsMap);
     const byTask = new Map();
     reports.forEach((r) => {
@@ -1979,7 +2092,7 @@
 
   function renderWorkspaceHtml() {
     const staff = state.currentStaff;
-    const activeTasks = state.tasks.filter((t) => t.active !== false);
+    const activeTasks = getActiveTasksForDate(state.selectedDate);
     const reports = reportsMapToArray(state.reportsMap);
     const byTask = new Map();
     reports.forEach((r) => {
@@ -2029,7 +2142,8 @@
         const statusIconClass = isDone
           ? 'is-done'
           : (task.important ? 'is-important-pending' : 'is-pending');
-        const statusSymbol = isDone ? '✓' : (task.important ? '!' : String(task.order || (idx + 1)));
+        const statusSymbol = isDone ? '✓' : (task.important ? '!' : String(idx + 1));
+        const schedLabel = formatScheduleLabel(task.schedule);
 
         const reportsHtml = taskReports.length ? `
           <div class="cvst-reports-list">
@@ -2082,6 +2196,7 @@
                   <h4 class="cvst-task-title">${escapeHtml(task.title)}</h4>
                   <div class="cvst-task-badges">
                     ${task.important ? '<span class="cvst-tag cvst-tag-important">❗ BẮT BUỘC ĐỒNG KIỂM</span>' : ''}
+                    ${schedLabel ? `<span class="cvst-tag cvst-tag-schedule">📅 ${escapeHtml(schedLabel)}</span>` : ''}
                     ${isDone
                       ? `<span class="cvst-tag cvst-tag-done">✅ Đã báo cáo (${taskReports.length} lượt)</span>`
                       : '<span class="cvst-tag cvst-tag-pending">⏳ Chưa báo cáo</span>'}
@@ -2161,7 +2276,7 @@
             </div>
             <div>
               <h2 class="cvst-hero-title">CÔNG VIỆC <span>CUỐI NGÀY</span></h2>
-              <div class="cvst-hero-sub">Ngày ${escapeHtml(formatDateVn(state.selectedDate))}${isToday ? ' (Hôm nay)' : ''} · Chụp ảnh báo cáo bắt buộc</div>
+              <div class="cvst-hero-sub">${escapeHtml(getWeekdayLabelVn(state.selectedDate))}, ngày ${escapeHtml(formatDateVn(state.selectedDate))}${isToday ? ' (Hôm nay)' : ''} · Chụp ảnh báo cáo bắt buộc</div>
             </div>
           </div>
 
@@ -2590,21 +2705,30 @@
             <option value="thungan">2. BP THU NGÂN</option>
           </select>
           <input type="text" id="cvstAdmTaskTitle" class="cvst-input" style="flex:1 1 240px;" placeholder="Nội dung công việc cuối ngày..." required>
+          <select id="cvstAdmTaskSchedule" class="cvst-select">
+            <option value="daily">Hằng ngày</option>
+            <option value="wd_1_4">Thứ 2 &amp; Thứ 5</option>
+            <option value="md_1_16">Ngày 1 &amp; 16 hàng tháng</option>
+          </select>
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;">
             <input type="checkbox" id="cvstAdmTaskImportant"> Quan trọng (!)
           </label>
           <button type="submit" class="cvst-btn cvst-btn-primary">+ Thêm việc</button>
         </form>
         <div class="cvst-admin-list">
-          ${state.tasks.map((t) => `
+          ${state.tasks.map((t) => {
+            const scTxt = formatScheduleLabel(t.schedule);
+            return `
             <div class="cvst-admin-row">
               <div class="cvst-admin-row-text">
                 <span class="cvst-staff-code-pill">${t.group === 'thungan' ? 'BP THU NGÂN' : 'BP KHO'}</span>
+                ${scTxt ? `<span class="cvst-tag cvst-tag-schedule" style="margin-left:4px;">📅 ${escapeHtml(scTxt)}</span>` : ''}
                 ${t.important ? ' ❗ ' : ' '}${escapeHtml(t.title)}
               </div>
               <button type="button" class="cvst-btn cvst-btn-sm cvst-btn-danger" data-cvst-adm-del-task="${escapeHtml(t.id)}">Xóa</button>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       `;
     } else {
@@ -2698,12 +2822,16 @@
         const group = document.getElementById('cvstAdmTaskGroup')?.value === 'thungan' ? 'thungan' : 'kho';
         const title = String(document.getElementById('cvstAdmTaskTitle')?.value || '').trim();
         const important = Boolean(document.getElementById('cvstAdmTaskImportant')?.checked);
+        const schedVal = String(document.getElementById('cvstAdmTaskSchedule')?.value || 'daily');
+        const schedule = schedVal === 'wd_1_4'
+          ? { type: 'weekdays', days: [1, 4] }
+          : (schedVal === 'md_1_16' ? { type: 'monthdays', days: [1, 16] } : null);
         if (!title) return;
         const maxOrder = state.tasks.filter((t) => t.group === group).reduce((m, t) => Math.max(m, t.order || 0), 0);
         state.tasks = normalizeTaskList([
           ...state.tasks,
-          { id: genId(group), group, order: maxOrder + 1, title, important, active: true }
-        ]);
+          { id: genId(group), group, order: maxOrder + 1, title, important, active: true, schedule }
+        ], state.deletedTaskIds);
         await saveConfigToFirebase();
         renderAll({ forceModals: true });
         showCvstToast('✅ Đã thêm hạng mục công việc mới!', 'success');
@@ -2716,6 +2844,9 @@
         if (state.tasks.length <= 1) {
           showCvstToast('Phải giữ tối thiểu 1 hạng mục công việc.', 'error');
           return;
+        }
+        if (tid && !state.deletedTaskIds.includes(tid)) {
+          state.deletedTaskIds = [...state.deletedTaskIds, tid];
         }
         state.tasks = state.tasks.filter((t) => t.id !== tid);
         await saveConfigToFirebase();
@@ -2811,6 +2942,9 @@
       hashPin,
       normalizeStaffList,
       normalizeTaskList,
+      isTaskVisibleOnDate,
+      getActiveTasksForDate,
+      formatScheduleLabel,
       reportsMapToArray,
       getDefaultTasks: () => CVST_DEFAULT_TASKS.map((t) => ({ ...t })),
       getDefaultStaff: () => CVST_DEFAULT_STAFF.map((s) => ({ ...s })),
