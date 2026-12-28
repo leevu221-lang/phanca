@@ -1566,14 +1566,44 @@
       : rosterMembers;
     const d = nvState.realtimeData;
 
+    const pasteCatcherHtml = `
+      <div class="sk-paste-catcher" id="skRtStaffPasteCatcher" aria-live="polite" style="margin-top:10px;">
+        <div class="sk-paste-catcher-top">
+          <span>📋 <strong>Dán ảnh Doanh thu NV Realtime:</strong> nhấn <strong>Ctrl+V / Cmd+V</strong> (máy tính) hoặc <strong>chạm giữ vào ô bên dưới → chọn Dán</strong> (điện thoại).</span>
+          <button type="button" class="sk-paste-catcher-close" id="skRtStaffPasteClose" aria-label="Đóng ô dán ảnh">✕</button>
+        </div>
+        <div class="sk-paste-editable" id="skRtStaffPasteEditable" contenteditable="true" role="textbox"
+          aria-label="Khung dán ảnh Doanh thu Nhân viên Realtime"
+          data-placeholder="Chạm vào đây rồi nhấn Ctrl+V (hoặc chạm giữ → chọn Dán ảnh)..."></div>
+      </div>`;
+
+    const bindRtPasteControl = (cardEl) => {
+      const btnPaste = document.getElementById('skRtStaffBtnPaste');
+      const catcher = document.getElementById('skRtStaffPasteCatcher');
+      const closeBtn = document.getElementById('skRtStaffPasteClose');
+      const editable = document.getElementById('skRtStaffPasteEditable');
+      if (!btnPaste) return;
+      bindPasteImageControl({
+        buttons: [btnPaste],
+        catcher,
+        closeBtn,
+        editable,
+        uploadCard: cardEl || host.querySelector('.sk-td-card'),
+        notify: showToastMsg,
+        onImages: async (files) => {
+          if (files && files[0]) await analyzeRealtimeStaffFile(files[0]);
+        }
+      });
+    };
+
     if (!d || !Array.isArray(d.items) || !d.items.length) {
       const previewTarget = (storeInfo.targetDt && targetRoster.length > 0)
-        ? `Target ngày <strong>${fmtRtRev(storeInfo.targetDt)}</strong> ÷ <strong>${targetRoster.length} NV</strong> đã cấu hình = <strong>${fmtRtRev(storeInfo.targetDt / targetRoster.length)}/NV</strong>`
+        ? `Target ngày <strong>${fmtRtRev(storeInfo.targetDt)}</strong> / <strong>${targetRoster.length} NV</strong> đã cấu hình = <strong>${fmtRtRev(storeInfo.targetDt / targetRoster.length)}/NV</strong>`
         : (storeInfo.targetDt
           ? `Target ngày hiện tại: <strong>${fmtRtRev(storeInfo.targetDt)}</strong> — hãy bấm <strong>Cấu hình DS NV</strong> để tự động chia đều target.`
-          : 'Tải ảnh KPI Realtime (có Target ngày) và ảnh bảng <strong>Doanh thu hợp nhất · Nhân viên · Realtime</strong> để tự chia target theo DS NV đã cấu hình.');
+          : 'Tải hoặc dán ảnh bảng <strong>Doanh thu hợp nhất · Nhân viên · Realtime</strong> để tự chia đều Target ngày theo DS NV đã cấu hình.');
       host.innerHTML = `
-        <section class="sk-td-card sk-rt-staff-empty-card">
+        <section class="sk-td-card sk-rt-staff-empty-card" id="skRtStaffCardBox">
           <div class="sk-td-header">
             <div class="sk-td-header-left">
               <h4 class="sk-td-title">⚡ Doanh Thu Nhân Viên · Realtime</h4>
@@ -1582,9 +1612,11 @@
             <div class="sk-td-header-actions">
               <input type="file" id="skRtStaffInputFile" class="sk-file-hidden" accept="image/*">
               <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skRtStaffBtnPick">📷 Chọn ảnh DT NV Realtime</button>
+              <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
               <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnRoster">⚙️ Cấu hình DS NV${rosterMembers.length ? ` (${rosterMembers.length})` : ''}</button>
             </div>
           </div>
+          ${pasteCatcherHtml}
         </section>`;
       const inp = document.getElementById('skRtStaffInputFile');
       const btnPick = document.getElementById('skRtStaffBtnPick');
@@ -1598,6 +1630,7 @@
         });
       }
       if (btnRos) btnRos.addEventListener('click', openRosterModal);
+      bindRtPasteControl(document.getElementById('skRtStaffCardBox'));
       return;
     }
 
@@ -1629,7 +1662,7 @@
       ? `<div class="sk-nv-target-link-banner sk-rt-target-banner">
           <div>
             🎯 <strong>Target ngày: ${fmtRtRev(stats.storeTargetDay)}</strong>${stats.storeInfo.isAdjusted ? ` (đã chỉnh từ ${fmtRtRev(stats.storeInfo.originalTargetDt)})` : ''}
-            ÷ <strong>${stats.configuredCount} NV ${stats.hasRoster ? 'đã cấu hình' : 'trong bảng'}</strong>
+            / <strong>${stats.configuredCount} NV ${stats.hasRoster ? 'đã cấu hình' : 'trong bảng'}</strong>
             = <strong class="sk-rt-target-unit">${fmtRtRev(stats.perStaffTarget)} / NV</strong>
             • Tổng DT nhóm: <strong class="${stats.totalDt < 0 ? 'is-negative' : ''}">${fmtRtRev(stats.totalDt)}</strong> (${fmtInt(stats.totalQty)} SP)
           </div>
@@ -1679,7 +1712,7 @@
     }).join('');
 
     host.innerHTML = `
-      <section class="sk-td-card sk-rt-staff-card">
+      <section class="sk-td-card sk-rt-staff-card" id="skRtStaffCardBox">
         <div class="sk-td-header">
           <div class="sk-td-header-left">
             <h4 class="sk-td-title">⚡ ${esc(d.title)}</h4>
@@ -1691,12 +1724,14 @@
           </div>
           <div class="sk-td-header-actions">
             <input type="file" id="skRtStaffInputFile" class="sk-file-hidden" accept="image/*">
-            <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnPick">📷 Cập nhật ảnh</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnPick">📷 Chọn ảnh</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skRtStaffBtnExportPng">📸 Xuất ảnh PNG</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skRtStaffBtnClear">🗑️ Xóa</button>
           </div>
         </div>
 
+        ${pasteCatcherHtml}
         ${targetBannerHtml}
 
         ${stats.targetedCount > 0 ? `
@@ -1793,6 +1828,7 @@
       });
     }
     if (btnRos) btnRos.addEventListener('click', openRosterModal);
+    bindRtPasteControl(document.getElementById('skRtStaffCardBox'));
     if (btnToggleOut) {
       btnToggleOut.addEventListener('click', () => {
         nvState.rtShowAllOutside = !nvState.rtShowAllOutside;
@@ -1877,7 +1913,7 @@
     ctx.fillText(`⚡ ${d.title}`, padX + 20, bannerTop + 38, innerW - 40);
 
     const targetSub = stats.storeTargetDay !== null && stats.perStaffTarget !== null
-      ? `Target ngày: ${fmtRtRev(stats.storeTargetDay)} ÷ ${stats.configuredCount} NV = ${fmtRtRev(stats.perStaffTarget)}/NV`
+      ? `Target ngày: ${fmtRtRev(stats.storeTargetDay)} / ${stats.configuredCount} NV = ${fmtRtRev(stats.perStaffTarget)}/NV`
       : `${stats.items.length} nhân viên`;
     const subParts = [
       stats.storeInfo.storeCode ? `MÃ ST: ${stats.storeInfo.storeCode}` : '',
