@@ -21,6 +21,9 @@
     data: null,
     queue: [], // { id, name, file, dataUrl, width, height, sig, status: 'pending'|'scanning'|'done'|'routed'|'error', detail }
     viewMode: 'program', // 'program' | 'staff'
+    matrixCollapsed: false,
+    matrixSortKey: 'dat', // 'dat' | 'rate' | 'name' | 'code' | 'prog:<key>'
+    matrixSortDir: 'desc', // 'asc' | 'desc'
     filter: 'expanded', // 'expanded' | 'all' | 'star' | 'pass' | 'near' | 'miss'
     search: '',
     showZeroStaff: true,
@@ -2980,6 +2983,650 @@
       </div>`;
   }
 
+  const MATRIX_GROUP_DEFS = [
+    { id: 'ict', label: 'NHÓM ICT', icon: '📱' },
+    { id: 'service', label: 'NHÓM DỊCH VỤ', icon: '⚙️' },
+    { id: 'cegd', label: 'NHÓM CE & GD', icon: '🛒' },
+    { id: 'other', label: 'NHÓM KHÁC', icon: '📦' }
+  ];
+
+  function classifyContestGroup(progName) {
+    const k = stripVn(String(progName || '')).replace(/[^a-z0-9]+/g, ' ').trim();
+    const c = k.replace(/\s+/g, '');
+    if (!k) return 'other';
+    // 1. NHÓM DỊCH VỤ (kiểm tra trước để "Trả chậm Điện máy & Gia dụng" hay "Bảo hiểm" không bị lọt vào CE & GD)
+    if (
+      (k.includes('sim') && (k.includes('vas') || k.includes('dmx') || k.includes('so'))) ||
+      c.includes('simvas') ||
+      k.includes('bao hiem') ||
+      k.includes('nap rut') ||
+      k.includes('vay tien') ||
+      k.includes('mo the') ||
+      k.includes('the tin dung') ||
+      k.includes('tra cham') ||
+      k.includes('tra gop') ||
+      k.includes('home credit') ||
+      c.includes('homecredit') ||
+      k.includes('fe credit') ||
+      c.includes('fecredit') ||
+      k.includes('vi tra sau') ||
+      k.includes('ott') ||
+      k.includes('mango') ||
+      k.includes('icallme') ||
+      k.includes('dich vu') ||
+      k.includes('thu ho')
+    ) {
+      return 'service';
+    }
+    // 2. NHÓM ICT
+    if (
+      k.includes('dien thoai') ||
+      k.includes('oppo') ||
+      k.includes('vivo') ||
+      k.includes('realme') ||
+      k.includes('iphone') ||
+      k.includes('apple') ||
+      k.includes('xiaomi') ||
+      k.includes('honor') ||
+      k.includes('tablet') ||
+      k.includes('ipad') ||
+      k.includes('android') ||
+      k.includes('laptop') ||
+      k.includes('macbook') ||
+      k.includes('camera') ||
+      k.includes('tai nghe') ||
+      k.includes('cap sac') ||
+      k.includes('sac du phong') ||
+      k.includes('dong ho') ||
+      k.includes('smartwatch') ||
+      k.includes('phu kien') ||
+      k.includes('topzone') ||
+      k.includes('man hinh') ||
+      k.includes('chuot') ||
+      k.includes('ban phim') ||
+      k.includes('router') ||
+      k.includes('wifi')
+    ) {
+      return 'ict';
+    }
+    // 3. NHÓM CE & GD
+    if (
+      c.includes('cesamsung') ||
+      /\bce\b/.test(k) ||
+      k.includes('tivi') ||
+      /\btv\b/.test(k) ||
+      k.includes('tcl') ||
+      k.includes('dien tu') ||
+      k.includes('may loc nuoc') ||
+      k.includes('loc nuoc') ||
+      k.includes('may giat') ||
+      k.includes('may say') ||
+      k.includes('rua chen') ||
+      k.includes('tu lanh') ||
+      k.includes('tu dong') ||
+      k.includes('tu mat') ||
+      k.includes('hut bui') ||
+      k.includes('loc kk') ||
+      k.includes('khong khi') ||
+      k.includes('hut am') ||
+      k.includes('tao am') ||
+      k.includes('nuoc nong') ||
+      k.includes('noi com') ||
+      k.includes('noi chien') ||
+      k.includes('quat') ||
+      k.includes('nlmt') ||
+      k.includes('nang luong mat') ||
+      k.includes('den ') ||
+      k.includes('may lanh') ||
+      k.includes('dieu hoa') ||
+      /\bloa\b/.test(k) ||
+      k.includes('gia dung') ||
+      k.includes('bep') ||
+      k.includes('vi song') ||
+      k.includes('may xay') ||
+      k.includes('may ep')
+    ) {
+      return 'cegd';
+    }
+    return 'other';
+  }
+
+  function buildSummaryMatrixModel(stats, searchQuery = '') {
+    const expandedProgs = (stats && Array.isArray(stats.programs))
+      ? stats.programs.filter((p) => p && (p.isExpanded || (p.staff && p.staff.length > 0)))
+      : [];
+    if (!expandedProgs.length || !stats.staffMatrix || !stats.staffMatrix.length) {
+      return { groups: [], columns: [], rows: [], totalCols: 0 };
+    }
+
+    const bucketMap = { ict: [], service: [], cegd: [], other: [] };
+    expandedProgs.forEach((p) => {
+      const gid = classifyContestGroup(p.name);
+      (bucketMap[gid] || bucketMap.other).push(p);
+    });
+
+    const groups = [];
+    const columns = [];
+    MATRIX_GROUP_DEFS.forEach((def) => {
+      const list = bucketMap[def.id] || [];
+      if (!list.length) return;
+      groups.push({ ...def, programs: list });
+      list.forEach((p) => columns.push({ ...p, groupId: def.id }));
+    });
+
+    const q = stripVn(searchQuery || '').trim();
+    const rows = stats.staffMatrix
+      .filter((rec) => !q || stripVn(`${rec.code} ${rec.name} ${rec.role}`).includes(q))
+      .map((rec) => {
+        const entryByProgKey = new Map();
+        (rec.entries || []).forEach((e) => {
+          entryByProgKey.set(e.progKey, e);
+        });
+        let passCount = 0;
+        let evalCount = 0;
+        const cells = columns.map((col) => {
+          const entry = entryByProgKey.get(col.key) || null;
+          if (!entry) {
+            return { progKey: col.key, progName: col.name, unit: col.unit, projPct: null, actual: null, target: null, cumPct: null, tone: 'empty', text: '—', entry: null };
+          }
+          evalCount++;
+          const pct = Number.isFinite(entry.projPct) ? entry.projPct : null;
+          if (pct !== null && pct >= 100) passCount++;
+          let tone = 'empty';
+          if (pct === null) tone = 'empty';
+          else if (pct >= 100) tone = 'pass';
+          else if (pct >= 80) tone = 'near';
+          else if (pct > 0) tone = 'miss';
+          else tone = 'zero';
+          const text = pct === null ? '—' : (Math.abs(pct - Math.round(pct)) < 0.05 ? `${Math.round(pct)}%` : `${pct.toFixed(1)}%`);
+          return {
+            progKey: col.key,
+            progName: col.name,
+            unit: col.unit,
+            projPct: pct,
+            actual: entry.actual,
+            target: entry.target,
+            cumPct: entry.cumPct,
+            tone,
+            text,
+            entry
+          };
+        });
+        const denom = columns.length;
+        const rate = denom > 0 ? Math.round(((passCount / denom) * 100) * 10) / 10 : 0;
+        return {
+          key: rec.key,
+          code: rec.code || '',
+          name: rec.name || '',
+          role: rec.role || '',
+          inRoster: rec.inRoster,
+          rosterOrder: rec.rosterOrder,
+          passCount,
+          totalCols: denom,
+          evalCount,
+          rate,
+          avgProj: rec.avgProj || 0,
+          cells
+        };
+      });
+
+    const sortKey = tdnvState.matrixSortKey || 'dat';
+    const dir = tdnvState.matrixSortDir === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      if (sortKey === 'name') {
+        return dir * stripVn(a.name).localeCompare(stripVn(b.name));
+      }
+      if (sortKey === 'code') {
+        return dir * String(a.code).localeCompare(String(b.code), undefined, { numeric: true });
+      }
+      if (sortKey === 'rate') {
+        return dir * ((a.rate - b.rate) || (a.passCount - b.passCount) || (a.avgProj - b.avgProj));
+      }
+      if (sortKey.startsWith('prog:')) {
+        const pk = sortKey.slice(5);
+        const ca = a.cells.find((c) => c.progKey === pk);
+        const cb = b.cells.find((c) => c.progKey === pk);
+        const va = (ca && Number.isFinite(ca.projPct)) ? ca.projPct : -999999;
+        const vb = (cb && Number.isFinite(cb.projPct)) ? cb.projPct : -999999;
+        if (va !== vb) return dir * (va - vb);
+        return (b.passCount - a.passCount) || (b.avgProj - a.avgProj);
+      }
+      // Mặc định: sắp theo ĐẠT (số ngành) -> Tỷ lệ -> TB % DK -> thứ tự DS
+      return dir * ((a.passCount - b.passCount) || (a.rate - b.rate) || (a.avgProj - b.avgProj)) || ((a.rosterOrder ?? 9999) - (b.rosterOrder ?? 9999));
+    });
+
+    return { groups, columns, rows, totalCols: columns.length };
+  }
+
+  function renderSummaryMatrixSection(d, stats, searchQuery = '') {
+    const model = buildSummaryMatrixModel(stats, searchQuery);
+    if (!model.columns.length || !model.rows.length) return '';
+
+    const sortKey = tdnvState.matrixSortKey || 'dat';
+    const sortArrow = (k) => (sortKey === k ? `<span class="sk-tdnv-mx-sort-ico">${tdnvState.matrixSortDir === 'asc' ? '▲' : '▼'}</span>` : '');
+
+    const grpHeaderCells = model.groups.map((g) =>
+      `<th colspan="${g.programs.length}" class="sk-tdnv-mx-grp is-${g.id}">${g.icon} ${esc(g.label)} (${g.programs.length} NGÀNH HÀNG)</th>`
+    ).join('');
+
+    const progHeaderCells = model.columns.map((p) => {
+      const sk = `prog:${p.key}`;
+      const isSorted = sortKey === sk;
+      return `
+        <th class="sk-tdnv-mx-th-prog${isSorted ? ' is-sorted' : ''}" data-tdnv-mx-sort="${esc(sk)}" title="Bấm để sắp xếp theo ${esc(p.name)} (${esc(p.unit)})">
+          <span class="sk-tdnv-mx-prog-lbl">${esc(p.name)}</span>
+          <span class="sk-tdnv-mx-prog-meta">
+            ${p.star ? '<span class="sk-td-star">★</span>' : ''}
+            <span class="sk-td-unit-tag${p.unit === 'SL' ? ' is-sl' : ''}">${esc(p.unit)}</span>
+            ${sortArrow(sk)}
+          </span>
+        </th>`;
+    }).join('');
+
+    const bodyRowsHtml = model.rows.map((row, idx) => {
+      const rankCls = idx === 0 ? ' is-r1' : (idx === 1 ? ' is-r2' : (idx === 2 ? ' is-r3' : ''));
+      const rateTone = row.rate >= 80 ? 'is-pass' : (row.rate >= 40 ? 'is-near' : 'is-miss');
+      const cellsHtml = row.cells.map((cell) => {
+        const tip = cell.entry
+          ? `${row.name} • ${cell.progName}: TH ${fmtVal(cell.actual, cell.unit)} / Target ${fmtVal(cell.target, cell.unit)} • DK ${cell.text}`
+          : `${row.name} • ${cell.progName}: Chưa có dữ liệu`;
+        return `<td class="sk-tdnv-mx-cell is-${cell.tone}" title="${esc(tip)}">${esc(cell.text)}</td>`;
+      }).join('');
+
+      return `
+        <tr>
+          <td class="sk-tdnv-mx-col-stt"><span class="sk-tdnv-mx-rank${rankCls}">${idx + 1}</span></td>
+          <td class="sk-tdnv-mx-col-code">${row.code ? `<span class="sk-nv-code-pill">${esc(row.code)}</span>` : '—'}</td>
+          <td class="sk-tdnv-mx-col-name">${esc(row.name)}</td>
+          <td class="sk-tdnv-mx-col-dat">${row.passCount}/${row.totalCols}</td>
+          <td class="sk-tdnv-mx-col-rate"><span class="sk-tdnv-mx-rate-pill ${rateTone}">${row.rate.toFixed(1)}%</span></td>
+          ${cellsHtml}
+        </tr>`;
+    }).join('');
+
+    return `
+      <div class="sk-tdnv-mx-card" id="skTdNvMatrixCard">
+        <div class="sk-tdnv-mx-head">
+          <div class="sk-tdnv-mx-head-left">
+            <h5 class="sk-tdnv-mx-title">📊 BẢNG TỔNG HỢP THI ĐUA NHÂN VIÊN (${model.rows.length} NV × ${model.totalCols} NGÀNH HÀNG)</h5>
+            <span class="sk-tdnv-mx-sub">Hiển thị % HT dự kiến từng nhân viên theo nhóm ICT • DỊCH VỤ • CE &amp; GD (bấm tiêu đề cột để sắp xếp)</span>
+          </div>
+          <div class="sk-tdnv-mx-head-actions">
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdNvBtnExportMatrixPng">📸 Xuất ảnh tổng hợp</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnToggleMatrix">${tdnvState.matrixCollapsed ? '🔽 Mở bảng tổng hợp' : '🔼 Thu gọn'}</button>
+          </div>
+        </div>
+        ${tdnvState.matrixCollapsed ? '' : `
+        <div class="sk-tdnv-mx-scroll">
+          <table class="sk-tdnv-mx-table">
+            <thead>
+              <tr>
+                <th rowspan="2" class="sk-tdnv-mx-th-fixed sk-tdnv-mx-col-stt" data-tdnv-mx-sort="dat">STT</th>
+                <th rowspan="2" class="sk-tdnv-mx-th-fixed sk-tdnv-mx-col-code" data-tdnv-mx-sort="code">MÃ NV${sortArrow('code')}</th>
+                <th rowspan="2" class="sk-tdnv-mx-th-fixed sk-tdnv-mx-col-name" data-tdnv-mx-sort="name">NHÂN VIÊN${sortArrow('name')}</th>
+                <th rowspan="2" class="sk-tdnv-mx-th-fixed sk-tdnv-mx-col-dat" data-tdnv-mx-sort="dat">ĐẠT${sortArrow('dat')}<span class="sk-tdnv-mx-th-sub">(Số ngành)</span></th>
+                <th rowspan="2" class="sk-tdnv-mx-th-fixed sk-tdnv-mx-col-rate" data-tdnv-mx-sort="rate">TỶ LỆ${sortArrow('rate')}<span class="sk-tdnv-mx-th-sub">(% Số ngành)</span></th>
+                ${grpHeaderCells}
+              </tr>
+              <tr>
+                ${progHeaderCells}
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRowsHtml}
+            </tbody>
+          </table>
+        </div>
+        <div class="sk-tdnv-mx-legend">
+          <span>CHÚ THÍCH MÀU SẮC:</span>
+          <span class="sk-tdnv-mx-leg-item"><span class="sk-tdnv-mx-swatch is-pass"></span>≥ 100% (Đạt tốt)</span>
+          <span class="sk-tdnv-mx-leg-item"><span class="sk-tdnv-mx-swatch is-near"></span>80% – &lt; 100% (Gần đạt)</span>
+          <span class="sk-tdnv-mx-leg-item"><span class="sk-tdnv-mx-swatch is-miss"></span>&lt; 80% (Chưa đạt)</span>
+          <span class="sk-tdnv-mx-leg-item"><span class="sk-tdnv-mx-swatch is-zero"></span>0%</span>
+          <span class="sk-tdnv-mx-leg-item"><span class="sk-tdnv-mx-swatch is-empty"></span>Không có dữ liệu</span>
+        </div>`}
+      </div>`;
+  }
+
+  async function exportSummaryMatrixPng() {
+    if (!tdnvState.data || !tdnvState.data.programs.length) return null;
+    const d = tdnvState.data;
+    const stats = computeStats(d);
+    const model = buildSummaryMatrixModel(stats, '');
+    if (!model.columns.length || !model.rows.length) {
+      showToastMsg('Chưa có chương trình mở rộng chi tiết nhân viên để xuất bảng tổng hợp.', 'info');
+      return null;
+    }
+
+    const fontStack = '"UTM Avo", "Be Vietnam Pro", "Montserrat", sans-serif';
+    if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
+      const sample = 'BẢNG TỔNG HỢP THI ĐUA NHÂN VIÊN NHÓM ICT DỊCH VỤ CE GD MÃ NV ĐẠT TỶ LỆ 0123456789%';
+      try {
+        await Promise.all([
+          document.fonts.load('700 14px "UTM Avo"', sample),
+          document.fonts.load('700 18px "UTM Avo"', sample),
+          document.fonts.load('700 28px "UTM Avo"', sample),
+          document.fonts.ready
+        ]);
+      } catch (e) { }
+    }
+
+    const storeCode = (window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function')
+      ? ((window.SucKhoeModule.getState() || {}).storeCode || '')
+      : '';
+
+    const PAD = 28;
+    const wStt = 52;
+    const wCode = 84;
+    const wName = 210;
+    const wDat = 84;
+    const wRate = 92;
+    const leftW = wStt + wCode + wName + wDat + wRate;
+    const progColW = model.columns.length <= 6 ? 148 : (model.columns.length <= 12 ? 118 : 96);
+    const tableW = Math.max(1140, leftW + model.columns.length * progColW);
+    const effProgColW = (tableW - leftW) / model.columns.length;
+    const W = Math.round(tableW + PAD * 2);
+
+    const HERO_H = 104;
+    const GRP_H = 38;
+    const SUB_H = 66;
+    const ROW_H = 44;
+    const LEGEND_H = 46;
+    const H = Math.round(PAD + HERO_H + 16 + GRP_H + SUB_H + model.rows.length * ROW_H + LEGEND_H + PAD);
+
+    const scale = W > 2600 ? 1.5 : 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(W * scale);
+    canvas.height = Math.round(H * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    const rRect = (x, y, rw, rh, rad) => {
+      const r = Math.min(rad, rw / 2, rh / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + rw, y, x + rw, y + rh, r);
+      ctx.arcTo(x + rw, y + rh, x, y + rh, r);
+      ctx.arcTo(x, y + rh, x, y, r);
+      ctx.arcTo(x, y, x + rw, y, r);
+      ctx.closePath();
+    };
+
+    const wrapCellLines = (txt, maxW, maxLines = 3) => {
+      const words = String(txt || '').split(/\s+/).filter(Boolean);
+      const out = [];
+      let cur = '';
+      for (let i = 0; i < words.length; i++) {
+        const cand = cur ? `${cur} ${words[i]}` : words[i];
+        if (ctx.measureText(cand).width <= maxW || !cur) {
+          cur = cand;
+        } else {
+          out.push(cur);
+          cur = words[i];
+          if (out.length >= maxLines - 1) {
+            const rest = [cur, ...words.slice(i + 1)].join(' ');
+            let trimmed = rest;
+            while (trimmed.length > 3 && ctx.measureText(trimmed + '…').width > maxW) trimmed = trimmed.slice(0, -1);
+            out.push(trimmed === rest ? rest : `${trimmed}…`);
+            return out;
+          }
+        }
+      }
+      if (cur) out.push(cur);
+      return out;
+    };
+
+    // Nền trang
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, W, H);
+
+    // Banner xanh đậm chuẩn web hiện tại
+    let y = PAD;
+    const grad = ctx.createLinearGradient(PAD, y, PAD + tableW, y + HERO_H);
+    grad.addColorStop(0, '#0f2854');
+    grad.addColorStop(0.55, '#074587');
+    grad.addColorStop(1, '#0284c7');
+    ctx.save();
+    rRect(PAD, y, tableW, HERO_H, 18);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.font = `700 26px ${fontStack}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('🏆 TỔNG HỢP THI ĐUA NHÂN VIÊN · LŨY KẾ', PAD + 26, y + 46);
+
+    ctx.font = `700 15px ${fontStack}`;
+    ctx.fillStyle = '#dbeafe';
+    const metaParts = [
+      storeCode ? `MÃ ST: ${storeCode}` : '',
+      `${model.rows.length} NV`,
+      `${model.totalCols} ngành hàng`,
+      d.capturedAt ? `Cập nhật: ${d.capturedAt}` : ''
+    ].filter(Boolean).join('  •  ');
+    ctx.fillText(metaParts, PAD + 26, y + 78);
+
+    y += HERO_H + 16;
+
+    // Khung bảng trắng bo góc
+    const tableH = GRP_H + SUB_H + model.rows.length * ROW_H + LEGEND_H;
+    ctx.save();
+    rRect(PAD, y, tableW, tableH, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();
+
+    // Header 5 cột trái cố định
+    const headH = GRP_H + SUB_H;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(PAD, y, leftW, headH);
+
+    const fixedCols = [
+      { label: 'STT', sub: '', w: wStt, align: 'center' },
+      { label: 'MÃ NV', sub: '', w: wCode, align: 'center' },
+      { label: 'NHÂN VIÊN', sub: '', w: wName, align: 'left' },
+      { label: 'ĐẠT', sub: '(Số ngành)', w: wDat, align: 'center' },
+      { label: 'TỶ LỆ', sub: '(% Số ngành)', w: wRate, align: 'center' }
+    ];
+    let cx = PAD;
+    fixedCols.forEach((fc) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 13px ${fontStack}`;
+      ctx.textAlign = fc.align;
+      const tx = fc.align === 'left' ? cx + 12 : cx + fc.w / 2;
+      ctx.fillText(fc.label, tx, y + (fc.sub ? headH / 2 - 2 : headH / 2 + 5));
+      if (fc.sub) {
+        ctx.font = `700 10.5px ${fontStack}`;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(fc.sub, tx, y + headH / 2 + 15);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + fc.w, y);
+      ctx.lineTo(cx + fc.w, y + headH);
+      ctx.stroke();
+      cx += fc.w;
+    });
+
+    // Header nhóm (ICT / DỊCH VỤ / CE & GD / KHÁC)
+    const grpColors = {
+      ict: { bg: '#f59e0b', fg: '#0f172a' },
+      service: { bg: '#10b981', fg: '#052e16' },
+      cegd: { bg: '#2563eb', fg: '#ffffff' },
+      other: { bg: '#475569', fg: '#ffffff' }
+    };
+    let gx = PAD + leftW;
+    model.groups.forEach((g) => {
+      const gw = g.programs.length * effProgColW;
+      const palette = grpColors[g.id] || grpColors.other;
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(gx, y, gw, GRP_H);
+      ctx.fillStyle = palette.fg;
+      ctx.font = `700 13.5px ${fontStack}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${g.label} (${g.programs.length} NGÀNH HÀNG)`, gx + gw / 2, y + 24);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.moveTo(gx + gw, y);
+      ctx.lineTo(gx + gw, y + GRP_H);
+      ctx.stroke();
+      gx += gw;
+    });
+
+    // Header từng cột ngành hàng
+    let px = PAD + leftW;
+    model.columns.forEach((col) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(px, y + GRP_H, effProgColW, SUB_H);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px, y + GRP_H, effProgColW, SUB_H);
+
+      ctx.font = `700 11.5px ${fontStack}`;
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      const lines = wrapCellLines(col.name, effProgColW - 10, 3);
+      const lineH = 15;
+      const startTextY = y + GRP_H + Math.max(18, (SUB_H - lines.length * lineH) / 2 + 12);
+      lines.forEach((ln, li) => {
+        ctx.fillText(ln, px + effProgColW / 2, startTextY + li * lineH);
+      });
+      px += effProgColW;
+    });
+
+    // Các dòng nhân viên
+    const cellColors = {
+      pass: { bg: '#dcfce7', fg: '#15803d' },
+      near: { bg: '#fef9c3', fg: '#a16207' },
+      miss: { bg: '#fee2e2', fg: '#dc2626' },
+      zero: { bg: '#fff1f2', fg: '#e11d48' },
+      empty: { bg: '#f8fafc', fg: '#94a3b8' }
+    };
+
+    let ry = y + headH;
+    model.rows.forEach((row, rIdx) => {
+      ctx.fillStyle = rIdx % 2 === 0 ? '#ffffff' : '#fafcff';
+      ctx.fillRect(PAD, ry, leftW, ROW_H);
+
+      // STT
+      let rx = PAD;
+      const rankBg = rIdx === 0 ? '#f59e0b' : (rIdx === 1 ? '#94a3b8' : (rIdx === 2 ? '#d97706' : '#f1f5f9'));
+      const rankFg = rIdx < 3 ? '#ffffff' : '#334155';
+      rRect(rx + (wStt - 26) / 2, ry + (ROW_H - 26) / 2, 26, 26, 7);
+      ctx.fillStyle = rankBg;
+      ctx.fill();
+      ctx.fillStyle = rankFg;
+      ctx.font = `700 13px ${fontStack}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(rIdx + 1), rx + wStt / 2, ry + ROW_H / 2 + 5);
+      rx += wStt;
+
+      // MÃ NV
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = `700 12.5px ${fontStack}`;
+      ctx.fillText(row.code || '—', rx + wCode / 2, ry + ROW_H / 2 + 5);
+      rx += wCode;
+
+      // NHÂN VIÊN
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 13.5px ${fontStack}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(row.name, rx + 12, ry + ROW_H / 2 + 5);
+      rx += wName;
+
+      // ĐẠT
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 13.5px ${fontStack}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${row.passCount}/${row.totalCols}`, rx + wDat / 2, ry + ROW_H / 2 + 5);
+      rx += wDat;
+
+      // TỶ LỆ pill
+      const rTone = row.rate >= 80 ? cellColors.pass : (row.rate >= 40 ? cellColors.near : cellColors.miss);
+      rRect(rx + 12, ry + 9, wRate - 24, ROW_H - 18, 12);
+      ctx.fillStyle = rTone.bg;
+      ctx.fill();
+      ctx.fillStyle = rTone.fg;
+      ctx.font = `700 12.5px ${fontStack}`;
+      ctx.fillText(`${row.rate.toFixed(1)}%`, rx + wRate / 2, ry + ROW_H / 2 + 4);
+      rx += wRate;
+
+      // Các ô % HT dự kiến theo ngành hàng
+      row.cells.forEach((cell) => {
+        const pal = cellColors[cell.tone] || cellColors.empty;
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(rx, ry, effProgColW, ROW_H);
+        ctx.fillStyle = pal.fg;
+        ctx.font = `700 13px ${fontStack}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(cell.text, rx + effProgColW / 2, ry + ROW_H / 2 + 5);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx, ry, effProgColW, ROW_H);
+        rx += effProgColW;
+      });
+
+      // Đường kẻ ngang phần cột cố định
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(PAD, ry + ROW_H);
+      ctx.lineTo(PAD + leftW, ry + ROW_H);
+      ctx.stroke();
+
+      ry += ROW_H;
+    });
+
+    // Thanh chú thích cuối bảng
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(PAD, ry, tableW, LEGEND_H);
+    const legItems = [
+      { label: '≥ 100% (Đạt tốt)', bg: '#dcfce7' },
+      { label: '80% – < 100% (Gần đạt)', bg: '#fef9c3' },
+      { label: '< 80% (Chưa đạt)', bg: '#fee2e2' },
+      { label: '0%', bg: '#fff1f2' },
+      { label: 'Không có dữ liệu', bg: '#f8fafc' }
+    ];
+    let lx = PAD + 16;
+    ctx.font = `700 12.5px ${fontStack}`;
+    ctx.fillStyle = '#334155';
+    ctx.textAlign = 'left';
+    ctx.fillText('CHÚ THÍCH MÀU SẮC:', lx, ry + 28);
+    lx += ctx.measureText('CHÚ THÍCH MÀU SẮC:').width + 16;
+    legItems.forEach((li) => {
+      rRect(lx, ry + 15, 16, 16, 4);
+      ctx.fillStyle = li.bg;
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.stroke();
+      lx += 22;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillText(li.label, lx, ry + 28);
+      lx += ctx.measureText(li.label).width + 20;
+    });
+
+    ctx.restore();
+    // Viền ngoài bảng
+    ctx.save();
+    rRect(PAD, y, tableW, tableH, 14);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    const dataUrl = canvas.toDataURL('image/png');
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreviewModal === 'function') {
+      window.SucKhoeModule.openPngPreviewModal({
+        title: `Tổng Hợp Thi Đua Nhân Viên (${model.rows.length} NV × ${model.totalCols} ngành)`,
+        fileName: `tong-hop-thi-dua-nv${storeCode ? `-ST${storeCode}` : ''}.png`,
+        dataUrl
+      });
+    }
+    return { dataUrl, width: W, height: H, model };
+  }
+
   function render() {
     const uploadCard = document.getElementById('skTdNvUploadCard');
     const host = document.getElementById('skTdNvDashboardHost');
@@ -3161,6 +3808,8 @@
 
         ${renderSmartAnalysisPanel(d, stats)}
 
+        ${renderSummaryMatrixSection(d, stats, tdnvState.search)}
+
         <!-- Chuyển chế độ xem: Theo chương trình / Theo nhân viên -->
         <div class="sk-tdnv-view-row">
           <div class="sk-tdnv-mode-tabs" role="tablist">
@@ -3185,6 +3834,32 @@
 
         ${bodyHtml}
       </section>`;
+
+    host.querySelectorAll('[data-tdnv-mx-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const nextKey = th.getAttribute('data-tdnv-mx-sort') || 'dat';
+        if (tdnvState.matrixSortKey === nextKey) {
+          tdnvState.matrixSortDir = tdnvState.matrixSortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          tdnvState.matrixSortKey = nextKey;
+          tdnvState.matrixSortDir = (nextKey === 'name' || nextKey === 'code') ? 'asc' : 'desc';
+        }
+        render();
+      });
+    });
+
+    const btnToggleMatrix = document.getElementById('skTdNvBtnToggleMatrix');
+    if (btnToggleMatrix) {
+      btnToggleMatrix.addEventListener('click', () => {
+        tdnvState.matrixCollapsed = !tdnvState.matrixCollapsed;
+        render();
+      });
+    }
+
+    const btnExportMatrixPng = document.getElementById('skTdNvBtnExportMatrixPng');
+    if (btnExportMatrixPng) {
+      btnExportMatrixPng.addEventListener('click', () => exportSummaryMatrixPng());
+    }
 
     host.querySelectorAll('[data-tdnv-view]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4749,6 +5424,9 @@
     analyzeStaffContestCanvas,
     analyzeStaffContestFile,
     exportStaffContestPng,
+    exportSummaryMatrixPng,
+    buildSummaryMatrixModel,
+    classifyContestGroup,
     exportSingleStaffContestPng,
     exportAllStaffContestPngs,
     copyZalo,

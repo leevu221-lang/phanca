@@ -5354,3 +5354,351 @@
     gap: 10px;
   }
 }
+
+/* ==========================================================================
+   BẢNG TỔNG HỢP THI ĐUA NHÂN VIÊN (MA TRẬN NV × NGÀNH HÀNG THEO NHÓM)
+   - Cấu trúc cột: STT | MÃ NV | NHÂN VIÊN | ĐẠT | TỶ LỆ | NHÓM ICT / DỊCH VỤ / CE & GD
+   - Giao diện đồng bộ chuẩn hiện tại của web (UTM Avo Bold 700, thẻ bo góc)
+   ========================================================================== */
+.sk-tdnv-mx-card {
+  margin: 0 0 14px 0;
+  background: #ffffff;
+  border: 1.5px solid #dbeafe;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.25);
+}
+
+.sk-tdnv-mx-head {
+  padding: 11px 14px;
+  background: linear-gradient(135deg, #f8fbff 0%, #eff6ff 100%);
+  border-bottom: 1.5px solid #dbeafe;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sk-tdnv-mx-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sk-tdnv-mx-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.2px;
+}
+
+.sk-tdnv-mx-sub {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.sk-tdnv-mx-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sk-tdnv-mx-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sk-tdnv-mx-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: 'UTM Avo', 'Be Vietnam Pro', 'Montserrat', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sk-tdnv-mx-table th,
+.sk-tdnv-mx-table td {
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 7px 8px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.sk-tdnv-mx-table th:last-child,
+.sk-tdnv-mx-table td:last-child {
+  border-right: 0;
+}
+
+/* 5 cột cố định trái (header đậm đồng bộ web) */
+.sk-tdnv-mx-th-fixed {
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sk-tdnv-mx-th-fixed:hover {
+  background: #1e293b;
+}
+
+.sk-tdnv-mx-th-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.sk-tdnv-mx-sort-ico {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 0.66rem;
+  color: #fde047;
+}
+
+/* Sticky các cột đầu trên màn hình hẹp */
+.sk-tdnv-mx-col-stt {
+  min-width: 44px;
+  width: 44px;
+}
+
+.sk-tdnv-mx-col-code {
+  min-width: 72px;
+  width: 72px;
+}
+
+.sk-tdnv-mx-col-name {
+  min-width: 158px;
+  text-align: left !important;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+}
+
+thead .sk-tdnv-mx-col-name {
+  z-index: 5;
+}
+
+tbody .sk-tdnv-mx-col-name {
+  background: #ffffff;
+  box-shadow: 2px 0 6px -4px rgba(15, 23, 42, 0.22);
+}
+
+tbody tr:hover .sk-tdnv-mx-col-name {
+  background: #f8fbff;
+}
+
+.sk-tdnv-mx-col-dat {
+  min-width: 72px;
+  width: 72px;
+  white-space: nowrap;
+}
+
+.sk-tdnv-mx-col-rate {
+  min-width: 78px;
+  width: 78px;
+  white-space: nowrap;
+}
+
+/* Header nhóm ngành hàng (ICT / DỊCH VỤ / CE & GD / KHÁC) */
+.sk-tdnv-mx-grp {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
+  padding: 8px 10px !important;
+  white-space: nowrap;
+}
+
+.sk-tdnv-mx-grp.is-ict {
+  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+  color: #0f172a;
+}
+
+.sk-tdnv-mx-grp.is-service {
+  background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+  color: #052e16;
+}
+
+.sk-tdnv-mx-grp.is-cegd {
+  background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
+  color: #ffffff;
+}
+
+.sk-tdnv-mx-grp.is-other {
+  background: linear-gradient(90deg, #475569 0%, #64748b 100%);
+  color: #ffffff;
+}
+
+/* Header từng cột ngành hàng */
+.sk-tdnv-mx-th-prog {
+  min-width: 86px;
+  max-width: 126px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.69rem;
+  line-height: 1.25;
+  padding: 7px 6px !important;
+  cursor: pointer;
+  user-select: none;
+  vertical-align: bottom !important;
+}
+
+.sk-tdnv-mx-th-prog:hover {
+  background: #eff6ff;
+}
+
+.sk-tdnv-mx-th-prog.is-sorted {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.sk-tdnv-mx-prog-lbl {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.sk-tdnv-mx-prog-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+/* Huy hiệu STT top 1-3 */
+.sk-tdnv-mx-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  background: #f1f5f9;
+}
+
+.sk-tdnv-mx-rank.is-r1 {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.sk-tdnv-mx-rank.is-r2 {
+  background: #94a3b8;
+  color: #ffffff;
+}
+
+.sk-tdnv-mx-rank.is-r3 {
+  background: #d97706;
+  color: #ffffff;
+}
+
+/* Pill Tỷ lệ đạt */
+.sk-tdnv-mx-rate-pill {
+  display: inline-block;
+  min-width: 54px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.sk-tdnv-mx-rate-pill.is-pass {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sk-tdnv-mx-rate-pill.is-near {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.sk-tdnv-mx-rate-pill.is-miss {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* Ô % HT dự kiến trong ma trận */
+.sk-tdnv-mx-cell {
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  min-width: 78px;
+}
+
+.sk-tdnv-mx-cell.is-pass {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sk-tdnv-mx-cell.is-near {
+  background: #fef9c3;
+  color: #a16207;
+}
+
+.sk-tdnv-mx-cell.is-miss {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.sk-tdnv-mx-cell.is-zero {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.sk-tdnv-mx-cell.is-empty {
+  background: #f8fafc;
+  color: #94a3b8;
+}
+
+/* Thanh chú thích màu sắc dưới bảng */
+.sk-tdnv-mx-legend {
+  padding: 9px 14px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.sk-tdnv-mx-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sk-tdnv-mx-swatch {
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  display: inline-block;
+}
+
+.sk-tdnv-mx-swatch.is-pass { background: #dcfce7; }
+.sk-tdnv-mx-swatch.is-near { background: #fef9c3; }
+.sk-tdnv-mx-swatch.is-miss { background: #fee2e2; }
+.sk-tdnv-mx-swatch.is-zero { background: #fff1f2; }
+.sk-tdnv-mx-swatch.is-empty { background: #f8fafc; }
+
