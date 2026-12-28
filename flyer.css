@@ -284,7 +284,8 @@ html.single-tab-mode.single-tab-sticker #sectionSticker,
 html.single-tab-mode.single-tab-tracuuphieumuahang #sectionTraCuuPmh,
 html.single-tab-mode.single-tab-trienkhai #sectionTrienKhai,
 html.single-tab-mode.single-tab-suckhoesieuthi #sectionSucKhoeSieuThi,
-html.single-tab-mode.single-tab-baocaocvst #sectionBaoCaoCvst {
+html.single-tab-mode.single-tab-baocaocvst #sectionBaoCaoCvst,
+html.single-tab-mode.single-tab-baocao8nttt #sectionBaoCao8Nttt {
   display: block !important;
 }
 
@@ -369,7 +370,8 @@ html.single-tab-mode.single-tab-popup #syncStatus,
 html.single-tab-mode.single-tab-sticker #syncStatus,
 html.single-tab-mode.single-tab-trienkhai #syncStatus,
 html.single-tab-mode.single-tab-suckhoesieuthi #syncStatus,
-html.single-tab-mode.single-tab-baocaocvst #syncStatus {
+html.single-tab-mode.single-tab-baocaocvst #syncStatus,
+html.single-tab-mode.single-tab-baocao8nttt #syncStatus {
   display: none !important;
 }
 
@@ -3450,6 +3452,12 @@ html.single-tab-mode.single-tab-baocaocvst #syncStatus {
   --hp-main: #4338ca;
   --hp-cap: #312e81;
   --hp-shadow: rgba(67, 56, 202, 0.28);
+}
+
+.hp-card.is-cyan {
+  --hp-main: #0891b2;
+  --hp-cap: #0e7490;
+  --hp-shadow: rgba(8, 145, 178, 0.28);
 }
 
 .hp-card:not(.hp-card-placeholder):hover {

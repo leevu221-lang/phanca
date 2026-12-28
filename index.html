@@ -55,7 +55,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261228_portal_v17">
+  <link rel="stylesheet" href="flyer.css?v=20261228_portal_v18">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -63,6 +63,7 @@
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
   <link rel="stylesheet" href="suckhoe.css?v=20261228_v40">
   <link rel="stylesheet" href="baocaocvst.css?v=20261228_v7">
+  <link rel="stylesheet" href="baocao8nttt.css?v=20261228_v1">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -73,7 +74,7 @@
         var rawPathname = (window.location && window.location.pathname) ? window.location.pathname : '/';
         // Chỉ nhận slug từ pathname nếu KHÔNG trùng với thư mục gốc /phanca/ của repo
         var pathSlugMatch = rawPathname.match(/\/phanca\/(phanca)(?:\/index\.html|\/)?$/i)
-          || rawPathname.match(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst)(?:\/index\.html|\/)?$/i);
+          || rawPathname.match(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt)(?:\/index\.html|\/)?$/i);
         var rawPathSlug = pathSlugMatch ? pathSlugMatch[1].toLowerCase() : '';
         var token = rawParam || rawHash || rawPathSlug;
         var map = {
@@ -91,7 +92,9 @@
           'trienkhai': 'trienkhai',
           'suckhoesieuthi': 'suckhoesieuthi',
           'baocaocvst': 'baocaocvst',
-          'cvst': 'baocaocvst'
+          'cvst': 'baocaocvst',
+          'baocao8nttt': 'baocao8nttt',
+          'bc8nttt': 'baocao8nttt'
         };
         var directTab = map[token] || null;
         var slugMap = {
@@ -104,14 +107,15 @@
           'tracuuphieumuahang': 'tracuuphieumuahang',
           'trienkhai': 'trienkhai',
           'suckhoesieuthi': 'suckhoesieuthi',
-          'baocaocvst': 'baocaocvst'
+          'baocaocvst': 'baocaocvst',
+          'baocao8nttt': 'baocao8nttt'
         };
         var directSlug = directTab ? (slugMap[directTab] || '') : '';
         var isHttp = !!(window.location && /^https?:$/i.test(window.location.protocol));
         var appRootPath = rawPathname
           .replace(/\/index\.html$/i, '/')
           .replace(/\/phanca\/phanca\/?$/i, '/phanca/')
-          .replace(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst)\/?$/i, '/');
+          .replace(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt)\/?$/i, '/');
         if (appRootPath.charAt(appRootPath.length - 1) !== '/') appRootPath += '/';
         var appRootHref = isHttp ? ((window.location.origin || '') + appRootPath) : '';
         var hasRootOrigin = false;
@@ -128,7 +132,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261228_v251';
+        window.__PHANCA_APP_VERSION = '20261228_v252';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -160,7 +164,7 @@
               nextParams.set('v', remoteV);
               var livePathStr = String(window.location.pathname || '');
               var liveSubPath = livePathStr.indexOf(appRootPath) === 0 ? livePathStr.slice(appRootPath.length) : '';
-              var livePathM = liveSubPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst)\/?$/i);
+              var livePathM = liveSubPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt)\/?$/i);
               var liveSlug = (window.__PHANCA_ACTIVE_TAB_SLUG || (livePathM ? livePathM[1].toLowerCase() : '') || directSlug || '');
               var targetHash = liveSlug ? ('#' + liveSlug) : (window.location.hash || '');
               window.location.replace(appRootPath + '?' + nextParams.toString() + targetHash);
@@ -738,6 +742,54 @@
               </div>
             </div>
           </a>
+
+          <!-- Ô 8: BÁO CÁO 8NTTT -->
+          <a href="baocao8nttt/" class="hp-card is-cyan" data-portal-tab="baocao8nttt"
+            aria-label="Mở mục BÁO CÁO 8NTTT">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Tập ảnh trưng bày 8NTTT xếp lớp phía sau -->
+                <rect x="34" y="20" width="96" height="74" rx="10" transform="rotate(-6 34 20)" fill="#cffafe"
+                  stroke="#0e7490" stroke-width="2.2" />
+                <!-- Khung ảnh báo cáo 8NTTT chính -->
+                <rect x="28" y="34" width="106" height="86" rx="11" fill="#ffffff" stroke="#0f3d5e"
+                  stroke-width="2.6" />
+                <!-- Nhãn 8NTTT góc trên ảnh -->
+                <rect x="38" y="43" width="46" height="16" rx="5" fill="#0891b2" />
+                <text x="61" y="54.5" text-anchor="middle" fill="#ffffff" font-family="Arial Black, sans-serif"
+                  font-size="9.5" font-weight="900">8NTTT</text>
+                <!-- Lưới 4 ảnh trưng bày trong album -->
+                <rect x="38" y="65" width="40" height="22" rx="4" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.5" />
+                <rect x="84" y="65" width="40" height="22" rx="4" fill="#dcfce7" stroke="#4ade80" stroke-width="1.5" />
+                <rect x="38" y="92" width="40" height="20" rx="4" fill="#ede9fe" stroke="#a78bfa" stroke-width="1.5" />
+                <rect x="84" y="92" width="40" height="20" rx="4" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.5" />
+                <!-- Dấu tick hoàn thành xanh lá -->
+                <circle cx="114" cy="49" r="9" fill="#16a34a" />
+                <path d="M110 49L112.8 51.8L118 46.4" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"
+                  stroke-linejoin="round" />
+
+                <!-- Máy ảnh chụp nhiều hình góc dưới phải -->
+                <g transform="translate(106, 72)">
+                  <path
+                    d="M18 14L24 6H44L50 14H62C66.4 14 70 17.6 70 22V56C70 60.4 66.4 64 62 64H8C3.6 64 0 60.4 0 56V22C0 17.6 3.6 14 8 14H18Z"
+                    fill="#0891b2" stroke="#0f3d5e" stroke-width="2.5" stroke-linejoin="round" />
+                  <rect x="10" y="9" width="10" height="5" rx="2" fill="#facc15" stroke="#0f3d5e" stroke-width="1.6" />
+                  <circle cx="35" cy="39" r="16" fill="#ffffff" stroke="#0f3d5e" stroke-width="2.4" />
+                  <circle cx="35" cy="39" r="10.5" fill="#22d3ee" />
+                  <circle cx="35" cy="39" r="5" fill="#0f3d5e" />
+                  <circle cx="31.5" cy="35.5" r="2.2" fill="#ffffff" />
+                  <circle cx="58" cy="24" r="3" fill="#fde047" />
+                </g>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">BÁO CÁO 8NTTT</div>
+                <div class="hp-folder-desc">CHỤP NHIỀU ẢNH BÁO CÁO 8NTTT HẰNG NGÀY NV &amp; PG · HỖ TRỢ NGÀY OFF</div>
+              </div>
+            </div>
+          </a>
         </div>
       </section>
     </div>
@@ -1190,6 +1242,9 @@
 
   <!-- Báo Cáo CVST View (/phanca/baocaocvst/) — Công Việc Cuối Ngày BP Kho & BP Thu Ngân -->
   <main class="main-content baocaocvst-main" id="sectionBaoCaoCvst" style="display: none;"></main>
+
+  <!-- Báo Cáo Hình Ảnh 8NTTT View (/phanca/baocao8nttt/) — Báo Cáo 8NTTT Hằng Ngày NV & PG -->
+  <main class="main-content baocao8nttt-main" id="sectionBaoCao8Nttt" style="display: none;"></main>
 
   <!-- Main Application Wrapper (Phân Ca Hành Chính) -->
   <main class="main-content" id="sectionSchedule">
@@ -7510,9 +7565,10 @@ RẺ HƠN</textarea>
   <script src="suckhoe-thidua-nv.js?v=20261228_v24"></script>
   <script src="suckhoe.js?v=20261228_v35"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
+  <script src="baocao8nttt.js?v=20261228_v1"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261228_portal_v11"></script>
+  <script src="flyer.js?v=20261228_portal_v12"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
