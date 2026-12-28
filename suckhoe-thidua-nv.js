@@ -172,8 +172,8 @@
 
   function cleanProgramNameAndUnit(rawName, existingUnit = '') {
     let s = String(rawName || '').normalize('NFC').replace(/\s+/g, ' ').trim();
-    s = s.replace(/^(?:[+\-*•★☆■□·.#®@©<>?\/\\|]+\s*|(?:<7\??|S7|57|87)\s+)+/i, '').trim();
-    s = s.replace(/^[+\-–—*•★☆■□·.#®@©<>?\/\\|\s]+/, '').trim();
+    s = s.replace(/^(?:[+\-_*•★☆■□·.#®@©<>?\/\\|]+\s*|(?:<7\??|S7|57|87|WW)\s+)+/i, '').trim();
+    s = s.replace(/^[+\-–—_*•★☆■□·.#®@©<>?\/\\|\s]+/, '').trim();
 
     let monthPrefix = '';
     const mPref = s.match(/^(T\d{1,2})\s*[-–—:]?\s*(.+)$/i);
@@ -2672,7 +2672,7 @@
     const nextSuggest = stats.unexpandedPriority.slice(0, 4).map((p) => `${p.star ? '★ ' : ''}${esc(p.name)} (${fmtPct(p.projPct)})`).join(', ');
 
     return `
-      <div class="sk-tdnv-smart-wrap">
+      <div class="sk-tdnv-smart-wrap" hidden style="display:none;">
         <div class="sk-tdnv-smart-head">
           <span class="sk-tdnv-smart-title">🧠 Phân Tích Thông Minh Thi Đua Nhân Viên</span>
           <span class="sk-tdnv-smart-tag">${stats.expandedCount}/${stats.total} CT có chi tiết NV${meta && meta.imageCount > 1 ? ` • Ghép ${meta.imageCount} ảnh` : ''}</span>
