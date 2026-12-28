@@ -1664,7 +1664,7 @@
             🎯 <strong>Target ngày: ${fmtRtRev(stats.storeTargetDay)}</strong>${stats.storeInfo.isAdjusted ? ` (đã chỉnh từ ${fmtRtRev(stats.storeInfo.originalTargetDt)})` : ''}
             / <strong>${stats.configuredCount} NV ${stats.hasRoster ? 'đã cấu hình' : 'trong bảng'}</strong>
             = <strong class="sk-rt-target-unit">${fmtRtRev(stats.perStaffTarget)} / NV</strong>
-            • Tổng DT nhóm: <strong class="${stats.totalDt < 0 ? 'is-negative' : ''}">${fmtRtRev(stats.totalDt)}</strong> (${fmtInt(stats.totalQty)} SP)
+            • Tổng DT nhóm: <strong class="${stats.totalDt < 0 ? 'is-negative' : ''}">${fmtRtRev(stats.totalDt)}</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${stats.hasRoster && stats.outsideCount > 0 ? `<button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnToggleOutside">${nvState.rtShowAllOutside ? `📋 Chỉ DS cấu hình (${stats.listedCount})` : `👁️ Hiện đủ (${stats.totalReportCount} NV)`}</button>` : ''}
@@ -1684,8 +1684,7 @@
       const rankTxt = rank <= 3 ? (rank === 1 ? '🥇' : (rank === 2 ? '🥈' : '🥉')) : String(rank);
       const tone = it.status === 'pass' ? 'is-pass' : (it.status === 'near' ? 'is-near' : (it.status === 'miss' ? 'is-miss' : 'is-none'));
       const dtClass = it.dtQd < 0 ? 'is-negative' : (it.dtQd === 0 ? 'is-zero' : '');
-      const qtyClass = it.qty < 0 ? 'is-negative' : (it.qty === 0 ? 'is-zero' : '');
-      const roleChip = it.role ? `<span class="sk-nv-role-chip ${getRoleChipClass(it.role)}">${esc(it.role)}</span>` : (!it.inRoster ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : '');
+      const roleChip = (stats.hasRoster && !it.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : '';
       const targetHtml = it.targetQd !== null ? fmtRtRev(it.targetQd) : '<span class="sk-nv-muted">—</span>';
       const htHtml = it.htPct !== null
         ? `<span class="sk-nv-ht-pill ${tone}">${fmtPct(it.htPct)}</span>`
@@ -1704,7 +1703,6 @@
               <span class="sk-td-prog-name">${esc(it.name)}</span>
             </div>
           </td>
-          <td class="sk-td-num sk-rt-td-qty ${qtyClass}" data-label="Số lượng">${fmtInt(it.qty)}</td>
           <td class="sk-td-num sk-nv-td-target" data-label="Target ngày">${targetHtml}</td>
           <td class="sk-td-num sk-nv-td-dt ${dtClass}" data-label="DT QĐ">${fmtRtRev(it.dtQd)}</td>
           <td class="sk-td-num sk-nv-td-ht" data-label="% HT ngày">${htHtml}</td>
@@ -1762,7 +1760,6 @@
               <option value="dt_desc"${nvState.rtSortBy === 'dt_desc' ? ' selected' : ''}>DT QĐ: Cao → Thấp</option>
               <option value="ht_desc"${nvState.rtSortBy === 'ht_desc' ? ' selected' : ''}>% HT ngày: Cao → Thấp</option>
               <option value="ht_asc"${nvState.rtSortBy === 'ht_asc' ? ' selected' : ''}>% HT ngày: Thấp → Cao</option>
-              <option value="qty_desc"${nvState.rtSortBy === 'qty_desc' ? ' selected' : ''}>SL: Cao → Thấp</option>
               <option value="default"${nvState.rtSortBy === 'default' ? ' selected' : ''}>Thứ tự ảnh gốc</option>
             </select>
           </div>
@@ -1774,14 +1771,13 @@
               <tr>
                 <th class="sk-nv-th-rank"><span class="sk-th-desk">HẠNG</span><span class="sk-th-mob">#</span></th>
                 <th class="sk-nv-th-name"><span class="sk-th-desk">MÃ NV &amp; HỌ TÊN</span><span class="sk-th-mob">NHÂN VIÊN</span></th>
-                <th class="sk-td-num sk-rt-th-qty">SL</th>
                 <th class="sk-td-num sk-nv-th-target"><span class="sk-th-desk">TARGET NGÀY</span><span class="sk-th-mob">TARGET</span></th>
                 <th class="sk-td-num sk-nv-th-dt"><span class="sk-th-desk">DT QUY ĐỔI</span><span class="sk-th-mob">DT QĐ</span></th>
                 <th class="sk-td-num sk-nv-th-ht"><span class="sk-th-desk">% HT NGÀY</span><span class="sk-th-mob">% HT</span></th>
               </tr>
             </thead>
             <tbody>
-              ${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
+              ${rowsHtml || `<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1869,7 +1865,7 @@
 
     const DPR = 2;
     const padX = 24;
-    const W = 940;
+    const W = 860;
     const innerW = W - padX * 2;
     const bannerTop = 20;
     const bannerH = 92;
@@ -1938,9 +1934,8 @@
     ctx.font = `700 13.5px ${FONT}`;
     const xRank = padX + 34;
     const xName = padX + 68;
-    const xQty = padX + innerW - 356;
-    const xTgt = padX + innerW - 242;
-    const xDt = padX + innerW - 130;
+    const xTgt = padX + innerW - 266;
+    const xDt = padX + innerW - 142;
     const xHt = padX + innerW - 18;
 
     ctx.textAlign = 'center';
@@ -1948,7 +1943,6 @@
     ctx.textAlign = 'left';
     ctx.fillText('MÃ NV & HỌ TÊN', xName, tblY + 25);
     ctx.textAlign = 'right';
-    ctx.fillText('SL', xQty, tblY + 25);
     ctx.fillText('TARGET NGÀY', xTgt, tblY + 25);
     ctx.fillText('DT QUY ĐỔI', xDt, tblY + 25);
     ctx.fillText('% HT NGÀY', xHt, tblY + 25);
@@ -1990,13 +1984,10 @@
       }
       ctx.fillStyle = it.dtQd < 0 ? '#991b1b' : '#000000';
       ctx.font = `700 15px ${FONT}`;
-      ctx.fillText(it.name, nx, y + 26, Math.max(120, xQty - 48 - nx));
+      ctx.fillText(it.name, nx, y + 26, Math.max(120, xTgt - 110 - nx));
 
       ctx.textAlign = 'right';
       ctx.font = `700 14.5px ${FONT}`;
-      ctx.fillStyle = it.qty < 0 ? '#dc2626' : (it.qty === 0 ? '#94a3b8' : '#334155');
-      ctx.fillText(fmtInt(it.qty), xQty, y + 26);
-
       ctx.fillStyle = '#1e3a8a';
       ctx.fillText(it.targetQd !== null ? fmtRtRev(it.targetQd) : '—', xTgt, y + 26);
 
