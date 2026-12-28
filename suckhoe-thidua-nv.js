@@ -100,6 +100,22 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  function parsePercentNum(raw) {
+    if (raw === null || raw === undefined) return null;
+    const s = String(raw).trim();
+    if (!s) return null;
+    // Nếu 1 ô dính nhiều phần trăm (VD: "93.1% 104.5%") -> luôn lấy con số cuối cùng bên phải (% Dự kiến)!
+    const pctTokens = s.match(/[+-]?\d+(?:[.,]\d+)?(?=\s*%)/g);
+    if (pctTokens && pctTokens.length >= 2) {
+      return parseNum(pctTokens[pctTokens.length - 1]);
+    }
+    const numTokens = s.match(/[+-]?\d+(?:[.,]\d+)?/g);
+    if (numTokens && numTokens.length >= 2) {
+      return parseNum(numTokens[numTokens.length - 1]);
+    }
+    return parseNum(s);
+  }
+
   function fmtVal(n, unit = 'DT') {
     if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
     const num = Number(n);
@@ -542,9 +558,11 @@
 
   function normalizeData(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const programs = Array.isArray(raw.programs)
+    const rawPrograms = Array.isArray(raw.programs)
       ? raw.programs.map(normalizeProgram).filter(Boolean)
       : [];
+    if (!rawPrograms.length) return null;
+    const programs = reconcileTreeProjections(rawPrograms);
     if (!programs.length) return null;
     const meta = (raw.analysisMeta && typeof raw.analysisMeta === 'object') ? {
       imageCount: Number(raw.analysisMeta.imageCount) || 1,
@@ -948,6 +966,53 @@
         const v4 = is6Col ? innerV6[4] : null;
         const rightEdge = vCenters[vCenters.length - 1] > (is6Col ? v4 : v3) + 20 ? vCenters[vCenters.length - 1] - 2 : w - 4;
         const nameLeftX = Math.round(w * 0.052);
+        // Với bảng 5 cột kẻ ô (CHƯƠNG TRÌNH | THỰC HIỆN | TARGET | % DỰ KIẾN HOÀN THÀNH [thanh tiến độ + số %] | HẠNG VÙNG):
+        // Cột thứ 4 (v2..v3) rất rộng vì chứa cả thanh tiến độ + % lũy kế nhỏ lẫn % dự kiến bên phải!
+        // Phải tách riêng vùng chữ % dự kiến ở phần bên phải (sau khe trắng cuối thanh tiến độ) để KHÔNG bao giờ dính % lũy kế vào % dự kiến!
+        let proj5ColRect = { x0: v2 + 2, x1: v3 - 2 };
+        if (is5Col && (v3 - v2) >= Math.round(w * 0.18)) {
+          const innerW = v3 - v2;
+          const scan0 = v2 + Math.round(innerW * 0.56);
+          const scan1 = v3 - 2;
+          const rowSampleY0 = hCenters.length ? Math.min(h - 10, hCenters[0] + 6) : Math.round(h * 0.06);
+          const rowSampleY1 = Math.round(h * 0.96);
+          const yStep5 = Math.max(2, Math.floor((rowSampleY1 - rowSampleY0) / 260));
+          const colInk5 = new Uint16Array(w);
+          const colCol5 = new Uint16Array(w);
+          for (let x = scan0; x <= scan1; x++) {
+            let ic = 0, cc = 0;
+            for (let y = rowSampleY0; y < rowSampleY1; y += yStep5) {
+              const p = pxAt(x, y);
+              if (p.sat >= 30 && p.lum <= 224) { cc++; ic++; }
+              else if (p.lum <= 165) ic++;
+            }
+            colInk5[x] = ic;
+            colCol5[x] = cc;
+          }
+          // Tìm khe trắng rộng nhất giữa thanh tiến độ (bên trái) và cụm số % dự kiến (bên phải)
+          let bestGapStart = -1, bestGapLen = 0, curGapStart = -1, curGapLen = 0;
+          const gapSearchEnd = v2 + Math.round(innerW * 0.88);
+          for (let x = scan0; x <= gapSearchEnd; x++) {
+            if (colInk5[x] <= 2) {
+              if (curGapStart === -1) curGapStart = x;
+              curGapLen++;
+              if (curGapLen > bestGapLen) {
+                bestGapLen = curGapLen;
+                bestGapStart = curGapStart;
+              }
+            } else {
+              curGapStart = -1;
+              curGapLen = 0;
+            }
+          }
+          if (bestGapStart !== -1 && bestGapLen >= Math.max(4, Math.round(w * 0.008))) {
+            proj5ColRect = { x0: Math.max(v2 + Math.round(innerW * 0.64), bestGapStart + bestGapLen - 3), x1: v3 - 2 };
+          } else {
+            // Dự phòng an toàn: lấy 28% bên phải của cột % Dự kiến hoàn thành (nằm hoàn toàn bên phải thanh tiến độ & mũi tên »)
+            proj5ColRect = { x0: v2 + Math.round(innerW * 0.72), x1: v3 - 2 };
+          }
+        }
+
         const colMap = is6Col
           ? {
             name: { x0: nameLeftX, x1: v0 - 2 },
@@ -961,7 +1026,7 @@
             name: { x0: nameLeftX, x1: v0 - 2 },
             actual: { x0: v0 + 2, x1: v1 - 2 },
             target: { x0: v1 + 2, x1: v2 - 2 },
-            projected: { x0: v2 + 2, x1: v3 - 2 },
+            projected: proj5ColRect,
             rank: { x0: v3 + 2, x1: rightEdge }
           };
 
@@ -1700,43 +1765,139 @@
   }
 
   function reconcileTreeProjections(programs) {
-    const ratiosByUnit = { DT: [], SL: [] };
-    const collectRatio = (unit, cumPct, projPct) => {
-      if (cumPct && cumPct > 3 && projPct && projPct > 3) {
-        const r = projPct / cumPct;
-        if (r >= 0.95 && r <= 3.5) ratiosByUnit[unit].push(r);
+    const calcExactCum = (actual, target, cumPct) => {
+      if (Number.isFinite(actual) && Number.isFinite(target) && target > 0) {
+        return (actual / target) * 100;
       }
+      return (Number.isFinite(cumPct) && cumPct > 0) ? cumPct : null;
     };
-    programs.forEach((p) => {
-      collectRatio(p.unit, p.cumPct, p.projPct);
-      (p.staff || []).forEach((st) => collectRatio(p.unit, st.cumPct, st.projPct));
-    });
-    const medianOf = (arr, fallback) => {
-      if (!arr.length) return fallback;
-      const sorted = [...arr].sort((a, b) => a - b);
-      return sorted[Math.floor(sorted.length / 2)];
-    };
-    const medDT = medianOf(ratiosByUnit.DT, 1);
-    const medSL = medianOf(ratiosByUnit.SL, medDT);
 
-    const fixProj = (unit, cumPct, projPct) => {
-      if (!cumPct || cumPct <= 0) return projPct;
-      const med = unit === 'SL' ? medSL : medDT;
-      if (!med || med === 1) return projPct;
-      const expected = Math.round(cumPct * med * 10) / 10;
-      if (projPct === null || projPct === undefined) return expected;
-      // Chỉ sửa lỗi mất dấu thập phân (VD: 1095 thay vì 109.5) — giữ nguyên % Dự kiến thật đọc từ ảnh!
-      if (Math.abs(projPct / 10 - expected) <= 3.5 && Math.abs(projPct - expected) > 15) {
-        return Math.round((projPct / 10) * 10) / 10;
+    const collectRatioInto = (arr, actual, target, cumPct, projPct, weight = 1) => {
+      const exactCum = calcExactCum(actual, target, cumPct);
+      if (exactCum && exactCum > 3 && Number.isFinite(projPct) && projPct > 3) {
+        const r = projPct / exactCum;
+        if (r >= 0.95 && r <= 3.5) {
+          for (let k = 0; k < weight; k++) arr.push(r);
+        }
       }
-      return projPct;
+    };
+
+    // Tìm hệ số dự kiến chuẩn (tỷ lệ projPct / cumPct) bằng cụm đồng thuận dày nhất (±0.025),
+    // ưu tiên cụm r > 1.02 nếu cùng tồn tại nhiều dòng bị đọc nhầm % lũy kế (r ≈ 1.00)
+    const findConsensusRatio = (arr) => {
+      if (!arr.length) return { ratio: null, count: 0 };
+      const sorted = [...arr].sort((a, b) => a - b);
+      let best = { ratio: sorted[Math.floor(sorted.length / 2)], count: 1 };
+      let bestAboveOne = { ratio: null, count: 0 };
+
+      for (let i = 0; i < sorted.length; i++) {
+        const center = sorted[i];
+        let cnt = 0;
+        let sum = 0;
+        for (let j = 0; j < sorted.length; j++) {
+          if (Math.abs(sorted[j] - center) <= 0.025) {
+            cnt++;
+            sum += sorted[j];
+          }
+        }
+        const avg = sum / cnt;
+        if (cnt > best.count) {
+          best = { ratio: avg, count: cnt };
+        }
+        if (avg > 1.02 && cnt > bestAboveOne.count) {
+          bestAboveOne = { ratio: avg, count: cnt };
+        }
+      }
+      // Nếu cụm r > 1.02 có ít nhất 3 mẫu đồng thuận (kể cả khi nhiều dòng NV đọc nhầm r ≈ 1.00) -> luôn ưu tiên cụm dự kiến thật!
+      if (bestAboveOne.count >= 3 && Math.abs(best.ratio - 1) <= 0.02) {
+        return bestAboveOne;
+      }
+      return best;
+    };
+
+    const ratiosByUnit = { DT: [], SL: [] };
+    programs.forEach((p) => {
+      const unit = p.unit === 'SL' ? 'SL' : 'DT';
+      collectRatioInto(ratiosByUnit[unit], p.actual, p.target, p.cumPct, p.projPct, 2);
+      (p.staff || []).forEach((st) => collectRatioInto(ratiosByUnit[unit], st.actual, st.target, st.cumPct, st.projPct, 1));
+    });
+
+    const globalDT = findConsensusRatio(ratiosByUnit.DT);
+    const globalSL = ratiosByUnit.SL.length ? findConsensusRatio(ratiosByUnit.SL) : globalDT;
+
+    const fixProj = (ratioInfo, actual, target, cumPct, projPct) => {
+      // Nếu Thực hiện = 0 -> % Dự kiến phải là 0% (tránh đọc nhầm watermark thành 40%)
+      if (Number.isFinite(actual) && actual === 0) {
+        return 0;
+      }
+      const exactCum = calcExactCum(actual, target, cumPct);
+      if (!exactCum || exactCum <= 0) {
+        if (Number.isFinite(projPct) && Math.abs(projPct) > 5000) return 0;
+        return projPct;
+      }
+      const med = ratioInfo && ratioInfo.ratio;
+      const confident = Boolean(ratioInfo && ratioInfo.count >= 3 && med && med >= 0.95);
+      const expected = (med && med >= 0.95) ? (Math.round(exactCum * med * 10) / 10) : null;
+      if (projPct === null || projPct === undefined) return expected !== null ? expected : Math.round(exactCum * 10) / 10;
+
+      // Dấu âm vô lý khi thực hiện > 0 (do dính gạch thanh tiến độ màu đỏ vào số, VD: -25.1% thay vì 25.1%)
+      let p = Number(projPct);
+      if (p < 0 && exactCum > 0) {
+        const absP = Math.abs(p);
+        if (expected !== null && Math.abs(absP - expected) <= Math.max(8, expected * 0.18)) {
+          return absP;
+        }
+        return expected !== null ? expected : absP;
+      }
+
+      if (expected === null) return p;
+
+      // Sửa lỗi mất dấu thập phân (VD: 1095 thay vì 109.5)
+      if (Math.abs(p / 10 - expected) <= 3.5 && Math.abs(p - expected) > 15) {
+        return Math.round((p / 10) * 10) / 10;
+      }
+
+      // Khi đã có hệ số dự kiến đồng thuận cao (>= 3 mẫu cùng tỷ lệ ngày):
+      // 1) Bắt lỗi OCR đọc nhầm % lũy kế thay vì % dự kiến (VD: 98.3% thay vì 110.3%, 120.1% thay vì 134.8%, 17.1% thay vì 19.2%)
+      if (confident && med >= 1.03 && Math.abs(p - exactCum) <= 0.7 && (expected - exactCum) >= 0.8) {
+        return expected;
+      }
+
+      // 2) Chống lỗi OCR dính % lũy kế + % dự kiến thành số khổng lồ (VD: 93104.5% -> 104.5%, 85796.2% -> 96.2%, 1297145% -> 145%, 269.7% -> 69.7%)
+      //    hoặc sai lệch phi lý so với quy luật tỷ lệ ngày của chính chương trình đó (VD: 44.8% thay vì 48.3%)
+      const devTol = confident ? Math.max(2.5, expected * 0.065) : Math.max(18, expected * 0.30);
+      const isWildHigh = p > expected + devTol;
+      const isImpossibleLow = confident ? (p < expected - devTol) : (p < exactCum * 0.90 - 2);
+      if (isWildHigh || isImpossibleLow) {
+        // Thử tách phần đuôi số thật nếu bị dính prefix (VD: "93104.5" chứa hậu tố "104.5" khớp expected 104.5!)
+        const pStr = String(Math.abs(p));
+        const dotIdx = pStr.indexOf('.');
+        const intPart = dotIdx >= 0 ? pStr.slice(0, dotIdx) : pStr;
+        const fracPart = dotIdx >= 0 ? pStr.slice(dotIdx) : '';
+        for (let cut = 1; cut < intPart.length; cut++) {
+          const tailVal = Number(intPart.slice(cut) + fracPart);
+          if (Number.isFinite(tailVal) && tailVal > 0 && Math.abs(tailVal - expected) <= Math.max(2.5, expected * 0.06)) {
+            return Math.round(tailVal * 10) / 10;
+          }
+        }
+        return expected;
+      }
+      return p;
     };
 
     return programs.map((p) => {
-      const fixedP = fixProj(p.unit, p.cumPct, p.projPct);
+      const unit = p.unit === 'SL' ? 'SL' : 'DT';
+      const progRatios = [];
+      collectRatioInto(progRatios, p.actual, p.target, p.cumPct, p.projPct, 2);
+      (p.staff || []).forEach((st) => collectRatioInto(progRatios, st.actual, st.target, st.cumPct, st.projPct, 1));
+      const progConsensus = findConsensusRatio(progRatios);
+      const globalConsensus = unit === 'SL' ? globalSL : globalDT;
+      const ratioInfo = progConsensus.count >= 3 ? progConsensus : globalConsensus;
+
+      const fixedP = fixProj(ratioInfo, p.actual, p.target, p.cumPct, p.projPct);
       const fixedStaff = (p.staff || []).map((st) => {
-        const fp = fixProj(p.unit, st.cumPct, st.projPct);
-        return normalizeStaffRow({ ...st, projPct: fp }, p.unit);
+        const fp = fixProj(ratioInfo, st.actual, st.target, st.cumPct, st.projPct);
+        return normalizeStaffRow({ ...st, projPct: fp }, unit);
       }).filter(Boolean);
       return normalizeProgram({ ...p, projPct: fixedP, staff: fixedStaff });
     }).filter(Boolean);
@@ -1766,8 +1927,8 @@
       const rawRank = String(rankArr[i] || '').trim();
       const actual = parseNum(actualArr[i]);
       const target = parseNum(targetArr[i]);
-      const cumPct = Array.isArray(cumArr) ? parseNum(cumArr[i]) : null;
-      const projPct = parseNum(projArr[i]);
+      const cumPct = Array.isArray(cumArr) ? parsePercentNum(cumArr[i]) : null;
+      const projPct = parsePercentNum(projArr[i]);
       if (!rawName && actual === null && target === null && projPct === null) continue;
       if (isTableHeaderRow(rawName, actual, target, projPct)) continue;
 
@@ -1908,8 +2069,8 @@
       const res1 = await workerNum.recognize(cell1.canvas);
       const txt1 = (res1 && res1.data && res1.data.text) ? res1.data.text.replace(/\s+/g, ' ').trim() : '';
       if (txt1 && /\d/.test(txt1)) {
-        const val = parseNum(txt1);
-        if (val !== null && (!isPercent || Math.abs(val) <= 9999)) return txt1;
+        const val = isPercent ? parsePercentNum(txt1) : parseNum(txt1);
+        if (val !== null && (!isPercent || Math.abs(val) <= 3000)) return txt1;
       }
       // Thử lại độ tương phản cao nếu lượt đầu chưa đọc được chữ số hợp lệ
       const cell2 = renderCleanNumericCellCanvas(srcCanvas, rect, { highContrast: true });
