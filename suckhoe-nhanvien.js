@@ -1667,7 +1667,7 @@
             • Tổng DT nhóm: <strong class="${stats.totalDt < 0 ? 'is-negative' : ''}">${fmtRtRev(stats.totalDt)}</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${stats.hasRoster && stats.outsideCount > 0 ? `<button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnToggleOutside">${nvState.rtShowAllOutside ? `📋 Chỉ DS cấu hình (${stats.listedCount})` : `👁️ Hiện đủ (${stats.totalReportCount} NV)`}</button>` : ''}
+            ${stats.hasRoster && stats.outsideCount > 0 ? `<button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnToggleOutside" hidden style="display:none;">${nvState.rtShowAllOutside ? `📋 Chỉ DS cấu hình (${stats.listedCount})` : `👁️ Hiện đủ (${stats.totalReportCount} NV)`}</button>` : ''}
             <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnRoster">⚙️ Cấu hình DS NV</button>
           </div>
         </div>`
