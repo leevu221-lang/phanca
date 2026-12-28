@@ -419,8 +419,13 @@
     exportBlob: null,
     exportFileName: '',
     exportBannerText: '',
-    exportBannerTone: 'info'
+    exportBannerTone: 'info',
+    // Modal xác nhận xóa tùy biến (thay hoàn toàn window.confirm mặc định trình duyệt)
+    confirmModalOpen: false,
+    confirmData: null
   };
+
+  let confirmResolver = null;
 
   let bc8Db = null;
   let unsubConfig = null;
@@ -1145,46 +1150,145 @@
     return true;
   }
 
-  async function deleteMemberReport(memberId) {
+  function openConfirmDialog(cfg = {}) {
+    return new Promise((resolve) => {
+      if (confirmResolver) {
+        try { confirmResolver(false); } catch (e) { }
+      }
+      confirmResolver = resolve;
+      state.confirmData = {
+        title: cfg.title || 'Xác nhận thao tác?',
+        subjectName: cfg.subjectName || '',
+        subjectBadge: cfg.subjectBadge || '',
+        subjectBadgeClass: cfg.subjectBadgeClass || '',
+        detail: cfg.detail || '',
+        note: cfg.note || 'Dữ liệu sau khi xóa sẽ cập nhật ngay trên hệ thống và không thể hoàn tác.',
+        confirmLabel: cfg.confirmLabel || '🗑️ Xóa ngay',
+        cancelLabel: cfg.cancelLabel || 'Hủy'
+      };
+      state.confirmModalOpen = true;
+      renderConfirmModal();
+    });
+  }
+
+  function closeConfirmDialog(accepted = false) {
+    const resolver = confirmResolver;
+    confirmResolver = null;
+    state.confirmModalOpen = false;
+    state.confirmData = null;
+    renderConfirmModal();
+    if (typeof resolver === 'function') resolver(Boolean(accepted));
+  }
+
+  function renderConfirmModal() {
+    const host = document.getElementById('bc8ConfirmModalHost');
+    if (!host) return;
+    if (!state.confirmModalOpen || !state.confirmData) {
+      host.innerHTML = '';
+      return;
+    }
+    const c = state.confirmData;
+    host.innerHTML = `
+      <div class="bc8-modal-backdrop bc8-confirm-backdrop" id="bc8ConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="bc8ConfirmTitle">
+        <div class="bc8-confirm-card">
+          <div class="bc8-confirm-top">
+            <div class="bc8-confirm-icon-ring" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                <path d="M3 6H21M8 6V4C8 3.45 8.45 3 9 3H15C15.55 3 16 3.45 16 4V6M19 6L18.1 19.2C18.04 20.22 17.2 21 16.18 21H7.82C6.8 21 5.96 20.22 5.9 19.2L5 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M10 11V16M14 11V16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3 class="bc8-confirm-title" id="bc8ConfirmTitle">${escapeHtml(c.title)}</h3>
+          </div>
+
+          <div class="bc8-confirm-body">
+            ${(c.subjectName || c.detail) ? `
+              <div class="bc8-confirm-subject-box">
+                ${c.subjectName ? `
+                  <div class="bc8-confirm-subject-row">
+                    <strong>${escapeHtml(c.subjectName)}</strong>
+                    ${c.subjectBadge ? `<span class="bc8-role-pill ${escapeHtml(c.subjectBadgeClass)}">${escapeHtml(c.subjectBadge)}</span>` : ''}
+                  </div>` : ''}
+                ${c.detail ? `<div class="bc8-confirm-detail">${escapeHtml(c.detail)}</div>` : ''}
+              </div>` : ''}
+            ${c.note ? `<p class="bc8-confirm-note">${escapeHtml(c.note)}</p>` : ''}
+          </div>
+
+          <div class="bc8-confirm-actions">
+            <button type="button" class="bc8-btn bc8-confirm-cancel" id="bc8ConfirmCancel">${escapeHtml(c.cancelLabel)}</button>
+            <button type="button" class="bc8-btn bc8-btn-off-solid bc8-confirm-ok" id="bc8ConfirmOk">${escapeHtml(c.confirmLabel)}</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const bg = document.getElementById('bc8ConfirmBackdrop');
+    if (bg) bg.addEventListener('click', (e) => { if (e.target === bg) closeConfirmDialog(false); });
+    const btnCancel = document.getElementById('bc8ConfirmCancel');
+    if (btnCancel) btnCancel.addEventListener('click', () => closeConfirmDialog(false));
+    const btnOk = document.getElementById('bc8ConfirmOk');
+    if (btnOk) {
+      btnOk.addEventListener('click', () => closeConfirmDialog(true));
+      setTimeout(() => { try { btnOk.focus(); } catch (e) { } }, 30);
+    }
+  }
+
+  async function deleteMemberReport(memberId, opts = {}) {
     const rec = normalizeReportRecord(state.reportsMap[memberId], memberId);
     if (!rec) return false;
     if (!canModifyMemberReport(memberId)) {
       showBc8Toast('⛔ Chỉ người báo cáo hoặc Quản trị mới có quyền xóa.', 'error');
       return false;
     }
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      const label = rec.status === 'off' ? 'trạng thái Ngày OFF' : `báo cáo (${rec.photos.length} ảnh)`;
-      if (!window.confirm(`Xóa ${label} của "${rec.memberName}" ngày ${formatDateVn(state.selectedDate)}?`)) {
-        return false;
-      }
+    if (!opts.skipConfirm) {
+      const detailText = rec.status === 'off'
+        ? `Trạng thái Ngày OFF • Ngày ${formatDateVn(state.selectedDate)}`
+        : `${rec.photos.length} ảnh báo cáo 8NTTT • Ngày ${formatDateVn(state.selectedDate)}`;
+      const ok = await openConfirmDialog({
+        title: 'Xác nhận xóa báo cáo?',
+        subjectName: rec.memberName,
+        subjectBadge: rec.memberRole === 'pg' ? 'PG' : 'NV',
+        subjectBadgeClass: `is-${rec.memberRole === 'pg' ? 'pg' : 'nv'}`,
+        detail: detailText,
+        confirmLabel: '🗑️ Xóa báo cáo'
+      });
+      if (!ok) return false;
     }
 
     const dateKey = state.selectedDate;
+    const prevMap = Object.assign({}, state.reportsMap);
+    const nextMap = Object.assign({}, state.reportsMap);
+    delete nextMap[memberId];
+
+    // Xóa lạc quan ngay lập tức (0ms) trên giao diện rồi đồng bộ nền Firebase
+    state.reportsMap = nextMap;
+    writeDayCache(dateKey, state.reportsMap);
+    renderAll();
+    showBc8Toast(`🗑️ Đã xóa báo cáo của ${rec.memberName}.`, 'info');
+
     const db = getDb();
+    if (!db) return true;
     try {
-      if (db) {
-        setSyncIndicator('syncing', 'Đang xóa báo cáo...');
-        const delVal = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete)
-          ? firebase.firestore.FieldValue.delete()
-          : { deleted: true, updatedAt: Date.now() };
-        await db.collection(getCollectionName()).doc(BC8_DAY_DOC_PREFIX + dateKey).set({
-          date: dateKey,
-          updatedAt: Date.now(),
-          reportsMap: {
-            [memberId]: delVal
-          }
-        }, { merge: true });
-        setSyncIndicator('online', 'Đã đồng bộ realtime');
-      }
-      const nextMap = Object.assign({}, state.reportsMap);
-      delete nextMap[memberId];
-      state.reportsMap = nextMap;
-      writeDayCache(dateKey, state.reportsMap);
-      renderAll();
-      showBc8Toast('🗑️ Đã xóa báo cáo.', 'info');
+      setSyncIndicator('syncing', 'Đang xóa báo cáo...');
+      const delVal = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete)
+        ? firebase.firestore.FieldValue.delete()
+        : { deleted: true, updatedAt: Date.now() };
+      await db.collection(getCollectionName()).doc(BC8_DAY_DOC_PREFIX + dateKey).set({
+        date: dateKey,
+        updatedAt: Date.now(),
+        reportsMap: {
+          [memberId]: delVal
+        }
+      }, { merge: true });
+      setSyncIndicator('online', 'Đã đồng bộ realtime');
       return true;
     } catch (err) {
       console.error('[BaoCao8Nttt] deleteMemberReport failed:', err);
+      if (state.selectedDate === dateKey) {
+        state.reportsMap = prevMap;
+        writeDayCache(dateKey, prevMap);
+        renderAll();
+      }
       setSyncIndicator('error', 'Lỗi xóa báo cáo');
       showBc8Toast('Không xóa được báo cáo trên Firebase!', 'error');
       return false;
@@ -1655,6 +1759,7 @@
         <div id="bc8PinModalHost"></div>
         <div id="bc8AdminModalHost"></div>
         <div id="bc8ExportModalHost"></div>
+        <div id="bc8ConfirmModalHost"></div>
       `;
     }
     return true;
@@ -1679,6 +1784,7 @@
     if (opts.forceModals || state.pinModalOpen || (document.getElementById('bc8PinModalHost') || {}).innerHTML) renderPinModal();
     if (opts.forceModals || state.adminModalOpen || (document.getElementById('bc8AdminModalHost') || {}).innerHTML) renderAdminModal();
     if (opts.forceModals || state.exportModalOpen || (document.getElementById('bc8ExportModalHost') || {}).innerHTML) renderExportModal();
+    if (opts.forceModals || state.confirmModalOpen || (document.getElementById('bc8ConfirmModalHost') || {}).innerHTML) renderConfirmModal();
   }
 
   function renderEmptyConfigScreenHtml() {
@@ -2711,7 +2817,13 @@
     const btnClearAll = document.getElementById('bc8AdmClearAll');
     if (btnClearAll) {
       btnClearAll.addEventListener('click', async () => {
-        if (typeof window !== 'undefined' && !window.confirm('Xóa toàn bộ danh sách NV / PG đã cấu hình?')) return;
+        const ok = await openConfirmDialog({
+          title: 'Xóa toàn bộ danh sách NV / PG?',
+          subjectName: `${state.members.length} nhân sự đang cấu hình`,
+          detail: 'Tất cả NV và PG trong danh sách sẽ bị xóa sạch.',
+          confirmLabel: '🗑️ Xóa toàn bộ'
+        });
+        if (!ok) return;
         state.members = [];
         state.adminEditingMemberId = '';
         reconcileCurrentMemberWithConfig();
@@ -2733,7 +2845,15 @@
         const id = btn.getAttribute('data-bc8-adm-del');
         const target = state.members.find((m) => m.id === id);
         if (!target) return;
-        if (typeof window !== 'undefined' && !window.confirm(`Xóa "${target.name}" khỏi danh sách?`)) return;
+        const ok = await openConfirmDialog({
+          title: 'Xóa nhân sự khỏi danh sách?',
+          subjectName: target.name,
+          subjectBadge: target.role === 'pg' ? 'PG' : 'NV',
+          subjectBadgeClass: `is-${target.role === 'pg' ? 'pg' : 'nv'}`,
+          detail: [target.code, target.area].filter(Boolean).join(' • ') || 'Sẽ không còn hiển thị trong danh sách báo cáo hằng ngày.',
+          confirmLabel: '🗑️ Xóa nhân sự'
+        });
+        if (!ok) return;
         state.members = state.members.filter((m) => m.id !== id);
         if (state.adminEditingMemberId === id) state.adminEditingMemberId = '';
         reconcileCurrentMemberWithConfig();
@@ -2818,7 +2938,8 @@
     if (typeof document === 'undefined') return;
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (state.lightboxOpen) closeLightbox();
+        if (state.confirmModalOpen) closeConfirmDialog(false);
+        else if (state.lightboxOpen) closeLightbox();
         else if (state.exportModalOpen) { state.exportModalOpen = false; renderExportModal(); }
         else if (state.pinModalOpen) closePinModal();
         else if (state.reportModalOpen) closeReportModal();

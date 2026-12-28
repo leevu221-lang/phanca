@@ -1500,6 +1500,116 @@
   box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.35);
 }
 
+/* ---------- Custom Confirm Dialog (thay window.confirm trình duyệt) ---------- */
+.bc8-confirm-backdrop {
+  z-index: 9800;
+  animation: bc8FadeIn 0.16s ease-out;
+}
+
+.bc8-confirm-card {
+  width: 100%;
+  max-width: 410px;
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 24px 22px 20px;
+  box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.48), 0 0 0 1px rgba(226, 232, 240, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: bc8PopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bc8-confirm-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.bc8-confirm-icon-ring {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  color: #dc2626;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 8px #fef2f2;
+}
+
+.bc8-confirm-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.bc8-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bc8-confirm-subject-box {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bc8-confirm-subject-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.bc8-confirm-detail {
+  font-size: 13px;
+  color: #dc2626;
+}
+
+.bc8-confirm-note {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.bc8-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.bc8-confirm-cancel,
+.bc8-confirm-ok {
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 13px;
+}
+
+@keyframes bc8FadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bc8PopIn {
+  from { opacity: 0; transform: scale(0.92) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
 /* ---------- Responsive Mobile ---------- */
 @media (max-width: 760px) {
   .bc8-kpi-grid {
