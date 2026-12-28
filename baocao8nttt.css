@@ -1254,6 +1254,16 @@
   font-size: 12px;
 }
 
+.bc8-photo-counter.is-full {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.bc8-photo-counter.is-over {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
 .bc8-capture-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1290,6 +1300,12 @@
 .bc8-capture-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.25);
+}
+
+.bc8-capture-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
 }
 
 .bc8-capture-ico { font-size: 24px; }

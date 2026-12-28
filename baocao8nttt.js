@@ -38,7 +38,7 @@
 
   const BC8_DEFAULT_PIN = '43751';
   const BC8_DEFAULT_RETENTION_DAYS = 10;
-  const BC8_MAX_PHOTOS_PER_REPORT = 12;
+  const BC8_MAX_PHOTOS_PER_REPORT = 4;
   const BC8_MAX_HD_BYTES = 380 * 1024;
   const BC8_MAX_INLINE_THUMBS_PER_MEMBER = 4;
   const BC8_MAX_DAY_INLINE_BUDGET = 620 * 1024;
@@ -1311,20 +1311,24 @@
     const files = Array.from(fileList || []).filter((f) => f && (!f.type || /^image\//i.test(f.type)));
     if (!files.length) return;
 
-    const remaining = BC8_MAX_PHOTOS_PER_REPORT - state.reportDraftPhotos.length;
+    const inFlightCount = state.reportDraftPhotos.length + state.reportCompressingCount;
+    const remaining = BC8_MAX_PHOTOS_PER_REPORT - inFlightCount;
     if (remaining <= 0) {
-      state.reportDraftError = `Đã đạt tối đa ${BC8_MAX_PHOTOS_PER_REPORT} ảnh trong 1 ngày.`;
+      state.reportDraftError = `Chỉ được tải lên tối đa ${BC8_MAX_PHOTOS_PER_REPORT} ảnh trong 1 ngày.`;
       renderReportModal();
       return;
     }
 
+    const skippedCount = Math.max(0, files.length - remaining);
     const batch = files.slice(0, remaining);
-    state.reportDraftError = '';
+    state.reportDraftError = skippedCount > 0
+      ? `Giới hạn tối đa ${BC8_MAX_PHOTOS_PER_REPORT} ảnh/ngày — chỉ giữ ${batch.length} ảnh đầu (đã bỏ qua ${skippedCount} ảnh vượt giới hạn).`
+      : '';
     state.reportCompressingCount += batch.length;
     renderReportModal();
 
     try {
-      // Nén 2 ảnh/nhịp + nhường main-thread: nhanh nhưng tránh vọt RAM khi chọn 12 ảnh 12MP trên điện thoại!
+      // Nén 2 ảnh/nhịp + nhường main-thread: nhanh và nhẹ RAM trên điện thoại (tối đa 4 ảnh/ngày)
       await runWithConcurrency(batch, BC8_COMPRESS_CONCURRENCY, async (file) => {
         try {
           const item = await compressPhotoDual(file);
@@ -1411,6 +1415,10 @@
       ? []
       : state.reportDraftPhotos.filter((p) => !p.isExisting && p.fullUrl);
     const draftPhotosSnapshot = [...state.reportDraftPhotos];
+    const keptPhotoIdSet = new Set(status === 'off' ? [] : draftPhotosSnapshot.map((p) => p.photoId));
+    const removedPhotoIds = (existingRec && Array.isArray(existingRec.photos))
+      ? existingRec.photos.map((p) => p.id).filter((pid) => pid && !keptPhotoIdSet.has(pid))
+      : [];
     const noteText = String(state.reportDraftNote || '').trim();
 
     // Tự kiểm tra ngân sách dung lượng doc ngày (< 620KB) & tối đa 4 inline thumb/người để 40+ NV chụp cùng lúc vẫn < 1MB!
@@ -1524,6 +1532,10 @@
         } else {
           throw dayErr;
         }
+      }
+
+      if (removedPhotoIds.length) {
+        deletePhotoDocsInBackground(removedPhotoIds);
       }
 
       pendingLocalWrites.delete(pendingKey);
@@ -2762,7 +2774,11 @@
     }
     const isOff = state.reportDraftStatus === 'off';
     const photoCount = state.reportDraftPhotos.length;
-    const canAddMore = photoCount < BC8_MAX_PHOTOS_PER_REPORT;
+    const pendingTotalCount = photoCount + state.reportCompressingCount;
+    const remainingSlots = Math.max(0, BC8_MAX_PHOTOS_PER_REPORT - pendingTotalCount);
+    const canAddMore = remainingSlots > 0;
+    const isAtLimit = photoCount === BC8_MAX_PHOTOS_PER_REPORT;
+    const isOverLimit = photoCount > BC8_MAX_PHOTOS_PER_REPORT;
     const existingRec = normalizeReportRecord(state.reportsMap[member.id], member.id);
     const hasLockedSavedPhotos = Boolean(!state.isAdmin && existingRec && existingRec.status === 'working' && existingRec.photos.length > 0);
 
@@ -2781,24 +2797,25 @@
         <div class="bc8-photo-section" id="bc8PhotoCaptureSection">
           <div class="bc8-photo-sec-head">
             <label class="bc8-field-lbl">Hình ảnh 8NTTT <span class="bc8-req">*</span></label>
-            <span class="bc8-photo-counter">${photoCount}/${BC8_MAX_PHOTOS_PER_REPORT} ảnh</span>
+            <span class="bc8-photo-counter${isOverLimit ? ' is-over' : (isAtLimit ? ' is-full' : '')}">${photoCount}/${BC8_MAX_PHOTOS_PER_REPORT} ảnh (tối đa ${BC8_MAX_PHOTOS_PER_REPORT})</span>
           </div>
 
           <div class="bc8-capture-grid">
             <button type="button" class="bc8-capture-btn is-camera" id="bc8BtnCamera"${!canAddMore || state.reportSubmitting ? ' disabled' : ''}>
               <span class="bc8-capture-ico">📷</span>
               <strong>Chụp ảnh</strong>
-              <span>Chụp liên tiếp nhiều hình</span>
+              <span>${canAddMore ? `Còn thêm được ${remainingSlots} ảnh` : `Đã đủ tối đa ${BC8_MAX_PHOTOS_PER_REPORT} ảnh`}</span>
             </button>
             <button type="button" class="bc8-capture-btn is-gallery" id="bc8BtnGallery"${!canAddMore || state.reportSubmitting ? ' disabled' : ''}>
               <span class="bc8-capture-ico">🖼️</span>
               <strong>Thêm từ thư viện</strong>
-              <span>Chọn nhiều hình cùng lúc</span>
+              <span>${canAddMore ? `Chọn tối đa ${BC8_MAX_PHOTOS_PER_REPORT} ảnh/ngày` : 'Bấm ✕ ở ảnh cũ để đổi ảnh'}</span>
             </button>
             <input type="file" id="bc8InputCamera" accept="image/*" capture="environment" class="bc8-hidden-input">
             <input type="file" id="bc8InputGallery" accept="image/*" multiple class="bc8-hidden-input">
           </div>
 
+          ${isOverLimit ? `<div class="bc8-form-error">⚠️ Đang có ${photoCount}/${BC8_MAX_PHOTOS_PER_REPORT} ảnh — vui lòng bấm dấu <strong>✕</strong> xóa bớt ${photoCount - BC8_MAX_PHOTOS_PER_REPORT} ảnh để lưu.</div>` : ''}
           ${state.reportCompressingCount > 0 ? `<div class="bc8-compress-banner">⚡ Đang tối ưu tốc độ ${state.reportCompressingCount} ảnh (WebP/HD siêu nhẹ)...</div>` : ''}
 
           ${photoCount > 0 ? `
