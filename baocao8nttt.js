@@ -1127,20 +1127,12 @@
     const existingRec = normalizeReportRecord(state.reportsMap[member.id], member.id);
     const hasExistingPhotos = Boolean(existingRec && existingRec.status === 'working' && existingRec.photos.length > 0);
 
-    // Chặn người dùng thường xóa ảnh đã báo cáo (kể cả bằng cách chuyển sang Ngày OFF hay bớt ảnh cũ)
-    if (!state.isAdmin && hasExistingPhotos) {
-      if (status === 'off') {
-        state.reportDraftError = 'Đã có ảnh báo cáo — chỉ Quản trị (Admin) mới có quyền xóa hoặc đổi sang Ngày OFF.';
-        renderReportModal();
-        return false;
-      }
-      const draftIdSet = new Set(state.reportDraftPhotos.map((p) => p.photoId));
-      const missingSaved = existingRec.photos.some((p) => !draftIdSet.has(p.id));
-      if (missingSaved) {
-        state.reportDraftError = 'Chỉ Quản trị (Admin) mới có quyền xóa ảnh đã báo cáo.';
-        renderReportModal();
-        return false;
-      }
+    // Chặn người dùng thường đổi báo cáo đã có ảnh sang Ngày OFF (chỉ Admin mới được xóa/đổi sang OFF)
+    // Còn việc bấm dấu X ngay từng ảnh bên trong form Thêm / Sửa để đổi ảnh mới vẫn hoạt động bình thường!
+    if (!state.isAdmin && hasExistingPhotos && status === 'off') {
+      state.reportDraftError = 'Đã có ảnh báo cáo — chỉ Quản trị (Admin) mới có quyền đổi sang Ngày OFF.';
+      renderReportModal();
+      return false;
     }
     const newPhotos = status === 'off'
       ? []
@@ -1370,6 +1362,78 @@
     if (btnOk) {
       btnOk.addEventListener('click', () => closeConfirmDialog(true));
       setTimeout(() => { try { btnOk.focus(); } catch (e) { } }, 30);
+    }
+  }
+
+  async function deleteSinglePhotoFromReport(memberId, photoId, photoIndex = 0, opts = {}) {
+    if (!state.isAdmin) {
+      showBc8Toast('⛔ Chỉ Quản trị (Admin) mới có quyền xóa trực tiếp ảnh đã báo cáo.', 'error');
+      return false;
+    }
+    const rec = normalizeReportRecord(state.reportsMap[memberId], memberId);
+    if (!rec || rec.status !== 'working' || !rec.photos.length) return false;
+    const remaining = rec.photos.filter((p) => p.id !== photoId);
+    if (remaining.length === rec.photos.length) return false;
+
+    if (!opts.skipConfirm) {
+      const ok = await openConfirmDialog({
+        title: `Xác nhận xóa ảnh #${photoIndex + 1}?`,
+        subjectName: rec.memberName,
+        subjectBadge: rec.memberRole === 'pg' ? 'PG' : 'NV',
+        subjectBadgeClass: `is-${rec.memberRole === 'pg' ? 'pg' : 'nv'}`,
+        detail: remaining.length > 0
+          ? `Xóa ảnh #${photoIndex + 1} (còn lại ${remaining.length} ảnh) • Ngày ${formatDateVn(state.selectedDate)}`
+          : `Đây là ảnh cuối cùng — xóa sẽ bỏ báo cáo ngày ${formatDateVn(state.selectedDate)}`,
+        confirmLabel: '🗑️ Xóa ảnh này'
+      });
+      if (!ok) return false;
+    }
+
+    if (remaining.length === 0) {
+      return deleteMemberReport(memberId, { skipConfirm: true });
+    }
+
+    const dateKey = state.selectedDate;
+    const now = Date.now();
+    const prevMap = Object.assign({}, state.reportsMap);
+    const updatedRec = Object.assign({}, rec, { photos: remaining, updatedAt: now });
+    const pendingKey = `${dateKey}::${memberId}`;
+
+    pendingLocalWrites.set(pendingKey, { type: 'set', record: updatedRec, ts: now });
+    state.reportsMap = Object.assign({}, state.reportsMap, { [memberId]: updatedRec });
+    lastRenderedReportsSig = computeReportsSignature(state.reportsMap);
+    writeDayCache(dateKey, state.reportsMap);
+    renderAll({ preserveModals: true });
+    showBc8Toast(`🗑️ Đã xóa ảnh #${photoIndex + 1} của ${rec.memberName}.`, 'info');
+
+    const db = getDb();
+    if (!db) {
+      pendingLocalWrites.delete(pendingKey);
+      return true;
+    }
+    try {
+      setSyncIndicator('syncing', 'Đang cập nhật ảnh...');
+      await withRetry(() => db.collection(getCollectionName()).doc(BC8_DAY_DOC_PREFIX + dateKey).set({
+        date: dateKey,
+        updatedAt: now,
+        reportsMap: {
+          [memberId]: updatedRec
+        }
+      }, { merge: true }), 3, 350);
+      pendingLocalWrites.delete(pendingKey);
+      setSyncIndicator('online', 'Đã đồng bộ realtime');
+      return true;
+    } catch (err) {
+      pendingLocalWrites.delete(pendingKey);
+      if (state.selectedDate === dateKey) {
+        state.reportsMap = prevMap;
+        lastRenderedReportsSig = computeReportsSignature(prevMap);
+        writeDayCache(dateKey, prevMap);
+        renderAll({ preserveModals: true });
+      }
+      setSyncIndicator('error', 'Lỗi cập nhật ảnh');
+      showBc8Toast('Không xóa được ảnh trên Firebase!', 'error');
+      return false;
     }
   }
 
@@ -2145,11 +2209,14 @@
                 ${record.photos.map((p, pIdx) => {
                   const thumbSrc = state.thumbCache.get(p.id) || p.thumbUrl || state.hdCache.get(p.id) || '';
                   return `
-                    <button type="button" class="bc8-thumb-btn" data-bc8-photo-id="${escapeHtml(p.id)}" data-bc8-lightbox-member="${escapeHtml(member.id)}" data-bc8-lightbox-idx="${pIdx}" title="Bấm xem ảnh rõ nét">
-                      ${thumbSrc
-                        ? `<img class="bc8-thumb-img" src="${thumbSrc}" alt="Ảnh 8NTTT ${pIdx + 1}" loading="lazy" decoding="async">`
-                        : `<span class="bc8-thumb-loading">⏳</span>`}
-                    </button>`;
+                    <div class="bc8-thumb-wrap">
+                      <button type="button" class="bc8-thumb-btn" data-bc8-photo-id="${escapeHtml(p.id)}" data-bc8-lightbox-member="${escapeHtml(member.id)}" data-bc8-lightbox-idx="${pIdx}" title="Bấm xem ảnh rõ nét">
+                        ${thumbSrc
+                          ? `<img class="bc8-thumb-img" src="${thumbSrc}" alt="Ảnh 8NTTT ${pIdx + 1}" loading="lazy" decoding="async">`
+                          : `<span class="bc8-thumb-loading">⏳</span>`}
+                      </button>
+                      ${state.isAdmin ? `<button type="button" class="bc8-thumb-del" data-bc8-del-photo-member="${escapeHtml(member.id)}" data-bc8-del-photo-id="${escapeHtml(p.id)}" data-bc8-del-photo-idx="${pIdx}" title="Xóa ảnh #${pIdx + 1}" aria-label="Xóa ảnh #${pIdx + 1}">✕</button>` : ''}
+                    </div>`;
                 }).join('')}
               </div>`
             : '';
@@ -2333,6 +2400,16 @@
       });
     });
 
+    document.querySelectorAll('[data-bc8-del-photo-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const mId = btn.getAttribute('data-bc8-del-photo-member');
+        const pId = btn.getAttribute('data-bc8-del-photo-id');
+        const pIdx = Number(btn.getAttribute('data-bc8-del-photo-idx')) || 0;
+        if (mId && pId) deleteSinglePhotoFromReport(mId, pId, pIdx);
+      });
+    });
+
     document.querySelectorAll('[data-bc8-lightbox-member]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mId = btn.getAttribute('data-bc8-lightbox-member');
@@ -2440,21 +2517,16 @@
 
           ${photoCount > 0 ? `
             <div class="bc8-draft-grid">
-              ${state.reportDraftPhotos.map((p, idx) => {
-                const canDeleteThisPhoto = state.isAdmin || !p.isExisting;
-                return `
+              ${state.reportDraftPhotos.map((p, idx) => `
                 <div class="bc8-draft-item${p.isExisting ? ' is-saved' : ''}">
                   ${p.thumbUrl || p.fullUrl
                     ? `<img class="bc8-draft-img" src="${p.thumbUrl || p.fullUrl}" alt="Ảnh ${idx + 1}">`
                     : `<div class="bc8-draft-placeholder">⏳</div>`}
                   <span class="bc8-draft-num">#${idx + 1}</span>
-                  ${canDeleteThisPhoto
-                    ? `<button type="button" class="bc8-draft-remove" data-bc8-remove-draft="${idx}" aria-label="Xóa ảnh ${idx + 1}"${state.reportSubmitting ? ' disabled' : ''}>✕</button>`
-                    : `<span class="bc8-draft-locked" title="Ảnh đã báo cáo — chỉ Admin mới có quyền xóa">✓ Đã nộp</span>`}
-                </div>`;
-              }).join('')}
+                  <button type="button" class="bc8-draft-remove" data-bc8-remove-draft="${idx}" title="Xóa ảnh #${idx + 1}" aria-label="Xóa ảnh ${idx + 1}"${state.reportSubmitting ? ' disabled' : ''}>✕</button>
+                </div>`
+              ).join('')}
             </div>` : `<div class="bc8-draft-empty">Chưa có ảnh nào — bấm <strong>📷 Chụp ảnh</strong> hoặc <strong>🖼️ Thêm từ thư viện</strong> (hỗ trợ dán ảnh Ctrl+V trên máy tính).</div>`}
-          ${hasLockedSavedPhotos ? '<div class="bc8-lock-hint">🔒 Ảnh đã báo cáo được bảo vệ — bạn có thể thêm ảnh mới hoặc sửa ghi chú; chỉ <strong>Quản trị</strong> mới có quyền xóa ảnh cũ.</div>' : ''}
         </div>
       `;
 
@@ -2559,11 +2631,6 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-bc8-remove-draft'));
         if (Number.isInteger(idx) && idx >= 0 && idx < state.reportDraftPhotos.length) {
-          const item = state.reportDraftPhotos[idx];
-          if (item && item.isExisting && !state.isAdmin) {
-            showBc8Toast('🔒 Chỉ Quản trị (Admin) mới có quyền xóa ảnh đã báo cáo.', 'error');
-            return;
-          }
           state.reportDraftPhotos.splice(idx, 1);
           state.reportDraftError = '';
           renderReportModal();
@@ -3207,6 +3274,7 @@
       openReportModal,
       quickMarkOff,
       submitCurrentReport,
+      deleteSinglePhotoFromReport,
       deleteMemberReport,
       setLoggedInMember,
       logoutCurrentMember,
