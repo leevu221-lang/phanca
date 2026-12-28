@@ -1013,26 +1013,22 @@
       return false;
     }
 
-    state.reportSubmitting = true;
-    state.reportDraftError = '';
-    const newPhotos = status === 'off'
-      ? []
-      : state.reportDraftPhotos.filter((p) => !p.isExisting && p.fullUrl);
-    state.reportUploadProgress = status === 'off'
-      ? 'Đang lưu trạng thái nghỉ OFF...'
-      : (newPhotos.length ? `⚡ Đang tải song song ${newPhotos.length} ảnh...` : 'Đang cập nhật báo cáo...');
-    renderReportModal();
-
     const db = getDb();
     const dateKey = state.selectedDate;
     const now = Date.now();
+    const prevReportsMap = Object.assign({}, state.reportsMap);
     const existingRec = normalizeReportRecord(state.reportsMap[member.id], member.id);
+    const newPhotos = status === 'off'
+      ? []
+      : state.reportDraftPhotos.filter((p) => !p.isExisting && p.fullUrl);
+    const draftPhotosSnapshot = [...state.reportDraftPhotos];
+    const noteText = String(state.reportDraftNote || '').trim();
 
     // Tự kiểm tra ngân sách dung lượng doc ngày (< 680KB) để quyết định nhúng inline thumbUrl hay chỉ lưu photoId
     const baseDayBytes = estimateDayDocBytesExcluding(member.id);
     const estInlineThumbs = status === 'off'
       ? 0
-      : state.reportDraftPhotos.reduce((acc, p) => acc + (p.thumbUrl ? p.thumbUrl.length : 0), 0);
+      : draftPhotosSnapshot.reduce((acc, p) => acc + (p.thumbUrl ? p.thumbUrl.length : 0), 0);
     const keepInlineThumbs = (baseDayBytes + estInlineThumbs) <= BC8_MAX_DAY_INLINE_BUDGET;
 
     const record = {
@@ -1043,10 +1039,10 @@
       memberCode: member.code || '',
       memberArea: member.area || '',
       status,
-      note: String(state.reportDraftNote || '').trim(),
+      note: noteText,
       photos: status === 'off'
         ? []
-        : state.reportDraftPhotos.map((p) => ({
+        : draftPhotosSnapshot.map((p) => ({
           id: p.photoId,
           thumbUrl: keepInlineThumbs ? (p.thumbUrl || '') : ''
         })),
@@ -1054,66 +1050,77 @@
       updatedAt: now
     };
 
+    // CẬP NHẬT LẠC QUAN & ĐÓNG FORM NGAY LẬP TỨC (0ms) — KHÔNG BẮT NGƯỜI DÙNG CHỜ SPINNER!
+    newPhotos.forEach((ph) => {
+      state.thumbCache.set(ph.photoId, ph.thumbUrl);
+      state.hdCache.set(ph.photoId, ph.fullUrl);
+      idbPutPhoto(ph.photoId, ph.fullUrl, ph.thumbUrl);
+    });
+    state.reportsMap = Object.assign({}, state.reportsMap, { [member.id]: record });
+    writeDayCache(dateKey, state.reportsMap);
+
+    state.reportSubmitting = false;
+    state.reportUploadProgress = '';
+    state.reportModalOpen = false;
+    state.reportTargetMemberId = '';
+    state.reportDraftPhotos = [];
+    state.reportDraftNote = '';
+    state.reportDraftError = '';
+    renderReportModal();
+    renderAll();
+
+    showBc8Toast(
+      status === 'off'
+        ? `🏖️ Đã xác nhận ${member.name} nghỉ OFF ngày ${formatDateVn(dateKey)}!`
+        : `✅ Đã lưu báo cáo 8NTTT (${record.photos.length} ảnh) của ${member.name}!`,
+      'success'
+    );
+
+    if (!db) return true;
+
     try {
-      if (db) {
-        setSyncIndicator('syncing', state.reportUploadProgress);
-        const col = db.collection(getCollectionName());
+      setSyncIndicator(
+        'syncing',
+        status === 'off'
+          ? 'Đang đồng bộ trạng thái OFF...'
+          : (newPhotos.length ? `⚡ Đang tải song song ${newPhotos.length} ảnh...` : 'Đang đồng bộ báo cáo...')
+      );
+      const col = db.collection(getCollectionName());
 
-        // UPLOAD SONG SONG TẤT CẢ ẢNH MỚI CÙNG LÚC (nhanh gấp 4–6x so với upload tuần tự!)
-        if (newPhotos.length > 0) {
-          await Promise.all(newPhotos.map((ph) => {
-            state.thumbCache.set(ph.photoId, ph.thumbUrl);
-            state.hdCache.set(ph.photoId, ph.fullUrl);
-            idbPutPhoto(ph.photoId, ph.fullUrl, ph.thumbUrl);
-            return col.doc(BC8_IMG_DOC_PREFIX + ph.photoId).set({
-              photoId: ph.photoId,
-              date: dateKey,
-              memberId: member.id,
-              memberName: member.name,
-              dataUrl: ph.fullUrl,
-              thumbUrl: ph.thumbUrl,
-              sizeBytes: ph.sizeBytes || ph.fullUrl.length,
-              createdAt: now
-            });
-          }));
-        }
-
-        // Gộp riêng theo key memberId -> nhiều NV/PG nộp cùng 1 giây KHÔNG BAO GIỜ ghi đè nhau!
-        await col.doc(BC8_DAY_DOC_PREFIX + dateKey).set({
+      // UPLOAD SONG SONG TẤT CẢ ẢNH MỚI CÙNG LÚC (nhanh gấp 4–6x so với upload tuần tự!)
+      if (newPhotos.length > 0) {
+        await Promise.all(newPhotos.map((ph) => col.doc(BC8_IMG_DOC_PREFIX + ph.photoId).set({
+          photoId: ph.photoId,
           date: dateKey,
-          updatedAt: now,
-          reportsMap: {
-            [member.id]: record
-          }
-        }, { merge: true });
-        setSyncIndicator('online', 'Đã đồng bộ realtime');
+          memberId: member.id,
+          memberName: member.name,
+          dataUrl: ph.fullUrl,
+          thumbUrl: ph.thumbUrl,
+          sizeBytes: ph.sizeBytes || ph.fullUrl.length,
+          createdAt: now
+        })));
       }
 
-      state.reportsMap = Object.assign({}, state.reportsMap, { [member.id]: record });
-      writeDayCache(dateKey, state.reportsMap);
-
-      state.reportSubmitting = false;
-      state.reportUploadProgress = '';
-      state.reportModalOpen = false;
-      state.reportTargetMemberId = '';
-      state.reportDraftPhotos = [];
-      state.reportDraftNote = '';
-      state.reportDraftError = '';
-      renderAll();
-      showBc8Toast(
-        status === 'off'
-          ? `🏖️ Đã xác nhận ${member.name} nghỉ OFF ngày ${formatDateVn(dateKey)}!`
-          : `✅ Đã lưu báo cáo 8NTTT (${record.photos.length} ảnh) của ${member.name}!`,
-        'success'
-      );
+      // Gộp riêng theo key memberId -> nhiều NV/PG nộp cùng 1 giây KHÔNG BAO GIỜ ghi đè nhau!
+      await col.doc(BC8_DAY_DOC_PREFIX + dateKey).set({
+        date: dateKey,
+        updatedAt: now,
+        reportsMap: {
+          [member.id]: record
+        }
+      }, { merge: true });
+      setSyncIndicator('online', 'Đã đồng bộ realtime');
       return true;
     } catch (err) {
       console.error('[BaoCao8Nttt] submitCurrentReport failed:', err);
-      state.reportSubmitting = false;
-      state.reportUploadProgress = '';
-      state.reportDraftError = 'Lỗi khi lưu báo cáo lên Firebase. Vui lòng kiểm tra mạng và thử lại.';
+      // Nếu mạng lỗi thật sự, khôi phục trạng thái cũ & báo người dùng thử lại
+      if (state.selectedDate === dateKey) {
+        state.reportsMap = prevReportsMap;
+        writeDayCache(dateKey, prevReportsMap);
+        renderAll();
+      }
       setSyncIndicator('error', 'Lỗi gửi báo cáo');
-      renderReportModal();
+      showBc8Toast('⚠️ Lỗi đồng bộ lên Firebase — vui lòng kiểm tra mạng và thử lại!', 'error');
       return false;
     }
   }
@@ -1663,11 +1670,11 @@
       bindDashboardEvents();
     }
 
-    if (opts.forceModals || state.reportModalOpen) renderReportModal();
-    if (opts.forceModals || state.lightboxOpen) renderLightbox();
-    if (opts.forceModals || state.pinModalOpen) renderPinModal();
-    if (opts.forceModals || state.adminModalOpen) renderAdminModal();
-    if (opts.forceModals || state.exportModalOpen) renderExportModal();
+    if (opts.forceModals || state.reportModalOpen || (document.getElementById('bc8ReportModalHost') || {}).innerHTML) renderReportModal();
+    if (opts.forceModals || state.lightboxOpen || (document.getElementById('bc8LightboxHost') || {}).innerHTML) renderLightbox();
+    if (opts.forceModals || state.pinModalOpen || (document.getElementById('bc8PinModalHost') || {}).innerHTML) renderPinModal();
+    if (opts.forceModals || state.adminModalOpen || (document.getElementById('bc8AdminModalHost') || {}).innerHTML) renderAdminModal();
+    if (opts.forceModals || state.exportModalOpen || (document.getElementById('bc8ExportModalHost') || {}).innerHTML) renderExportModal();
   }
 
   function renderEmptyConfigScreenHtml() {
