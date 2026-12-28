@@ -2529,7 +2529,7 @@
 
   function fmtContestPctLocal(n) {
     if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
-    return `${Math.round(Number(n) * 10) / 10}%`;
+    return `${Math.round(Number(n) * 100) / 100}%`;
   }
 
   async function exportCombined1And5Png() {
@@ -3400,7 +3400,9 @@
     const cumPct = (valid && it.actual !== null) ? Math.round(((it.actual / nt) * 100) * 10) / 10 : it.cumPct;
     const baseT = it.origTarget || it.target || nt;
     const baseP = it.origProjPct !== null && it.origProjPct !== undefined ? it.origProjPct : it.projPct;
-    const projPct = (valid && baseT > 0 && baseP !== null) ? Math.round((baseP * (baseT / nt)) * 10) / 10 : it.projPct;
+    const projPct = (valid && baseT > 0 && baseP !== null)
+      ? (Math.abs(nt - baseT) < 0.005 ? baseP : Math.round((baseP * (baseT / nt)) * 10) / 10)
+      : it.projPct;
     const gap = (valid && it.actual !== null) ? Math.round((nt - it.actual) * 100) / 100 : it.gap;
     const status = projPct >= 100 ? 'pass' : (projPct >= 80 ? 'near' : 'miss');
     return { ...it, target: nt, cumPct, projPct, gap, status };
@@ -3678,7 +3680,7 @@
           changedM5Count++;
         }
       }
-      if (tdMod && typeof tdMod.applyTargetAdjustments === 'function') {
+      if (changedM5Count > 0 && tdMod && typeof tdMod.applyTargetAdjustments === 'function') {
         tdMod.applyTargetAdjustments(overrides);
       }
     }
