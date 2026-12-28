@@ -1163,32 +1163,37 @@
       </div>
     ` : '';
 
-    const cardsHtml = filtered.length ? filtered.map((st) => {
+    const rowsHtml = filtered.length ? filtered.map((st, idx) => {
       const isRecent = last && stripVn(last.name) === stripVn(st.name);
       return `
-        <button type="button" class="cvst-staff-card${isRecent ? ' is-recent' : ''}" data-cvst-pick-staff="${escapeHtml(st.id)}">
-          <div class="cvst-avatar">${escapeHtml(getInitials(st.name))}</div>
-          <div class="cvst-staff-card-meta">
-            <div class="cvst-staff-card-name">${escapeHtml(st.name)}</div>
-            <div class="cvst-staff-card-sub">
-              ${st.code ? `<span class="cvst-staff-code-pill">${escapeHtml(st.code)}</span>` : ''}
-              <span>${escapeHtml(st.role || 'NV siêu thị')}</span>
-            </div>
-          </div>
+        <button type="button" class="cvst-staff-row${isRecent ? ' is-recent' : ''}" data-cvst-pick-staff="${escapeHtml(st.id)}">
+          <span class="cvst-staff-row-left">
+            <span class="cvst-staff-row-idx">${idx + 1}.</span>
+            <span class="cvst-staff-row-name">${escapeHtml(st.name)}</span>
+          </span>
+          <span class="cvst-staff-row-right">
+            ${isRecent ? '<span class="cvst-staff-recent-tag">Gần nhất</span>' : ''}
+            ${st.code ? `<span class="cvst-staff-code-pill">${escapeHtml(st.code)}</span>` : ''}
+            <span class="cvst-staff-row-arrow" aria-hidden="true">›</span>
+          </span>
         </button>
       `;
     }).join('') : `
-      <div class="cvst-empty-state" style="grid-column: 1 / -1;">
+      <div class="cvst-empty-state" style="border:0;border-radius:0;">
         Không tìm thấy nhân viên khớp từ khóa "${escapeHtml(state.loginSearch)}". Bạn có thể nhập tên trực tiếp ở ô bên dưới.
       </div>
     `;
+
+    const countLabel = q
+      ? `Kết quả tìm kiếm: ${filtered.length}/${state.staffList.length} nhân viên`
+      : `Danh sách nhân viên (${state.staffList.length})`;
 
     return `
       <section class="cvst-login-card" aria-label="Chọn nhân viên đăng nhập BÁO CÁO CVST">
         <div class="cvst-login-hero">
           <div class="cvst-login-pill">📋 ĐIỆN MÁY XANH · CÔNG VIỆC CUỐI NGÀY</div>
           <h2 class="cvst-login-title">BÁO CÁO <span>CVST</span></h2>
-          <p class="cvst-login-sub">Chọn tên của bạn bên dưới để đăng nhập và chụp ảnh báo cáo công việc cuối ngày (BP Kho &amp; BP Thu Ngân).</p>
+          <p class="cvst-login-sub">Chọn tên của bạn trong danh sách bên dưới để đăng nhập và chụp ảnh báo cáo công việc cuối ngày.</p>
         </div>
 
         <div class="cvst-login-body">
@@ -1208,8 +1213,14 @@
             </button>
           </div>
 
-          <div class="cvst-staff-grid" id="cvstStaffPickerGrid">
-            ${cardsHtml}
+          <div class="cvst-staff-list-wrap">
+            <div class="cvst-staff-list-head">
+              <span id="cvstStaffListCount">${escapeHtml(countLabel)}</span>
+              <span>Chạm tên để vào</span>
+            </div>
+            <div class="cvst-staff-list" id="cvstStaffPickerList" role="list">
+              ${rowsHtml}
+            </div>
           </div>
 
           <div class="cvst-login-foot">
@@ -1234,14 +1245,19 @@
     if (searchInput) {
       searchInput.addEventListener('input', (ev) => {
         state.loginSearch = ev.target.value || '';
-        const grid = document.getElementById('cvstStaffPickerGrid');
-        if (grid) {
+        const listEl = document.getElementById('cvstStaffPickerList');
+        const countEl = document.getElementById('cvstStaffListCount');
+        if (listEl) {
           const temp = document.createElement('div');
           temp.innerHTML = renderLoginScreenHtml();
-          const newGrid = temp.querySelector('#cvstStaffPickerGrid');
-          if (newGrid) {
-            grid.innerHTML = newGrid.innerHTML;
+          const newList = temp.querySelector('#cvstStaffPickerList');
+          const newCount = temp.querySelector('#cvstStaffListCount');
+          if (newList) {
+            listEl.innerHTML = newList.innerHTML;
             bindStaffCardClicks();
+          }
+          if (countEl && newCount) {
+            countEl.textContent = newCount.textContent;
           }
         }
       });
