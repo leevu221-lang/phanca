@@ -100,6 +100,13 @@
     return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
   }
 
+  function formatDateTimeShort(ms) {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n <= 0) return '--:--';
+    const dt = new Date(n);
+    return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())} • ${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
+  }
+
   function stripVn(str) {
     return String(str || '')
       .normalize('NFD')
@@ -980,10 +987,9 @@
     return bytes;
   }
 
+  // Chế độ vào thẳng không cần đăng nhập: tên ai người đó tự bấm chụp / chọn Ngày OFF trên dòng của mình
   function canModifyMemberReport(memberId) {
-    if (!memberId) return false;
-    if (state.isAdmin) return true;
-    return Boolean(state.currentMember && state.currentMember.id === memberId);
+    return Boolean(memberId);
   }
 
   async function submitCurrentReport() {
@@ -1419,10 +1425,10 @@
       const nameLine = member.name + (member.code ? ` (${member.code})` : '') + (member.area ? ` — ${member.area}` : '');
       ctx.fillText(nameLine, PAD + 118, y + 40);
 
-      // Badge trạng thái góc phải
+      // Badge trạng thái góc phải (hiển thị kèm thời gian báo cáo cho cả Đã nộp & Ngày OFF)
       const badgeTxt = stateTag === 'done'
-        ? `✅ ĐÃ NỘP ${record.photos.length} ẢNH · ${formatTimeHm(record.updatedAt)}`
-        : (stateTag === 'off' ? '🏖️ NGÀY OFF' : '⏳ CHƯA BÁO CÁO');
+        ? `✅ ĐÃ NỘP ${record.photos.length} ẢNH • 🕒 ${formatTimeHm(record.updatedAt)}`
+        : (stateTag === 'off' ? `🏖️ NGÀY OFF • 🕒 ${formatTimeHm(record.updatedAt)}` : '⏳ CHƯA BÁO CÁO');
       ctx.font = `700 13.5px ${BC8_CANVAS_FONT}`;
       const bw = Math.max(150, ctx.measureText(badgeTxt).width + 32);
       const bx = PAD + innerW - 18 - bw;
@@ -1662,10 +1668,8 @@
     if (!state.members.length && !state.isAdmin) {
       body.innerHTML = renderEmptyConfigScreenHtml();
       bindEmptyConfigEvents();
-    } else if (!state.currentMember && !state.isAdmin) {
-      body.innerHTML = renderLoginScreenHtml();
-      bindLoginScreenEvents();
     } else {
+      // Vào thẳng bảng chụp báo cáo 8NTTT — không cần chọn người đăng nhập (tên ai người đó tự chụp!)
       body.innerHTML = renderDashboardHtml();
       bindDashboardEvents();
     }
@@ -1844,43 +1848,6 @@
       return true;
     });
 
-    const selfMember = state.currentMember;
-    const selfRec = selfMember ? normalizeReportRecord(state.reportsMap[selfMember.id], selfMember.id) : null;
-
-    const selfActionCardHtml = selfMember ? `
-      <section class="bc8-self-bar is-${selfRec ? (selfRec.status === 'off' ? 'off' : 'done') : 'pending'}">
-        <div class="bc8-self-left">
-          <span class="bc8-avatar is-${selfMember.role}">${escapeHtml(getInitials(selfMember.name))}</span>
-          <div class="bc8-self-info">
-            <div class="bc8-self-title">
-              <strong>${escapeHtml(selfMember.name)}</strong>
-              <span class="bc8-role-pill is-${selfMember.role}">${selfMember.role === 'pg' ? 'PG' : 'NV'}</span>
-              ${selfMember.area ? `<span class="bc8-area-chip">${escapeHtml(selfMember.area)}</span>` : ''}
-            </div>
-            <div class="bc8-self-status">
-              ${selfRec
-                ? (selfRec.status === 'off'
-                  ? `🏖️ Đã xác nhận <strong>Ngày OFF</strong> (${escapeHtml(dateVn)})`
-                  : `✅ Đã nộp <strong>${selfRec.photos.length} ảnh 8NTTT</strong> lúc ${formatTimeHm(selfRec.updatedAt)}`)
-                : `⏳ Bạn chưa nộp báo cáo hình ảnh 8NTTT ngày ${escapeHtml(dateVn)}`}
-            </div>
-          </div>
-        </div>
-        <div class="bc8-self-actions">
-          <button type="button" class="bc8-btn bc8-btn-primary" data-bc8-open-report="${escapeHtml(selfMember.id)}" data-bc8-init-status="working">
-            ${selfRec && selfRec.status === 'working' ? '📷 Thêm / Sửa ảnh' : '📸 Chụp / Gửi ảnh 8NTTT'}
-          </button>
-          ${(!selfRec || selfRec.status !== 'off') ? `
-            <button type="button" class="bc8-btn bc8-btn-off" data-bc8-open-report="${escapeHtml(selfMember.id)}" data-bc8-init-status="off">
-              🏖️ Ngày OFF
-            </button>` : `
-            <button type="button" class="bc8-btn" data-bc8-open-report="${escapeHtml(selfMember.id)}" data-bc8-init-status="off">
-              ✏️ Sửa ghi chú OFF
-            </button>`}
-        </div>
-      </section>
-    ` : '';
-
     const cardsHtml = !state.members.length
       ? `<div class="bc8-board-empty">
           <strong>Chưa có nhân viên / PG nào trong danh sách.</strong>
@@ -1889,13 +1856,15 @@
         </div>`
       : (visibleRows.length
         ? visibleRows.map(({ member, record, stateTag }, idx) => {
-          const canEdit = canModifyMemberReport(member.id);
-          const isMe = Boolean(selfMember && selfMember.id === member.id);
           const statusBadge = stateTag === 'done'
-            ? `<span class="bc8-status-pill is-done">✅ Đã nộp ${record.photos.length} ảnh • ${formatTimeHm(record.updatedAt)}</span>`
+            ? `<span class="bc8-status-pill is-done">✅ Đã nộp ${record.photos.length} ảnh</span>`
             : (stateTag === 'off'
               ? `<span class="bc8-status-pill is-off">🏖️ NGÀY OFF</span>`
               : `<span class="bc8-status-pill is-pending">⏳ Chưa báo cáo</span>`);
+
+          const timeBadge = record
+            ? `<span class="bc8-time-pill${stateTag === 'off' ? ' is-off' : ''}">🕒 ${stateTag === 'off' ? 'Báo OFF' : 'Báo cáo'} lúc ${formatDateTimeShort(record.updatedAt)}</span>`
+            : '';
 
           const thumbsHtml = (stateTag === 'done' && record && record.photos.length)
             ? `<div class="bc8-thumb-grid">
@@ -1912,7 +1881,7 @@
             : '';
 
           const offBannerHtml = stateTag === 'off'
-            ? `<div class="bc8-off-note-box">🏖️ <strong>Ngày OFF</strong> — Nhân sự nghỉ ca hôm nay (đã ẩn mục chụp hình).${record && record.note ? ` <span class="bc8-off-reason">Ghi chú: ${escapeHtml(record.note)}</span>` : ''}</div>`
+            ? `<div class="bc8-off-note-box">🏖️ <strong>Ngày OFF</strong> — Đã ẩn mục chụp hình (xác nhận lúc <strong>${formatTimeHm(record.updatedAt)}</strong>).${record && record.note ? ` <span class="bc8-off-reason">Ghi chú: ${escapeHtml(record.note)}</span>` : ''}</div>`
             : '';
 
           const noteHtml = (stateTag === 'done' && record && record.note)
@@ -1920,7 +1889,7 @@
             : '';
 
           return `
-            <article class="bc8-member-card is-${stateTag}${isMe ? ' is-me' : ''}">
+            <article class="bc8-member-card is-${stateTag}">
               <div class="bc8-card-head">
                 <div class="bc8-card-ident">
                   <span class="bc8-stt-badge is-${member.role}">${idx + 1}</span>
@@ -1928,21 +1897,22 @@
                     <div class="bc8-card-name-row">
                       <strong class="bc8-card-name">${escapeHtml(member.name)}</strong>
                       <span class="bc8-role-pill is-${member.role}">${member.role === 'pg' ? 'PG' : 'NV'}</span>
-                      ${isMe ? '<span class="bc8-me-tag">Bạn</span>' : ''}
                     </div>
-                    ${(member.code || member.area) ? `<div class="bc8-card-meta">${[member.code, member.area].filter(Boolean).map(escapeHtml).join(' • ')}</div>` : ''}
+                    <div class="bc8-card-meta-row">
+                      ${(member.code || member.area) ? `<span class="bc8-card-meta">${[member.code, member.area].filter(Boolean).map(escapeHtml).join(' • ')}</span>` : ''}
+                      ${timeBadge}
+                    </div>
                   </div>
                 </div>
                 <div class="bc8-card-head-right">
                   ${statusBadge}
-                  ${canEdit ? `
-                    <div class="bc8-card-actions">
-                      <button type="button" class="bc8-btn bc8-btn-sm${stateTag === 'pending' ? ' bc8-btn-primary' : ''}" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="${stateTag === 'off' ? 'off' : 'working'}">
-                        ${stateTag === 'pending' ? '📸 Báo cáo' : '✏️ Sửa'}
-                      </button>
-                      ${stateTag === 'pending' ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-off" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="off" title="Chọn Ngày OFF">🏖️ Ngày OFF</button>` : ''}
-                      ${record ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-danger-outline" data-bc8-delete-report="${escapeHtml(member.id)}" title="Xóa báo cáo">🗑️</button>` : ''}
-                    </div>` : ''}
+                  <div class="bc8-card-actions">
+                    <button type="button" class="bc8-btn bc8-btn-sm${stateTag === 'pending' ? ' bc8-btn-primary' : ''}" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="${stateTag === 'off' ? 'off' : 'working'}">
+                      ${stateTag === 'pending' ? '📸 Chụp báo cáo' : (stateTag === 'done' ? '📷 Thêm / Sửa' : '✏️ Sửa')}
+                    </button>
+                    ${stateTag === 'pending' ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-off" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="off" title="Chọn Ngày OFF">🏖️ Ngày OFF</button>` : ''}
+                    ${record ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-danger-outline" data-bc8-delete-report="${escapeHtml(member.id)}" title="Xóa báo cáo">🗑️</button>` : ''}
+                  </div>
                 </div>
               </div>
               ${thumbsHtml}
@@ -1960,9 +1930,8 @@
             <h2 class="bc8-hero-title">📸 BÁO CÁO HÌNH ẢNH 8NTTT</h2>
             <div class="bc8-hero-user-row">
               ${state.isAdmin
-                ? `<span class="bc8-user-chip is-admin">👑 Chế độ Quản trị (Toàn quyền)</span>`
-                : `<span class="bc8-user-chip">👤 ${escapeHtml(selfMember.name)} • ${selfMember.role === 'pg' ? 'PG' : 'NV'}</span>`}
-              <button type="button" class="bc8-btn bc8-btn-sm bc8-btn-glass" id="bc8BtnSwitchUser">🔄 Đổi người</button>
+                ? `<span class="bc8-user-chip is-admin">👑 Chế độ Quản trị (Cấu hình DS NV / PG)</span>`
+                : `<span class="bc8-user-chip">⚡ Vào thẳng báo cáo • Tên ai người đó bấm chụp</span>`}
             </div>
           </div>
           <div class="bc8-hero-actions">
@@ -1990,9 +1959,6 @@
           </div>
         </div>
       </header>
-
-      <!-- Thanh báo cáo nhanh của chính nhân sự đang đăng nhập -->
-      ${selfActionCardHtml}
 
       <!-- KPI tổng quan trong ngày -->
       <section class="bc8-kpi-grid">
