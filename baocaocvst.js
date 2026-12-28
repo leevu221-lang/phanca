@@ -49,9 +49,17 @@
 
   const CVST_DEFAULT_TASKS = [
     {
-      id: 'kho_1',
+      id: 'kho_3',
       group: 'kho',
       order: 1,
+      title: 'Kiểm tra lệnh CK online, GHTK, lostsale.',
+      important: false,
+      active: true
+    },
+    {
+      id: 'kho_1',
+      group: 'kho',
+      order: 2,
       title: 'Chuyển all hàng lỗi và jobcard về kho bảo hành.',
       important: false,
       active: true
@@ -59,16 +67,8 @@
     {
       id: 'kho_2',
       group: 'kho',
-      order: 2,
-      title: 'Up hình máy cũ.',
-      important: false,
-      active: true
-    },
-    {
-      id: 'kho_3',
-      group: 'kho',
       order: 3,
-      title: 'Kiểm tra lệnh CK online, GHTK, lostsale.',
+      title: 'Up hình máy cũ.',
       important: false,
       active: true
     },
@@ -263,6 +263,15 @@
       seen.add(item.id);
       out.push(item);
     });
+    // Nâng cấp tự động thứ tự mặc định cũ của BP KHO (kho_3 lên số 1) mà vẫn giữ nguyên ID để không lệch báo cáo đã nộp
+    const k1 = out.find((t) => t.id === 'kho_1');
+    const k2 = out.find((t) => t.id === 'kho_2');
+    const k3 = out.find((t) => t.id === 'kho_3');
+    if (k1 && k2 && k3 && k1.order === 1 && k2.order === 2 && k3.order === 3) {
+      k3.order = 1;
+      k1.order = 2;
+      k2.order = 3;
+    }
     out.sort((a, b) => {
       if (a.group !== b.group) return a.group === 'kho' ? -1 : 1;
       return (a.order || 0) - (b.order || 0);
