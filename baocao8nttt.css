@@ -79,21 +79,21 @@
 }
 
 .bc8-btn-off {
-  background: #f5f3ff;
-  border-color: #c4b5fd;
-  color: #6d28d9;
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #dc2626;
 }
 
 .bc8-btn-off:hover:not(:disabled) {
-  background: #ede9fe;
-  border-color: #8b5cf6;
+  background: #fee2e2;
+  border-color: #ef4444;
 }
 
 .bc8-btn-off-solid {
-  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
-  border-color: #6d28d9;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border-color: #b91c1c;
   color: #ffffff;
-  box-shadow: 0 6px 16px -6px rgba(109, 40, 217, 0.42);
+  box-shadow: 0 6px 16px -6px rgba(220, 38, 38, 0.45);
 }
 
 .bc8-btn-glass {
@@ -422,8 +422,8 @@
 }
 
 .bc8-mini-chip.is-off {
-  background: #ede9fe;
-  color: #6d28d9;
+  background: #fee2e2;
+  color: #dc2626;
 }
 
 .bc8-mini-chip.is-pending {
@@ -610,8 +610,8 @@
 }
 
 .bc8-self-bar.is-off {
-  border-color: #d8b4fe;
-  background: #faf5ff;
+  border-color: #fca5a5;
+  background: #fef2f2;
 }
 
 .bc8-self-left {
@@ -675,8 +675,8 @@
 }
 
 .bc8-kpi-card.is-off {
-  border-color: #d8b4fe;
-  background: #faf5ff;
+  border-color: #fca5a5;
+  background: #fef2f2;
 }
 
 .bc8-kpi-card.is-pending {
@@ -697,7 +697,7 @@
 }
 
 .bc8-kpi-card.is-done .bc8-kpi-val { color: #15803d; }
-.bc8-kpi-card.is-off .bc8-kpi-val { color: #6d28d9; }
+.bc8-kpi-card.is-off .bc8-kpi-val { color: #dc2626; }
 .bc8-kpi-card.is-pending .bc8-kpi-val { color: #b45309; }
 
 .bc8-kpi-sub {
@@ -747,7 +747,7 @@
 }
 
 .bc8-pill-tab.is-done.is-active { background: #15803d; border-color: #15803d; }
-.bc8-pill-tab.is-off.is-active { background: #6d28d9; border-color: #6d28d9; }
+.bc8-pill-tab.is-off.is-active { background: #dc2626; border-color: #dc2626; }
 .bc8-pill-tab.is-pending.is-active { background: #d97706; border-color: #d97706; }
 
 .bc8-search-box {
@@ -792,8 +792,8 @@
 }
 
 .bc8-member-card.is-off {
-  border-color: #ddd6fe;
-  background: #fdfaff;
+  border-color: #fca5a5;
+  background: #fef2f2;
 }
 
 .bc8-member-card.is-me {
@@ -872,7 +872,7 @@
 }
 
 .bc8-status-pill.is-done { background: #dcfce7; color: #15803d; }
-.bc8-status-pill.is-off { background: #ede9fe; color: #6d28d9; }
+.bc8-status-pill.is-off { background: #fee2e2; color: #dc2626; }
 .bc8-status-pill.is-pending { background: #fef3c7; color: #b45309; }
 
 .bc8-card-actions {
@@ -922,10 +922,10 @@
 .bc8-off-note-box {
   padding: 10px 13px;
   border-radius: 12px;
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
   font-size: 13px;
-  color: #5b21b6;
+  color: #b91c1c;
 }
 
 .bc8-off-reason {
@@ -1061,10 +1061,10 @@
 }
 
 .bc8-switch-btn.is-active.is-off {
-  background: #7c3aed;
-  border-color: #6d28d9;
+  background: #dc2626;
+  border-color: #b91c1c;
   color: #ffffff;
-  box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.38);
+  box-shadow: 0 4px 12px -4px rgba(220, 38, 38, 0.42);
 }
 
 .bc8-off-confirm-box {
@@ -1073,8 +1073,8 @@
   gap: 14px;
   padding: 16px;
   border-radius: 14px;
-  background: #f5f3ff;
-  border: 1.5px dashed #a78bfa;
+  background: #fef2f2;
+  border: 1.5px dashed #f87171;
 }
 
 .bc8-off-confirm-icon {
@@ -1088,7 +1088,7 @@
 }
 
 .bc8-off-confirm-text strong {
-  color: #5b21b6;
+  color: #b91c1c;
   font-size: 14.5px;
 }
 

@@ -1071,7 +1071,7 @@
 
     showBc8Toast(
       status === 'off'
-        ? `🏖️ Đã xác nhận ${member.name} nghỉ OFF ngày ${formatDateVn(dateKey)}!`
+        ? `🏖️ Đã xác nhận ${member.name} — Ngày OFF (${formatDateVn(dateKey)})!`
         : `✅ Đã lưu báo cáo 8NTTT (${record.photos.length} ảnh) của ${member.name}!`,
       'success'
     );
@@ -1147,7 +1147,7 @@
       return false;
     }
     if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      const label = rec.status === 'off' ? 'trạng thái nghỉ OFF' : `báo cáo (${rec.photos.length} ảnh)`;
+      const label = rec.status === 'off' ? 'trạng thái Ngày OFF' : `báo cáo (${rec.photos.length} ảnh)`;
       if (!window.confirm(`Xóa ${label} của "${rec.memberName}" ngày ${formatDateVn(state.selectedDate)}?`)) {
         return false;
       }
@@ -1277,7 +1277,7 @@
     const dowVn = getWeekdayLabelVn(state.selectedDate);
 
     if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
-      const sample = 'BÁO CÁO HÌNH ẢNH 8NTTT ĐÃ NỘP NGHỈ OFF CHƯA BÁO CÁO 0123456789%';
+      const sample = 'BÁO CÁO HÌNH ẢNH 8NTTT ĐÃ NỘP NGÀY OFF CHƯA BÁO CÁO 0123456789%';
       try {
         await Promise.all([
           document.fonts.load('700 15px "UTM Avo"', sample),
@@ -1360,7 +1360,7 @@
     // 3 ô KPI bên phải banner
     const kpiBoxes = [
       { lbl: 'ĐÃ BÁO CÁO', val: `${stats.doneCount}/${stats.activeRequired}`, bg: 'rgba(16,185,129,0.28)', fg: '#ecfdf5' },
-      { lbl: 'NGHỈ OFF', val: `${stats.offCount}`, bg: 'rgba(167,139,250,0.28)', fg: '#f5f3ff' },
+      { lbl: 'NGÀY OFF', val: `${stats.offCount}`, bg: 'rgba(239,68,68,0.34)', fg: '#fee2e2' },
       { lbl: 'CHƯA NỘP', val: `${stats.pendingCount}`, bg: 'rgba(251,191,36,0.28)', fg: '#fef9c3' }
     ];
     let kx = PAD + innerW - 28 - kpiBoxes.length * 144 - (kpiBoxes.length - 1) * 12;
@@ -1387,9 +1387,9 @@
       const ch = cardHeights[idx];
       ctx.save();
       roundRectPath(ctx, PAD, y, innerW, ch, 16);
-      ctx.fillStyle = stateTag === 'off' ? '#faf5ff' : (stateTag === 'done' ? '#ffffff' : '#fffbeb');
+      ctx.fillStyle = stateTag === 'off' ? '#fef2f2' : (stateTag === 'done' ? '#ffffff' : '#fffbeb');
       ctx.fill();
-      ctx.strokeStyle = stateTag === 'off' ? '#d8b4fe' : (stateTag === 'done' ? '#86efac' : '#fde68a');
+      ctx.strokeStyle = stateTag === 'off' ? '#fca5a5' : (stateTag === 'done' ? '#86efac' : '#fde68a');
       ctx.lineWidth = 1.8;
       ctx.stroke();
       ctx.restore();
@@ -1422,14 +1422,14 @@
       // Badge trạng thái góc phải
       const badgeTxt = stateTag === 'done'
         ? `✅ ĐÃ NỘP ${record.photos.length} ẢNH · ${formatTimeHm(record.updatedAt)}`
-        : (stateTag === 'off' ? '🏖️ NGHỈ OFF' : '⏳ CHƯA BÁO CÁO');
+        : (stateTag === 'off' ? '🏖️ NGÀY OFF' : '⏳ CHƯA BÁO CÁO');
       ctx.font = `700 13.5px ${BC8_CANVAS_FONT}`;
       const bw = Math.max(150, ctx.measureText(badgeTxt).width + 32);
       const bx = PAD + innerW - 18 - bw;
       roundRectPath(ctx, bx, y + 18, bw, 32, 999);
-      ctx.fillStyle = stateTag === 'done' ? '#dcfce7' : (stateTag === 'off' ? '#ede9fe' : '#fef3c7');
+      ctx.fillStyle = stateTag === 'done' ? '#dcfce7' : (stateTag === 'off' ? '#fee2e2' : '#fef3c7');
       ctx.fill();
-      ctx.fillStyle = stateTag === 'done' ? '#15803d' : (stateTag === 'off' ? '#6d28d9' : '#b45309');
+      ctx.fillStyle = stateTag === 'done' ? '#15803d' : (stateTag === 'off' ? '#dc2626' : '#b45309');
       ctx.textAlign = 'center';
       ctx.fillText(badgeTxt, bx + bw / 2, y + 39);
 
@@ -1727,7 +1727,7 @@
         const rec = normalizeReportRecord(state.reportsMap[m.id], m.id);
         const statusChip = rec
           ? (rec.status === 'off'
-            ? '<span class="bc8-mini-chip is-off">🏖️ OFF</span>'
+            ? '<span class="bc8-mini-chip is-off">🏖️ Ngày OFF</span>'
             : `<span class="bc8-mini-chip is-done">✅ ${rec.photos.length} ảnh</span>`)
           : '<span class="bc8-mini-chip is-pending">Chưa nộp</span>';
         return `
@@ -1860,7 +1860,7 @@
             <div class="bc8-self-status">
               ${selfRec
                 ? (selfRec.status === 'off'
-                  ? `🏖️ Đã xác nhận <strong>Nghỉ OFF</strong> ngày ${escapeHtml(dateVn)}`
+                  ? `🏖️ Đã xác nhận <strong>Ngày OFF</strong> (${escapeHtml(dateVn)})`
                   : `✅ Đã nộp <strong>${selfRec.photos.length} ảnh 8NTTT</strong> lúc ${formatTimeHm(selfRec.updatedAt)}`)
                 : `⏳ Bạn chưa nộp báo cáo hình ảnh 8NTTT ngày ${escapeHtml(dateVn)}`}
             </div>
@@ -1872,7 +1872,7 @@
           </button>
           ${(!selfRec || selfRec.status !== 'off') ? `
             <button type="button" class="bc8-btn bc8-btn-off" data-bc8-open-report="${escapeHtml(selfMember.id)}" data-bc8-init-status="off">
-              🏖️ Báo nghỉ OFF
+              🏖️ Ngày OFF
             </button>` : `
             <button type="button" class="bc8-btn" data-bc8-open-report="${escapeHtml(selfMember.id)}" data-bc8-init-status="off">
               ✏️ Sửa ghi chú OFF
@@ -1894,7 +1894,7 @@
           const statusBadge = stateTag === 'done'
             ? `<span class="bc8-status-pill is-done">✅ Đã nộp ${record.photos.length} ảnh • ${formatTimeHm(record.updatedAt)}</span>`
             : (stateTag === 'off'
-              ? `<span class="bc8-status-pill is-off">🏖️ NGHỈ OFF</span>`
+              ? `<span class="bc8-status-pill is-off">🏖️ NGÀY OFF</span>`
               : `<span class="bc8-status-pill is-pending">⏳ Chưa báo cáo</span>`);
 
           const thumbsHtml = (stateTag === 'done' && record && record.photos.length)
@@ -1940,7 +1940,7 @@
                       <button type="button" class="bc8-btn bc8-btn-sm${stateTag === 'pending' ? ' bc8-btn-primary' : ''}" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="${stateTag === 'off' ? 'off' : 'working'}">
                         ${stateTag === 'pending' ? '📸 Báo cáo' : '✏️ Sửa'}
                       </button>
-                      ${stateTag === 'pending' ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-off" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="off" title="Báo nghỉ OFF">🏖️ OFF</button>` : ''}
+                      ${stateTag === 'pending' ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-off" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="off" title="Chọn Ngày OFF">🏖️ Ngày OFF</button>` : ''}
                       ${record ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-danger-outline" data-bc8-delete-report="${escapeHtml(member.id)}" title="Xóa báo cáo">🗑️</button>` : ''}
                     </div>` : ''}
                 </div>
@@ -2007,7 +2007,7 @@
           <span class="bc8-kpi-sub">${stats.pct}% • ${stats.totalPhotos} ảnh</span>
         </div>
         <div class="bc8-kpi-card is-off">
-          <span class="bc8-kpi-lbl">NGHỈ OFF</span>
+          <span class="bc8-kpi-lbl">NGÀY OFF</span>
           <strong class="bc8-kpi-val">${stats.offCount}</strong>
           <span class="bc8-kpi-sub">Ẩn mục chụp hình</span>
         </div>
@@ -2025,7 +2025,7 @@
           <button type="button" class="bc8-pill-tab${state.filter === 'nv' ? ' is-active' : ''}" data-bc8-filter="nv">NV (${stats.nvCount})</button>
           <button type="button" class="bc8-pill-tab${state.filter === 'pg' ? ' is-active' : ''}" data-bc8-filter="pg">PG (${stats.pgCount})</button>
           <button type="button" class="bc8-pill-tab is-done${state.filter === 'done' ? ' is-active' : ''}" data-bc8-filter="done">✅ Đã nộp (${stats.doneCount})</button>
-          <button type="button" class="bc8-pill-tab is-off${state.filter === 'off' ? ' is-active' : ''}" data-bc8-filter="off">🏖️ OFF (${stats.offCount})</button>
+          <button type="button" class="bc8-pill-tab is-off${state.filter === 'off' ? ' is-active' : ''}" data-bc8-filter="off">🏖️ Ngày OFF (${stats.offCount})</button>
           <button type="button" class="bc8-pill-tab is-pending${state.filter === 'pending' ? ' is-active' : ''}" data-bc8-filter="pending">⏳ Chưa nộp (${stats.pendingCount})</button>
         </div>
         <input type="search" id="bc8BoardSearch" class="bc8-input bc8-search-box" placeholder="🔍 Tìm nhân viên / PG / khu vực..." value="${escapeHtml(state.searchQuery)}">
@@ -2172,7 +2172,7 @@
           <div class="bc8-off-confirm-icon">🏖️</div>
           <div class="bc8-off-confirm-text">
             <strong>Đang chọn chế độ Ngày OFF</strong>
-            <span>Mục chụp hình &amp; chọn ảnh 8NTTT đã được tự động ẩn. Bấm <b>Xác nhận nghỉ OFF</b> để lưu nhanh.</span>
+            <span>Mục chụp hình &amp; chọn ảnh 8NTTT đã được tự động ẩn. Bấm <b>Xác nhận Ngày OFF</b> để lưu nhanh.</span>
           </div>
         </div>
       `
@@ -2233,7 +2233,7 @@
                 📸 Đi làm — Chụp hình 8NTTT
               </button>
               <button type="button" class="bc8-switch-btn${isOff ? ' is-active is-off' : ''}" id="bc8ModeOff" data-bc8-mode="off"${state.reportSubmitting ? ' disabled' : ''}>
-                🏖️ Ngày OFF (Nghỉ)
+                🏖️ Ngày OFF
               </button>
             </div>
 
@@ -2253,7 +2253,7 @@
             <button type="button" class="bc8-btn ${isOff ? 'bc8-btn-off-solid' : 'bc8-btn-primary'}" id="bc8ReportSubmit"${state.reportSubmitting || state.reportCompressingCount > 0 ? ' disabled' : ''}>
               ${state.reportSubmitting
                 ? '⏳ Đang lưu...'
-                : (isOff ? '🏖️ Xác nhận nghỉ OFF' : `🚀 Lưu báo cáo (${photoCount} ảnh)`)}
+                : (isOff ? '🏖️ Xác nhận Ngày OFF' : `🚀 Lưu báo cáo (${photoCount} ảnh)`)}
             </button>
           </div>
         </div>
