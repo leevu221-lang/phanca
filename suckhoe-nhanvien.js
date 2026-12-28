@@ -51,6 +51,13 @@
 
   const nvState = {
     data: null,
+    realtimeData: null,
+    rtSourceImageUrl: '',
+    rtRawOcrDump: '',
+    rtFilter: 'all', // 'all' | 'pass' | 'near' | 'miss' | 'zero'
+    rtSortBy: 'dt_desc', // 'dt_desc' | 'ht_desc' | 'ht_asc' | 'qty_desc' | 'default'
+    rtSearch: '',
+    rtShowAllOutside: false,
     roster: {
       onlyListed: true,
       updatedAt: 0,
@@ -422,6 +429,45 @@
     const whole = Math.floor(abs / 1000);
     const frac = String(abs % 1000).padStart(3, '0');
     return `${sign}${whole.toLocaleString('en-US')},${frac} tỷ`;
+  }
+
+  // Hiển thị doanh thu/target Realtime: giữ tối đa 2 chữ số thập phân khi nhỏ hơn 1000 (VD: 10.08 tr, 15 tr, -120 tr)
+  function fmtRtRev(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
+    const num = Number(n);
+    const abs = Math.abs(num);
+    if (abs >= 1000) return fmtRev(num);
+    const rounded2 = Math.round(num * 100) / 100;
+    if (Math.abs(rounded2 - Math.round(rounded2)) < 0.005) {
+      return `${Math.round(rounded2)} tr`;
+    }
+    const fixed = rounded2.toFixed(2).replace(/\.?0+$/, '');
+    return `${fixed} tr`;
+  }
+
+  function getStoreRealtimeTargetInfo() {
+    const st = (typeof window !== 'undefined' && window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function')
+      ? window.SucKhoeModule.getState()
+      : null;
+    const rt = st && st.realtimeCurrent ? st.realtimeCurrent : null;
+    const rawTarget = (rt && rt.targetDt !== null && rt.targetDt !== undefined && Number.isFinite(Number(rt.targetDt)) && Number(rt.targetDt) > 0)
+      ? Math.round(Number(rt.targetDt) * 100) / 100
+      : null;
+    const rawOrig = rt ? (rt.origTargetDt !== undefined ? rt.origTargetDt : rt.originalTargetDt) : null;
+    const origTarget = (rawOrig !== null && rawOrig !== undefined && Number.isFinite(Number(rawOrig)) && Number(rawOrig) > 0)
+      ? Math.round(Number(rawOrig) * 100) / 100
+      : null;
+    const dtQuyDoi = (rt && rt.dtQuyDoi !== null && rt.dtQuyDoi !== undefined && Number.isFinite(Number(rt.dtQuyDoi)))
+      ? Number(rt.dtQuyDoi)
+      : null;
+    return {
+      targetDt: rawTarget,
+      originalTargetDt: origTarget,
+      isAdjusted: Boolean(rawTarget !== null && origTarget !== null && Math.abs(rawTarget - origTarget) >= 0.5),
+      dtQuyDoi,
+      reportDate: (rt && rt.reportDate) ? String(rt.reportDate).trim() : '',
+      storeCode: (st && st.storeCode) ? st.storeCode : ''
+    };
   }
 
   function fmtInt(n) {
@@ -1002,6 +1048,945 @@
       reportDate: dateM ? `Tới ${dateM[1]}` : '',
       capturedAt: capM ? capM[1] : ''
     };
+  }
+
+  function parseRealtimeHeaderMetadata(headerText, rowCount) {
+    const text = String(headerText || '').replace(/\s+/g, ' ').trim();
+    const capM = text.match(/(\d{1,2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{4})/);
+    const dayM = text.match(/(?:trong\s*ng[aà]y|ng[aà]y)\s*(\d{1,2}\/\d{1,2})/i);
+    const updM = text.match(/(?:c[aậ]p\s*nh[aậ]t|l[uú]c)\s*(\d{1,2}:\d{2})/i);
+    const tagParts = [];
+    if (dayM) tagParts.push(dayM[1]);
+    if (updM) tagParts.push(updM[1]);
+    const reportDate = tagParts.join(' · ') || (capM ? capM[1].split(' ')[0] : 'Hôm nay');
+    const title = tagParts.length
+      ? `DOANH THU NHÂN VIÊN · REALTIME (${tagParts.join(' · ')})`
+      : 'DOANH THU NHÂN VIÊN · REALTIME';
+    return {
+      title,
+      subtitle: `Toàn công ty · ${rowCount} nhân viên`,
+      reportDate,
+      capturedAt: capM ? capM[1] : ''
+    };
+  }
+
+  // Cắt sạch 1 ô số trong bảng nhân viên (lọc triệt để watermark lum >= 188, phát hiện dấu âm "-" trực tiếp trên pixel cho -9, -120)
+  function renderStaffNumericCellCanvas(srcCanvas, x0Frac, x1Frac, cy, avgPitch) {
+    const sw = srcCanvas.width;
+    const sh = srcCanvas.height;
+    const sx = Math.max(0, Math.round(sw * x0Frac));
+    const sx2 = Math.min(sw, Math.round(sw * x1Frac));
+    const cropW = Math.max(8, sx2 - sx);
+    const halfH = Math.max(11, Math.min(20, Math.round((avgPitch || 48) * 0.36)));
+    const sy = Math.max(0, Math.min(sh - halfH * 2, Math.round(cy - halfH)));
+    const cropH = Math.min(sh - sy, halfH * 2);
+    if (cropW < 4 || cropH < 4) return { canvas: null, hasInk: false, hasLeadingMinus: false };
+
+    const rawC = document.createElement('canvas');
+    rawC.width = cropW;
+    rawC.height = cropH;
+    const rctx = rawC.getContext('2d', { willReadFrequently: true });
+    rctx.fillStyle = '#ffffff';
+    rctx.fillRect(0, 0, cropW, cropH);
+    rctx.drawImage(srcCanvas, sx, sy, cropW, cropH, 0, 0, cropW, cropH);
+
+    const img = rctx.getImageData(0, 0, cropW, cropH);
+    const d = img.data;
+    let minX = cropW, maxX = -1, minY = cropH, maxY = -1, inkPx = 0;
+
+    for (let y = 0; y < cropH; y++) {
+      for (let x = 0; x < cropW; x++) {
+        const i = (y * cropW + x) * 4;
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        let v = 255;
+        if (lum < 188) {
+          v = Math.max(0, Math.min(255, Math.round((lum - 45) * (255 / 140))));
+        }
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+        if (v < 215) {
+          inkPx++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    rctx.putImageData(img, 0, 0);
+
+    if (inkPx < 4 || maxX < minX || maxY < minY) {
+      return { canvas: null, hasInk: false, hasLeadingMinus: false };
+    }
+    const inkW = maxX - minX + 1;
+    const inkH = maxY - minY + 1;
+    // Bỏ qua gạch ngang "—" trống
+    if (inkH <= 4 && inkW >= inkH * 2.2) {
+      return { canvas: null, hasInk: false, hasLeadingMinus: false };
+    }
+
+    // Kiểm tra hình học dấu âm "-" đứng đầu số (VD: -9, -120)
+    let hasLeadingMinus = false;
+    const colMinY = new Int32Array(cropW).fill(cropH);
+    const colMaxY = new Int32Array(cropW).fill(-1);
+    const colCnt = new Int32Array(cropW);
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (d[(y * cropW + x) * 4] < 205) {
+          colCnt[x]++;
+          if (y < colMinY[x]) colMinY[x] = y;
+          if (y > colMaxY[x]) colMaxY[x] = y;
+        }
+      }
+    }
+    const runs = [];
+    let inR = false, r0 = 0;
+    for (let x = minX; x <= maxX; x++) {
+      if (colCnt[x] > 0 && !inR) { inR = true; r0 = x; }
+      else if (colCnt[x] === 0 && inR) { runs.push([r0, x - 1]); inR = false; }
+    }
+    if (inR) runs.push([r0, maxX]);
+    if (runs.length >= 2) {
+      const stats = runs.map(([x0, x1]) => {
+        let mnY = cropH, mxY = -1, cnt = 0;
+        for (let x = x0; x <= x1; x++) {
+          if (colMinY[x] < mnY) mnY = colMinY[x];
+          if (colMaxY[x] > mxY) mxY = colMaxY[x];
+          cnt += colCnt[x];
+        }
+        const rw = x1 - x0 + 1;
+        const rh = mxY - mnY + 1;
+        return { x0, x1, w: rw, minY: mnY, maxY: mxY, h: rh, midY: (mnY + mxY) / 2, fill: cnt / Math.max(1, rw * rh) };
+      });
+      const first = stats[0];
+      const restTall = stats.slice(1).filter((s) => s.h >= Math.max(7, inkH * 0.65));
+      if (restTall.length && stats[1].h >= Math.max(7, inkH * 0.65)) {
+        const dTop = Math.min(...restTall.map((s) => s.minY));
+        const dBot = Math.max(...restTall.map((s) => s.maxY));
+        const dH = Math.max(1, dBot - dTop + 1);
+        const relMid = (first.midY - dTop) / dH;
+        const gap = stats[1].x0 - first.x1;
+        hasLeadingMinus = (
+          first.w >= Math.max(3, dH * 0.24) &&
+          first.w <= dH * 0.95 &&
+          first.h >= 1 &&
+          first.h <= Math.max(3, dH * 0.34) &&
+          first.w / first.h >= 1.5 &&
+          first.fill >= 0.55 &&
+          relMid >= 0.25 && relMid <= 0.78 &&
+          gap >= 1 && gap <= dH * 0.95
+        );
+      }
+    }
+
+    const cx0 = Math.max(0, minX - 2);
+    const cy0 = Math.max(0, minY - 2);
+    const cx1 = Math.min(cropW, maxX + 3);
+    const cy1 = Math.min(cropH, maxY + 3);
+    const cw = Math.max(4, cx1 - cx0);
+    const ch = Math.max(4, cy1 - cy0);
+    const scale = Math.min(4.2, Math.max(3.0, 48 / ch));
+    const pad = 16;
+    const outW = Math.round(cw * scale) + pad * 2;
+    const outH = Math.round(ch * scale) + pad * 2;
+
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const octx = out.getContext('2d', { willReadFrequently: true });
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, outW, outH);
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(rawC, cx0, cy0, cw, ch, pad, pad, Math.round(cw * scale), Math.round(ch * scale));
+
+    return { canvas: out, hasInk: true, hasLeadingMinus };
+  }
+
+  async function ocrStaffNumericCell(srcCanvas, x0Frac, x1Frac, cy, avgPitch, workerNum) {
+    const cell = renderStaffNumericCellCanvas(srcCanvas, x0Frac, x1Frac, cy, avgPitch);
+    if (!cell.hasInk || !cell.canvas || !workerNum) return '';
+    try {
+      const res = await workerNum.recognize(cell.canvas);
+      let txt = (res && res.data && res.data.text) ? res.data.text.replace(/\s+/g, ' ').trim() : '';
+      if (txt && /\d/.test(txt) && cell.hasLeadingMinus) {
+        if (/^[.,]\s*\d/.test(txt)) txt = `-${txt.replace(/^[.,]\s*/, '')}`;
+        else if (!/^[+\-−–—]/.test(txt)) txt = `-${txt}`;
+      }
+      return txt;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function normalizeRealtimeStaffData(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const list = Array.isArray(raw.items) ? raw.items : [];
+    const items = list.map((it) => {
+      if (!it || typeof it !== 'object') return null;
+      let code = String(it.code || '').trim();
+      let name = String(it.name || '').trim();
+      if (!code && name) {
+        const sp = splitCodeAndName(name);
+        code = sp.code;
+        name = sp.name;
+      }
+      if (!name && !code) return null;
+      if (!name) name = `NV ${code}`;
+      const qty = (it.qty === null || it.qty === undefined || it.qty === '') ? 0 : Math.round(Number(it.qty) || 0);
+      const dtQd = (it.dtQd === null || it.dtQd === undefined || it.dtQd === '') ? 0 : Math.round((Number(it.dtQd) || 0) * 100) / 100;
+      const loanQd = (it.loanQd === null || it.loanQd === undefined || it.loanQd === '') ? 0 : Math.round((Number(it.loanQd) || 0) * 100) / 100;
+      const sharePct = (it.sharePct === null || it.sharePct === undefined || it.sharePct === '' || !Number.isFinite(Number(it.sharePct)))
+        ? null
+        : Math.round(Number(it.sharePct) * 10) / 10;
+      return {
+        code,
+        name,
+        role: String(it.role || '').trim(),
+        qty,
+        dtQd,
+        loanQd,
+        sharePct
+      };
+    }).filter(Boolean);
+    if (!items.length) return null;
+    return {
+      period: 'realtime',
+      title: String(raw.title || 'DOANH THU NHÂN VIÊN · REALTIME').trim().toLocaleUpperCase('vi-VN'),
+      subtitle: String(raw.subtitle || `Toàn công ty · ${items.length} nhân viên`).trim(),
+      reportDate: String(raw.reportDate || '').trim(),
+      capturedAt: String(raw.capturedAt || '').trim(),
+      updatedAt: Number(raw.updatedAt) || Date.now(),
+      sourceMode: String(raw.sourceMode || 'ocr'),
+      items
+    };
+  }
+
+  async function analyzeRealtimeStaffCanvas(srcCanvas, dataUrl, opts = {}) {
+    const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : () => {};
+    const ensureTesseract = typeof opts.ensureTesseract === 'function'
+      ? opts.ensureTesseract
+      : (window.SucKhoeModule && window.SucKhoeModule.ensureTesseractLoaded);
+    if (!ensureTesseract) throw new Error('Chưa sẵn sàng thư viện OCR.');
+
+    nvState.rtSourceImageUrl = dataUrl || '';
+    const geo = detectStaffTableGeometry(srcCanvas);
+    const rowCount = geo.rowCenters.length;
+    if (rowCount < 1) {
+      throw new Error('Không phát hiện được dòng nhân viên trong ảnh Realtime.');
+    }
+
+    onProgress(`Đã tách ${rowCount} nhân viên (Realtime) • Khởi tạo OCR...`, 16);
+    const Tesseract = await ensureTesseract();
+
+    let workerVie = null;
+    let workerNum = null;
+    try {
+      try {
+        workerVie = await Tesseract.createWorker('vie+eng');
+      } catch (e) {
+        workerVie = await Tesseract.createWorker('eng');
+      }
+      workerNum = await Tesseract.createWorker('eng');
+      if (typeof workerNum.setParameters === 'function') {
+        try {
+          await workerNum.setParameters({
+            tessedit_pageseg_mode: '7',
+            tessedit_char_whitelist: '0123456789.,+-% '
+          });
+        } catch (e) { }
+      }
+
+      onProgress('Đang đọc tiêu đề & khung giờ Realtime...', 24);
+      const headerCanvas = buildHeaderStripCanvas(srcCanvas, geo.headerBand ? geo.headerBand[0] : Math.round(geo.h * 0.09));
+      const headRes = await workerVie.recognize(headerCanvas);
+      const headerText = (headRes && headRes.data && headRes.data.text) ? headRes.data.text.trim() : '';
+
+      onProgress(`Đang đọc tên ${rowCount} nhân viên...`, 38);
+      const nameStrip = buildSlotColumnStripCanvas(srcCanvas, 0.036, 0.292, geo.rowCenters, geo.avgPitch, 'blue');
+      const nameRes = await workerVie.recognize(nameStrip.canvas);
+      const nameSlots = mapOcrResultToSlots(nameRes, rowCount, nameStrip.slotH);
+
+      const dumpLines = [];
+      const items = [];
+      const hasRoster = Boolean(nvState.roster && nvState.roster.members && nvState.roster.members.length > 0);
+
+      for (let i = 0; i < rowCount; i++) {
+        const pctNow = 42 + Math.round(((i + 1) / rowCount) * 52);
+        onProgress(`Đang đọc số liệu Realtime NV ${i + 1}/${rowCount}...`, pctNow);
+        const cy = geo.rowCenters[i];
+        const rawName = nameSlots[i] || `Nhân viên ${i + 1}`;
+        const sp = splitCodeAndName(rawName);
+        const qtyStr = await ocrStaffNumericCell(srcCanvas, 0.300, 0.392, cy, geo.avgPitch, workerNum);
+        const dtStr = await ocrStaffNumericCell(srcCanvas, 0.396, 0.515, cy, geo.avgPitch, workerNum);
+        const loanStr = await ocrStaffNumericCell(srcCanvas, 0.520, 0.642, cy, geo.avgPitch, workerNum);
+        const shareStr = await ocrStaffNumericCell(srcCanvas, 0.646, 0.740, cy, geo.avgPitch, workerNum);
+
+        const qty = parseNum(qtyStr);
+        const dtQd = parseNum(dtStr);
+        const loanQd = parseNum(loanStr);
+        const sharePct = parseNum(shareStr);
+        const ros = hasRoster ? findRosterMatch({ code: sp.code, name: sp.name || rawName }, nvState.roster) : null;
+
+        dumpLines.push(`#${i + 1}: ${rawName} | SL=${qtyStr} | DT=${dtStr} | Vay=${loanStr} | %=${shareStr}`);
+        items.push({
+          code: (ros && ros.code) ? ros.code : sp.code,
+          name: (ros && ros.name) ? ros.name : (sp.name || rawName),
+          role: ros ? ros.role : '',
+          qty: qty !== null ? Math.round(qty) : 0,
+          dtQd: dtQd !== null ? dtQd : 0,
+          loanQd: loanQd !== null ? loanQd : 0,
+          sharePct
+        });
+      }
+
+      nvState.rtRawOcrDump = `=== HEADER REALTIME ===\n${headerText}\n\n=== ${rowCount} DÒNG NV REALTIME ===\n${dumpLines.join('\n')}`;
+      const meta = parseRealtimeHeaderMetadata(headerText, items.length);
+      const normalized = normalizeRealtimeStaffData({
+        ...meta,
+        updatedAt: Date.now(),
+        sourceMode: 'ocr',
+        items
+      });
+      nvState.realtimeData = normalized;
+      nvState.rtFilter = 'all';
+      nvState.rtSortBy = 'dt_desc';
+      nvState.rtSearch = '';
+      renderRealtime();
+      return normalized;
+    } finally {
+      if (workerVie && typeof workerVie.terminate === 'function') {
+        try { await workerVie.terminate(); } catch (e) { }
+      }
+      if (workerNum && typeof workerNum.terminate === 'function') {
+        try { await workerNum.terminate(); } catch (e) { }
+      }
+    }
+  }
+
+  async function analyzeRealtimeStaffFile(file) {
+    if (!file || nvState.scanning) return null;
+    nvState.scanning = true;
+    const setStoreProg = (vis, text, pct) => {
+      const box = document.getElementById('skProgressBox');
+      const lbl = document.getElementById('skProgressLabel');
+      const pctEl = document.getElementById('skProgressPct');
+      const fill = document.getElementById('skProgressFill');
+      if (!box) return;
+      box.classList.toggle('is-visible', Boolean(vis));
+      if (lbl && text !== undefined) lbl.textContent = text;
+      const cl = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      if (pctEl) pctEl.textContent = `${cl}%`;
+      if (fill) fill.style.width = `${cl}%`;
+    };
+    setStoreProg(true, 'Đang nạp ảnh bảng Doanh thu Nhân viên Realtime...', 8);
+    try {
+      const { img, dataUrl } = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
+        reader.onload = () => {
+          const url = String(reader.result || '');
+          const im = new Image();
+          im.onerror = () => reject(new Error('Tệp không phải hình ảnh hợp lệ.'));
+          im.onload = () => resolve({ img: im, dataUrl: url });
+          im.src = url;
+        };
+        reader.readAsDataURL(file);
+      });
+      const srcCanvas = document.createElement('canvas');
+      const maxW = 1600;
+      const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
+      srcCanvas.width = Math.round(img.naturalWidth * scale);
+      srcCanvas.height = Math.round(img.naturalHeight * scale);
+      srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
+
+      const parsed = await analyzeRealtimeStaffCanvas(srcCanvas, dataUrl, {
+        onProgress: (msg, pct) => setStoreProg(true, msg, pct)
+      });
+      setStoreProg(false, '', 100);
+      if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+        await window.SucKhoeModule.syncNow(['realtimeStaffHealth']);
+      }
+      if (window.SucKhoeModule && typeof window.SucKhoeModule.setStorePeriod === 'function') {
+        window.SucKhoeModule.setStorePeriod('realtime', false);
+      }
+      showToastMsg(`Phân tích xong Bảng Doanh thu NV ⚡ REALTIME (${parsed.items.length} NV) & đã đồng bộ!`, 'success');
+      return parsed;
+    } catch (err) {
+      setStoreProg(false, '', 0);
+      showToastMsg('Lỗi phân tích ảnh DT NV Realtime: ' + (err && err.message ? err.message : err), 'error');
+      return null;
+    } finally {
+      nvState.scanning = false;
+    }
+  }
+
+  function computeRealtimeStaffAnalytics(data) {
+    const rawItems = (data && Array.isArray(data.items)) ? data.items : [];
+    const storeInfo = getStoreRealtimeTargetInfo();
+    const roster = nvState.roster || { onlyListed: true, members: [] };
+    const rosterMembers = Array.isArray(roster.members) ? roster.members.filter((m) => m && ((m.name || '').trim() || (m.code || '').trim())) : [];
+    const hasRoster = rosterMembers.length > 0;
+
+    // Nhân viên đã cấu hình nhận Target ngày (ưu tiên các NV bật giao Target trong Cấu hình DS NV; nếu tất cả tắt thì lấy toàn bộ DS)
+    const targetRosterMembers = hasRoster
+      ? (rosterMembers.some((m) => m.targetEnabled !== false)
+        ? rosterMembers.filter((m) => m.targetEnabled !== false)
+        : rosterMembers)
+      : [];
+
+    const configuredCount = hasRoster ? targetRosterMembers.length : rawItems.length;
+    const storeTargetDay = storeInfo.targetDt;
+    const perStaffTarget = (storeTargetDay !== null && storeTargetDay > 0 && configuredCount > 0)
+      ? Math.round((storeTargetDay / configuredCount) * 100) / 100
+      : null;
+
+    const matchedRosterKeys = new Set();
+    const listedItems = [];
+    const outsideItems = [];
+
+    rawItems.forEach((raw, idx) => {
+      const matched = hasRoster ? findRosterMatch(raw, roster) : null;
+      const inRoster = hasRoster ? Boolean(matched) : true;
+      const inTargetPool = hasRoster
+        ? Boolean(matched && (targetRosterMembers.some((tm) => (tm.code && matched.code && normalizeCodeKey(tm.code) === normalizeCodeKey(matched.code)) || stripVn(tm.name) === stripVn(matched.name))))
+        : true;
+      if (matched) {
+        const mk = matched.code ? `c:${normalizeCodeKey(matched.code)}` : `n:${stripVn(matched.name)}`;
+        matchedRosterKeys.add(mk);
+      }
+      const itemTarget = inTargetPool ? perStaffTarget : null;
+      const dtQd = Number(raw.dtQd) || 0;
+      const qty = Math.round(Number(raw.qty) || 0);
+      const htPct = (itemTarget !== null && itemTarget > 0)
+        ? Math.round(((dtQd / itemTarget) * 100) * 10) / 10
+        : null;
+      const diff = (itemTarget !== null)
+        ? Math.round((dtQd - itemTarget) * 100) / 100
+        : null;
+      const status = htPct === null
+        ? 'none'
+        : (htPct >= 100 ? 'pass' : (htPct >= 80 ? 'near' : 'miss'));
+
+      const enriched = {
+        ...raw,
+        origIdx: idx,
+        code: (matched && matched.code) ? matched.code : (raw.code || ''),
+        name: (matched && matched.name) ? matched.name : (raw.name || ''),
+        role: matched ? (matched.role || '') : (raw.role || ''),
+        inRoster,
+        inTargetPool,
+        qty,
+        dtQd,
+        loanQd: Number(raw.loanQd) || 0,
+        targetQd: itemTarget,
+        htPct,
+        diff,
+        status
+      };
+      if (inRoster) listedItems.push(enriched);
+      else outsideItems.push(enriched);
+    });
+
+    // Bổ sung các NV đã cấu hình trong DS nhưng chưa xuất hiện trong ảnh chụp với số 0
+    if (hasRoster) {
+      targetRosterMembers.forEach((m, mIdx) => {
+        const mk = m.code ? `c:${normalizeCodeKey(m.code)}` : `n:${stripVn(m.name)}`;
+        if (matchedRosterKeys.has(mk)) return;
+        const itemTarget = perStaffTarget;
+        const htPct = (itemTarget !== null && itemTarget > 0) ? 0 : null;
+        listedItems.push({
+          origIdx: rawItems.length + mIdx,
+          code: m.code || '',
+          name: m.name || '',
+          role: m.role || '',
+          inRoster: true,
+          inTargetPool: true,
+          qty: 0,
+          dtQd: 0,
+          loanQd: 0,
+          targetQd: itemTarget,
+          htPct,
+          diff: itemTarget !== null ? -itemTarget : null,
+          status: htPct === null ? 'none' : 'miss'
+        });
+      });
+    }
+
+    const activeItems = (hasRoster && !nvState.rtShowAllOutside) ? listedItems : [...listedItems, ...outsideItems];
+    const targetedItems = activeItems.filter((it) => it.inTargetPool && it.targetQd !== null && it.targetQd > 0);
+    const passCount = targetedItems.filter((it) => it.status === 'pass').length;
+    const nearCount = targetedItems.filter((it) => it.status === 'near').length;
+    const missCount = targetedItems.filter((it) => it.status === 'miss').length;
+    const zeroOrNegCount = activeItems.filter((it) => (it.dtQd || 0) <= 0).length;
+    const totalDt = Math.round(activeItems.reduce((acc, it) => acc + (Number(it.dtQd) || 0), 0) * 100) / 100;
+    const totalQty = activeItems.reduce((acc, it) => acc + (Math.round(Number(it.qty) || 0)), 0);
+    const totalAllDt = Math.round(rawItems.reduce((acc, it) => acc + (Number(it.dtQd) || 0), 0) * 100) / 100;
+
+    return {
+      items: activeItems,
+      listedCount: listedItems.length,
+      outsideCount: outsideItems.length,
+      totalReportCount: rawItems.length,
+      hasRoster,
+      rosterCount: rosterMembers.length,
+      configuredCount,
+      storeInfo,
+      storeTargetDay,
+      perStaffTarget,
+      totalDt,
+      totalAllDt,
+      totalQty,
+      targetedCount: targetedItems.length,
+      passCount,
+      nearCount,
+      missCount,
+      zeroOrNegCount
+    };
+  }
+
+  function renderRealtime() {
+    const host = document.getElementById('skRealtimeStaffHost');
+    if (!host) return;
+    const period = (window.SucKhoeModule && typeof window.SucKhoeModule.getStorePeriod === 'function')
+      ? window.SucKhoeModule.getStorePeriod()
+      : 'cumulative';
+    if (period !== 'realtime') {
+      host.classList.remove('is-visible');
+      host.innerHTML = '';
+      return;
+    }
+
+    host.classList.add('is-visible');
+    const storeInfo = getStoreRealtimeTargetInfo();
+    const roster = nvState.roster || { members: [] };
+    const rosterMembers = Array.isArray(roster.members) ? roster.members.filter((m) => m && ((m.name || '').trim() || (m.code || '').trim())) : [];
+    const targetRoster = rosterMembers.some((m) => m.targetEnabled !== false)
+      ? rosterMembers.filter((m) => m.targetEnabled !== false)
+      : rosterMembers;
+    const d = nvState.realtimeData;
+
+    if (!d || !Array.isArray(d.items) || !d.items.length) {
+      const previewTarget = (storeInfo.targetDt && targetRoster.length > 0)
+        ? `Target ngày <strong>${fmtRtRev(storeInfo.targetDt)}</strong> ÷ <strong>${targetRoster.length} NV</strong> đã cấu hình = <strong>${fmtRtRev(storeInfo.targetDt / targetRoster.length)}/NV</strong>`
+        : (storeInfo.targetDt
+          ? `Target ngày hiện tại: <strong>${fmtRtRev(storeInfo.targetDt)}</strong> — hãy bấm <strong>Cấu hình DS NV</strong> để tự động chia đều target.`
+          : 'Tải ảnh KPI Realtime (có Target ngày) và ảnh bảng <strong>Doanh thu hợp nhất · Nhân viên · Realtime</strong> để tự chia target theo DS NV đã cấu hình.');
+      host.innerHTML = `
+        <section class="sk-td-card sk-rt-staff-empty-card">
+          <div class="sk-td-header">
+            <div class="sk-td-header-left">
+              <h4 class="sk-td-title">⚡ Doanh Thu Nhân Viên · Realtime</h4>
+              <div class="sk-td-sub"><span>${previewTarget}</span></div>
+            </div>
+            <div class="sk-td-header-actions">
+              <input type="file" id="skRtStaffInputFile" class="sk-file-hidden" accept="image/*">
+              <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skRtStaffBtnPick">📷 Chọn ảnh DT NV Realtime</button>
+              <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnRoster">⚙️ Cấu hình DS NV${rosterMembers.length ? ` (${rosterMembers.length})` : ''}</button>
+            </div>
+          </div>
+        </section>`;
+      const inp = document.getElementById('skRtStaffInputFile');
+      const btnPick = document.getElementById('skRtStaffBtnPick');
+      const btnRos = document.getElementById('skRtStaffBtnRoster');
+      if (btnPick && inp) btnPick.addEventListener('click', () => inp.click());
+      if (inp) {
+        inp.addEventListener('change', async (e) => {
+          const f = e.target && e.target.files && e.target.files[0];
+          if (f) await analyzeRealtimeStaffFile(f);
+          inp.value = '';
+        });
+      }
+      if (btnRos) btnRos.addEventListener('click', openRosterModal);
+      return;
+    }
+
+    const stats = computeRealtimeStaffAnalytics(d);
+    const q = stripVn(nvState.rtSearch || '').trim();
+    const filtered = stats.items.filter((it) => {
+      if (nvState.rtFilter === 'pass' && it.status !== 'pass') return false;
+      if (nvState.rtFilter === 'near' && it.status !== 'near') return false;
+      if (nvState.rtFilter === 'miss' && it.status !== 'miss') return false;
+      if (nvState.rtFilter === 'zero' && (it.dtQd || 0) > 0) return false;
+      if (q && !stripVn(`${it.code} ${it.name} ${it.role}`).includes(q)) return false;
+      return true;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+      if (nvState.rtSortBy === 'ht_desc') return (b.htPct ?? -99999) - (a.htPct ?? -99999) || (b.dtQd - a.dtQd);
+      if (nvState.rtSortBy === 'ht_asc') return (a.htPct ?? 99999) - (b.htPct ?? 99999) || (a.dtQd - b.dtQd);
+      if (nvState.rtSortBy === 'qty_desc') return (b.qty - a.qty) || (b.dtQd - a.dtQd);
+      if (nvState.rtSortBy === 'default') return a.origIdx - b.origIdx;
+      return (b.dtQd - a.dtQd) || (b.qty - a.qty);
+    });
+
+    const totSeg = Math.max(1, stats.targetedCount);
+    const passPct = (stats.passCount / totSeg) * 100;
+    const nearPct = (stats.nearCount / totSeg) * 100;
+    const missPct = (stats.missCount / totSeg) * 100;
+
+    const targetBannerHtml = (stats.storeTargetDay !== null && stats.perStaffTarget !== null)
+      ? `<div class="sk-nv-target-link-banner sk-rt-target-banner">
+          <div>
+            🎯 <strong>Target ngày: ${fmtRtRev(stats.storeTargetDay)}</strong>${stats.storeInfo.isAdjusted ? ` (đã chỉnh từ ${fmtRtRev(stats.storeInfo.originalTargetDt)})` : ''}
+            ÷ <strong>${stats.configuredCount} NV ${stats.hasRoster ? 'đã cấu hình' : 'trong bảng'}</strong>
+            = <strong class="sk-rt-target-unit">${fmtRtRev(stats.perStaffTarget)} / NV</strong>
+            • Tổng DT nhóm: <strong class="${stats.totalDt < 0 ? 'is-negative' : ''}">${fmtRtRev(stats.totalDt)}</strong> (${fmtInt(stats.totalQty)} SP)
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${stats.hasRoster && stats.outsideCount > 0 ? `<button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnToggleOutside">${nvState.rtShowAllOutside ? `📋 Chỉ DS cấu hình (${stats.listedCount})` : `👁️ Hiện đủ (${stats.totalReportCount} NV)`}</button>` : ''}
+            <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnRoster">⚙️ Cấu hình DS NV</button>
+          </div>
+        </div>`
+      : `<div class="sk-nv-target-link-banner is-warn">
+          <div>
+            ⚠️ <strong>Chưa có mốc "Target ngày" từ ảnh KPI Realtime.</strong> Hãy dán thêm ảnh KPI Realtime (hoặc bấm <strong>Điều chỉnh Target</strong>) để tự chia đều cho <strong>${stats.configuredCount} NV</strong>.
+          </div>
+          <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnRoster">⚙️ Cấu hình DS NV</button>
+        </div>`;
+
+    const rowsHtml = sorted.map((it, idx) => {
+      const rank = idx + 1;
+      const rankCls = rank === 1 ? 'is-top1' : (rank === 2 ? 'is-top2' : (rank === 3 ? 'is-top3' : ''));
+      const rankTxt = rank <= 3 ? (rank === 1 ? '🥇' : (rank === 2 ? '🥈' : '🥉')) : String(rank);
+      const tone = it.status === 'pass' ? 'is-pass' : (it.status === 'near' ? 'is-near' : (it.status === 'miss' ? 'is-miss' : 'is-none'));
+      const dtClass = it.dtQd < 0 ? 'is-negative' : (it.dtQd === 0 ? 'is-zero' : '');
+      const qtyClass = it.qty < 0 ? 'is-negative' : (it.qty === 0 ? 'is-zero' : '');
+      const roleChip = it.role ? `<span class="sk-nv-role-chip ${getRoleChipClass(it.role)}">${esc(it.role)}</span>` : (!it.inRoster ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : '');
+      const targetHtml = it.targetQd !== null ? fmtRtRev(it.targetQd) : '<span class="sk-nv-muted">—</span>';
+      const htHtml = it.htPct !== null
+        ? `<span class="sk-nv-ht-pill ${tone}">${fmtPct(it.htPct)}</span>`
+        : '<span class="sk-nv-muted">—</span>';
+
+      return `
+        <tr class="${it.dtQd < 0 ? 'is-rt-neg-row' : (!it.inTargetPool ? 'is-no-target' : '')}">
+          <td class="sk-nv-td-rank"><span class="sk-nv-rank-badge ${rankCls}">${rankTxt}</span></td>
+          <td class="sk-nv-td-name">
+            <div class="sk-td-prog-cell">
+              <span class="sk-nv-rank-badge sk-nv-rank-mob ${rankCls}">${rankTxt}</span>
+              <span class="sk-nv-meta-pills">
+                ${it.code ? `<span class="sk-nv-code-pill">${esc(it.code)}</span>` : `<span class="sk-td-dot ${tone}"></span>`}
+                ${roleChip}
+              </span>
+              <span class="sk-td-prog-name">${esc(it.name)}</span>
+            </div>
+          </td>
+          <td class="sk-td-num sk-rt-td-qty ${qtyClass}" data-label="Số lượng">${fmtInt(it.qty)}</td>
+          <td class="sk-td-num sk-nv-td-target" data-label="Target ngày">${targetHtml}</td>
+          <td class="sk-td-num sk-nv-td-dt ${dtClass}" data-label="DT QĐ">${fmtRtRev(it.dtQd)}</td>
+          <td class="sk-td-num sk-nv-td-ht" data-label="% HT ngày">${htHtml}</td>
+        </tr>`;
+    }).join('');
+
+    host.innerHTML = `
+      <section class="sk-td-card sk-rt-staff-card">
+        <div class="sk-td-header">
+          <div class="sk-td-header-left">
+            <h4 class="sk-td-title">⚡ ${esc(d.title)}</h4>
+            <div class="sk-td-sub">
+              ${stats.storeInfo.storeCode ? `<span>🏬 MÃ ST: ${esc(stats.storeInfo.storeCode)}</span>` : ''}
+              ${d.capturedAt ? `<span>🕒 Chụp lúc ${esc(d.capturedAt)}</span>` : (d.reportDate ? `<span>🕒 ${esc(d.reportDate)}</span>` : '')}
+              <span>👤 ${stats.items.length} NV${stats.hasRoster ? ` (DS cấu hình: ${stats.configuredCount} NV)` : ''}</span>
+            </div>
+          </div>
+          <div class="sk-td-header-actions">
+            <input type="file" id="skRtStaffInputFile" class="sk-file-hidden" accept="image/*">
+            <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnPick">📷 Cập nhật ảnh</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skRtStaffBtnExportPng">📸 Xuất ảnh PNG</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skRtStaffBtnClear">🗑️ Xóa</button>
+          </div>
+        </div>
+
+        ${targetBannerHtml}
+
+        ${stats.targetedCount > 0 ? `
+        <div class="sk-td-seg-wrap">
+          <div class="sk-td-seg-bar">
+            <div class="sk-td-seg is-pass" style="width:${passPct.toFixed(1)}%;" title="Đạt ≥ 100%: ${stats.passCount} NV"></div>
+            <div class="sk-td-seg is-near" style="width:${nearPct.toFixed(1)}%;" title="Cận đích 80–99%: ${stats.nearCount} NV"></div>
+            <div class="sk-td-seg is-miss" style="width:${missPct.toFixed(1)}%;" title="Chưa đạt < 80%: ${stats.missCount} NV"></div>
+          </div>
+          <div class="sk-td-seg-legend">
+            <span class="is-pass">● Đạt ≥ 100%: ${stats.passCount} NV</span>
+            <span class="is-near">● Cận đích 80–99%: ${stats.nearCount} NV</span>
+            <span class="is-miss">● Chưa đạt &lt; 80%: ${stats.missCount} NV</span>
+          </div>
+        </div>` : ''}
+
+        <div class="sk-td-toolbar">
+          <div class="sk-td-pills">
+            <button type="button" class="sk-td-pill${nvState.rtFilter === 'all' ? ' is-active' : ''}" data-rt-nv-filter="all">Tất cả (${stats.items.length})</button>
+            <button type="button" class="sk-td-pill is-pass${nvState.rtFilter === 'pass' ? ' is-active' : ''}" data-rt-nv-filter="pass">✓ Đạt ≥ 100% (${stats.passCount})</button>
+            <button type="button" class="sk-td-pill is-near${nvState.rtFilter === 'near' ? ' is-active' : ''}" data-rt-nv-filter="near">● Cận đích (${stats.nearCount})</button>
+            <button type="button" class="sk-td-pill is-miss${nvState.rtFilter === 'miss' ? ' is-active' : ''}" data-rt-nv-filter="miss">✕ Chưa đạt (${stats.missCount})</button>
+            ${stats.zeroOrNegCount > 0 ? `<button type="button" class="sk-td-pill${nvState.rtFilter === 'zero' ? ' is-active' : ''}" data-rt-nv-filter="zero">0 / Âm (${stats.zeroOrNegCount})</button>` : ''}
+          </div>
+          <div class="sk-nv-toolbar-right">
+            <input type="search" id="skRtStaffSearchInput" class="sk-input sk-ta-search" value="${esc(nvState.rtSearch)}" placeholder="🔍 Tìm mã NV hoặc tên...">
+            <select id="skRtStaffSortSelect" class="sk-td-sort" aria-label="Sắp xếp doanh thu nhân viên realtime">
+              <option value="dt_desc"${nvState.rtSortBy === 'dt_desc' ? ' selected' : ''}>DT QĐ: Cao → Thấp</option>
+              <option value="ht_desc"${nvState.rtSortBy === 'ht_desc' ? ' selected' : ''}>% HT ngày: Cao → Thấp</option>
+              <option value="ht_asc"${nvState.rtSortBy === 'ht_asc' ? ' selected' : ''}>% HT ngày: Thấp → Cao</option>
+              <option value="qty_desc"${nvState.rtSortBy === 'qty_desc' ? ' selected' : ''}>SL: Cao → Thấp</option>
+              <option value="default"${nvState.rtSortBy === 'default' ? ' selected' : ''}>Thứ tự ảnh gốc</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sk-td-table-scroll sk-nv-table-scroll">
+          <table class="sk-td-table sk-nv-table sk-rt-staff-table">
+            <thead>
+              <tr>
+                <th class="sk-nv-th-rank"><span class="sk-th-desk">HẠNG</span><span class="sk-th-mob">#</span></th>
+                <th class="sk-nv-th-name"><span class="sk-th-desk">MÃ NV &amp; HỌ TÊN</span><span class="sk-th-mob">NHÂN VIÊN</span></th>
+                <th class="sk-td-num sk-rt-th-qty">SL</th>
+                <th class="sk-td-num sk-nv-th-target"><span class="sk-th-desk">TARGET NGÀY</span><span class="sk-th-mob">TARGET</span></th>
+                <th class="sk-td-num sk-nv-th-dt"><span class="sk-th-desk">DT QUY ĐỔI</span><span class="sk-th-mob">DT QĐ</span></th>
+                <th class="sk-td-num sk-nv-th-ht"><span class="sk-th-desk">% HT NGÀY</span><span class="sk-th-mob">% HT</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </section>`;
+
+    host.querySelectorAll('[data-rt-nv-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        nvState.rtFilter = btn.getAttribute('data-rt-nv-filter') || 'all';
+        renderRealtime();
+      });
+    });
+    const sortSel = document.getElementById('skRtStaffSortSelect');
+    if (sortSel) {
+      sortSel.addEventListener('change', () => {
+        nvState.rtSortBy = sortSel.value || 'dt_desc';
+        renderRealtime();
+      });
+    }
+    const searchInp = document.getElementById('skRtStaffSearchInput');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        nvState.rtSearch = searchInp.value || '';
+        const caret = searchInp.selectionStart;
+        renderRealtime();
+        const nextInp = document.getElementById('skRtStaffSearchInput');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(caret, caret); } catch (e) { }
+        }
+      });
+    }
+    const inp = document.getElementById('skRtStaffInputFile');
+    const btnPick = document.getElementById('skRtStaffBtnPick');
+    const btnRos = document.getElementById('skRtStaffBtnRoster');
+    const btnToggleOut = document.getElementById('skRtStaffBtnToggleOutside');
+    const btnPng = document.getElementById('skRtStaffBtnExportPng');
+    const btnClear = document.getElementById('skRtStaffBtnClear');
+    if (btnPick && inp) btnPick.addEventListener('click', () => inp.click());
+    if (inp) {
+      inp.addEventListener('change', async (e) => {
+        const f = e.target && e.target.files && e.target.files[0];
+        if (f) await analyzeRealtimeStaffFile(f);
+        inp.value = '';
+      });
+    }
+    if (btnRos) btnRos.addEventListener('click', openRosterModal);
+    if (btnToggleOut) {
+      btnToggleOut.addEventListener('click', () => {
+        nvState.rtShowAllOutside = !nvState.rtShowAllOutside;
+        renderRealtime();
+      });
+    }
+    if (btnPng) btnPng.addEventListener('click', exportRealtimeStaffPng);
+    if (btnClear) {
+      btnClear.addEventListener('click', async () => {
+        if (!window.confirm('Xóa bảng Doanh thu Nhân viên Realtime hiện tại?')) return;
+        nvState.realtimeData = null;
+        nvState.rtSourceImageUrl = '';
+        nvState.rtRawOcrDump = '';
+        renderRealtime();
+        if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+          await window.SucKhoeModule.syncNow(['realtimeStaffHealth']);
+        }
+        showToastMsg('Đã xóa bảng Doanh thu Nhân viên Realtime.', 'info');
+      });
+    }
+  }
+
+  async function exportRealtimeStaffPng() {
+    if (!nvState.realtimeData || !nvState.realtimeData.items.length) return;
+    const d = nvState.realtimeData;
+    const stats = computeRealtimeStaffAnalytics(d);
+    const items = [...stats.items].sort((a, b) => (b.dtQd - a.dtQd) || (b.qty - a.qty));
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
+    if (document.fonts) {
+      try {
+        await Promise.all([
+          document.fonts.load('700 14px "UTM Avo"', 'DOANH THU NHÂN VIÊN REALTIME · Phạm Ngọc Anh · 10.08 tr'),
+          document.fonts.load('700 18px "UTM Avo"', 'DOANH THU NHÂN VIÊN REALTIME · -120 tr'),
+          document.fonts.ready
+        ]);
+      } catch (e) { }
+    }
+
+    const DPR = 2;
+    const padX = 24;
+    const W = 940;
+    const innerW = W - padX * 2;
+    const bannerTop = 20;
+    const bannerH = 92;
+    const tblY = bannerTop + bannerH + 14;
+    const headH = 40;
+    const rowH = 42;
+    const tblH = headH + items.length * rowH;
+    const H = tblY + tblH + 28;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(DPR, DPR);
+
+    const drawRR = (x, y, rw, rh, r) => {
+      const rr = Math.min(r, rw / 2, rh / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + rw, y, x + rw, y + rh, rr);
+      ctx.arcTo(x + rw, y + rh, x, y + rh, rr);
+      ctx.arcTo(x, y + rh, x, y, rr);
+      ctx.arcTo(x, y, x + rw, y, rr);
+      ctx.closePath();
+    };
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, W, H);
+
+    // Header Banner Realtime
+    const grad = ctx.createLinearGradient(padX, bannerTop, W - padX, bannerTop + bannerH);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.55, '#1e293b');
+    grad.addColorStop(1, '#9a3412');
+    drawRR(padX, bannerTop, innerW, bannerH, 16);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillText(`⚡ ${d.title}`, padX + 20, bannerTop + 38, innerW - 40);
+
+    const targetSub = stats.storeTargetDay !== null && stats.perStaffTarget !== null
+      ? `Target ngày: ${fmtRtRev(stats.storeTargetDay)} ÷ ${stats.configuredCount} NV = ${fmtRtRev(stats.perStaffTarget)}/NV`
+      : `${stats.items.length} nhân viên`;
+    const subParts = [
+      stats.storeInfo.storeCode ? `MÃ ST: ${stats.storeInfo.storeCode}` : '',
+      targetSub,
+      `Tổng DT: ${fmtRtRev(stats.totalDt)}`,
+      `Đạt ≥100%: ${stats.passCount}/${stats.targetedCount} NV`
+    ].filter(Boolean).join('  •  ');
+    ctx.fillStyle = '#fed7aa';
+    ctx.font = `700 13.5px ${FONT}`;
+    ctx.fillText(subParts, padX + 20, bannerTop + 69, innerW - 40);
+
+    // Table Card
+    ctx.save();
+    drawRR(padX, tblY, innerW, tblH, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(padX, tblY, innerW, headH);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 13.5px ${FONT}`;
+    const xRank = padX + 34;
+    const xName = padX + 68;
+    const xQty = padX + innerW - 356;
+    const xTgt = padX + innerW - 242;
+    const xDt = padX + innerW - 130;
+    const xHt = padX + innerW - 18;
+
+    ctx.textAlign = 'center';
+    ctx.fillText('#', xRank, tblY + 25);
+    ctx.textAlign = 'left';
+    ctx.fillText('MÃ NV & HỌ TÊN', xName, tblY + 25);
+    ctx.textAlign = 'right';
+    ctx.fillText('SL', xQty, tblY + 25);
+    ctx.fillText('TARGET NGÀY', xTgt, tblY + 25);
+    ctx.fillText('DT QUY ĐỔI', xDt, tblY + 25);
+    ctx.fillText('% HT NGÀY', xHt, tblY + 25);
+    ctx.textAlign = 'left';
+
+    items.forEach((it, idx) => {
+      const y = tblY + headH + idx * rowH;
+      if (it.dtQd < 0) {
+        ctx.fillStyle = '#fef2f2';
+        ctx.fillRect(padX, y, innerW, rowH);
+      } else if (idx % 2 === 1) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(padX, y, innerW, rowH);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(W - padX, y);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = idx < 3 ? '#b45309' : '#475569';
+      ctx.font = `700 14px ${FONT}`;
+      ctx.fillText(String(idx + 1), xRank, y + 26);
+
+      ctx.textAlign = 'left';
+      let nx = xName;
+      if (it.code) {
+        ctx.font = `700 12.5px ${FONT}`;
+        const cw = Math.max(60, Math.ceil(ctx.measureText(it.code).width) + 12);
+        drawRR(nx, y + 10, cw, 22, 5);
+        ctx.fillStyle = '#eff6ff';
+        ctx.fill();
+        ctx.fillStyle = '#1d4ed8';
+        ctx.textAlign = 'center';
+        ctx.fillText(it.code, nx + cw / 2, y + 25);
+        ctx.textAlign = 'left';
+        nx += cw + 8;
+      }
+      ctx.fillStyle = it.dtQd < 0 ? '#991b1b' : '#000000';
+      ctx.font = `700 15px ${FONT}`;
+      ctx.fillText(it.name, nx, y + 26, Math.max(120, xQty - 48 - nx));
+
+      ctx.textAlign = 'right';
+      ctx.font = `700 14.5px ${FONT}`;
+      ctx.fillStyle = it.qty < 0 ? '#dc2626' : (it.qty === 0 ? '#94a3b8' : '#334155');
+      ctx.fillText(fmtInt(it.qty), xQty, y + 26);
+
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillText(it.targetQd !== null ? fmtRtRev(it.targetQd) : '—', xTgt, y + 26);
+
+      ctx.fillStyle = it.dtQd < 0 ? '#dc2626' : (it.dtQd === 0 ? '#94a3b8' : '#0f172a');
+      ctx.fillText(fmtRtRev(it.dtQd), xDt, y + 26);
+
+      const htCol = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#b45309' : (it.status === 'miss' ? '#dc2626' : '#94a3b8'));
+      ctx.fillStyle = htCol;
+      ctx.fillText(it.htPct !== null ? fmtPct(it.htPct) : '—', xHt, y + 26);
+      ctx.textAlign = 'left';
+    });
+
+    ctx.restore();
+    drawRR(padX, tblY, innerW, tblH, 14);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const dataUrl = canvas.toDataURL('image/png');
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+      window.SucKhoeModule.openPngPreview({
+        title: `Xem Trước Ảnh Doanh Thu NV Realtime${stats.storeInfo.storeCode ? ` — ST ${stats.storeInfo.storeCode}` : ''}`,
+        fileName: 'doanh-thu-nhan-vien-realtime.png',
+        dataUrl
+      });
+    }
   }
 
   async function analyzeStaffTableCanvas(srcCanvas, dataUrl, opts = {}) {
@@ -2636,6 +3621,7 @@
     }
 
     render();
+    renderRealtime();
     if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
       window.SucKhoeThiDuaNhanVienModule.render();
     }
@@ -3354,12 +4340,18 @@
     detectStaffTableGeometry,
     isStaffRevenueTableImage,
     buildSlotColumnStripCanvas,
+    renderStaffNumericCellCanvas,
     analyzeStaffTableCanvas,
     analyzeStaffImageFile,
+    analyzeRealtimeStaffCanvas,
+    analyzeRealtimeStaffFile,
     normalizeStaffData,
+    normalizeRealtimeStaffData,
     computeStaffAnalytics,
+    computeRealtimeStaffAnalytics,
     parsePastedStaffLines,
     exportStaffPng,
+    exportRealtimeStaffPng,
     copyStaffZalo,
     openEditModal,
     closeEditModal,
@@ -3383,10 +4375,12 @@
     closePasteCatcher: () => { if (nvPasteCtrl) nvPasteCtrl.closeCatcher(); },
     flashUploadCard: () => { if (nvPasteCtrl) nvPasteCtrl.flashCard(); },
     render,
+    renderRealtime,
     getRoster: () => nvState.roster,
     setRoster: (raw) => {
       nvState.roster = normalizeRoster(raw);
       render();
+      renderRealtime();
       if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
         window.SucKhoeThiDuaNhanVienModule.render();
       }
@@ -3395,6 +4389,7 @@
     clearRoster: () => {
       nvState.roster = { onlyListed: true, updatedAt: 0, members: [] };
       render();
+      renderRealtime();
       if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
         window.SucKhoeThiDuaNhanVienModule.render();
       }
@@ -3420,6 +4415,20 @@
       nvState.search = '';
       render();
     },
-    getData: () => nvState.data
+    getData: () => nvState.data,
+    setRealtimeData: (raw) => {
+      nvState.realtimeData = normalizeRealtimeStaffData(raw);
+      renderRealtime();
+      return nvState.realtimeData;
+    },
+    clearRealtimeData: () => {
+      nvState.realtimeData = null;
+      nvState.rtSourceImageUrl = '';
+      nvState.rtRawOcrDump = '';
+      nvState.rtFilter = 'all';
+      nvState.rtSearch = '';
+      renderRealtime();
+    },
+    getRealtimeData: () => nvState.realtimeData
   };
 })();

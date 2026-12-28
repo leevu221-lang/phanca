@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261227_v37">
+  <link rel="stylesheet" href="suckhoe.css?v=20261228_v38">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -124,7 +124,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261228_v232';
+        window.__PHANCA_APP_VERSION = '20261228_v233';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -823,8 +823,10 @@
                 <button type="button" class="sk-btn sk-btn-primary" id="skBtnPickImage">📷 Chọn ảnh KPI / Thi
                   đua</button>
                 <button type="button" class="sk-btn sk-btn-paste" id="skBtnPasteImage"
-                  title="Bấm để tự động dán ảnh KPI hoặc BC Thi đua từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋 Dán ảnh</button>
-                <button type="button" class="sk-btn sk-btn-blue" id="skBtnPickContest" hidden style="display:none;">🏆 Thêm ảnh BC Thi đua</button>
+                  title="Bấm để tự động dán ảnh KPI hoặc BC Thi đua từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋 Dán
+                  ảnh</button>
+                <button type="button" class="sk-btn sk-btn-blue" id="skBtnPickContest" hidden style="display:none;">🏆
+                  Thêm ảnh BC Thi đua</button>
                 <button type="button" class="sk-btn" id="skBtnLoadSample" hidden style="display:none;">⚡ Dữ liệu
                   mẫu</button>
               </div>
@@ -863,7 +865,8 @@
           <div class="sk-empty-state" id="skEmptyState">
             <h3 class="sk-empty-title" id="skEmptyTitle">SIÊU THỊ NÀY CHƯA CÓ DỮ LIỆU PHÂN TÍCH</h3>
             <p class="sk-empty-sub" id="skEmptySub">Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Dán
-                ảnh"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard và đồng bộ ngay tới tất cả thiết bị của siêu
+                ảnh"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard và đồng bộ ngay tới tất
+              cả thiết bị của siêu
               thị.</p>
             <button type="button" class="sk-btn sk-btn-primary" id="skBtnEmptySample">⚡ Xem thử Dashboard mẫu</button>
           </div>
@@ -873,6 +876,9 @@
 
           <!-- Dynamic Contest (BC Thi Đua) Table Container -->
           <div class="sk-contest-host" id="skContestHost"></div>
+
+          <!-- Dynamic Realtime Staff Revenue Table Container (chỉ hiện ở tab REALTIME) -->
+          <div class="sk-rt-staff-host" id="skRealtimeStaffHost"></div>
         </div>
 
         <!-- TAB 2: SỨC KHOẺ NHÂN VIÊN -->
@@ -906,7 +912,8 @@
                   <input type="file" id="skNvInputFile" class="sk-file-hidden" accept="image/*">
                   <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnPickImg">📷 Chọn ảnh DT QĐ NV</button>
                   <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnPasteImg"
-                    title="Bấm để tự động dán ảnh bảng Doanh thu QĐ Nhân viên từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋 Dán
+                    title="Bấm để tự động dán ảnh bảng Doanh thu QĐ Nhân viên từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋
+                    Dán
                     ảnh</button>
                   <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnOpenRoster">⚙️ Cấu hình DS NV<span
                       id="skNvRosterBtnBadge" class="sk-nv-btn-count" style="display:none;">0</span></button>
@@ -979,7 +986,8 @@
                   <input type="file" id="skTdNvInputFile" class="sk-file-hidden" accept="image/*" multiple>
                   <button type="button" class="sk-btn sk-btn-primary" id="skTdNvBtnPickImg">🏆 Chọn nhiều ảnh</button>
                   <button type="button" class="sk-btn sk-btn-paste" id="skTdNvBtnPasteImg"
-                    title="Bấm để tự động dán ảnh chụp bảng Thi đua nhân viên từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋 Dán
+                    title="Bấm để tự động dán ảnh chụp bảng Thi đua nhân viên từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋
+                    Dán
                     ảnh</button>
                 </div>
               </div>
@@ -7433,9 +7441,9 @@ RẺ HƠN</textarea>
   <!-- Triển Khai & Sức Khoẻ Siêu Thị Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261228_v19"></script>
-  <script src="suckhoe-nhanvien.js?v=20261228_v25"></script>
+  <script src="suckhoe-nhanvien.js?v=20261228_v26"></script>
   <script src="suckhoe-thidua-nv.js?v=20261228_v18"></script>
-  <script src="suckhoe.js?v=20261228_v33"></script>
+  <script src="suckhoe.js?v=20261228_v34"></script>
 
   <!-- Flyer Module Script -->
   <script src="flyer.js?v=20261227_portal_v10"></script>

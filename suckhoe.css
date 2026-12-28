@@ -2643,14 +2643,51 @@
   color: #1d4ed8;
 }
 
-.sk-nv-host {
+.sk-nv-host,
+.sk-rt-staff-host {
   display: none;
   flex-direction: column;
   gap: 16px;
 }
 
-.sk-nv-host.is-visible {
+.sk-nv-host.is-visible,
+.sk-rt-staff-host.is-visible {
   display: flex;
+}
+
+.sk-rt-staff-empty-card {
+  border: 1.5px dashed #fdba74;
+  background: linear-gradient(180deg, #fffaf5 0%, #ffffff 100%);
+}
+
+.sk-rt-target-banner {
+  background: linear-gradient(135deg, #fff7ed 0%, #eff6ff 100%);
+  border-color: #fed7aa;
+}
+
+.sk-rt-target-unit {
+  color: #c2410c;
+}
+
+.sk-rt-td-qty {
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.sk-rt-td-qty.is-negative,
+.sk-nv-td-dt.is-negative,
+.sk-rt-target-banner .is-negative {
+  color: #dc2626 !important;
+}
+
+.sk-rt-td-qty.is-zero,
+.sk-nv-td-dt.is-zero {
+  color: #94a3b8;
+}
+
+.sk-rt-staff-table tbody tr.is-rt-neg-row {
+  background: #fef2f2;
 }
 
 .sk-nv-rank-badge {

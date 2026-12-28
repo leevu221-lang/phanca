@@ -1379,13 +1379,32 @@
       const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
       sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
-      // 1. Kiểm tra ảnh bảng Doanh thu Quy đổi Nhân viên (tự chuyển qua Tab Sức Khoẻ Nhân Viên)
+      // 1. Kiểm tra ảnh bảng Doanh thu Quy đổi Nhân viên:
+      // - Nếu đang ở tab Sức khoẻ siêu thị -> REALTIME: nạp trực tiếp vào Bảng Doanh thu Nhân viên Realtime ngay trong tab REALTIME!
+      // - Nếu đang ở tab Lũy kế: chuyển qua Tab Sức Khoẻ Nhân Viên (Lũy kế) như cũ.
       const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
       const isStaffRev = nvMod && forcedMode === 'auto' &&
         typeof nvMod.isStaffRevenueTableImage === 'function' &&
         nvMod.isStaffRevenueTableImage(srcCanvas);
 
       if (isStaffRev) {
+        if (lockedStorePeriod === 'realtime' && typeof nvMod.analyzeRealtimeStaffCanvas === 'function') {
+          const parsedRtStaff = await nvMod.analyzeRealtimeStaffCanvas(srcCanvas, dataUrl, {
+            ensureTesseract: ensureTesseractLoaded,
+            onProgress: (msg, pct) => setProgressUI(true, msg, pct)
+          });
+          renderDashboard();
+          const synced = await syncActiveStoreToCloud(['realtimeStaffHealth']);
+          setProgressUI(false, '', 100);
+          const cnt = parsedRtStaff && parsedRtStaff.items ? parsedRtStaff.items.length : 0;
+          showSkToast(
+            synced
+              ? `Phân tích xong Bảng Doanh thu Nhân viên ⚡ REALTIME (${cnt} NV) & đã đồng bộ mọi thiết bị!`
+              : `Phân tích xong Bảng Doanh thu Nhân viên ⚡ REALTIME (${cnt} NV) — đang chờ mạng để đồng bộ Cloud...`,
+            synced ? 'success' : 'info'
+          );
+          return;
+        }
         const parsedStaff = await nvMod.analyzeStaffTableCanvas(srcCanvas, dataUrl, {
           ensureTesseract: ensureTesseractLoaded,
           onProgress: (msg, pct) => setProgressUI(true, msg, pct)
@@ -1771,6 +1790,13 @@
         if (window.SucKhoeNhanVienModule) {
           if (found.staffHealth) window.SucKhoeNhanVienModule.setData(found.staffHealth);
           else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') window.SucKhoeNhanVienModule.clearData();
+          if (found.realtimeStaffHealth !== undefined) {
+            if (found.realtimeStaffHealth && typeof window.SucKhoeNhanVienModule.setRealtimeData === 'function') {
+              window.SucKhoeNhanVienModule.setRealtimeData(found.realtimeStaffHealth);
+            } else if (typeof window.SucKhoeNhanVienModule.clearRealtimeData === 'function') {
+              window.SucKhoeNhanVienModule.clearRealtimeData();
+            }
+          }
         }
         if (window.SucKhoeThiDuaNhanVienModule) {
           if (found.staffContest) window.SucKhoeThiDuaNhanVienModule.setData(found.staffContest);
@@ -1886,11 +1912,14 @@
     const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
     const rtContest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest('realtime') : null;
     const cumContest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest('cumulative') : null;
+    const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
+    const rtStaff = (nvMod && typeof nvMod.getRealtimeData === 'function') ? nvMod.getRealtimeData() : null;
 
-    const fmtBadge = (kpi, contest, isRealtime) => {
+    const fmtBadge = (kpi, contest, isRealtime, staffRt) => {
       const hasK = Boolean(kpi);
       const hasC = Boolean(contest && Array.isArray(contest.items) && contest.items.length);
-      if (!hasK && !hasC) return 'Trống';
+      const hasS = Boolean(isRealtime && staffRt && Array.isArray(staffRt.items) && staffRt.items.length);
+      if (!hasK && !hasC && !hasS) return 'Trống';
       if (hasK && kpi.reportDate) {
         if (isRealtime) {
           const hm = String(kpi.reportDate).match(/\d{1,2}:\d{2}/);
@@ -1898,26 +1927,31 @@
         }
         return kpi.reportDate;
       }
+      if (hasS && staffRt.reportDate) {
+        const hm = String(staffRt.reportDate).match(/\d{1,2}:\d{2}/);
+        return hm ? hm[0] : staffRt.reportDate;
+      }
       if (hasC && contest.capturedAt) {
         const hm = String(contest.capturedAt).match(/\d{1,2}:\d{2}/);
         return isRealtime && hm ? hm[0] : `${contest.items.length} CT`;
       }
       if (hasC) return `${contest.items.length} CT`;
+      if (hasS) return `${staffRt.items.length} NV`;
       return isRealtime ? 'Hôm nay' : 'Đã có';
     };
 
-    if (badgeRt) badgeRt.textContent = fmtBadge(skState.realtimeCurrent, rtContest, true);
-    if (badgeCum) badgeCum.textContent = fmtBadge(skState.current, cumContest, false);
+    if (badgeRt) badgeRt.textContent = fmtBadge(skState.realtimeCurrent, rtContest, true, rtStaff);
+    if (badgeCum) badgeCum.textContent = fmtBadge(skState.current, cumContest, false, null);
 
     if (uploadCard) uploadCard.classList.toggle('is-realtime', isRt);
     if (uploadTitle) {
       uploadTitle.textContent = isRt
-        ? 'Tải ảnh KPI Realtime hoặc BC Thi Đua Ngày (Realtime)'
+        ? 'Tải ảnh KPI Realtime, BC Thi Đua Ngày hoặc Doanh thu NV Realtime'
         : 'Tải ảnh Chỉ số KPI hoặc Bảng BC Thi Đua (Lũy kế)';
     }
     if (uploadDesc) {
       uploadDesc.innerHTML = isRt
-        ? 'Chọn hoặc <strong>dán ảnh báo cáo REALTIME</strong> (KPI trong ngày, BC Thi đua cột <strong>Target ngày / % HT ngày</strong>) — lưu &amp; đồng bộ riêng vào tab <strong>REALTIME</strong>.'
+        ? 'Chọn hoặc <strong>dán ảnh báo cáo REALTIME</strong> (KPI trong ngày, BC Thi đua ngày, hoặc <strong>Doanh thu Nhân viên Realtime</strong>) — lưu &amp; đồng bộ riêng vào tab <strong>REALTIME</strong>.'
         : 'Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — lưu trực tiếp vào tab <strong>LŨY KẾ</strong> &amp; đồng bộ ngay mọi thiết bị.';
     }
     if (emptyTitle) {
@@ -2063,15 +2097,20 @@
     if (nvMod && typeof nvMod.render === 'function') {
       nvMod.render();
     }
+    if (nvMod && typeof nvMod.renderRealtime === 'function') {
+      nvMod.renderRealtime();
+    }
     const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
     if (tdnvMod && typeof tdnvMod.render === 'function') {
       tdnvMod.render();
     }
     const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest(skState.storePeriod));
+    const hasRtStaff = Boolean(isRt && nvMod && typeof nvMod.getRealtimeData === 'function' && nvMod.getRealtimeData());
+    const hasSecondary = hasContest || hasRtStaff;
 
     if (!activeMetrics) {
-      if (uploadCard) uploadCard.classList.toggle('is-compact', hasContest);
-      if (emptyEl) emptyEl.style.display = hasContest ? 'none' : 'flex';
+      if (uploadCard) uploadCard.classList.toggle('is-compact', hasSecondary);
+      if (emptyEl) emptyEl.style.display = hasSecondary ? 'none' : 'flex';
       dashEl.classList.remove('is-visible');
       dashEl.innerHTML = '';
       return;
@@ -3946,6 +3985,9 @@
       const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
         ? window.SucKhoeNhanVienModule.getData()
         : null;
+      const realtimeStaffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getRealtimeData)
+        ? window.SucKhoeNhanVienModule.getRealtimeData()
+        : null;
       const rosterObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getRoster)
         ? window.SucKhoeNhanVienModule.getRoster()
         : null;
@@ -3960,6 +4002,7 @@
         contest: contestObj || null,
         realtimeContest: realtimeContestObj || null,
         staffHealth: staffObj || null,
+        realtimeStaffHealth: realtimeStaffObj || null,
         staffRoster: rosterObj || null,
         staffContest: staffContestObj || null,
         reports: skState.savedReports || [],
@@ -4088,6 +4131,13 @@
           window.SucKhoeNhanVienModule.setData(data.staffHealth);
         } else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') {
           window.SucKhoeNhanVienModule.clearData();
+        }
+      }
+      if (!pendingSet.has('realtimeStaffHealth')) {
+        if (data.realtimeStaffHealth && typeof window.SucKhoeNhanVienModule.setRealtimeData === 'function') {
+          window.SucKhoeNhanVienModule.setRealtimeData(data.realtimeStaffHealth);
+        } else if (typeof window.SucKhoeNhanVienModule.clearRealtimeData === 'function') {
+          window.SucKhoeNhanVienModule.clearRealtimeData();
         }
       }
     }
@@ -4262,6 +4312,9 @@
     const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
       ? window.SucKhoeNhanVienModule.getData()
       : null;
+    const realtimeStaffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getRealtimeData)
+      ? window.SucKhoeNhanVienModule.getRealtimeData()
+      : null;
     const rosterObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getRoster)
       ? window.SucKhoeNhanVienModule.getRoster()
       : null;
@@ -4278,6 +4331,7 @@
       contest: contestObj || null,
       realtimeContest: realtimeContestObj || null,
       staffHealth: staffObj || null,
+      realtimeStaffHealth: realtimeStaffObj || null,
       staffRoster: rosterObj || null,
       staffContest: staffContestObj || null,
       reports: skState.savedReports || []
@@ -4306,6 +4360,7 @@
       contest: r.contest || null,
       realtimeContest: r.realtimeContest || null,
       staffHealth: r.staffHealth || null,
+      realtimeStaffHealth: r.realtimeStaffHealth || null,
       updatedAt: r.updatedAt || Date.now()
     }));
   }
@@ -4393,21 +4448,25 @@
     const staffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getData)
       ? window.SucKhoeNhanVienModule.getData()
       : null;
+    const realtimeStaffObj = (window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.getRealtimeData)
+      ? window.SucKhoeNhanVienModule.getRealtimeData()
+      : null;
     const staffContestObj = (window.SucKhoeThiDuaNhanVienModule && window.SucKhoeThiDuaNhanVienModule.getData)
       ? window.SucKhoeThiDuaNhanVienModule.getData()
       : null;
-    if (!skState.current && !skState.realtimeCurrent && !contestObj && !realtimeContestObj && !staffObj && !staffContestObj) {
+    if (!skState.current && !skState.realtimeCurrent && !contestObj && !realtimeContestObj && !staffObj && !realtimeStaffObj && !staffContestObj) {
       showSkToast('Chưa có dữ liệu KPI, BC Thi đua hoặc Sức khoẻ nhân viên để lưu mốc lịch sử.', 'info');
       return;
     }
     const entry = {
       id: 'sk_' + Date.now().toString(36),
-      reportDate: (skState.current && skState.current.reportDate) || (skState.realtimeCurrent && skState.realtimeCurrent.reportDate) || (contestObj && contestObj.capturedAt) || (realtimeContestObj && realtimeContestObj.capturedAt) || (staffObj && staffObj.reportDate) || (staffContestObj && staffContestObj.capturedAt) || 'Hôm nay',
+      reportDate: (skState.current && skState.current.reportDate) || (skState.realtimeCurrent && skState.realtimeCurrent.reportDate) || (contestObj && contestObj.capturedAt) || (realtimeContestObj && realtimeContestObj.capturedAt) || (staffObj && staffObj.reportDate) || (realtimeStaffObj && realtimeStaffObj.reportDate) || (staffContestObj && staffContestObj.capturedAt) || 'Hôm nay',
       current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
       realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
       contest: contestObj || null,
       realtimeContest: realtimeContestObj || null,
       staffHealth: staffObj || null,
+      realtimeStaffHealth: realtimeStaffObj || null,
       staffContest: staffContestObj || null,
       updatedAt: Date.now()
     };
@@ -4464,6 +4523,9 @@
     }
     if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearData === 'function') {
       window.SucKhoeNhanVienModule.clearData();
+    }
+    if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearRealtimeData === 'function') {
+      window.SucKhoeNhanVienModule.clearRealtimeData();
     }
     if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearRoster === 'function') {
       window.SucKhoeNhanVienModule.clearRoster();
@@ -4554,6 +4616,9 @@
         }
         if (window.SucKhoeNhanVienModule && seed.staffHealth) {
           window.SucKhoeNhanVienModule.setData(seed.staffHealth);
+        }
+        if (window.SucKhoeNhanVienModule && seed.realtimeStaffHealth && typeof window.SucKhoeNhanVienModule.setRealtimeData === 'function') {
+          window.SucKhoeNhanVienModule.setRealtimeData(seed.realtimeStaffHealth);
         }
         if (window.SucKhoeThiDuaNhanVienModule && seed.staffContest) {
           window.SucKhoeThiDuaNhanVienModule.setData(seed.staffContest);
