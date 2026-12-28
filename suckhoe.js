@@ -5018,9 +5018,11 @@
         if (isStaffTab) {
           const tdnvMod = window.SucKhoeThiDuaNhanVienModule;
           const tdnvCatcher = document.getElementById('skTdNvPasteCatcher');
+          const tdnvPanel = document.getElementById('skStaffPanelThidua');
           const isTdNvCatcherOpen = Boolean(tdnvCatcher && tdnvCatcher.classList.contains('is-open'));
+          const isInsideTdNv = Boolean(tdnvPanel && e.target && typeof tdnvPanel.contains === 'function' && tdnvPanel.contains(e.target));
           const queueActive = Boolean(tdnvMod && typeof tdnvMod.getQueueCount === 'function' && tdnvMod.getQueueCount() > 0);
-          if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function' && (isTdNvCatcherOpen || pasted.length > 1 || queueActive)) {
+          if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function' && (isTdNvCatcherOpen || isInsideTdNv || pasted.length > 1 || queueActive)) {
             if (typeof tdnvMod.closePasteCatcher === 'function') tdnvMod.closePasteCatcher();
             if (typeof tdnvMod.flashUploadCard === 'function') tdnvMod.flashUploadCard();
             await tdnvMod.enqueueImageFiles(pasted, 'Ảnh dán');

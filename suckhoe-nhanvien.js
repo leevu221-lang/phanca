@@ -2203,9 +2203,19 @@
       srcCanvas.height = Math.round(img.naturalHeight * scale);
       srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
-      // Tự nhận diện nếu người dùng dán ảnh Bảng Thi Đua Nhân Viên (mở rộng chi tiết NV) -> đưa vào khay nhiều ảnh Thi đua NV
+      // Tự nhận diện nếu người dùng dán ảnh Bảng Thi Đua Nhân Viên (mở rộng chi tiết NV hoặc bảng lưới 5–6 cột) -> đưa vào khay nhiều ảnh Thi đua NV
       const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
-      if (tdnvMod && typeof tdnvMod.isStaffContestImage === 'function' && tdnvMod.isStaffContestImage(srcCanvas)) {
+      const tdnvGeom = (tdnvMod && typeof tdnvMod.detectStaffContestGeometry === 'function')
+        ? tdnvMod.detectStaffContestGeometry(srcCanvas)
+        : null;
+      const isBorderedContest = Boolean(tdnvGeom && (tdnvGeom.layout === 'bordered_6col' || tdnvGeom.layout === 'bordered_5col'));
+      const isContestImg = Boolean(
+        tdnvMod && (
+          (typeof tdnvMod.isStaffContestImage === 'function' && tdnvMod.isStaffContestImage(srcCanvas)) ||
+          (isBorderedContest && !isStaffRevenueTableImage(srcCanvas))
+        )
+      );
+      if (isContestImg) {
         setNvProgress(false, '', 0);
         nvState.scanning = false;
         if (typeof tdnvMod.enqueueImageFiles === 'function') {
@@ -3746,21 +3756,36 @@
     const imgs = Array.from(el.querySelectorAll('img'));
     const out = [];
     for (let i = 0; i < imgs.length; i++) {
-      const src = String(imgs[i].getAttribute('src') || imgs[i].src || '');
+      const imgEl = imgs[i];
+      const src = String(imgEl.getAttribute('src') || imgEl.src || '');
       if (!src) continue;
       if (src.startsWith('data:image/')) {
         const f = dataUrlToImageFile(src, `pasted-dom-${i + 1}`);
-        if (f) out.push(f);
-      } else if (src.startsWith('blob:')) {
-        try {
-          const resp = await fetch(src);
-          const blob = await resp.blob();
-          if (blob && blob.type && blob.type.startsWith('image/')) {
-            const ext = (blob.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
-            out.push(typeof File === 'function' ? new File([blob], `pasted-blob-${i + 1}.${ext}`, { type: blob.type }) : blob);
-          }
-        } catch (e) { }
+        if (f) { out.push(f); continue; }
       }
+      if (src.startsWith('blob:') || /^https?:\/\//i.test(src)) {
+        const f = await fetchImageUrlAsFile(src, `pasted-dom-${i + 1}`);
+        if (f) { out.push(f); continue; }
+      }
+      // Dự phòng vẽ trực tiếp từ <img> đã nạp (hỗ trợ webkit-fake-url:// trên Safari/macOS/Zalo)
+      try {
+        if (!imgEl.complete) {
+          await new Promise((res) => {
+            imgEl.onload = res;
+            imgEl.onerror = res;
+            setTimeout(res, 600);
+          });
+        }
+        if (imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+          const c = document.createElement('canvas');
+          c.width = imgEl.naturalWidth;
+          c.height = imgEl.naturalHeight;
+          c.getContext('2d').drawImage(imgEl, 0, 0);
+          const url = c.toDataURL('image/png');
+          const f = dataUrlToImageFile(url, `pasted-img-${i + 1}`);
+          if (f) out.push(f);
+        }
+      } catch (e) { }
     }
     el.innerHTML = '';
     return out;
@@ -4053,7 +4078,7 @@
         const htmlStr = (e.clipboardData && typeof e.clipboardData.getData === 'function')
           ? (e.clipboardData.getData('text/html') || '')
           : '';
-        if (htmlStr && /<img\b/i.test(htmlStr)) {
+        if (htmlStr && /<img\b[^>]+src=["']data:image\//i.test(htmlStr)) {
           e.preventDefault();
           editable.innerHTML = '';
           const htmlFiles = await extractImageFilesFromHtmlString(htmlStr, 'pasted-html');
@@ -4065,7 +4090,10 @@
         handlingDom = true;
         setTimeout(async () => {
           try {
-            const domFiles = await extractImagesFromEditableDom(editable);
+            let domFiles = await extractImagesFromEditableDom(editable);
+            if (!domFiles.length && htmlStr && /<img\b/i.test(htmlStr)) {
+              domFiles = await extractImageFilesFromHtmlString(htmlStr, 'pasted-html');
+            }
             if (domFiles.length) {
               await processFiles(domFiles);
             } else {
@@ -4075,7 +4103,7 @@
           } finally {
             handlingDom = false;
           }
-        }, 80);
+        }, 120);
       });
       editable.addEventListener('input', () => {
         if (handlingDom) return;

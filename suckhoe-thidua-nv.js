@@ -150,7 +150,7 @@
     { name: 'Tablet & Điện thoại Android', unit: 'DT', match: (k, c) => k.includes('tablet') && k.includes('android') },
     { name: 'Đèn NLMT', unit: 'SL', match: (k, c) => k.includes('nlmt') || c.includes('dennlmt') },
     { name: 'Máy lọc nước', unit: 'DT', match: (k, c) => (k.includes('may') && k.includes('loc') && (k.includes('nuoc') || k.includes('nuec') || k.includes('nuo'))) || c.includes('maylocnu') },
-    { name: 'Sim + VAS', unit: 'DT', match: (k, c) => k.includes('sim') && k.includes('vas') },
+    { name: 'Sim + VAS', unit: 'DT', match: (k, c) => (k.includes('sim') && (k.includes('vas') || k.includes('va5') || k.includes('va8') || k.includes('vs'))) || c.includes('simvas') },
     { name: 'Hút bụi / Máy Lọc KK / Hút Ẩm / Tạo Ẩm', unit: 'DT', match: (k, c) => k.includes('hut bui') || (k.includes('loc kk') && (k.includes('hut am') || k.includes('tao am'))) },
     { name: 'Máy Lạnh', unit: 'SL', match: (k, c) => /^may\s*lanh$/.test(k) || c === 'maylanh' },
     { name: 'Điện tử', unit: 'DT', match: (k, c) => /^dien\s*tu$/.test(k) || c === 'dientu' },
@@ -160,9 +160,14 @@
 
   function splitCodeAndName(rawStr) {
     const cleaned = String(rawStr || '')
-      .replace(/^[+\-–—•*·★☆■□|\/\\<>?@#\s]+/, '')
+      .replace(/^[+\-–—•*·★☆■□|\/\\<>?@#()\[\]{}⊖⊕\s]+/, '')
       .replace(/\s+/g, ' ')
       .trim();
+    // Dạng mới trong bảng 6 cột: "Giang Như Ý id: 266798" hoặc "Giang Như Ý ID 266798"
+    const trailingId = cleaned.match(/^(.+?)\s+(?:id|m[aã]\s*nv)\s*[:.\-–—]?\s*(\d{3,8})\s*$/i);
+    if (trailingId && trailingId[1].trim().length >= 2) {
+      return { code: trailingId[2].trim(), name: trailingId[1].trim() };
+    }
     const m = cleaned.match(/^(\d{3,8})\s*[-–—:·•|\/]\s*(.+)$/);
     if (m) return { code: m[1].trim(), name: m[2].trim() };
     const m2 = cleaned.match(/^(\d{3,8})\s+([A-Za-zÀ-ỹĐđ].+)$/);
@@ -172,8 +177,8 @@
 
   function cleanProgramNameAndUnit(rawName, existingUnit = '') {
     let s = String(rawName || '').normalize('NFC').replace(/\s+/g, ' ').trim();
-    s = s.replace(/^(?:[+\-_*•★☆■□·.#®@©<>?\/\\|]+\s*|(?:<7\??|S7|57|87|WW)\s+)+/i, '').trim();
-    s = s.replace(/^[+\-–—_*•★☆■□·.#®@©<>?\/\\|\s]+/, '').trim();
+    s = s.replace(/^(?:[+\-_*•★☆■□·.#®@©<>?\/\\|()\[\]{}⊖⊕]+\s*|(?:<7\??|S7|57|87|WW)\s+)+/i, '').trim();
+    s = s.replace(/^[+\-–—_*•★☆■□·.#®@©<>?\/\\|()\[\]{}⊖⊕\s]+/, '').trim();
 
     let monthPrefix = '';
     const mPref = s.match(/^(T\d{1,2})\s*[-–—:]?\s*(.+)$/i);
@@ -875,13 +880,25 @@
     }
     const hLines = [];
     hRaw.forEach((y) => {
-      if (!hLines.length || y - hLines[hLines.length - 1][hLines[hLines.length - 1].length - 1] > 5) hLines.push([y]);
+      // Tách cụm theo từng dải liền nhau (gap > 1) để KHÔNG gộp nhầm viền đôi <thead>/<tbody> (cách nhau 2–4px) thành 1 khối dày rồi loại nhầm!
+      if (!hLines.length || y - hLines[hLines.length - 1][hLines[hLines.length - 1].length - 1] > 1) hLines.push([y]);
       else hLines[hLines.length - 1].push(y);
     });
-    // Chỉ giữ các đường kẻ ngang mảnh thực sự (cao <= 6px), KHÔNG nhầm nền tô xám cả dòng (cao 30–70px) là đường kẻ!
+    // Giữ các đường kẻ ngang thực sự (cao <= 14px), tránh nhầm nền tô xám cả dòng dữ liệu (cao >= 30px) là đường kẻ
     const hCenters = hLines
-      .filter((c) => (c[c.length - 1] - c[0] + 1) <= 6)
+      .filter((c) => (c[c.length - 1] - c[0] + 1) <= 14)
       .map((c) => Math.round(c.reduce((a, b) => a + b, 0) / c.length));
+    // Nếu tiêu đề bảng ở đầu ảnh có nền xám dính liền viền dưới (cao > 14px), vẫn giữ mép dưới làm ranh giới tách dòng #1!
+    hLines.forEach((c) => {
+      const bandH = c[c.length - 1] - c[0] + 1;
+      const bottomY = c[c.length - 1];
+      if (bandH > 14 && c[0] <= h * 0.14 && bottomY <= h * 0.22) {
+        if (!hCenters.some((hc) => Math.abs(hc - bottomY) <= 10)) {
+          hCenters.push(bottomY);
+        }
+      }
+    });
+    hCenters.sort((a, b) => a - b);
 
     const innerV6 = vCenters.filter((x) => x >= w * 0.28 && x <= w * 0.94);
     if (innerV6.length >= 4 && hCenters.length >= 3) {
@@ -1572,8 +1589,9 @@
   }
 
   function isTableHeaderRow(rawName, actual, target, projPct) {
-    const n = stripVn(rawName || '');
+    const n = stripVn(rawName || '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!n) return false;
+    if (/^chuong\s*trinh$/.test(n)) return true;
     const isHeaderText = (
       (n.includes('chuong trinh') && (actual === null && target === null)) ||
       ((n.includes('thuc hien') || n.includes('target') || n.includes('hang vung')) && actual === null && target === null && projPct === null)
@@ -1602,7 +1620,7 @@
       const hasStRank = /\(\s*ST\s*\)/i.test(rawRank);
       const sp = splitCodeAndName(rawName);
       const cleanedProgProbe = cleanProgramNameAndUnit(rawName);
-      const hasStoreCode = /^[+\-–—•\s]*(?:ĐML|DML|ĐMX|DMX|TGDD|BHX)_/i.test(rawName);
+      const hasStoreCode = /(?:ĐML|DML|ĐMX|DMX|TGDD|BHX)_[A-Z0-9_]+/i.test(rawName);
       const rosterHit = (!cleanedProgProbe.isCanonical && !rm.star && !hasStoreCode && (sp.code || rawName.split(/\s+/).length >= 2))
         ? matchRosterStaff({ code: sp.code, name: sp.name || rawName }, roster)
         : null;
@@ -2056,7 +2074,9 @@
     if (!list.length) return 0;
 
     let added = 0;
+    let requeued = 0;
     let skippedDup = 0;
+    let failedRead = 0;
     const nowTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
     for (let i = 0; i < list.length; i++) {
@@ -2064,8 +2084,16 @@
       try {
         const { img, dataUrl } = await fileToLoadedImage(f);
         const sig = buildImageSig(img.naturalWidth, img.naturalHeight, dataUrl);
-        if (tdnvState.queue.some((q) => q.sig === sig)) {
-          skippedDup++;
+        const existingItem = tdnvState.queue.find((q) => q.sig === sig);
+        if (existingItem) {
+          // Nếu ảnh trước đó bị lỗi hoặc chưa lên được chương trình nào -> cho phép dán lại để quét lại ngay!
+          if (existingItem.status === 'error' || !tdnvState.data || !tdnvState.data.programs || !tdnvState.data.programs.length) {
+            existingItem.status = 'pending';
+            existingItem.detail = `⏳ Đang quét lại (${img.naturalWidth}×${img.naturalHeight})`;
+            requeued++;
+          } else {
+            skippedDup++;
+          }
           continue;
         }
         const rawName = (f.name && !/^image\.png$/i.test(f.name))
@@ -2083,20 +2111,28 @@
           detail: `⏳ Chờ quét (${img.naturalWidth}×${img.naturalHeight})`
         });
         added++;
-      } catch (e) { }
+      } catch (e) {
+        failedRead++;
+      }
     }
 
+    const workCount = added + requeued;
     renderQueueUi();
     const wrap = document.getElementById('skTdNvQueueWrap');
-    if (added > 0 && wrap) {
+    if (workCount > 0 && wrap) {
       try { wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
     }
-    if (added > 0) {
+    if (workCount > 0) {
       if (autoAnalyze) {
         if (tdnvState.scanning) {
-          showToastMsg(`🖼️ Đã nối thêm ${added} ảnh — hệ thống sẽ tự động phân tích tiếp ngay!`, 'info');
+          showToastMsg(`🖼️ Đã nối thêm ${workCount} ảnh — hệ thống sẽ tự động phân tích tiếp ngay!`, 'info');
         } else {
-          showToastMsg(`⚡ Đã thêm ${added} ảnh — đang tự động phân tích thông minh...`, 'info');
+          showToastMsg(
+            requeued > 0 && added === 0
+              ? `🔄 Đang tự động quét lại ${requeued} ảnh vừa dán...`
+              : `⚡ Đã thêm ${workCount} ảnh — đang tự động phân tích thông minh...`,
+            'info'
+          );
           if (autoAnalyzeTimer) clearTimeout(autoAnalyzeTimer);
           autoAnalyzeTimer = setTimeout(() => {
             autoAnalyzeTimer = null;
@@ -2105,9 +2141,11 @@
         }
       }
     } else if (skippedDup > 0) {
-      showToastMsg('Ảnh này đã có sẵn trong khay hàng đợi.', 'info');
+      showToastMsg('Ảnh này đã phân tích sẵn trong khay hàng đợi (xóa ảnh cũ hoặc bấm Quét lại nếu cần).', 'info');
+    } else if (failedRead > 0) {
+      showToastMsg('Không đọc được định dạng ảnh vừa dán. Hãy chụp lại màn hình hoặc chọn tệp ảnh trực tiếp.', 'error');
     }
-    return added;
+    return workCount;
   }
 
   function setTdNvProgress(visible, text, pct) {
@@ -2290,6 +2328,7 @@
       }
 
       const expTotal = accData ? accData.programs.filter((p) => p.staff && p.staff.length).length : 0;
+      const pendingOrphanStaff = pendingOrphans.reduce((sum, g) => sum + ((g && g.staff) ? g.staff.length : 0), 0);
       const parts = [];
       if (successContestImgs > 0) parts.push(`${successContestImgs} ảnh Thi đua NV (${expTotal} CT có chi tiết NV)`);
       if (routedRevenueImgs > 0) parts.push(`${routedRevenueImgs} ảnh tự nhận diện → DT QĐ NV`);
@@ -2297,12 +2336,16 @@
       if (totalDedup > 0) parts.push(`lọc ${totalDedup} dòng trùng`);
       if (failedImgs > 0) parts.push(`${failedImgs} ảnh lỗi`);
 
-      showToastMsg(
-        parts.length
-          ? `🧠 Tự động phân tích hoàn tất: ${parts.join(' • ')} & đã đồng bộ!`
-          : 'Không có dữ liệu mới nào được phân tích.',
-        failedImgs > 0 && successContestImgs === 0 && routedRevenueImgs === 0 ? 'error' : 'success'
-      );
+      if (successContestImgs > 0 && !accData && pendingOrphanStaff > 0) {
+        showToastMsg(`⏳ Đã đọc ${pendingOrphanStaff} dòng NV nhưng ảnh chưa có dòng tên chương trình — hãy dán thêm ảnh có tên ngành hàng để tự ghép!`, 'info');
+      } else {
+        showToastMsg(
+          parts.length
+            ? `🧠 Tự động phân tích hoàn tất: ${parts.join(' • ')} & đã đồng bộ!`
+            : 'Không có dữ liệu mới nào được phân tích.',
+          failedImgs > 0 && successContestImgs === 0 && routedRevenueImgs === 0 ? 'error' : 'success'
+        );
+      }
       return tdnvState.data;
     } finally {
       await terminateWorkers(workers);
