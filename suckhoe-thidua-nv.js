@@ -1808,8 +1808,8 @@
           bestAboveOne = { ratio: avg, count: cnt };
         }
       }
-      // Nếu cụm r > 1.02 có ít nhất 3 mẫu đồng thuận (kể cả khi nhiều dòng NV đọc nhầm r ≈ 1.00) -> luôn ưu tiên cụm dự kiến thật!
-      if (bestAboveOne.count >= 3 && Math.abs(best.ratio - 1) <= 0.02) {
+      // Nếu cụm r > 1.02 có ít nhất 2 mẫu đồng thuận (kể cả khi nhiều dòng NV đọc nhầm r ≈ 1.00) -> luôn ưu tiên cụm dự kiến thật!
+      if (bestAboveOne.count >= 2 && Math.abs(best.ratio - 1) <= 0.025) {
         return bestAboveOne;
       }
       return best;
@@ -1892,7 +1892,13 @@
       (p.staff || []).forEach((st) => collectRatioInto(progRatios, st.actual, st.target, st.cumPct, st.projPct, 1));
       const progConsensus = findConsensusRatio(progRatios);
       const globalConsensus = unit === 'SL' ? globalSL : globalDT;
-      const ratioInfo = progConsensus.count >= 3 ? progConsensus : globalConsensus;
+      // Chỉ dùng hệ số riêng của chương trình khi chính nó có cụm dự kiến thật (r > 1.02, >= 3 mẫu).
+      // TUYỆT ĐỐI không để 1 chương trình bị lỗi r ≈ 1.00 (% lũy kế) đè lên hệ số dự kiến chuẩn của toàn báo cáo!
+      const progIsValidOwnDay = Boolean(progConsensus.count >= 3 && progConsensus.ratio && progConsensus.ratio > 1.02);
+      const globalHasProj = Boolean(globalConsensus.count >= 2 && globalConsensus.ratio && globalConsensus.ratio > 1.02);
+      const ratioInfo = progIsValidOwnDay
+        ? progConsensus
+        : (globalHasProj ? globalConsensus : (progConsensus.count >= 3 ? progConsensus : globalConsensus));
 
       const fixedP = fixProj(ratioInfo, p.actual, p.target, p.cumPct, p.projPct);
       const fixedStaff = (p.staff || []).map((st) => {
@@ -3625,10 +3631,24 @@
       const palette = grpColors[g.id] || grpColors.other;
       ctx.fillStyle = palette.bg;
       ctx.fillRect(gx, y, gw, GRP_H);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(gx + 4, y, Math.max(8, gw - 8), GRP_H);
+      ctx.clip();
       ctx.fillStyle = palette.fg;
-      ctx.font = `700 13.5px ${fontStack}`;
       ctx.textAlign = 'center';
-      ctx.fillText(`${g.label} (${g.programs.length} NGÀNH HÀNG)`, gx + gw / 2, y + 24);
+      let grpText = `${g.label} (${g.programs.length} NGÀNH HÀNG)`;
+      let grpFontSize = 13.5;
+      ctx.font = `700 ${grpFontSize}px ${fontStack}`;
+      if (ctx.measureText(grpText).width > gw - 12) {
+        grpText = `${g.label} (${g.programs.length})`;
+      }
+      while (grpFontSize > 10 && ctx.measureText(grpText).width > gw - 10) {
+        grpFontSize -= 0.5;
+        ctx.font = `700 ${grpFontSize}px ${fontStack}`;
+      }
+      ctx.fillText(grpText, gx + gw / 2, y + 24);
+      ctx.restore();
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.beginPath();
       ctx.moveTo(gx + gw, y);
@@ -3649,12 +3669,18 @@
       ctx.font = `700 11.5px ${fontStack}`;
       ctx.fillStyle = '#0f172a';
       ctx.textAlign = 'center';
-      const lines = wrapCellLines(col.name, effProgColW - 10, 3);
+      const lines = wrapCellLines(col.name, effProgColW - 10, 2);
       const lineH = 15;
-      const startTextY = y + GRP_H + Math.max(18, (SUB_H - lines.length * lineH) / 2 + 12);
+      const startTextY = y + GRP_H + (lines.length === 1 ? 26 : 19);
       lines.forEach((ln, li) => {
         ctx.fillText(ln, px + effProgColW / 2, startTextY + li * lineH);
       });
+      // Nhãn ★ DT / SL nhỏ dưới tên ngành
+      const unitTag = col.unit === 'SL' ? 'SL' : 'DT';
+      const badgeText = col.star ? `★ ${unitTag}` : unitTag;
+      ctx.font = `700 10px ${fontStack}`;
+      ctx.fillStyle = col.unit === 'SL' ? '#7c3aed' : (col.star ? '#d97706' : '#475569');
+      ctx.fillText(badgeText, px + effProgColW / 2, y + GRP_H + SUB_H - 9);
       px += effProgColW;
     });
 
@@ -3777,13 +3803,18 @@
     ctx.stroke();
     ctx.restore();
 
+    const fileName = `tong-hop-thi-dua-nv${storeCode ? `-ST${storeCode}` : ''}.png`;
     const dataUrl = canvas.toDataURL('image/png');
-    if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreviewModal === 'function') {
-      window.SucKhoeModule.openPngPreviewModal({
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+      window.SucKhoeModule.openPngPreview({
         title: `Tổng Hợp Thi Đua Nhân Viên (${model.rows.length} NV × ${model.totalCols} ngành)`,
-        fileName: `tong-hop-thi-dua-nv${storeCode ? `-ST${storeCode}` : ''}.png`,
+        fileName,
         dataUrl
       });
+    } else if (typeof triggerBlobDownload === 'function' && typeof dataUrlToUint8Array === 'function') {
+      const bytes = dataUrlToUint8Array(dataUrl);
+      triggerBlobDownload(new Blob([bytes], { type: 'image/png' }), fileName);
+      showToastMsg(`Đã tải ảnh tổng hợp (${fileName})!`, 'success');
     }
     return { dataUrl, width: W, height: H, model };
   }
@@ -4019,7 +4050,19 @@
 
     const btnExportMatrixPng = document.getElementById('skTdNvBtnExportMatrixPng');
     if (btnExportMatrixPng) {
-      btnExportMatrixPng.addEventListener('click', () => exportSummaryMatrixPng());
+      btnExportMatrixPng.addEventListener('click', async () => {
+        const origText = btnExportMatrixPng.textContent;
+        btnExportMatrixPng.disabled = true;
+        btnExportMatrixPng.textContent = '⏳ Đang xuất...';
+        try {
+          await exportSummaryMatrixPng();
+        } catch (err) {
+          showToastMsg('Không thể xuất ảnh tổng hợp: ' + (err && err.message ? err.message : err), 'error');
+        } finally {
+          btnExportMatrixPng.disabled = false;
+          btnExportMatrixPng.textContent = origText;
+        }
+      });
     }
 
     host.querySelectorAll('[data-tdnv-view]').forEach((btn) => {
