@@ -1029,6 +1029,23 @@
     const now = Date.now();
     const prevReportsMap = Object.assign({}, state.reportsMap);
     const existingRec = normalizeReportRecord(state.reportsMap[member.id], member.id);
+    const hasExistingPhotos = Boolean(existingRec && existingRec.status === 'working' && existingRec.photos.length > 0);
+
+    // Chặn người dùng thường xóa ảnh đã báo cáo (kể cả bằng cách chuyển sang Ngày OFF hay bớt ảnh cũ)
+    if (!state.isAdmin && hasExistingPhotos) {
+      if (status === 'off') {
+        state.reportDraftError = 'Đã có ảnh báo cáo — chỉ Quản trị (Admin) mới có quyền xóa hoặc đổi sang Ngày OFF.';
+        renderReportModal();
+        return false;
+      }
+      const draftIdSet = new Set(state.reportDraftPhotos.map((p) => p.photoId));
+      const missingSaved = existingRec.photos.some((p) => !draftIdSet.has(p.id));
+      if (missingSaved) {
+        state.reportDraftError = 'Chỉ Quản trị (Admin) mới có quyền xóa ảnh đã báo cáo.';
+        renderReportModal();
+        return false;
+      }
+    }
     const newPhotos = status === 'off'
       ? []
       : state.reportDraftPhotos.filter((p) => !p.isExisting && p.fullUrl);
@@ -1236,8 +1253,8 @@
   async function deleteMemberReport(memberId, opts = {}) {
     const rec = normalizeReportRecord(state.reportsMap[memberId], memberId);
     if (!rec) return false;
-    if (!canModifyMemberReport(memberId)) {
-      showBc8Toast('⛔ Chỉ người báo cáo hoặc Quản trị mới có quyền xóa.', 'error');
+    if (!state.isAdmin) {
+      showBc8Toast('⛔ Chỉ Quản trị (Admin) mới có quyền xóa báo cáo đã nộp.', 'error');
       return false;
     }
     if (!opts.skipConfirm) {
@@ -2017,7 +2034,7 @@
                       ${stateTag === 'pending' ? '📸 Chụp báo cáo' : (stateTag === 'done' ? '📷 Thêm / Sửa' : '✏️ Sửa')}
                     </button>
                     ${stateTag === 'pending' ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-off" data-bc8-open-report="${escapeHtml(member.id)}" data-bc8-init-status="off" title="Chọn Ngày OFF">🏖️ Ngày OFF</button>` : ''}
-                    ${record ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-danger-outline" data-bc8-delete-report="${escapeHtml(member.id)}" title="Xóa báo cáo">🗑️</button>` : ''}
+                    ${(state.isAdmin && record) ? `<button type="button" class="bc8-btn bc8-btn-sm bc8-btn-danger-outline" data-bc8-delete-report="${escapeHtml(member.id)}" title="Quản trị xóa báo cáo">🗑️</button>` : ''}
                   </div>
                 </div>
               </div>
@@ -2236,6 +2253,8 @@
     const isOff = state.reportDraftStatus === 'off';
     const photoCount = state.reportDraftPhotos.length;
     const canAddMore = photoCount < BC8_MAX_PHOTOS_PER_REPORT;
+    const existingRec = normalizeReportRecord(state.reportsMap[member.id], member.id);
+    const hasLockedSavedPhotos = Boolean(!state.isAdmin && existingRec && existingRec.status === 'working' && existingRec.photos.length > 0);
 
     // Phần chụp & thêm hình CHỈ HIỂN THỊ khi KHÔNG chọn OFF!
     const photoSectionHtml = isOff
@@ -2274,16 +2293,21 @@
 
           ${photoCount > 0 ? `
             <div class="bc8-draft-grid">
-              ${state.reportDraftPhotos.map((p, idx) => `
-                <div class="bc8-draft-item">
+              ${state.reportDraftPhotos.map((p, idx) => {
+                const canDeleteThisPhoto = state.isAdmin || !p.isExisting;
+                return `
+                <div class="bc8-draft-item${p.isExisting ? ' is-saved' : ''}">
                   ${p.thumbUrl || p.fullUrl
-                    ? `<img class="bc8-draft-img" src="${p.thumbUrl || p.fullUrl}" alt="Ảnh nháp ${idx + 1}">`
+                    ? `<img class="bc8-draft-img" src="${p.thumbUrl || p.fullUrl}" alt="Ảnh ${idx + 1}">`
                     : `<div class="bc8-draft-placeholder">⏳</div>`}
                   <span class="bc8-draft-num">#${idx + 1}</span>
-                  <button type="button" class="bc8-draft-remove" data-bc8-remove-draft="${idx}" aria-label="Xóa ảnh ${idx + 1}"${state.reportSubmitting ? ' disabled' : ''}>✕</button>
-                </div>
-              `).join('')}
+                  ${canDeleteThisPhoto
+                    ? `<button type="button" class="bc8-draft-remove" data-bc8-remove-draft="${idx}" aria-label="Xóa ảnh ${idx + 1}"${state.reportSubmitting ? ' disabled' : ''}>✕</button>`
+                    : `<span class="bc8-draft-locked" title="Ảnh đã báo cáo — chỉ Admin mới có quyền xóa">✓ Đã nộp</span>`}
+                </div>`;
+              }).join('')}
             </div>` : `<div class="bc8-draft-empty">Chưa có ảnh nào — bấm <strong>📷 Chụp ảnh</strong> hoặc <strong>🖼️ Thêm từ thư viện</strong> (hỗ trợ dán ảnh Ctrl+V trên máy tính).</div>`}
+          ${hasLockedSavedPhotos ? '<div class="bc8-lock-hint">🔒 Ảnh đã báo cáo được bảo vệ — bạn có thể thêm ảnh mới hoặc sửa ghi chú; chỉ <strong>Quản trị</strong> mới có quyền xóa ảnh cũ.</div>' : ''}
         </div>
       `;
 
@@ -2304,7 +2328,7 @@
               <button type="button" class="bc8-switch-btn${!isOff ? ' is-active is-working' : ''}" id="bc8ModeWorking" data-bc8-mode="working"${state.reportSubmitting ? ' disabled' : ''}>
                 📸 Đi làm — Chụp hình 8NTTT
               </button>
-              <button type="button" class="bc8-switch-btn${isOff ? ' is-active is-off' : ''}" id="bc8ModeOff" data-bc8-mode="off"${state.reportSubmitting ? ' disabled' : ''}>
+              <button type="button" class="bc8-switch-btn${isOff ? ' is-active is-off' : ''}" id="bc8ModeOff" data-bc8-mode="off"${state.reportSubmitting || hasLockedSavedPhotos ? ' disabled' : ''} title="${hasLockedSavedPhotos ? 'Đã có ảnh báo cáo — chỉ Quản trị mới có quyền xóa hoặc đổi sang Ngày OFF' : 'Chọn Ngày OFF'}">
                 🏖️ Ngày OFF
               </button>
             </div>
@@ -2351,6 +2375,10 @@
     const btnOff = document.getElementById('bc8ModeOff');
     if (btnOff) {
       btnOff.addEventListener('click', () => {
+        if (hasLockedSavedPhotos) {
+          showBc8Toast('🔒 Đã có ảnh báo cáo — chỉ Quản trị mới có quyền xóa hoặc đổi sang Ngày OFF.', 'info');
+          return;
+        }
         if (state.reportDraftStatus === 'off') return;
         state.reportDraftStatus = 'off';
         state.reportDraftError = '';
@@ -2384,6 +2412,11 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-bc8-remove-draft'));
         if (Number.isInteger(idx) && idx >= 0 && idx < state.reportDraftPhotos.length) {
+          const item = state.reportDraftPhotos[idx];
+          if (item && item.isExisting && !state.isAdmin) {
+            showBc8Toast('🔒 Chỉ Quản trị (Admin) mới có quyền xóa ảnh đã báo cáo.', 'error');
+            return;
+          }
           state.reportDraftPhotos.splice(idx, 1);
           state.reportDraftError = '';
           renderReportModal();
