@@ -1949,7 +1949,7 @@
     renderContestSection();
     closeContestEditModal();
     if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-      window.SucKhoeModule.syncNow();
+      window.SucKhoeModule.syncNow([nextPeriod === 'realtime' ? 'realtimeContest' : 'contest']);
     }
     showToastMsg('Đã cập nhật & đồng bộ bảng BC Thi đua!', 'success');
   }

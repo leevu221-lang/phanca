@@ -64,6 +64,9 @@
     storePeriod: 'cumulative', // 'cumulative' | 'realtime'
     syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'offline'
     syncText: '',
+    lastUpdatedAt: 0,
+    lastServerPullAt: 0,
+    pendingSyncKeys: [],
     current: null, // Lũy kế
     realtimeCurrent: null, // Realtime trong ngày
     sourceImageUrl: '',
@@ -78,6 +81,9 @@
   let skTesseractPromise = null;
   let skDb = null;
   let skUnsub = null;
+  let skReconnectTimer = null;
+  let skReconnectDelayMs = 4000;
+  let skPullInFlight = null;
 
   function normStorePeriod(p) {
     return p === 'realtime' ? 'realtime' : 'cumulative';
@@ -1266,10 +1272,15 @@
         setSubTab('staff', true);
         setStaffSection('dtqd', true);
         renderDashboard();
-        await syncActiveStoreToCloud();
+        const synced = await syncActiveStoreToCloud(['staffHealth']);
         setProgressUI(false, '', 100);
         const cnt = parsedStaff && parsedStaff.items ? parsedStaff.items.length : 0;
-        showSkToast(`Phân tích xong bảng Doanh thu QĐ Nhân viên (${cnt} NV) & đã đồng bộ!`, 'success');
+        showSkToast(
+          synced
+            ? `Phân tích xong bảng Doanh thu QĐ Nhân viên (${cnt} NV) & đã đồng bộ mọi thiết bị!`
+            : `Phân tích xong bảng Doanh thu QĐ Nhân viên (${cnt} NV) — đang chờ mạng để đồng bộ Cloud...`,
+          synced ? 'success' : 'info'
+        );
         return;
       }
 
@@ -1287,10 +1298,15 @@
         setSubTab('staff', true);
         setStaffSection('thidua', true);
         renderDashboard();
-        await syncActiveStoreToCloud();
+        const synced = await syncActiveStoreToCloud(['staffContest']);
         setProgressUI(false, '', 100);
         const expCnt = resTdNv && resTdNv.data ? resTdNv.data.programs.filter((p) => p.staff && p.staff.length).length : 0;
-        showSkToast(`Phân tích xong Bảng Thi Đua Nhân Viên (${expCnt} CT có chi tiết NV) & đã đồng bộ!`, 'success');
+        showSkToast(
+          synced
+            ? `Phân tích xong Bảng Thi Đua Nhân Viên (${expCnt} CT có chi tiết NV) & đã đồng bộ mọi thiết bị!`
+            : `Phân tích xong Bảng Thi Đua Nhân Viên (${expCnt} CT) — đang chờ mạng để đồng bộ Cloud...`,
+          synced ? 'success' : 'info'
+        );
         return;
       }
 
@@ -1325,19 +1341,26 @@
           syncStorePeriodToUrl(targetPeriod);
         }
         const curMetrics = getActiveMetrics(targetPeriod);
+        let updatedStoreName = false;
         if (parsedContest && parsedContest.storePath && curMetrics && (!curMetrics.storeName || curMetrics.storeName.startsWith('SIÊU THỊ '))) {
           curMetrics.storeName = cleanStoreNameLabel(parsedContest.storePath);
+          updatedStoreName = true;
         }
+        const contestKey = targetPeriod === 'realtime' ? 'realtimeContest' : 'contest';
+        const syncKeys = [contestKey];
+        if (updatedStoreName) syncKeys.push(targetPeriod === 'realtime' ? 'realtimeCurrent' : 'current');
         renderDashboard();
-        await syncActiveStoreToCloud();
+        const synced = await syncActiveStoreToCloud(syncKeys);
         setProgressUI(false, '', 100);
         const cnt = parsedContest && parsedContest.items ? parsedContest.items.length : 0;
         const pTag = targetPeriod === 'realtime' ? '⚡ REALTIME' : '📊 LŨY KẾ';
         showSkToast(
-          switchedPeriod
-            ? `Tự nhận diện bảng BC Thi đua ${pTag} (${cnt} chương trình) — đã chuyển mục & đồng bộ!`
-            : `Phân tích xong bảng BC Thi đua ${pTag} (${cnt} chương trình) & đã đồng bộ!`,
-          'success'
+          synced
+            ? (switchedPeriod
+              ? `Tự nhận diện bảng BC Thi đua ${pTag} (${cnt} chương trình) — đã chuyển mục & đồng bộ mọi thiết bị!`
+              : `Phân tích xong bảng BC Thi đua ${pTag} (${cnt} chương trình) & đã đồng bộ mọi thiết bị!`)
+            : `Đã lưu bảng BC Thi đua ${pTag} (${cnt} CT) trên máy — mạng chậm/lỗi nên chưa đồng bộ Cloud (sẽ tự thử lại).`,
+          synced ? 'success' : 'info'
         );
         return;
       }
@@ -1432,7 +1455,8 @@
       }
       skState.activeSavedId = null;
       renderDashboard();
-      await syncActiveStoreToCloud();
+      const kpiSyncKey = targetPeriod === 'realtime' ? 'realtimeCurrent' : 'current';
+      const synced = await syncActiveStoreToCloud([kpiSyncKey]);
       setProgressUI(false, '', 100);
 
       // Đếm số chỉ tiêu đọc được để thông báo rõ ràng
@@ -1445,13 +1469,20 @@
 
       if (recognizedCount >= 4) {
         showSkToast(
-          switchedPeriod
-            ? `Tự nhận diện ${recognizedCount} chỉ số ${pTag} — đã chuyển mục & đồng bộ mã ST ${skState.storeCode}!`
-            : `Phân tích xong ${recognizedCount} chỉ số (${pTag}) & đã đồng bộ mã ST ${skState.storeCode}!`,
-          'success'
+          synced
+            ? (switchedPeriod
+              ? `Tự nhận diện ${recognizedCount} chỉ số ${pTag} — đã chuyển mục & đồng bộ mã ST ${skState.storeCode}!`
+              : `Phân tích xong ${recognizedCount} chỉ số (${pTag}) & đã đồng bộ mã ST ${skState.storeCode}!`)
+            : `Đã đọc ${recognizedCount} chỉ số (${pTag}) trên máy — chưa đồng bộ được Cloud (sẽ tự đẩy lại khi có mạng).`,
+          synced ? 'success' : 'info'
         );
       } else {
-        showSkToast(`Đọc được ${recognizedCount} chỉ số (${pTag}). Bạn có thể thử ảnh rõ nét hơn.`, 'info');
+        showSkToast(
+          synced
+            ? `Đọc được ${recognizedCount} chỉ số (${pTag}) & đã đồng bộ. Bạn có thể thử ảnh rõ nét hơn.`
+            : `Đọc được ${recognizedCount} chỉ số (${pTag}) trên máy (chưa đồng bộ được Cloud).`,
+          'info'
+        );
       }
     } catch (err) {
       setProgressUI(false, '', 0);
@@ -1780,6 +1811,9 @@
     }
     if (updateUrl) syncStorePeriodToUrl(next);
     renderDashboard();
+    if (updateUrl && skState.storeCode) {
+      ensureStoreCloudFresh(false);
+    }
   }
 
   function readInitialSubTab() {
@@ -1843,7 +1877,10 @@
         window.SucKhoeThiDuaNhanVienModule.render();
       }
     }
-    if (updateUrl) syncSubTabToUrl(next);
+    if (updateUrl) {
+      syncSubTabToUrl(next);
+      if (skState.storeCode) ensureStoreCloudFresh(false);
+    }
   }
 
   function renderAuthViewState() {
@@ -3701,7 +3738,10 @@
 
     renderDashboard();
     closeTargetAdjustModal();
-    await syncActiveStoreToCloud();
+    const taSyncKeys = [];
+    if (changedM1) taSyncKeys.push(skState.storePeriod === 'realtime' ? 'realtimeCurrent' : 'current');
+    if (changedM5Count > 0) taSyncKeys.push(skState.storePeriod === 'realtime' ? 'realtimeContest' : 'contest');
+    if (taSyncKeys.length) await syncActiveStoreToCloud(taSyncKeys);
 
     const parts = [];
     const curAfter = getActiveMetrics();
@@ -3771,7 +3811,8 @@
         staffRoster: rosterObj || null,
         staffContest: staffContestObj || null,
         reports: skState.savedReports || [],
-        updatedAt: Date.now()
+        pendingSyncKeys: Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : [],
+        updatedAt: skState.lastUpdatedAt || Date.now()
       }));
     } catch (e) { }
   }
@@ -3827,13 +3868,16 @@
         else return null;
       }
       skDb = firebase.firestore();
+      try {
+        skDb.settings({ experimentalAutoDetectLongPolling: true, merge: true });
+      } catch (settingsErr) { }
       return skDb;
     } catch (e) {
       return null;
     }
   }
 
-  function applyRemoteStoreDoc(data) {
+  function applyRemoteStoreDoc(data, meta = {}) {
     if (!data || typeof data !== 'object') return;
     const remoteHash = typeof data.passwordHash === 'string' ? data.passwordHash : '';
     const expectedHash = remoteHash || hashStorePassword(skState.storeCode, skState.storeCode);
@@ -3846,33 +3890,56 @@
       return;
     }
 
+    const fromCache = Boolean(meta && meta.fromCache);
+    const fromPull = Boolean(meta && meta.fromPull);
+    const remoteUpdatedAt = Number(data.updatedAt) || 0;
+    // Không để cache IndexedDB cũ hoặc request get(server) đến trễ đè ngược dữ liệu mới hơn
+    if ((fromCache || fromPull) && skState.lastUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < skState.lastUpdatedAt) {
+      return;
+    }
+
+    const pendingSet = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
     skState.storePasswordHash = remoteHash;
-    skState.current = data.current ? selfHealMetrics({ ...data.current, period: 'cumulative' }) : null;
-    skState.realtimeCurrent = data.realtimeCurrent ? selfHealMetrics({ ...data.realtimeCurrent, period: 'realtime' }) : null;
-    skState.savedReports = Array.isArray(data.reports) ? data.reports : [];
+    if (remoteUpdatedAt > skState.lastUpdatedAt) skState.lastUpdatedAt = remoteUpdatedAt;
+
+    if (!pendingSet.has('current')) {
+      skState.current = data.current ? selfHealMetrics({ ...data.current, period: 'cumulative' }) : null;
+    }
+    if (!pendingSet.has('realtimeCurrent')) {
+      skState.realtimeCurrent = data.realtimeCurrent ? selfHealMetrics({ ...data.realtimeCurrent, period: 'realtime' }) : null;
+    }
+    if (!pendingSet.has('reports')) {
+      skState.savedReports = Array.isArray(data.reports) ? data.reports : [];
+    }
     if (window.SucKhoeThiDuaModule) {
-      if (data.contest) {
-        window.SucKhoeThiDuaModule.setContest(data.contest, 'cumulative');
-      } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
-        window.SucKhoeThiDuaModule.clearContest('cumulative');
+      if (!pendingSet.has('contest')) {
+        if (data.contest) {
+          window.SucKhoeThiDuaModule.setContest(data.contest, 'cumulative');
+        } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
+          window.SucKhoeThiDuaModule.clearContest('cumulative');
+        }
       }
-      if (data.realtimeContest) {
-        window.SucKhoeThiDuaModule.setContest(data.realtimeContest, 'realtime');
-      } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
-        window.SucKhoeThiDuaModule.clearContest('realtime');
+      if (!pendingSet.has('realtimeContest')) {
+        if (data.realtimeContest) {
+          window.SucKhoeThiDuaModule.setContest(data.realtimeContest, 'realtime');
+        } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
+          window.SucKhoeThiDuaModule.clearContest('realtime');
+        }
       }
     }
     if (window.SucKhoeNhanVienModule) {
-      if (typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
+      if (!pendingSet.has('staffRoster') && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
         window.SucKhoeNhanVienModule.setRoster(data.staffRoster || null);
       }
-      if (data.staffHealth) {
-        window.SucKhoeNhanVienModule.setData(data.staffHealth);
-      } else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') {
-        window.SucKhoeNhanVienModule.clearData();
+      if (!pendingSet.has('staffHealth')) {
+        if (data.staffHealth) {
+          window.SucKhoeNhanVienModule.setData(data.staffHealth);
+        } else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') {
+          window.SucKhoeNhanVienModule.clearData();
+        }
       }
     }
-    if (window.SucKhoeThiDuaNhanVienModule) {
+    if (window.SucKhoeThiDuaNhanVienModule && !pendingSet.has('staffContest')) {
       if (data.staffContest) {
         window.SucKhoeThiDuaNhanVienModule.setData(data.staffContest);
       } else if (typeof window.SucKhoeThiDuaNhanVienModule.clearData === 'function') {
@@ -3885,10 +3952,86 @@
   }
 
   function stopStoreRealtimeSync() {
+    if (skReconnectTimer) {
+      clearTimeout(skReconnectTimer);
+      skReconnectTimer = null;
+    }
     if (typeof skUnsub === 'function') {
       try { skUnsub(); } catch (e) { }
     }
     skUnsub = null;
+  }
+
+  function scheduleRealtimeReconnect(storeCode) {
+    if (skReconnectTimer) return;
+    const clean = normalizeStoreCode(storeCode);
+    if (!clean) return;
+    const delay = skReconnectDelayMs;
+    skReconnectDelayMs = Math.min(30000, Math.round(skReconnectDelayMs * 1.6));
+    skReconnectTimer = setTimeout(() => {
+      skReconnectTimer = null;
+      if (skState.storeCode === clean && !skUnsub) {
+        startStoreRealtimeSync(clean);
+      }
+    }, delay);
+  }
+
+  async function pullStoreFromServer(storeCode, showFeedback = false) {
+    const clean = normalizeStoreCode(storeCode || skState.storeCode);
+    if (!clean) return false;
+    const db = getSkDb();
+    if (!db) {
+      if (showFeedback) showSkToast('Chưa kết nối được Firebase.', 'error');
+      return false;
+    }
+    if (skPullInFlight) return skPullInFlight;
+    skState.lastServerPullAt = Date.now();
+    skPullInFlight = (async () => {
+      try {
+        const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(clean));
+        let snap = null;
+        try {
+          snap = await Promise.race([
+            docRef.get({ source: 'server' }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('server_get_timeout')), 8000))
+          ]);
+        } catch (srvErr) {
+          if (showFeedback) {
+            console.warn('Firestore server pull error:', srvErr);
+          }
+          return false;
+        }
+        if (skState.storeCode !== clean) return false;
+        skState.syncState = 'live';
+        if (snap && snap.exists) {
+          applyRemoteStoreDoc(snap.data() || {}, { fromCache: false, fromPull: true });
+        } else {
+          renderAuthViewState();
+        }
+        if (showFeedback) {
+          showSkToast(`🔄 Đã đồng bộ dữ liệu mới nhất từ Cloud cho mã ST ${clean}!`, 'success');
+        }
+        return true;
+      } finally {
+        skPullInFlight = null;
+      }
+    })();
+    return skPullInFlight;
+  }
+
+  function ensureStoreCloudFresh(force = false) {
+    if (!skState.storeCode) return;
+    if (skState.pendingSyncKeys && skState.pendingSyncKeys.length) {
+      syncActiveStoreToCloud([...skState.pendingSyncKeys]);
+    }
+    if (!skUnsub) {
+      startStoreRealtimeSync(skState.storeCode);
+      return;
+    }
+    const now = Date.now();
+    if (force || (now - (skState.lastServerPullAt || 0) >= 4000)) {
+      pullStoreFromServer(skState.storeCode, force);
+    }
   }
 
   function startStoreRealtimeSync(storeCode) {
@@ -3905,24 +4048,40 @@
     renderAuthViewState();
 
     try {
-      skUnsub = db.collection(getFirestoreCol()).doc(getStoreDocId(clean)).onSnapshot(
+      const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(clean));
+      skUnsub = docRef.onSnapshot(
+        { includeMetadataChanges: true },
         (doc) => {
-          skState.syncState = 'live';
+          const fromCache = Boolean(doc && doc.metadata && doc.metadata.fromCache);
+          if (!fromCache) {
+            skReconnectDelayMs = 4000;
+            skState.syncState = 'live';
+          } else if (skState.syncState !== 'live') {
+            skState.syncState = 'syncing';
+          }
           if (doc && doc.exists) {
-            applyRemoteStoreDoc(doc.data() || {});
+            applyRemoteStoreDoc(doc.data() || {}, { fromCache });
           } else {
             renderAuthViewState();
             renderDashboard();
           }
         },
-        () => {
+        (err) => {
+          console.warn('Firestore realtime listener error:', err);
+          skUnsub = null;
           skState.syncState = 'offline';
           renderAuthViewState();
+          scheduleRealtimeReconnect(clean);
         }
       );
+      // Chủ động kéo bản mới nhất từ server ngay khi khởi chạy để vượt cache IndexedDB cũ
+      pullStoreFromServer(clean, false);
     } catch (e) {
+      console.warn('startStoreRealtimeSync failed:', e);
+      skUnsub = null;
       skState.syncState = 'offline';
       renderAuthViewState();
+      scheduleRealtimeReconnect(clean);
     }
   }
 
@@ -3941,17 +4100,7 @@
     return null;
   }
 
-  async function syncActiveStoreToCloud() {
-    if (!skState.storeCode) return false;
-    saveStoreLocalCache();
-    const db = getSkDb();
-    if (!db) {
-      skState.syncState = 'offline';
-      renderAuthViewState();
-      return false;
-    }
-    skState.syncState = 'syncing';
-    renderAuthViewState();
+  function buildStoreSyncPayload(onlyKeys) {
     const contestObj = (window.SucKhoeThiDuaModule && window.SucKhoeThiDuaModule.getContest)
       ? window.SucKhoeThiDuaModule.getContest('cumulative')
       : null;
@@ -3967,8 +4116,10 @@
     const staffContestObj = (window.SucKhoeThiDuaNhanVienModule && window.SucKhoeThiDuaNhanVienModule.getData)
       ? window.SucKhoeThiDuaNhanVienModule.getData()
       : null;
-    const payload = sanitizeForFirestore({
-      storeCode: skState.storeCode,
+
+    const nowTs = Date.now();
+    skState.lastUpdatedAt = Math.max((skState.lastUpdatedAt || 0) + 1, nowTs);
+    const allFields = {
       passwordHash: skState.storePasswordHash || '',
       current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
       realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
@@ -3977,21 +4128,74 @@
       staffHealth: staffObj || null,
       staffRoster: rosterObj || null,
       staffContest: staffContestObj || null,
-      reports: skState.savedReports || [],
-      updatedAt: Date.now()
+      reports: skState.savedReports || []
+    };
+
+    const keys = Array.isArray(onlyKeys) && onlyKeys.length
+      ? onlyKeys.filter((k) => Object.prototype.hasOwnProperty.call(allFields, k))
+      : Object.keys(allFields).filter((k) => k !== 'passwordHash' || Boolean(skState.storePasswordHash));
+
+    const payload = {
+      storeCode: skState.storeCode,
+      updatedAt: skState.lastUpdatedAt
+    };
+    keys.forEach((k) => {
+      payload[k] = allFields[k];
     });
+    return { payload: sanitizeForFirestore(payload), keys };
+  }
+
+  function compactReportsForSizeLimit(reports) {
+    return (Array.isArray(reports) ? reports : []).slice(0, 6).map((r) => ({
+      id: r.id,
+      reportDate: r.reportDate || '',
+      current: r.current || null,
+      realtimeCurrent: r.realtimeCurrent || null,
+      contest: r.contest || null,
+      realtimeContest: r.realtimeContest || null,
+      staffHealth: r.staffHealth || null,
+      updatedAt: r.updatedAt || Date.now()
+    }));
+  }
+
+  async function syncActiveStoreToCloud(onlyKeys) {
+    if (!skState.storeCode) return false;
+    const { payload, keys } = buildStoreSyncPayload(onlyKeys);
+    const pendingSet = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
+    keys.forEach((k) => pendingSet.add(k));
+    skState.pendingSyncKeys = Array.from(pendingSet);
+    saveStoreLocalCache();
+
+    const db = getSkDb();
+    if (!db) {
+      skState.syncState = 'offline';
+      renderAuthViewState();
+      return false;
+    }
+    skState.syncState = 'syncing';
+    renderAuthViewState();
+
+    const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode));
+    const clearSyncedKeys = () => {
+      const rem = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
+      keys.forEach((k) => rem.delete(k));
+      skState.pendingSyncKeys = Array.from(rem);
+    };
+
     try {
-      const writePromise = db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode)).set(payload, { merge: true });
+      const writePromise = docRef.set(payload, { merge: true });
       const timedOut = await Promise.race([
         writePromise.then(() => false),
-        new Promise((resolve) => setTimeout(() => resolve(true), 6000))
+        new Promise((resolve) => setTimeout(() => resolve(true), 12000))
       ]);
       if (timedOut) {
-        // Không treo khóa quét/dán ảnh nếu mạng chậm — Firestore vẫn tiếp tục đồng bộ nền
+        // Không treo khóa quét/dán ảnh nếu mạng di động chậm — Firestore vẫn tiếp tục đồng bộ nền
         writePromise.then(() => {
+          clearSyncedKeys();
           skState.syncState = 'live';
           renderAuthViewState();
-        }).catch(() => {
+        }).catch((bgErr) => {
+          console.error('Background Firestore sync failed:', bgErr);
           skState.syncState = 'offline';
           renderAuthViewState();
         });
@@ -3999,10 +4203,27 @@
         renderAuthViewState();
         return false;
       }
+      clearSyncedKeys();
       skState.syncState = 'live';
       renderAuthViewState();
       return true;
     } catch (err) {
+      console.error('Firestore sync error:', err);
+      const errMsg = String((err && (err.code || err.message)) || '').toLowerCase();
+      // Nếu doc trên Cloud gần vượt 1MB do lịch sử cũ phình to -> tự nén reports rồi thử ghi lại 1 lần
+      if (errMsg.includes('exceeds') || errMsg.includes('too large') || errMsg.includes('invalid-argument') || errMsg.includes('resource-exhausted')) {
+        try {
+          skState.savedReports = compactReportsForSizeLimit(skState.savedReports);
+          const retryPayload = sanitizeForFirestore({ ...payload, reports: skState.savedReports });
+          await docRef.set(retryPayload, { merge: true });
+          clearSyncedKeys();
+          skState.syncState = 'live';
+          renderAuthViewState();
+          return true;
+        } catch (retryErr) {
+          console.error('Firestore retry after compacting reports failed:', retryErr);
+        }
+      }
       skState.syncState = 'offline';
       renderAuthViewState();
       return false;
@@ -4038,10 +4259,10 @@
       staffContest: staffContestObj || null,
       updatedAt: Date.now()
     };
-    skState.savedReports = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 20);
+    skState.savedReports = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 12);
     skState.activeSavedId = entry.id;
     renderHistoryBar();
-    const ok = await syncActiveStoreToCloud();
+    const ok = await syncActiveStoreToCloud(['reports']);
     showSkToast(
       ok
         ? `Đã lưu mốc lịch sử cho mã ST ${skState.storeCode} & đồng bộ mọi thiết bị!`
@@ -4083,6 +4304,9 @@
     skState.savedReports = [];
     skState.activeSavedId = null;
     skState.storePasswordHash = '';
+    skState.lastUpdatedAt = 0;
+    skState.lastServerPullAt = 0;
+    skState.pendingSyncKeys = [];
     if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
       window.SucKhoeThiDuaModule.clearContest('all');
     }
@@ -4124,7 +4348,16 @@
       const db = getSkDb();
       if (db) {
         try {
-          const snap = await db.collection(getFirestoreCol()).doc(getStoreDocId(code)).get();
+          const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(code));
+          let snap = null;
+          try {
+            snap = await Promise.race([
+              docRef.get({ source: 'server' }),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('login_server_timeout')), 6000))
+            ]);
+          } catch (srvErr) {
+            snap = await docRef.get();
+          }
           if (snap && snap.exists) {
             remoteDocData = snap.data() || {};
             storedHash = typeof remoteDocData.passwordHash === 'string' ? remoteDocData.passwordHash : '';
@@ -4282,7 +4515,7 @@
     skState.storePasswordHash = newHash;
     skState.sessionPassHash = newHash;
     saveAuthSession(skState.storeCode, newHash);
-    const ok = await syncActiveStoreToCloud();
+    const ok = await syncActiveStoreToCloud(['passwordHash']);
     closeChangePasswordModal();
     showSkToast(
       ok
@@ -4329,6 +4562,39 @@
         }
       })
       : null;
+
+    // Bấm vào nhãn MÃ ST để kéo đồng bộ mới nhất từ Cloud ngay lập tức
+    const storePill = document.getElementById('skActiveStoreCode') && document.getElementById('skActiveStoreCode').closest('.sk-store-pill');
+    if (storePill) {
+      storePill.style.cursor = 'pointer';
+      storePill.title = 'Bấm để đồng bộ dữ liệu mới nhất từ Cloud';
+      storePill.addEventListener('click', () => {
+        if (skState.storeCode) ensureStoreCloudFresh(true);
+      });
+    }
+
+    // Tự động kéo dữ liệu mới nhất từ Cloud khi quay lại tab laptop / bật màn hình / có mạng trở lại
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && skState.storeCode) {
+          ensureStoreCloudFresh(false);
+        }
+      });
+    }
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', () => {
+        if (skState.storeCode) ensureStoreCloudFresh(false);
+      });
+      window.addEventListener('online', () => {
+        if (skState.storeCode) {
+          stopStoreRealtimeSync();
+          startStoreRealtimeSync(skState.storeCode);
+          if (skState.pendingSyncKeys && skState.pendingSyncKeys.length) {
+            syncActiveStoreToCloud([...skState.pendingSyncKeys]);
+          }
+        }
+      });
+    }
 
     // Sub-tabs: Sức Khoẻ Siêu Thị / Sức Khoẻ Nhân Viên
     document.querySelectorAll('[data-sk-subtab]').forEach((btn) => {
@@ -4762,6 +5028,8 @@
     const cached = readStoreLocalCache(sess.storeCode);
     if (cached) {
       skState.storePasswordHash = cached.passwordHash || '';
+      skState.lastUpdatedAt = Number(cached.updatedAt) || 0;
+      skState.pendingSyncKeys = Array.isArray(cached.pendingSyncKeys) ? cached.pendingSyncKeys : [];
       skState.current = cached.current ? selfHealMetrics({ ...cached.current, period: 'cumulative' }) : null;
       skState.realtimeCurrent = cached.realtimeCurrent ? selfHealMetrics({ ...cached.realtimeCurrent, period: 'realtime' }) : null;
       skState.savedReports = Array.isArray(cached.reports) ? cached.reports : [];
@@ -4784,6 +5052,9 @@
     renderAuthViewState();
     renderDashboard();
     startStoreRealtimeSync(sess.storeCode);
+    if (skState.pendingSyncKeys && skState.pendingSyncKeys.length) {
+      syncActiveStoreToCloud([...skState.pendingSyncKeys]);
+    }
   }
 
   function initSucKhoeModule() {
@@ -4802,7 +5073,7 @@
     setStorePeriod(readInitialStorePeriod(), false);
     setSubTab(readInitialSubTab(), false);
     if (skState.storeCode) {
-      if (!skUnsub) startStoreRealtimeSync(skState.storeCode);
+      ensureStoreCloudFresh(false);
       renderAuthViewState();
       renderDashboard();
     } else {
@@ -4831,6 +5102,7 @@
     openChangePasswordModal,
     submitChangePasswordModal,
     syncNow: syncActiveStoreToCloud,
+    pullNow: (showFeedback = true) => pullStoreFromServer(skState.storeCode, showFeedback),
     normalizeStoreCode,
     hashStorePassword,
     verifyStorePassword,

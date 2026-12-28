@@ -1416,7 +1416,10 @@
 
       setTdNvProgress(false, '', 100);
       if ((successContestImgs > 0 || routedRevenueImgs > 0) && window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-        await window.SucKhoeModule.syncNow();
+        const syncKeys = [];
+        if (successContestImgs > 0) syncKeys.push('staffContest');
+        if (routedRevenueImgs > 0) syncKeys.push('staffHealth');
+        await window.SucKhoeModule.syncNow(syncKeys);
       }
 
       const expTotal = accData ? accData.programs.filter((p) => p.staff && p.staff.length).length : 0;
@@ -2209,7 +2212,7 @@
         tdnvState.sourceImageUrl = '';
         render();
         if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-          await window.SucKhoeModule.syncNow();
+          await window.SucKhoeModule.syncNow(['staffContest']);
         }
         showToastMsg('Đã xóa Bảng Thi Đua Nhân Viên.', 'info');
       });

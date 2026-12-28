@@ -1535,6 +1535,9 @@ function initFirebase() {
       firebase.initializeApp(window.FIREBASE_CONFIG);
     }
     db = firebase.firestore();
+    try {
+      db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
+    } catch (settingsErr) { }
 
     // Kích hoạt persistence để lưu cache cục bộ offline, giảm tối đa số lượt đọc
     db.enablePersistence({ synchronizeTabs: true }).catch(err => {

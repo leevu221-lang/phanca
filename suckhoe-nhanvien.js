@@ -1208,7 +1208,7 @@
       });
       setNvProgress(false, '', 100);
       if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-        await window.SucKhoeModule.syncNow();
+        await window.SucKhoeModule.syncNow(['staffHealth']);
       }
       showToastMsg(`Phân tích xong Doanh thu QĐ Nhân viên (${parsed.items.length} NV) & đã đồng bộ!`, 'success');
       return parsed;
@@ -1603,7 +1603,7 @@
           window.SucKhoeThiDuaNhanVienModule.render();
         }
         if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-          await window.SucKhoeModule.syncNow();
+          await window.SucKhoeModule.syncNow(['staffRoster']);
         }
       });
     }
@@ -2200,7 +2200,7 @@
     render();
     closeEditModal();
     if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-      await window.SucKhoeModule.syncNow();
+      await window.SucKhoeModule.syncNow(['staffHealth']);
     }
     showToastMsg(`Đã lưu & đồng bộ bảng Doanh thu QĐ Nhân viên (${next.items.length} NV)!`, 'success');
   }
@@ -2408,7 +2408,7 @@
     render();
     closeTargetAllocModal();
     if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-      await window.SucKhoeModule.syncNow();
+      await window.SucKhoeModule.syncNow(['staffHealth']);
     }
     const stats = computeStaffAnalytics(nvState.data);
     showToastMsg(`Đã lưu & đồng bộ Target QĐ cho ${stats.enabledCount}/${stats.totalStaff} nhân viên!`, 'success');
@@ -2641,7 +2641,7 @@
     }
     closeRosterModal();
     if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-      await window.SucKhoeModule.syncNow();
+      await window.SucKhoeModule.syncNow(['staffRoster']);
     }
     showToastMsg(
       nextRoster.members.length
