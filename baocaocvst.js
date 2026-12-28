@@ -1161,26 +1161,51 @@
     ctx.stroke();
     ctx.restore();
 
-    // Tiêu đề chính trên Banner
+    // 3 thẻ chỉ số bên phải Banner (tính trước tọa độ để vùng tiêu đề bên trái KHÔNG BAO GIỜ chạm tràn)
+    const statBoxW = 174;
+    const statBoxH = 88;
+    const statGap = 10;
+    const statsBlockW = statBoxW * 3 + statGap * 2;
+    const statsStartX = PAD + CONTENT_W - 22 - statsBlockW;
+    const statsY = y + 30;
+    const leftX = PAD + 26;
+    const leftMaxW = Math.max(420, statsStartX - leftX - 24);
+
+    // Tiêu đề chính trên Banner (tự co cỡ chữ nếu vượt quá vùng bên trái)
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    ctx.font = `700 32px ${CVST_CANVAS_FONT}`;
+    const titlePrefix = 'BÁO CÁO CVST — CÔNG VIỆC ';
+    const titleSuffix = 'CUỐI NGÀY';
+    let titleFontSize = 27;
+    while (titleFontSize > 19) {
+      ctx.font = `700 ${titleFontSize}px ${CVST_CANVAS_FONT}`;
+      if (ctx.measureText(titlePrefix + titleSuffix).width <= leftMaxW) break;
+      titleFontSize -= 1;
+    }
+    ctx.font = `700 ${titleFontSize}px ${CVST_CANVAS_FONT}`;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('BÁO CÁO CVST — CÔNG VIỆC ', PAD + 28, y + 58);
-    const prefixW = ctx.measureText('BÁO CÁO CVST — CÔNG VIỆC ').width;
+    ctx.fillText(titlePrefix, leftX, y + 56);
+    const prefixW = ctx.measureText(titlePrefix).width;
     ctx.fillStyle = '#fde047';
-    ctx.fillText('CUỐI NGÀY', PAD + 28 + prefixW, y + 58);
+    ctx.fillText(titleSuffix, leftX + prefixW, y + 56);
 
-    // Dòng phụ ngày & thời gian xuất
+    // Dòng phụ ngày & thời gian xuất (tự co cỡ chữ nếu vượt quá vùng bên trái)
     const exportedHm = formatTimeHm(Date.now());
-    ctx.font = `700 18px ${CVST_CANVAS_FONT}`;
+    const subText = `Ngày ${formatDateVn(state.selectedDate)}  •  Tổng số lượt báo cáo: ${reports.length}  •  Xuất ảnh lúc ${exportedHm}`;
+    let subFontSize = 16.5;
+    while (subFontSize > 12.5) {
+      ctx.font = `700 ${subFontSize}px ${CVST_CANVAS_FONT}`;
+      if (ctx.measureText(subText).width <= leftMaxW) break;
+      subFontSize -= 0.5;
+    }
+    ctx.font = `700 ${subFontSize}px ${CVST_CANVAS_FONT}`;
     ctx.fillStyle = '#dbeafe';
-    ctx.fillText(`Ngày ${formatDateVn(state.selectedDate)}  •  Tổng số lượt báo cáo: ${reports.length}  •  Xuất ảnh lúc ${exportedHm}`, PAD + 28, y + 92);
+    ctx.fillText(subText, leftX, y + 90);
 
-    // Thanh tiến độ trong Banner
-    const barX = PAD + 28;
-    const barY = y + 112;
-    const barW = 620;
+    // Thanh tiến độ trong Banner (vừa khít cột trái)
+    const barX = leftX;
+    const barY = y + 111;
+    const barW = Math.min(620, leftMaxW);
     const barH = 12;
     roundRectPath(ctx, barX, barY, barW, barH, 6);
     ctx.fillStyle = 'rgba(255,255,255,0.24)';
@@ -1195,12 +1220,6 @@
       ctx.fill();
     }
 
-    // 3 thẻ chỉ số bên phải Banner
-    const statBoxW = 195;
-    const statBoxH = 88;
-    const statGap = 12;
-    const statsStartX = PAD + CONTENT_W - 24 - (statBoxW * 3 + statGap * 2);
-    const statsY = y + 30;
     const statItems = [
       { label: 'TỔNG TIẾN ĐỘ', value: `${totalDone}/${totalCount} (${pct}%)`, color: totalDone === totalCount && totalCount > 0 ? '#86efac' : '#fde047' },
       { label: '1. BP KHO', value: `${khoDone}/${khoTasks.length}`, color: khoDone === khoTasks.length && khoTasks.length > 0 ? '#86efac' : '#ffffff' },
@@ -1215,13 +1234,19 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.3)';
       ctx.stroke();
 
-      ctx.font = `700 13px ${CVST_CANVAS_FONT}`;
+      ctx.font = `700 12.5px ${CVST_CANVAS_FONT}`;
       ctx.fillStyle = '#dbeafe';
-      ctx.fillText(st.label, sx + 16, statsY + 30);
+      ctx.fillText(st.label, sx + 14, statsY + 30);
 
-      ctx.font = `700 24px ${CVST_CANVAS_FONT}`;
+      let valFontSize = 22;
+      while (valFontSize > 16) {
+        ctx.font = `700 ${valFontSize}px ${CVST_CANVAS_FONT}`;
+        if (ctx.measureText(st.value).width <= statBoxW - 28) break;
+        valFontSize -= 1;
+      }
+      ctx.font = `700 ${valFontSize}px ${CVST_CANVAS_FONT}`;
       ctx.fillStyle = st.color;
-      ctx.fillText(st.value, sx + 16, statsY + 67);
+      ctx.fillText(st.value, sx + 14, statsY + 66);
     });
 
     y += HERO_H + 22;
