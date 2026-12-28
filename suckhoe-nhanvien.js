@@ -1536,8 +1536,8 @@
           </table>
         </div>
 
-        <!-- Phân tích nhanh đội ngũ theo Target QĐ -->
-        <div class="sk-insights-list" style="margin-top:4px;">
+        <!-- Phân tích nhanh đội ngũ theo Target QĐ (đã ẩn theo yêu cầu) -->
+        <div class="sk-insights-list" hidden style="display:none;margin-top:4px;">
           <div class="sk-insight-item is-good">
             <span class="sk-insight-ico">🏆</span>
             <div class="sk-insight-body"><strong>Top dẫn đầu % HT dự kiến (${esc(stats.projInfo.shortLabel)}):</strong> ${topHtHtml}</div>
