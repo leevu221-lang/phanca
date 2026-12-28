@@ -390,6 +390,18 @@
   font-weight: 700;
 }
 
+.cvst-staff-admin-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
 .cvst-staff-row-arrow {
   font-size: 18px;
   line-height: 1;

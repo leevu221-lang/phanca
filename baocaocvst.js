@@ -477,6 +477,8 @@
     // Modal PIN
     pinModalOpen: false,
     pinError: '',
+    pinPurpose: 'admin_panel', // 'admin_panel' | 'admin_login'
+    pendingAdminStaff: null,
     // Modal Xuất ảnh PNG
     exportModalOpen: false,
     exportingPng: false,
@@ -496,6 +498,13 @@
   // ========================================================================
   // STORAGE (SESSION + LOCAL CACHE)
   // ========================================================================
+  function isAdminStaffAccount(staffObj) {
+    if (!staffObj || typeof staffObj !== 'object') return false;
+    if (staffObj.isAdmin === true) return true;
+    const roleNorm = stripVn(staffObj.role || '');
+    return roleNorm.includes('quan ly') || roleNorm.includes('quan tri') || roleNorm === 'admin';
+  }
+
   function loadSavedStaffState() {
     try {
       const rawSession = sessionStorage.getItem(CVST_ACTIVE_STAFF_SESSION_KEY);
@@ -516,31 +525,66 @@
     } catch (e) {
       state.isAdmin = false;
     }
+    // Nếu không có phiên NV đang đăng nhập thì luôn tắt quyền Admin để tránh rò quyền
+    if (!state.currentStaff) {
+      state.isAdmin = false;
+      try { sessionStorage.removeItem(CVST_ADMIN_SESSION_KEY); } catch (e) { }
+    }
   }
 
-  function setLoggedInStaff(staffObj) {
+  function requestStaffLogin(staffObj) {
     const clean = normalizeStaffItem(staffObj);
     if (!clean) return false;
+    // Tài khoản Quản trị (VD: Quản lý) bắt buộc xác thực PIN trước khi cấp toàn quyền
+    if (isAdminStaffAccount(clean)) {
+      state.pinPurpose = 'admin_login';
+      state.pendingAdminStaff = clean;
+      state.pinError = '';
+      state.pinModalOpen = true;
+      renderPinModal();
+      return false;
+    }
+    return setLoggedInStaff(clean, { grantAdmin: false });
+  }
+
+  function setLoggedInStaff(staffObj, opts = {}) {
+    const clean = normalizeStaffItem(staffObj);
+    if (!clean) return false;
+    const grantAdmin = Boolean(opts && opts.grantAdmin === true);
     state.currentStaff = clean;
     state.lastStaff = clean;
+    state.isAdmin = grantAdmin;
     try {
       sessionStorage.setItem(CVST_ACTIVE_STAFF_SESSION_KEY, JSON.stringify(clean));
     } catch (e) { }
     try {
       localStorage.setItem(CVST_LAST_STAFF_LOCAL_KEY, JSON.stringify(clean));
     } catch (e) { }
+    try {
+      if (grantAdmin) sessionStorage.setItem(CVST_ADMIN_SESSION_KEY, '1');
+      else sessionStorage.removeItem(CVST_ADMIN_SESSION_KEY);
+    } catch (e) { }
     renderAll();
-    showCvstToast(`👋 Xin chào ${clean.name}! Sẵn sàng báo cáo CVST.`, 'success');
+    showCvstToast(
+      grantAdmin
+        ? `👑 Đã đăng nhập Quản trị: ${clean.name} (Toàn quyền sửa/xóa)`
+        : `👋 Xin chào ${clean.name}! Sẵn sàng báo cáo CVST.`,
+      'success'
+    );
     return true;
   }
 
   function logoutCurrentStaff() {
     state.currentStaff = null;
     state.loginSearch = '';
+    // Khi đổi nhân viên luôn khóa quyền Quản trị để không rò quyền sang tài khoản NV khác
+    state.isAdmin = false;
+    state.adminModalOpen = false;
     try {
       sessionStorage.removeItem(CVST_ACTIVE_STAFF_SESSION_KEY);
+      sessionStorage.removeItem(CVST_ADMIN_SESSION_KEY);
     } catch (e) { }
-    renderAll();
+    renderAll({ forceModals: true });
   }
 
   function setAdminSession(active) {
@@ -917,18 +961,27 @@
     const now = Date.now();
     const isEdit = Boolean(state.reportModalEditId && state.reportsMap[state.reportModalEditId]);
     const existingRec = isEdit ? state.reportsMap[state.reportModalEditId] : null;
+    if (isEdit && !canModifyReport(existingRec)) {
+      state.reportSubmitting = false;
+      state.reportDraftError = 'Chỉ người báo cáo hoặc tài khoản Quản trị mới có quyền sửa báo cáo này.';
+      renderReportModal();
+      showCvstToast('⛔ Bạn không có quyền sửa báo cáo của nhân viên khác!', 'error');
+      return false;
+    }
     const reportId = isEdit ? state.reportModalEditId : genId('rep');
 
     const photoIds = state.reportDraftPhotos.map((p) => p.photoId);
     const newPhotos = state.reportDraftPhotos.filter((p) => !p.isExisting && p.dataUrl);
 
+    // Khi Quản trị chỉnh sửa giúp báo cáo của NV khác: giữ nguyên tên/mã người báo gốc
+    const keepOriginalAuthor = Boolean(isEdit && existingRec);
     const record = {
       id: reportId,
       taskId: task.id,
       group: task.group,
-      staffId: staff.id || '',
-      staffCode: staff.code || '',
-      staffName: staff.name,
+      staffId: keepOriginalAuthor ? (existingRec.staffId || '') : (staff.id || ''),
+      staffCode: keepOriginalAuthor ? (existingRec.staffCode || '') : (staff.code || ''),
+      staffName: keepOriginalAuthor ? existingRec.staffName : staff.name,
       note: String(state.reportDraftNote || '').trim(),
       photoIds,
       createdAt: existingRec ? (Number(existingRec.createdAt) || now) : now,
@@ -1033,12 +1086,21 @@
     }
   }
 
+  function isOwnReport(rec) {
+    if (!rec || !state.currentStaff) return false;
+    if (rec.staffCode && state.currentStaff.code) {
+      return String(rec.staffCode).trim() === String(state.currentStaff.code).trim();
+    }
+    if (rec.staffId && state.currentStaff.id) {
+      return String(rec.staffId).trim() === String(state.currentStaff.id).trim();
+    }
+    return stripVn(rec.staffName) === stripVn(state.currentStaff.name);
+  }
+
   function canModifyReport(rec) {
     if (!rec) return false;
     if (state.isAdmin) return true;
-    if (!state.currentStaff) return false;
-    if (rec.staffId && state.currentStaff.id && rec.staffId === state.currentStaff.id) return true;
-    return stripVn(rec.staffName) === stripVn(state.currentStaff.name);
+    return isOwnReport(rec);
   }
 
   // ========================================================================
@@ -1786,7 +1848,14 @@
   async function openReportModal(taskId, editReportId = '') {
     if (!state.currentStaff) {
       showCvstToast('Vui lòng chọn tên nhân viên trước!', 'error');
-      return;
+      return false;
+    }
+    if (editReportId && state.reportsMap[editReportId]) {
+      const targetRec = state.reportsMap[editReportId];
+      if (!canModifyReport(targetRec)) {
+        showCvstToast('⛔ Chỉ người báo cáo hoặc tài khoản Quản trị mới có quyền sửa báo cáo này!', 'error');
+        return false;
+      }
     }
     state.reportModalTaskId = taskId;
     state.reportModalEditId = editReportId || '';
@@ -1860,6 +1929,8 @@
       renderAdminModal();
       return;
     }
+    state.pinPurpose = 'admin_panel';
+    state.pendingAdminStaff = null;
     state.pinError = '';
     state.pinModalOpen = true;
     renderPinModal();
@@ -1953,6 +2024,7 @@
 
     const rowsHtml = filtered.length ? filtered.map((st, idx) => {
       const isRecent = last && stripVn(last.name) === stripVn(st.name);
+      const isAdmAcc = isAdminStaffAccount(st);
       return `
         <button type="button" class="cvst-staff-row${isRecent ? ' is-recent' : ''}" data-cvst-pick-staff="${escapeHtml(st.id)}">
           <span class="cvst-staff-row-left">
@@ -1960,6 +2032,7 @@
             <span class="cvst-staff-row-name">${escapeHtml(st.name)}</span>
           </span>
           <span class="cvst-staff-row-right">
+            ${isAdmAcc ? '<span class="cvst-staff-admin-tag">👑 Quản trị</span>' : ''}
             ${isRecent ? '<span class="cvst-staff-recent-tag">Gần nhất</span>' : ''}
             ${st.code ? `<span class="cvst-staff-code-pill">${escapeHtml(st.code)}</span>` : ''}
             <span class="cvst-staff-row-arrow" aria-hidden="true">›</span>
@@ -2026,7 +2099,7 @@
   function bindLoginScreenEvents() {
     const quickBtn = document.getElementById('cvstBtnQuickContinue');
     if (quickBtn && state.lastStaff) {
-      quickBtn.addEventListener('click', () => setLoggedInStaff(state.lastStaff));
+      quickBtn.addEventListener('click', () => requestStaffLogin(state.lastStaff));
     }
 
     const searchInput = document.getElementById('cvstLoginSearchInput');
@@ -2085,7 +2158,7 @@
       btn.addEventListener('click', () => {
         const sid = btn.getAttribute('data-cvst-pick-staff');
         const staff = state.staffList.find((s) => s.id === sid);
-        if (staff) setLoggedInStaff(staff);
+        if (staff) requestStaffLogin(staff);
       });
     });
   }
@@ -2148,7 +2221,7 @@
         const reportsHtml = taskReports.length ? `
           <div class="cvst-reports-list">
             ${taskReports.map((rep) => {
-              const isMine = stripVn(rep.staffName) === stripVn(staff.name);
+              const isMine = isOwnReport(rep);
               const canEdit = canModifyReport(rep);
               const thumbsHtml = rep.photoIds.map((pid, pIdx) => {
                 const cached = state.imageCache.get(pid);
@@ -2247,7 +2320,10 @@
         <div class="cvst-user-cluster">
           <div class="cvst-avatar">${escapeHtml(getInitials(staff.name))}</div>
           <div>
-            <div class="cvst-user-name">${escapeHtml(staff.name)}${staff.code ? ` · ${escapeHtml(staff.code)}` : ''}</div>
+            <div class="cvst-user-name">
+              ${escapeHtml(staff.name)}${staff.code ? ` · ${escapeHtml(staff.code)}` : ''}
+              ${state.isAdmin ? ' <span class="cvst-staff-admin-tag">👑 Quản trị (All quyền)</span>' : ''}
+            </div>
             <div class="cvst-sync-meta">
               <span class="cvst-sync-dot" id="cvstSyncDot" aria-hidden="true"></span>
               <span id="cvstSyncText">${escapeHtml(state.syncMessage)}</span>
@@ -2618,26 +2694,32 @@
       return;
     }
 
+    const isAdminLogin = state.pinPurpose === 'admin_login' && state.pendingAdminStaff;
+    const modalHeading = isAdminLogin
+      ? `👑 Đăng nhập Quản trị — ${escapeHtml(state.pendingAdminStaff.name)}`
+      : '🔐 Mở khóa Quản trị BÁO CÁO CVST';
+    const submitLabel = isAdminLogin ? 'Đăng nhập Quản trị' : 'Mở khóa';
+
     backdrop.classList.add('is-open');
     backdrop.setAttribute('aria-hidden', 'false');
     backdrop.innerHTML = `
       <div class="cvst-modal-card" style="max-width:420px;">
         <div class="cvst-modal-head">
-          <h3 class="cvst-modal-title">🔐 Mở khóa Quản trị BÁO CÁO CVST</h3>
+          <h3 class="cvst-modal-title">${modalHeading}</h3>
           <button type="button" class="cvst-modal-close" id="cvstPinClose">&times;</button>
         </div>
         <form id="cvstPinForm">
           <div class="cvst-modal-body">
             <div class="cvst-form-err${state.pinError ? ' is-show' : ''}">${escapeHtml(state.pinError)}</div>
             <div class="cvst-field" style="margin-bottom:0;">
-              <label class="cvst-label" for="cvstPinInput">Nhập mã PIN Quản trị</label>
+              <label class="cvst-label" for="cvstPinInput">Nhập mã PIN Quản trị (Toàn quyền sửa/xóa)</label>
               <input type="password" inputmode="numeric" id="cvstPinInput" class="cvst-input"
                 placeholder="Nhập mã PIN..." autocomplete="off" required>
             </div>
           </div>
           <div class="cvst-modal-foot">
             <button type="button" class="cvst-btn" id="cvstPinCancel">Hủy</button>
-            <button type="submit" class="cvst-btn cvst-btn-primary">Mở khóa</button>
+            <button type="submit" class="cvst-btn cvst-btn-primary">${submitLabel}</button>
           </div>
         </form>
       </div>
@@ -2646,6 +2728,7 @@
     const closePin = () => {
       state.pinModalOpen = false;
       state.pinError = '';
+      state.pendingAdminStaff = null;
       renderPinModal();
     };
     document.getElementById('cvstPinClose')?.addEventListener('click', closePin);
@@ -2654,12 +2737,19 @@
       ev.preventDefault();
       const val = document.getElementById('cvstPinInput')?.value || '';
       if (verifyAdminPin(val)) {
+        const targetAdminStaff = state.pendingAdminStaff;
+        const purpose = state.pinPurpose;
         state.pinModalOpen = false;
         state.pinError = '';
-        setAdminSession(true);
-        state.adminModalOpen = true;
-        renderAdminModal();
-        showCvstToast('🔓 Đã mở khóa chế độ Quản trị!', 'success');
+        state.pendingAdminStaff = null;
+        if (purpose === 'admin_login' && targetAdminStaff) {
+          setLoggedInStaff(targetAdminStaff, { grantAdmin: true });
+        } else {
+          setAdminSession(true);
+          state.adminModalOpen = true;
+          renderAdminModal();
+          showCvstToast('🔓 Đã mở khóa chế độ Quản trị (Toàn quyền)!', 'success');
+        }
       } else {
         state.pinError = 'Mã PIN không đúng. Vui lòng thử lại!';
         renderPinModal();
@@ -2682,15 +2772,19 @@
     if (state.adminTab === 'staff') {
       tabBodyHtml = `
         <form class="cvst-admin-add-box" id="cvstAdminAddStaffForm">
-          <input type="text" id="cvstAdmStaffName" class="cvst-input" style="flex:1 1 200px;" placeholder="Họ tên nhân viên..." required>
-          <input type="text" id="cvstAdmStaffCode" class="cvst-input" style="flex:0 1 120px;" placeholder="Mã NV (tùy chọn)">
+          <input type="text" id="cvstAdmStaffName" class="cvst-input" style="flex:1 1 180px;" placeholder="Họ tên nhân viên..." required>
+          <input type="text" id="cvstAdmStaffCode" class="cvst-input" style="flex:0 1 115px;" placeholder="Mã NV">
+          <select id="cvstAdmStaffRole" class="cvst-select">
+            <option value="NV siêu thị">NV siêu thị</option>
+            <option value="Quản lý">Quản trị (All quyền)</option>
+          </select>
           <button type="submit" class="cvst-btn cvst-btn-primary">+ Thêm NV</button>
         </form>
         <div class="cvst-admin-list">
           ${state.staffList.map((st) => `
             <div class="cvst-admin-row">
               <div class="cvst-admin-row-text">
-                ${escapeHtml(st.name)}${st.code ? ` <span class="cvst-staff-code-pill">${escapeHtml(st.code)}</span>` : ''}
+                ${escapeHtml(st.name)}${st.code ? ` <span class="cvst-staff-code-pill">${escapeHtml(st.code)}</span>` : ''}${isAdminStaffAccount(st) ? ' <span class="cvst-staff-admin-tag">👑 Quản trị</span>' : ''}
               </div>
               <button type="button" class="cvst-btn cvst-btn-sm cvst-btn-danger" data-cvst-adm-del-staff="${escapeHtml(st.id)}">Xóa</button>
             </div>
@@ -2791,10 +2885,11 @@
         ev.preventDefault();
         const name = String(document.getElementById('cvstAdmStaffName')?.value || '').trim();
         const code = String(document.getElementById('cvstAdmStaffCode')?.value || '').trim();
+        const role = String(document.getElementById('cvstAdmStaffRole')?.value || 'NV siêu thị').trim();
         if (!name) return;
         state.staffList = normalizeStaffList([
           ...state.staffList,
-          { id: code ? `nv_${code}` : genId('nv'), code, name, role: 'NV siêu thị' }
+          { id: code ? `nv_${code}` : genId('nv'), code, name, role: role || 'NV siêu thị' }
         ]);
         await saveConfigToFirebase();
         renderAll({ forceModals: true });
@@ -2928,8 +3023,12 @@
     window.BaoCaoCvstModule = {
       init,
       onOpen,
+      requestStaffLogin,
       setLoggedInStaff,
       logoutCurrentStaff,
+      isAdminStaffAccount,
+      isOwnReport,
+      canModifyReport,
       openReportModal,
       submitCurrentReport,
       deleteReportById,
