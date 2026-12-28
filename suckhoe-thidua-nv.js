@@ -3372,9 +3372,22 @@
     const sortKey = tdnvState.matrixSortKey || 'dat';
     const sortArrow = (k) => (sortKey === k ? `<span class="sk-tdnv-mx-sort-ico">${tdnvState.matrixSortDir === 'asc' ? '▲' : '▼'}</span>` : '');
 
-    const grpHeaderCells = model.groups.map((g) =>
-      `<th colspan="${g.programs.length}" class="sk-tdnv-mx-grp is-${g.id}">${g.icon} ${esc(g.label)} (${g.programs.length} NGÀNH HÀNG)</th>`
-    ).join('');
+    const grpHeaderCells = model.groups.map((g) => {
+      const grpLbl = g.programs.length === 1
+        ? `${g.icon} ${esc(g.label)} (1)`
+        : `${g.icon} ${esc(g.label)} (${g.programs.length} NGÀNH HÀNG)`;
+      return `<th colspan="${g.programs.length}" class="sk-tdnv-mx-grp is-${g.id}">${grpLbl}</th>`;
+    }).join('');
+
+    const colGroupCols = `
+      <colgroup>
+        <col class="sk-tdnv-mx-col-stt">
+        <col class="sk-tdnv-mx-col-code">
+        <col class="sk-tdnv-mx-col-name">
+        <col class="sk-tdnv-mx-col-dat">
+        <col class="sk-tdnv-mx-col-rate">
+        ${model.columns.map(() => '<col class="sk-tdnv-mx-col-prog">').join('')}
+      </colgroup>`;
 
     const progHeaderCells = model.columns.map((p) => {
       const sk = `prog:${p.key}`;
@@ -3426,6 +3439,7 @@
         ${tdnvState.matrixCollapsed ? '' : `
         <div class="sk-tdnv-mx-scroll">
           <table class="sk-tdnv-mx-table">
+            ${colGroupCols}
             <thead>
               <tr>
                 <th rowspan="2" class="sk-tdnv-mx-th-fixed sk-tdnv-mx-col-stt" data-tdnv-mx-sort="dat">STT</th>
@@ -3489,16 +3503,117 @@
     const wDat = 84;
     const wRate = 92;
     const leftW = wStt + wCode + wName + wDat + wRate;
-    const progColW = model.columns.length <= 6 ? 148 : (model.columns.length <= 12 ? 118 : 96);
-    const tableW = Math.max(1140, leftW + model.columns.length * progColW);
-    const effProgColW = (tableW - leftW) / model.columns.length;
+    // Độ rộng mỗi cột ngành hàng CỐ ĐỊNH bằng đúng cột ĐẠT (wDat = 84px); tên ngành dài tự xuống dòng!
+    const effProgColW = wDat;
+    const tableW = leftW + model.columns.length * effProgColW;
     const W = Math.round(tableW + PAD * 2);
 
+    // Tạo context tạm để đo & tự xuống dòng tên ngành, tiêu đề nhóm và chú thích trước khi tính chiều cao canvas
+    const measureCanvas = document.createElement('canvas');
+    measureCanvas.width = 4;
+    measureCanvas.height = 4;
+    const mCtx = measureCanvas.getContext('2d');
+
+    const wrapLinesWithCtx = (targetCtx, txt, maxW, maxLines = 8) => {
+      const words = String(txt || '').split(/\s+/).filter(Boolean);
+      const out = [];
+      let cur = '';
+      const pushOrBreakWord = (word) => {
+        if (targetCtx.measureText(word).width <= maxW) {
+          cur = word;
+          return;
+        }
+        // Tự bẻ từ quá dài (không có khoảng trắng) thay vì tràn cột
+        let piece = '';
+        for (let ci = 0; ci < word.length; ci++) {
+          const next = piece + word[ci];
+          if (targetCtx.measureText(next).width > maxW && piece) {
+            out.push(piece);
+            piece = word[ci];
+          } else {
+            piece = next;
+          }
+        }
+        cur = piece;
+      };
+      for (let i = 0; i < words.length; i++) {
+        const wWord = words[i];
+        const cand = cur ? `${cur} ${wWord}` : wWord;
+        if (targetCtx.measureText(cand).width <= maxW) {
+          cur = cand;
+        } else {
+          if (cur) out.push(cur);
+          if (out.length >= maxLines - 1) {
+            const rest = [wWord, ...words.slice(i + 1)].join(' ');
+            let trimmed = rest;
+            while (trimmed.length > 3 && targetCtx.measureText(trimmed + '…').width > maxW) trimmed = trimmed.slice(0, -1);
+            out.push(trimmed === rest ? rest : `${trimmed}…`);
+            return out;
+          }
+          pushOrBreakWord(wWord);
+        }
+      }
+      if (cur) out.push(cur);
+      return out.length ? out : ['—'];
+    };
+
+    // 1. Đo số dòng của từng tên ngành hàng trong bề rộng cố định (wDat - 10)
+    const progFontSize = 11;
+    const progLineH = 14.5;
+    mCtx.font = `700 ${progFontSize}px ${fontStack}`;
+    const colWrappedLines = model.columns.map((col) => wrapLinesWithCtx(mCtx, col.name, effProgColW - 10, 8));
+    const maxProgLines = Math.max(1, ...colWrappedLines.map((ls) => ls.length));
+    const SUB_H = Math.max(66, Math.round(maxProgLines * progLineH + 34));
+
+    // 2. Đo tiêu đề nhóm (tự xuống dòng khi nhóm chỉ có 1 cột rộng 84px)
+    const grpLineH = 14.5;
+    const grpLayouts = model.groups.map((g) => {
+      const gw = g.programs.length * effProgColW;
+      const maxGrpW = Math.max(40, gw - 10);
+      const isSingleCol = g.programs.length === 1;
+      const fullTxt = isSingleCol ? `${g.label} (1)` : `${g.label} (${g.programs.length} NGÀNH HÀNG)`;
+      const fSize = isSingleCol ? 11 : 12.5;
+      mCtx.font = `700 ${fSize}px ${fontStack}`;
+      let lines = wrapLinesWithCtx(mCtx, fullTxt, maxGrpW, 3);
+      if (!isSingleCol && lines.length > 2) {
+        lines = wrapLinesWithCtx(mCtx, `${g.label} (${g.programs.length})`, maxGrpW, 2);
+      }
+      return { g, gw, fSize, lines };
+    });
+    const maxGrpLines = Math.max(1, ...grpLayouts.map((gl) => gl.lines.length));
+    const GRP_H = Math.max(38, Math.round(maxGrpLines * grpLineH + 14));
+
+    // 3. Đo & tự xuống dòng thanh chú thích màu sắc khi bảng gọn (ít cột)
+    const legItems = [
+      { label: '≥ 100% (Đạt tốt)', bg: '#dcfce7' },
+      { label: '80% – < 100% (Gần đạt)', bg: '#fef9c3' },
+      { label: '< 80% (Chưa đạt)', bg: '#fee2e2' },
+      { label: '0%', bg: '#fff1f2' },
+      { label: 'Không có dữ liệu', bg: '#f8fafc' }
+    ];
+    mCtx.font = `700 12px ${fontStack}`;
+    const legPrefix = 'CHÚ THÍCH MÀU SẮC:';
+    const legPrefixW = mCtx.measureText(legPrefix).width + 14;
+    const legMaxX = tableW - 16;
+    const legRows = [];
+    let curLegRow = [];
+    let curLegX = 16 + legPrefixW;
+    legItems.forEach((li) => {
+      const itemW = 22 + mCtx.measureText(li.label).width + 18;
+      if (curLegRow.length && curLegX + itemW > legMaxX) {
+        legRows.push(curLegRow);
+        curLegRow = [];
+        curLegX = 16;
+      }
+      curLegRow.push({ ...li, x: curLegX });
+      curLegX += itemW;
+    });
+    if (curLegRow.length) legRows.push(curLegRow);
+    const LEGEND_ROW_H = 24;
+    const LEGEND_H = Math.max(46, 18 + legRows.length * LEGEND_ROW_H);
+
     const HERO_H = 104;
-    const GRP_H = 38;
-    const SUB_H = 66;
     const ROW_H = 44;
-    const LEGEND_H = 46;
     const H = Math.round(PAD + HERO_H + 16 + GRP_H + SUB_H + model.rows.length * ROW_H + LEGEND_H + PAD);
 
     const scale = W > 2600 ? 1.5 : 2;
@@ -3519,35 +3634,11 @@
       ctx.closePath();
     };
 
-    const wrapCellLines = (txt, maxW, maxLines = 3) => {
-      const words = String(txt || '').split(/\s+/).filter(Boolean);
-      const out = [];
-      let cur = '';
-      for (let i = 0; i < words.length; i++) {
-        const cand = cur ? `${cur} ${words[i]}` : words[i];
-        if (ctx.measureText(cand).width <= maxW || !cur) {
-          cur = cand;
-        } else {
-          out.push(cur);
-          cur = words[i];
-          if (out.length >= maxLines - 1) {
-            const rest = [cur, ...words.slice(i + 1)].join(' ');
-            let trimmed = rest;
-            while (trimmed.length > 3 && ctx.measureText(trimmed + '…').width > maxW) trimmed = trimmed.slice(0, -1);
-            out.push(trimmed === rest ? rest : `${trimmed}…`);
-            return out;
-          }
-        }
-      }
-      if (cur) out.push(cur);
-      return out;
-    };
-
     // Nền trang
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 0, W, H);
 
-    // Banner xanh đậm chuẩn web hiện tại
+    // Banner xanh đậm chuẩn web hiện tại (tự co chữ vừa khít khi bảng gọn ít cột)
     let y = PAD;
     const grad = ctx.createLinearGradient(PAD, y, PAD + tableW, y + HERO_H);
     grad.addColorStop(0, '#0f2854');
@@ -3561,19 +3652,30 @@
 
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    ctx.font = `700 26px ${fontStack}`;
+    const heroTitle = '🏆 TỔNG HỢP THI ĐUA NHÂN VIÊN · LŨY KẾ';
+    let heroTitleSize = 26;
+    ctx.font = `700 ${heroTitleSize}px ${fontStack}`;
+    while (heroTitleSize > 15 && ctx.measureText(heroTitle).width > tableW - 48) {
+      heroTitleSize -= 1;
+      ctx.font = `700 ${heroTitleSize}px ${fontStack}`;
+    }
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('🏆 TỔNG HỢP THI ĐUA NHÂN VIÊN · LŨY KẾ', PAD + 26, y + 46);
+    ctx.fillText(heroTitle, PAD + 24, y + 46);
 
-    ctx.font = `700 15px ${fontStack}`;
-    ctx.fillStyle = '#dbeafe';
     const metaParts = [
       storeCode ? `MÃ ST: ${storeCode}` : '',
       `${model.rows.length} NV`,
       `${model.totalCols} ngành hàng`,
       d.capturedAt ? `Cập nhật: ${d.capturedAt}` : ''
     ].filter(Boolean).join('  •  ');
-    ctx.fillText(metaParts, PAD + 26, y + 78);
+    let metaSize = 15;
+    ctx.font = `700 ${metaSize}px ${fontStack}`;
+    while (metaSize > 11 && ctx.measureText(metaParts).width > tableW - 48) {
+      metaSize -= 0.5;
+      ctx.font = `700 ${metaSize}px ${fontStack}`;
+    }
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillText(metaParts, PAD + 24, y + 78);
 
     y += HERO_H + 16;
 
@@ -3618,7 +3720,7 @@
       cx += fc.w;
     });
 
-    // Header nhóm (ICT / DỊCH VỤ / CE & GD / KHÁC)
+    // Header nhóm (ICT / DỊCH VỤ / CE & GD / KHÁC) — tự xuống dòng đẹp khi nhóm chỉ có 1 cột
     const grpColors = {
       ict: { bg: '#f59e0b', fg: '#0f172a' },
       service: { bg: '#10b981', fg: '#052e16' },
@@ -3626,28 +3728,22 @@
       other: { bg: '#475569', fg: '#ffffff' }
     };
     let gx = PAD + leftW;
-    model.groups.forEach((g) => {
-      const gw = g.programs.length * effProgColW;
+    grpLayouts.forEach(({ g, gw, fSize, lines }) => {
       const palette = grpColors[g.id] || grpColors.other;
       ctx.fillStyle = palette.bg;
       ctx.fillRect(gx, y, gw, GRP_H);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(gx + 4, y, Math.max(8, gw - 8), GRP_H);
+      ctx.rect(gx + 3, y, Math.max(8, gw - 6), GRP_H);
       ctx.clip();
       ctx.fillStyle = palette.fg;
       ctx.textAlign = 'center';
-      let grpText = `${g.label} (${g.programs.length} NGÀNH HÀNG)`;
-      let grpFontSize = 13.5;
-      ctx.font = `700 ${grpFontSize}px ${fontStack}`;
-      if (ctx.measureText(grpText).width > gw - 12) {
-        grpText = `${g.label} (${g.programs.length})`;
-      }
-      while (grpFontSize > 10 && ctx.measureText(grpText).width > gw - 10) {
-        grpFontSize -= 0.5;
-        ctx.font = `700 ${grpFontSize}px ${fontStack}`;
-      }
-      ctx.fillText(grpText, gx + gw / 2, y + 24);
+      ctx.font = `700 ${fSize}px ${fontStack}`;
+      const blockH = lines.length * grpLineH;
+      const startGY = y + (GRP_H - blockH) / 2 + grpLineH - 3;
+      lines.forEach((ln, li) => {
+        ctx.fillText(ln, gx + gw / 2, startGY + li * grpLineH);
+      });
       ctx.restore();
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.beginPath();
@@ -3657,23 +3753,23 @@
       gx += gw;
     });
 
-    // Header từng cột ngành hàng
+    // Header từng cột ngành hàng (cố định rộng = wDat, tự xuống dòng đầy đủ)
     let px = PAD + leftW;
-    model.columns.forEach((col) => {
+    model.columns.forEach((col, colIdx) => {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(px, y + GRP_H, effProgColW, SUB_H);
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 1;
       ctx.strokeRect(px, y + GRP_H, effProgColW, SUB_H);
 
-      ctx.font = `700 11.5px ${fontStack}`;
+      ctx.font = `700 ${progFontSize}px ${fontStack}`;
       ctx.fillStyle = '#0f172a';
       ctx.textAlign = 'center';
-      const lines = wrapCellLines(col.name, effProgColW - 10, 2);
-      const lineH = 15;
-      const startTextY = y + GRP_H + (lines.length === 1 ? 26 : 19);
+      const lines = colWrappedLines[colIdx];
+      const textAreaH = SUB_H - 24;
+      const startTextY = y + GRP_H + Math.max(16, (textAreaH - lines.length * progLineH) / 2 + progLineH - 2);
       lines.forEach((ln, li) => {
-        ctx.fillText(ln, px + effProgColW / 2, startTextY + li * lineH);
+        ctx.fillText(ln, px + effProgColW / 2, startTextY + li * progLineH);
       });
       // Nhãn ★ DT / SL nhỏ dưới tên ngành
       const unitTag = col.unit === 'SL' ? 'SL' : 'DT';
@@ -3741,13 +3837,18 @@
       ctx.fillText(`${row.rate.toFixed(1)}%`, rx + wRate / 2, ry + ROW_H / 2 + 4);
       rx += wRate;
 
-      // Các ô % HT dự kiến theo ngành hàng
+      // Các ô % HT dự kiến theo ngành hàng (tự co chữ nhẹ nếu số quá dài vượt cột 84px)
       row.cells.forEach((cell) => {
         const pal = cellColors[cell.tone] || cellColors.empty;
         ctx.fillStyle = pal.bg;
         ctx.fillRect(rx, ry, effProgColW, ROW_H);
         ctx.fillStyle = pal.fg;
-        ctx.font = `700 13px ${fontStack}`;
+        let cellFs = 12.5;
+        ctx.font = `700 ${cellFs}px ${fontStack}`;
+        while (cellFs > 10 && ctx.measureText(cell.text).width > effProgColW - 8) {
+          cellFs -= 0.5;
+          ctx.font = `700 ${cellFs}px ${fontStack}`;
+        }
         ctx.textAlign = 'center';
         ctx.fillText(cell.text, rx + effProgColW / 2, ry + ROW_H / 2 + 5);
         ctx.strokeStyle = '#e2e8f0';
@@ -3766,32 +3867,27 @@
       ry += ROW_H;
     });
 
-    // Thanh chú thích cuối bảng
+    // Thanh chú thích cuối bảng (tự xuống dòng khi bảng gọn ít cột)
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(PAD, ry, tableW, LEGEND_H);
-    const legItems = [
-      { label: '≥ 100% (Đạt tốt)', bg: '#dcfce7' },
-      { label: '80% – < 100% (Gần đạt)', bg: '#fef9c3' },
-      { label: '< 80% (Chưa đạt)', bg: '#fee2e2' },
-      { label: '0%', bg: '#fff1f2' },
-      { label: 'Không có dữ liệu', bg: '#f8fafc' }
-    ];
-    let lx = PAD + 16;
-    ctx.font = `700 12.5px ${fontStack}`;
-    ctx.fillStyle = '#334155';
+    ctx.font = `700 12px ${fontStack}`;
     ctx.textAlign = 'left';
-    ctx.fillText('CHÚ THÍCH MÀU SẮC:', lx, ry + 28);
-    lx += ctx.measureText('CHÚ THÍCH MÀU SẮC:').width + 16;
-    legItems.forEach((li) => {
-      rRect(lx, ry + 15, 16, 16, 4);
-      ctx.fillStyle = li.bg;
-      ctx.fill();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.stroke();
-      lx += 22;
-      ctx.fillStyle = '#1e293b';
-      ctx.fillText(li.label, lx, ry + 28);
-      lx += ctx.measureText(li.label).width + 20;
+    legRows.forEach((rowItems, lrIdx) => {
+      const baseY = ry + 26 + lrIdx * LEGEND_ROW_H;
+      if (lrIdx === 0) {
+        ctx.fillStyle = '#334155';
+        ctx.fillText(legPrefix, PAD + 16, baseY);
+      }
+      rowItems.forEach((li) => {
+        const ix = PAD + li.x;
+        rRect(ix, baseY - 12, 15, 15, 4);
+        ctx.fillStyle = li.bg;
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.stroke();
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(li.label, ix + 20, baseY);
+      });
     });
 
     ctx.restore();

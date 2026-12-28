@@ -5414,7 +5414,8 @@
 }
 
 .sk-tdnv-mx-table {
-  width: 100%;
+  width: max-content;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-family: 'UTM Avo', 'Be Vietnam Pro', 'Montserrat', sans-serif;
@@ -5470,17 +5471,24 @@
 
 /* Sticky các cột đầu trên màn hình hẹp */
 .sk-tdnv-mx-col-stt {
-  min-width: 44px;
-  width: 44px;
+  min-width: 46px;
+  width: 46px;
+  max-width: 46px;
+  box-sizing: border-box;
 }
 
 .sk-tdnv-mx-col-code {
-  min-width: 72px;
-  width: 72px;
+  min-width: 76px;
+  width: 76px;
+  max-width: 76px;
+  box-sizing: border-box;
 }
 
 .sk-tdnv-mx-col-name {
-  min-width: 158px;
+  min-width: 184px;
+  width: 184px;
+  max-width: 184px;
+  box-sizing: border-box;
   text-align: left !important;
   position: sticky;
   left: 0;
@@ -5501,25 +5509,38 @@ tbody tr:hover .sk-tdnv-mx-col-name {
 }
 
 .sk-tdnv-mx-col-dat {
-  min-width: 72px;
-  width: 72px;
+  min-width: 84px;
+  width: 84px;
+  max-width: 84px;
+  box-sizing: border-box;
   white-space: nowrap;
 }
 
 .sk-tdnv-mx-col-rate {
-  min-width: 78px;
-  width: 78px;
+  min-width: 84px;
+  width: 84px;
+  max-width: 84px;
+  box-sizing: border-box;
   white-space: nowrap;
+}
+
+.sk-tdnv-mx-col-prog {
+  min-width: 84px;
+  width: 84px;
+  max-width: 84px;
+  box-sizing: border-box;
 }
 
 /* Header nhóm ngành hàng (ICT / DỊCH VỤ / CE & GD / KHÁC) */
 .sk-tdnv-mx-grp {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.35px;
+  letter-spacing: 0.25px;
   text-transform: uppercase;
-  padding: 8px 10px !important;
-  white-space: nowrap;
+  padding: 7px 6px !important;
+  white-space: normal;
+  line-height: 1.25;
+  word-break: break-word;
 }
 
 .sk-tdnv-mx-grp.is-ict {
@@ -5542,18 +5563,21 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   color: #ffffff;
 }
 
-/* Header từng cột ngành hàng */
+/* Header từng cột ngành hàng — độ rộng cố định bằng cột ĐẠT, tên dài tự xuống dòng */
 .sk-tdnv-mx-th-prog {
-  min-width: 86px;
-  max-width: 126px;
+  min-width: 84px;
+  width: 84px;
+  max-width: 84px;
+  box-sizing: border-box;
   background: #f8fafc;
   color: #0f172a;
-  font-size: 0.69rem;
+  font-size: 0.68rem;
   line-height: 1.25;
-  padding: 7px 6px !important;
+  padding: 7px 5px !important;
   cursor: pointer;
   user-select: none;
   vertical-align: bottom !important;
+  white-space: normal;
 }
 
 .sk-tdnv-mx-th-prog:hover {
@@ -5566,11 +5590,11 @@ tbody tr:hover .sk-tdnv-mx-col-name {
 }
 
 .sk-tdnv-mx-prog-lbl {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
   word-break: break-word;
+  line-height: 1.25;
 }
 
 .sk-tdnv-mx-prog-meta {
@@ -5635,12 +5659,16 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   color: #dc2626;
 }
 
-/* Ô % HT dự kiến trong ma trận */
+/* Ô % HT dự kiến trong ma trận — độ rộng cố định bằng cột ĐẠT */
 .sk-tdnv-mx-cell {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
-  min-width: 78px;
+  min-width: 84px;
+  width: 84px;
+  max-width: 84px;
+  box-sizing: border-box;
+  padding: 7px 4px !important;
 }
 
 .sk-tdnv-mx-cell.is-pass {
