@@ -1434,6 +1434,49 @@
   border: 1.8px dashed #cbd5e1;
 }
 
+/* Modal Xem Trước & Sao Chép Ảnh Xuất PNG */
+.cvst-export-banner {
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  border: 1.5px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  line-height: 1.45;
+}
+
+.cvst-export-banner.is-success {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.cvst-export-banner.is-warn {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.cvst-export-stage {
+  background: #e2e8f0;
+  border-radius: 14px;
+  padding: 12px;
+  border: 1.5px solid #cbd5e1;
+  text-align: center;
+  max-height: 62dvh;
+  overflow: auto;
+}
+
+.cvst-export-preview-img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.35);
+  display: inline-block;
+}
+
 /* ==========================================================================
    RESPONSIVE MOBILE
    ========================================================================== */

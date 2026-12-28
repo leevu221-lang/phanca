@@ -366,7 +366,15 @@
     adminTab: 'staff', // 'staff' | 'tasks' | 'pin'
     // Modal PIN
     pinModalOpen: false,
-    pinError: ''
+    pinError: '',
+    // Modal Xuất ảnh PNG
+    exportModalOpen: false,
+    exportingPng: false,
+    exportDataUrl: '',
+    exportBlob: null,
+    exportFileName: '',
+    exportBannerText: '',
+    exportBannerTone: 'info'
   };
 
   let cvstDb = null;
@@ -916,8 +924,639 @@
   }
 
   // ========================================================================
-  // XUẤT TEXT ZALO & COPY LINK
+  // XUẤT ẢNH PNG BÁO CÁO CVST (CANVAS 2D — FONT UTM AVO BOLD) & COPY LINK
   // ========================================================================
+  const CVST_CANVAS_FONT = '"UTM Avo", "Be Vietnam Pro", "Montserrat", sans-serif';
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    const raw = String(text || '').trim();
+    if (!raw) return [];
+    const paragraphs = raw.split(/\r?\n/);
+    const lines = [];
+    paragraphs.forEach((para) => {
+      const words = para.split(/\s+/).filter(Boolean);
+      if (!words.length) {
+        lines.push('');
+        return;
+      }
+      let cur = words[0];
+      for (let i = 1; i < words.length; i++) {
+        const next = `${cur} ${words[i]}`;
+        if (ctx.measureText(next).width <= maxWidth) {
+          cur = next;
+        } else {
+          lines.push(cur);
+          cur = words[i];
+        }
+      }
+      lines.push(cur);
+    });
+    return lines;
+  }
+
+  function loadImageFromDataUrl(dataUrl) {
+    return new Promise((resolve) => {
+      if (!dataUrl || typeof Image === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  }
+
+  function drawCoverImageRounded(ctx, img, x, y, w, h, r) {
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.clip();
+    if (img && img.width > 0 && img.height > 0) {
+      const imgRatio = img.width / img.height;
+      const boxRatio = w / h;
+      let sx = 0;
+      let sy = 0;
+      let sw = img.width;
+      let sh = img.height;
+      if (imgRatio > boxRatio) {
+        sw = img.height * boxRatio;
+        sx = (img.width - sw) / 2;
+      } else {
+        sh = img.width / boxRatio;
+        sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    } else {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#64748b';
+      ctx.font = `700 13px ${CVST_CANVAS_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Ảnh minh chứng', x + w / 2, y + h / 2);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+    ctx.restore();
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function dataUrlToPngBlob(dataUrl) {
+    try {
+      const parts = String(dataUrl || '').split(',');
+      if (parts.length < 2) return null;
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+      const bin = atob(parts[1]);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function renderDailyReportCanvas() {
+    if (typeof document === 'undefined') {
+      throw new Error('Không hỗ trợ xuất ảnh trong môi trường hiện tại.');
+    }
+
+    // 1. Nạp font chuẩn UTM Avo Bold (700) trước khi đo & vẽ
+    if (document.fonts && typeof document.fonts.load === 'function') {
+      const sample = 'BÁO CÁO CVST CÔNG VIỆC CUỐI NGÀY BP KHO THU NGÂN Đã báo cáo Chưa báo cáo 0123456789%';
+      try {
+        await Promise.all([
+          document.fonts.load('700 16px "UTM Avo"', sample),
+          document.fonts.load('700 20px "UTM Avo"', sample),
+          document.fonts.load('700 32px "UTM Avo"', sample),
+          document.fonts.ready
+        ]);
+      } catch (e) { }
+    }
+
+    const activeTasks = state.tasks.filter((t) => t.active !== false);
+    const reports = reportsMapToArray(state.reportsMap);
+    const byTask = new Map();
+    const allPhotoIds = [];
+    reports.forEach((r) => {
+      if (!byTask.has(r.taskId)) byTask.set(r.taskId, []);
+      byTask.get(r.taskId).push(r);
+      r.photoIds.forEach((pid) => allPhotoIds.push(pid));
+    });
+
+    // 2. Tải toàn bộ ảnh minh chứng chưa có trong cache từ Firebase
+    const uniquePhotoIds = Array.from(new Set(allPhotoIds));
+    await Promise.all(uniquePhotoIds.map((pid) => fetchPhotoFromFirebase(pid)));
+    const decodedImages = new Map();
+    await Promise.all(uniquePhotoIds.map(async (pid) => {
+      const url = state.imageCache.get(pid) || '';
+      const img = await loadImageFromDataUrl(url);
+      if (img) decodedImages.set(pid, img);
+    }));
+
+    // 3. Đo bố cục chính xác trước khi tạo Canvas
+    const W = 1400;
+    const PAD = 32;
+    const CONTENT_W = W - PAD * 2;
+    const HERO_H = 148;
+    const GROUP_HEAD_H = 62;
+    const THUMB_SIZE = 158;
+    const THUMB_GAP = 14;
+    const MAX_THUMBS_PER_ROW = 6;
+
+    const measureCanvas = document.createElement('canvas');
+    measureCanvas.width = W;
+    measureCanvas.height = 100;
+    const mctx = measureCanvas.getContext('2d');
+
+    const khoTasks = activeTasks.filter((t) => t.group === 'kho');
+    const tnTasks = activeTasks.filter((t) => t.group === 'thungan');
+    const khoDone = khoTasks.filter((t) => (byTask.get(t.id) || []).length > 0).length;
+    const tnDone = tnTasks.filter((t) => (byTask.get(t.id) || []).length > 0).length;
+    const totalDone = khoDone + tnDone;
+    const totalCount = activeTasks.length;
+    const pct = totalCount ? Math.round((totalDone / totalCount) * 100) : 0;
+
+    const groupLayouts = CVST_GROUPS.map((grp) => {
+      const grpTasks = activeTasks.filter((t) => t.group === grp.id);
+      const grpDone = grpTasks.filter((t) => (byTask.get(t.id) || []).length > 0).length;
+      const taskLayouts = grpTasks.map((task, idx) => {
+        const list = byTask.get(task.id) || [];
+        mctx.font = `700 20px ${CVST_CANVAS_FONT}`;
+        const titleLines = wrapCanvasText(mctx, task.title, CONTENT_W - 280);
+        const topRowH = Math.max(46, titleLines.length * 28 + 14);
+
+        const repLayouts = list.map((rep) => {
+          mctx.font = `700 16px ${CVST_CANVAS_FONT}`;
+          const noteLines = rep.note ? wrapCanvasText(mctx, `Ghi chú: ${rep.note}`, CONTENT_W - 120) : [];
+          const noteH = noteLines.length ? (noteLines.length * 22 + 18) : 0;
+          const thumbRows = Math.max(1, Math.ceil(rep.photoIds.length / MAX_THUMBS_PER_ROW));
+          const thumbsH = thumbRows * THUMB_SIZE + (thumbRows - 1) * THUMB_GAP;
+          const cardH = 14 + 28 + (noteH ? (noteH + 10) : 0) + 10 + thumbsH + 14;
+          return { rep, noteLines, noteH, thumbsH, cardH };
+        });
+
+        let totalReportsH = 0;
+        if (repLayouts.length) {
+          totalReportsH = 12 + repLayouts.reduce((s, r) => s + r.cardH, 0) + (repLayouts.length - 1) * 10;
+        }
+        const taskH = 16 + topRowH + totalReportsH + 16;
+        return { task, idx, list, titleLines, topRowH, repLayouts, taskH };
+      });
+
+      const bodyH = taskLayouts.length
+        ? (16 + taskLayouts.reduce((s, tl) => s + tl.taskH, 0) + (taskLayouts.length - 1) * 14 + 16)
+        : 64;
+      return {
+        grp,
+        grpDone,
+        grpTotal: grpTasks.length,
+        taskLayouts,
+        cardH: GROUP_HEAD_H + bodyH
+      };
+    });
+
+    const FOOTER_H = 44;
+    const totalHeight = PAD + HERO_H + 22 + groupLayouts.reduce((s, g) => s + g.cardH, 0) + (groupLayouts.length - 1) * 20 + FOOTER_H + PAD;
+
+    // 4. Vẽ Canvas sắc nét
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = Math.max(480, Math.round(totalHeight));
+    const ctx = canvas.getContext('2d');
+
+    // Nền tổng
+    ctx.fillStyle = '#eef5ff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    let y = PAD;
+
+    // Banner Hero Điện máy XANH
+    const heroGrad = ctx.createLinearGradient(PAD, y, PAD + CONTENT_W, y + HERO_H);
+    heroGrad.addColorStop(0, '#003688');
+    heroGrad.addColorStop(0.58, '#0066cc');
+    heroGrad.addColorStop(1, '#0284c7');
+    ctx.save();
+    roundRectPath(ctx, PAD, y, CONTENT_W, HERO_H, 22);
+    ctx.fillStyle = heroGrad;
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#facc15';
+    ctx.stroke();
+    ctx.restore();
+
+    // Tiêu đề chính trên Banner
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.font = `700 32px ${CVST_CANVAS_FONT}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('BÁO CÁO CVST — CÔNG VIỆC ', PAD + 28, y + 58);
+    const prefixW = ctx.measureText('BÁO CÁO CVST — CÔNG VIỆC ').width;
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('CUỐI NGÀY', PAD + 28 + prefixW, y + 58);
+
+    // Dòng phụ ngày & thời gian xuất
+    const exportedHm = formatTimeHm(Date.now());
+    ctx.font = `700 18px ${CVST_CANVAS_FONT}`;
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillText(`Ngày ${formatDateVn(state.selectedDate)}  •  Tổng số lượt báo cáo: ${reports.length}  •  Xuất ảnh lúc ${exportedHm}`, PAD + 28, y + 92);
+
+    // Thanh tiến độ trong Banner
+    const barX = PAD + 28;
+    const barY = y + 112;
+    const barW = 620;
+    const barH = 12;
+    roundRectPath(ctx, barX, barY, barW, barH, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.24)';
+    ctx.fill();
+    if (pct > 0) {
+      const fillW = Math.max(14, Math.round((barW * pct) / 100));
+      const pGrad = ctx.createLinearGradient(barX, barY, barX + fillW, barY);
+      pGrad.addColorStop(0, '#fde047');
+      pGrad.addColorStop(1, '#4ade80');
+      roundRectPath(ctx, barX, barY, fillW, barH, 6);
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+    }
+
+    // 3 thẻ chỉ số bên phải Banner
+    const statBoxW = 195;
+    const statBoxH = 88;
+    const statGap = 12;
+    const statsStartX = PAD + CONTENT_W - 24 - (statBoxW * 3 + statGap * 2);
+    const statsY = y + 30;
+    const statItems = [
+      { label: 'TỔNG TIẾN ĐỘ', value: `${totalDone}/${totalCount} (${pct}%)`, color: totalDone === totalCount && totalCount > 0 ? '#86efac' : '#fde047' },
+      { label: '1. BP KHO', value: `${khoDone}/${khoTasks.length}`, color: khoDone === khoTasks.length && khoTasks.length > 0 ? '#86efac' : '#ffffff' },
+      { label: '2. BP THU NGÂN', value: `${tnDone}/${tnTasks.length}`, color: tnDone === tnTasks.length && tnTasks.length > 0 ? '#86efac' : '#ffffff' }
+    ];
+    statItems.forEach((st, idx) => {
+      const sx = statsStartX + idx * (statBoxW + statGap);
+      roundRectPath(ctx, sx, statsY, statBoxW, statBoxH, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.stroke();
+
+      ctx.font = `700 13px ${CVST_CANVAS_FONT}`;
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillText(st.label, sx + 16, statsY + 30);
+
+      ctx.font = `700 24px ${CVST_CANVAS_FONT}`;
+      ctx.fillStyle = st.color;
+      ctx.fillText(st.value, sx + 16, statsY + 67);
+    });
+
+    y += HERO_H + 22;
+
+    // 5. Vẽ từng nhóm (1. BP KHO & 2. BP THU NGÂN)
+    groupLayouts.forEach((gl) => {
+      const cardX = PAD;
+      const cardY = y;
+      const cardW = CONTENT_W;
+      const cardH = gl.cardH;
+
+      // Khung nhóm
+      ctx.save();
+      roundRectPath(ctx, cardX, cardY, cardW, cardH, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#93c5fd';
+      ctx.stroke();
+      ctx.restore();
+
+      // Header vàng-xanh của nhóm
+      ctx.save();
+      roundRectPath(ctx, cardX, cardY, cardW, cardH, 20);
+      ctx.clip();
+      const headGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
+      headGrad.addColorStop(0, '#facc15');
+      headGrad.addColorStop(0.5, '#fde047');
+      headGrad.addColorStop(1, '#eff6ff');
+      ctx.fillStyle = headGrad;
+      ctx.fillRect(cardX, cardY, cardW, GROUP_HEAD_H);
+      ctx.fillStyle = '#bfdbfe';
+      ctx.fillRect(cardX, cardY + GROUP_HEAD_H - 2, cardW, 2);
+      ctx.restore();
+
+      // Tên nhóm
+      ctx.font = `700 24px ${CVST_CANVAS_FONT}`;
+      ctx.fillStyle = '#002b6b';
+      ctx.fillText(gl.grp.code, cardX + 24, cardY + 40);
+
+      // Badge tiến độ nhóm
+      const allGrpDone = gl.grpTotal > 0 && gl.grpDone === gl.grpTotal;
+      const badgeText = allGrpDone ? `HOÀN THÀNH ${gl.grpDone}/${gl.grpTotal}` : `TIẾN ĐỘ ${gl.grpDone}/${gl.grpTotal}`;
+      ctx.font = `700 15px ${CVST_CANVAS_FONT}`;
+      const badgeW = Math.max(150, ctx.measureText(badgeText).width + 32);
+      const badgeX = cardX + cardW - badgeW - 22;
+      const badgeY = cardY + 14;
+      roundRectPath(ctx, badgeX, badgeY, badgeW, 34, 17);
+      ctx.fillStyle = allGrpDone ? '#dcfce7' : '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = allGrpDone ? '#16a34a' : '#1d4ed8';
+      ctx.stroke();
+      ctx.fillStyle = allGrpDone ? '#15803d' : '#1d4ed8';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + 23);
+      ctx.textAlign = 'left';
+
+      // Danh sách hạng mục trong nhóm
+      let ty = cardY + GROUP_HEAD_H + 16;
+      gl.taskLayouts.forEach((tl) => {
+        const tx = cardX + 18;
+        const tw = cardW - 36;
+        const isDone = tl.list.length > 0;
+        const isImp = Boolean(tl.task.important);
+
+        roundRectPath(ctx, tx, ty, tw, tl.taskH, 16);
+        if (isDone) {
+          ctx.fillStyle = isImp ? '#f4fdf7' : '#f4fdf7';
+          ctx.strokeStyle = '#86efac';
+        } else if (isImp) {
+          ctx.fillStyle = '#fff5f5';
+          ctx.strokeStyle = '#ef4444';
+        } else {
+          ctx.fillStyle = '#f8fbff';
+          ctx.strokeStyle = '#dbeafe';
+        }
+        ctx.fill();
+        ctx.lineWidth = isImp && !isDone ? 2.5 : 1.8;
+        ctx.stroke();
+
+        // Ô biểu tượng trạng thái (✓ / ! / số thứ tự)
+        const iconX = tx + 16;
+        const iconY = ty + 16;
+        const iconS = 34;
+        roundRectPath(ctx, iconX, iconY, iconS, iconS, isImp && !isDone ? 17 : 10);
+        ctx.fillStyle = isDone ? '#16a34a' : (isImp ? '#dc2626' : '#cbd5e1');
+        ctx.fill();
+        ctx.font = `700 20px ${CVST_CANVAS_FONT}`;
+        ctx.fillStyle = isDone || isImp ? '#ffffff' : '#334155';
+        ctx.textAlign = 'center';
+        ctx.fillText(isDone ? '✓' : (isImp ? '!' : String(tl.task.order || (tl.idx + 1))), iconX + iconS / 2, iconY + 24);
+        ctx.textAlign = 'left';
+
+        // Nội dung hạng mục
+        ctx.font = `700 20px ${CVST_CANVAS_FONT}`;
+        ctx.fillStyle = isImp && !isDone ? '#991b1b' : '#000000';
+        tl.titleLines.forEach((line, lIdx) => {
+          ctx.fillText(line, iconX + iconS + 14, ty + 40 + lIdx * 28);
+        });
+
+        // Badge phải của hạng mục
+        const stLabel = isDone ? `ĐÃ BÁO CÁO (${tl.list.length})` : (isImp ? 'BẮT BUỘC · CHƯA LÀM' : 'CHƯA BÁO CÁO');
+        ctx.font = `700 13.5px ${CVST_CANVAS_FONT}`;
+        const stW = Math.max(136, ctx.measureText(stLabel).width + 26);
+        const stX = tx + tw - stW - 16;
+        const stY = ty + 17;
+        roundRectPath(ctx, stX, stY, stW, 30, 15);
+        ctx.fillStyle = isDone ? '#dcfce7' : (isImp ? '#dc2626' : '#fef3c7');
+        ctx.fill();
+        ctx.fillStyle = isDone ? '#15803d' : (isImp ? '#ffffff' : '#92400e');
+        ctx.textAlign = 'center';
+        ctx.fillText(stLabel, stX + stW / 2, stY + 20);
+        ctx.textAlign = 'left';
+
+        // Các lượt báo cáo + ảnh minh chứng thực tế
+        if (tl.repLayouts.length) {
+          let ry = ty + 16 + tl.topRowH + 12;
+          tl.repLayouts.forEach((rl) => {
+            const rx = tx + 16;
+            const rw = tw - 32;
+            roundRectPath(ctx, rx, ry, rw, rl.cardH, 13);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.stroke();
+
+            // Dòng thông tin nhân viên & giờ báo cáo
+            const codePart = rl.rep.staffCode ? ` (${rl.rep.staffCode})` : '';
+            ctx.font = `700 16px ${CVST_CANVAS_FONT}`;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(`NV: ${rl.rep.staffName}${codePart}`, rx + 16, ry + 32);
+
+            const metaRight = `Lúc ${formatTimeHm(rl.rep.createdAt)}  •  ${rl.rep.photoIds.length} ảnh`;
+            ctx.font = `700 14.5px ${CVST_CANVAS_FONT}`;
+            ctx.fillStyle = '#0369a1';
+            ctx.textAlign = 'right';
+            ctx.fillText(metaRight, rx + rw - 16, ry + 32);
+            ctx.textAlign = 'left';
+
+            let innerY = ry + 44;
+
+            // Ghi chú (nếu có)
+            if (rl.noteLines.length) {
+              roundRectPath(ctx, rx + 14, innerY, rw - 28, rl.noteH, 9);
+              ctx.fillStyle = '#f8fafc';
+              ctx.fill();
+              ctx.fillStyle = '#0284c7';
+              ctx.fillRect(rx + 14, innerY, 4, rl.noteH);
+
+              ctx.font = `700 15.5px ${CVST_CANVAS_FONT}`;
+              ctx.fillStyle = '#1e293b';
+              rl.noteLines.forEach((nLine, nIdx) => {
+                ctx.fillText(nLine, rx + 28, innerY + 22 + nIdx * 22);
+              });
+              innerY += rl.noteH + 10;
+            }
+
+            // Vẽ ảnh minh chứng thực tế
+            rl.rep.photoIds.forEach((pid, pIdx) => {
+              const colIdx = pIdx % MAX_THUMBS_PER_ROW;
+              const rowIdx = Math.floor(pIdx / MAX_THUMBS_PER_ROW);
+              const px = rx + 16 + colIdx * (THUMB_SIZE + THUMB_GAP);
+              const py = innerY + rowIdx * (THUMB_SIZE + THUMB_GAP);
+              drawCoverImageRounded(ctx, decodedImages.get(pid) || null, px, py, THUMB_SIZE, THUMB_SIZE, 11);
+            });
+
+            ry += rl.cardH + 10;
+          });
+        }
+
+        ty += tl.taskH + 14;
+      });
+
+      y += cardH + 20;
+    });
+
+    // Chân trang
+    ctx.font = `700 14px ${CVST_CANVAS_FONT}`;
+    ctx.fillStyle = '#475569';
+    ctx.textAlign = 'left';
+    ctx.fillText('Hệ thống BÁO CÁO CVST — Công việc cuối ngày BP Kho & BP Thu Ngân', PAD + 6, y + 18);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Ngày ${formatDateVn(state.selectedDate)} • Đồng bộ realtime`, W - PAD - 6, y + 18);
+    ctx.textAlign = 'left';
+
+    const dataUrl = canvas.toDataURL('image/png');
+    const blob = await new Promise((resolve) => {
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob((b) => resolve(b || dataUrlToPngBlob(dataUrl)), 'image/png');
+      } else {
+        resolve(dataUrlToPngBlob(dataUrl));
+      }
+    });
+
+    return {
+      canvas,
+      dataUrl,
+      blob,
+      fileName: `baocaocvst_${state.selectedDate}.png`,
+      width: canvas.width,
+      height: canvas.height
+    };
+  }
+
+  async function copyExportedPngToClipboard() {
+    const blob = state.exportBlob || dataUrlToPngBlob(state.exportDataUrl);
+    if (!blob) {
+      state.exportBannerText = 'Chưa có ảnh để sao chép. Vui lòng thử xuất lại.';
+      state.exportBannerTone = 'warn';
+      renderExportModal();
+      return false;
+    }
+    const canCopy = Boolean(
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function' &&
+      typeof ClipboardItem !== 'undefined'
+    );
+    if (!canCopy) {
+      state.exportBannerText = 'ℹ️ Trình duyệt không hỗ trợ copy tự động — hãy nhấn giữ (điện thoại) hoặc chuột phải (máy tính) vào ảnh bên dưới rồi chọn "Sao chép ảnh" để dán qua Zalo.';
+      state.exportBannerTone = 'warn';
+      renderExportModal();
+      return false;
+    }
+    try {
+      const item = new ClipboardItem({ 'image/png': blob });
+      await navigator.clipboard.write([item]);
+      state.exportBannerText = '✅ Đã sao chép ảnh thành công! Mở Zalo và bấm Dán (Ctrl+V) để gửi ngay.';
+      state.exportBannerTone = 'success';
+      renderExportModal();
+      showCvstToast('✅ Đã sao chép ảnh báo cáo CVST! Dán vào Zalo ngay.', 'success');
+      return true;
+    } catch (err) {
+      state.exportBannerText = 'ℹ️ Hãy nhấn giữ (điện thoại) hoặc chuột phải (máy tính) vào ảnh bên dưới rồi chọn "Sao chép ảnh", hoặc bấm "Tải ảnh PNG".';
+      state.exportBannerTone = 'warn';
+      renderExportModal();
+      return false;
+    }
+  }
+
+  function downloadExportedPng() {
+    if (!state.exportDataUrl || typeof document === 'undefined') return;
+    const a = document.createElement('a');
+    a.href = state.exportDataUrl;
+    a.download = state.exportFileName || `baocaocvst_${state.selectedDate}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showCvstToast(`⬇️ Đã tải ảnh ${a.download}`, 'success');
+  }
+
+  async function openExportPngFlow() {
+    if (state.exportingPng) return null;
+    state.exportingPng = true;
+    const btn = document.getElementById('cvstBtnExportPng');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang xuất ảnh...';
+    }
+    try {
+      const res = await renderDailyReportCanvas();
+      state.exportDataUrl = res.dataUrl;
+      state.exportBlob = res.blob;
+      state.exportFileName = res.fileName;
+      state.exportBannerText = '💡 Bấm "Sao chép ảnh (dán Zalo)" hoặc "Tải ảnh PNG" bên dưới (trên điện thoại có thể nhấn giữ trực tiếp vào ảnh).';
+      state.exportBannerTone = 'info';
+      state.exportModalOpen = true;
+      renderExportModal();
+      return res;
+    } catch (err) {
+      console.error('[BaoCaoCvst] openExportPngFlow error:', err);
+      showCvstToast('Không xuất được ảnh báo cáo. Vui lòng thử lại!', 'error');
+      return null;
+    } finally {
+      state.exportingPng = false;
+      const liveBtn = document.getElementById('cvstBtnExportPng');
+      if (liveBtn) {
+        liveBtn.disabled = false;
+        liveBtn.textContent = '🖼️ Xuất ảnh';
+      }
+    }
+  }
+
+  function closeExportModal() {
+    state.exportModalOpen = false;
+    renderExportModal();
+  }
+
+  function renderExportModal() {
+    const backdrop = document.getElementById('cvstExportModal');
+    if (!backdrop) return;
+    if (!state.exportModalOpen || !state.exportDataUrl) {
+      backdrop.classList.remove('is-open');
+      backdrop.setAttribute('aria-hidden', 'true');
+      backdrop.innerHTML = '';
+      return;
+    }
+
+    const toneCls = state.exportBannerTone === 'success'
+      ? ' is-success'
+      : (state.exportBannerTone === 'warn' ? ' is-warn' : '');
+
+    backdrop.classList.add('is-open');
+    backdrop.setAttribute('aria-hidden', 'false');
+    backdrop.innerHTML = `
+      <div class="cvst-modal-card is-wide" style="max-width: 920px;">
+        <div class="cvst-modal-head">
+          <h3 class="cvst-modal-title">🖼️ Ảnh Báo Cáo CVST — Ngày ${escapeHtml(formatDateVn(state.selectedDate))}</h3>
+          <button type="button" class="cvst-modal-close" id="cvstExpCloseBtn" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="cvst-modal-body">
+          <div class="cvst-export-banner${toneCls}" role="status">${escapeHtml(state.exportBannerText)}</div>
+          <div class="cvst-export-stage">
+            <img class="cvst-export-preview-img" src="${state.exportDataUrl}" alt="Ảnh báo cáo CVST ngày ${escapeHtml(formatDateVn(state.selectedDate))}">
+          </div>
+        </div>
+        <div class="cvst-modal-foot">
+          <button type="button" class="cvst-btn" id="cvstExpDownloadBtn">⬇️ Tải ảnh PNG</button>
+          <button type="button" class="cvst-btn cvst-btn-primary" id="cvstExpCopyBtn">📋 Sao chép ảnh (dán Zalo)</button>
+          <button type="button" class="cvst-btn" id="cvstExpDoneBtn">Đóng</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('cvstExpCloseBtn')?.addEventListener('click', closeExportModal);
+    document.getElementById('cvstExpDoneBtn')?.addEventListener('click', closeExportModal);
+    document.getElementById('cvstExpCopyBtn')?.addEventListener('click', copyExportedPngToClipboard);
+    document.getElementById('cvstExpDownloadBtn')?.addEventListener('click', downloadExportedPng);
+    backdrop.onclick = (ev) => {
+      if (ev.target === backdrop) closeExportModal();
+    };
+  }
+
   function buildZaloSummaryText() {
     const activeTasks = state.tasks.filter((t) => t.active !== false);
     const reports = reportsMapToArray(state.reportsMap);
@@ -1093,6 +1732,7 @@
           <input type="file" id="cvstInputGallery" accept="image/*" multiple style="display:none;">
         </div>
         <div class="cvst-modal-backdrop" id="cvstReportModal" role="dialog" aria-modal="true" aria-hidden="true"></div>
+        <div class="cvst-modal-backdrop" id="cvstExportModal" role="dialog" aria-modal="true" aria-hidden="true"></div>
         <div class="cvst-modal-backdrop" id="cvstPinModal" role="dialog" aria-modal="true" aria-hidden="true"></div>
         <div class="cvst-modal-backdrop" id="cvstAdminModal" role="dialog" aria-modal="true" aria-hidden="true"></div>
         <div class="cvst-lightbox" id="cvstLightbox" role="dialog" aria-modal="true" aria-hidden="true"></div>
@@ -1135,6 +1775,7 @@
     }
     // Không vẽ lại modal đang mở khi đồng bộ realtime nền (tránh mất focus gõ ghi chú / gián đoạn camera)
     if (!state.reportModalOpen || options.forceModals) renderReportModal();
+    if (!state.exportModalOpen || options.forceModals) renderExportModal();
     if (!state.pinModalOpen || options.forceModals) renderPinModal();
     if (!state.adminModalOpen || options.forceModals) renderAdminModal();
     if (!state.lightboxOpen || options.forceModals) renderLightbox();
@@ -1466,7 +2107,7 @@
         </div>
         <div class="cvst-topbar-actions">
           <button type="button" class="cvst-btn cvst-btn-sm" id="cvstBtnSwitchStaff">🔄 Đổi nhân viên</button>
-          <button type="button" class="cvst-btn cvst-btn-sm cvst-btn-yellow" id="cvstBtnCopyZalo">📋 Copy Zalo</button>
+          <button type="button" class="cvst-btn cvst-btn-sm cvst-btn-yellow" id="cvstBtnExportPng">🖼️ Xuất ảnh</button>
           <button type="button" class="cvst-btn cvst-btn-sm" id="cvstBtnCopyLink">🔗 Copy link</button>
           <button type="button" class="cvst-btn cvst-btn-sm${state.isAdmin ? ' cvst-btn-admin-on' : ''}" id="cvstBtnOpenAdmin">
             ${state.isAdmin ? '🔓 Quản trị' : '⚙️ Quản trị'}
@@ -1545,10 +2186,10 @@
     const switchBtn = document.getElementById('cvstBtnSwitchStaff');
     if (switchBtn) switchBtn.addEventListener('click', () => logoutCurrentStaff());
 
-    const copyZaloBtn = document.getElementById('cvstBtnCopyZalo');
-    if (copyZaloBtn) {
-      copyZaloBtn.addEventListener('click', () => {
-        copyTextToClipboard(buildZaloSummaryText(), '📋 Đã copy báo cáo CVST để dán vào Zalo!');
+    const exportPngBtn = document.getElementById('cvstBtnExportPng');
+    if (exportPngBtn) {
+      exportPngBtn.addEventListener('click', () => {
+        openExportPngFlow();
       });
     }
 
@@ -2085,6 +2726,7 @@
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
         if (state.lightboxOpen) closeLightbox();
+        else if (state.exportModalOpen) closeExportModal();
         else if (state.reportModalOpen) closeReportModal();
         else if (state.pinModalOpen) { state.pinModalOpen = false; renderPinModal(); }
         else if (state.adminModalOpen) { state.adminModalOpen = false; renderAdminModal(); }
@@ -2127,6 +2769,8 @@
       submitCurrentReport,
       deleteReportById,
       changeSelectedDate,
+      renderDailyReportCanvas,
+      openExportPngFlow,
       buildZaloSummaryText,
       validateReportSubmission,
       verifyAdminPin,
