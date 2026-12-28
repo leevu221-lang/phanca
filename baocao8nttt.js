@@ -37,6 +37,7 @@
   const BC8_IDB_MAX_ENTRIES = 280;
 
   const BC8_DEFAULT_PIN = '43751';
+  const BC8_DEFAULT_RETENTION_DAYS = 10;
   const BC8_MAX_PHOTOS_PER_REPORT = 12;
   const BC8_MAX_HD_BYTES = 380 * 1024;
   const BC8_MAX_INLINE_THUMBS_PER_MEMBER = 4;
@@ -203,19 +204,29 @@
     return null;
   }
 
+  function normalizeRetentionDays(raw) {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return BC8_DEFAULT_RETENTION_DAYS;
+    return Math.max(1, Math.min(90, Math.round(n)));
+  }
+
   function normalizeReportRecord(raw, fallbackId = '') {
     if (!raw || typeof raw !== 'object' || raw.deleted === true) return null;
     const memberId = String(raw.memberId || raw.id || fallbackId || '').trim();
     const memberName = String(raw.memberName || '').trim();
     if (!memberId || !memberName) return null;
     const status = raw.status === 'off' ? 'off' : 'working';
+    const photosExpired = Boolean(raw.photosExpired);
     const rawPhotos = Array.isArray(raw.photos)
       ? raw.photos
       : (Array.isArray(raw.photoIds) ? raw.photoIds : []);
-    const photos = status === 'off'
+    const photos = (status === 'off' || photosExpired)
       ? []
       : rawPhotos.map(normalizePhotoRef).filter(Boolean);
-    if (status === 'working' && photos.length === 0) return null;
+    const photoCount = status === 'off'
+      ? 0
+      : Math.max(photos.length, Number(raw.photoCount) || 0);
+    if (status === 'working' && photos.length === 0 && !(photosExpired && photoCount > 0)) return null;
     return {
       id: memberId,
       memberId,
@@ -226,6 +237,9 @@
       status,
       note: String(raw.note || '').trim(),
       photos,
+      photoCount,
+      photosExpired,
+      expiredAt: Number(raw.expiredAt) || 0,
       createdAt: Number(raw.createdAt) || Date.now(),
       updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || Date.now()
     };
@@ -388,6 +402,11 @@
     isAdmin: false,
     adminPinHash: '',
     configLoaded: false,
+    retentionDays: BC8_DEFAULT_RETENTION_DAYS, // Mặc định tự động xóa ảnh 8NTTT sau 10 ngày
+    autoCleanupEnabled: true,
+    lastCleanupDate: '',
+    lastCleanupStats: null, // { ranAt, cutoffDate, deletedPhotos, cleanedDays }
+    cleanupRunning: false,
     members: [], // BẮT ĐẦU TRỐNG 100% — do Admin cấu hình!
     reportsMap: {}, // { [memberId]: ReportRecord }
     thumbCache: new Map(), // photoId -> thumbUrl (L1 RAM)
@@ -407,9 +426,9 @@
     lightboxOpen: false,
     lightboxItems: [], // [{ photoId, thumbUrl, fullUrl, caption }]
     lightboxIndex: 0,
-    // Modal Admin cấu hình NV / PG & PIN
+    // Modal Admin cấu hình NV / PG, Lưu trữ & PIN
     adminModalOpen: false,
-    adminTab: 'members', // 'members' | 'pin'
+    adminTab: 'members', // 'members' | 'storage' | 'pin'
     adminEditingMemberId: '',
     adminBulkRole: 'nv',
     // Modal PIN
@@ -611,6 +630,18 @@
       if (parsed && typeof parsed.adminPinHash === 'string') {
         state.adminPinHash = parsed.adminPinHash;
       }
+      if (parsed && parsed.retentionDays !== undefined) {
+        state.retentionDays = normalizeRetentionDays(parsed.retentionDays);
+      }
+      if (parsed && typeof parsed.autoCleanupEnabled === 'boolean') {
+        state.autoCleanupEnabled = parsed.autoCleanupEnabled;
+      }
+      if (parsed && typeof parsed.lastCleanupDate === 'string') {
+        state.lastCleanupDate = parsed.lastCleanupDate;
+      }
+      if (parsed && parsed.lastCleanupStats && typeof parsed.lastCleanupStats === 'object') {
+        state.lastCleanupStats = parsed.lastCleanupStats;
+      }
       reconcileCurrentMemberWithConfig();
     } catch (e) { }
   }
@@ -620,6 +651,10 @@
       localStorage.setItem(BC8_CONFIG_CACHE_KEY, JSON.stringify({
         members: state.members,
         adminPinHash: state.adminPinHash,
+        retentionDays: state.retentionDays,
+        autoCleanupEnabled: state.autoCleanupEnabled,
+        lastCleanupDate: state.lastCleanupDate,
+        lastCleanupStats: state.lastCleanupStats,
         cachedAt: Date.now()
       }));
     } catch (e) { }
@@ -737,10 +772,23 @@
             if (typeof data.adminPinHash === 'string') {
               state.adminPinHash = data.adminPinHash;
             }
+            if (data.retentionDays !== undefined) {
+              state.retentionDays = normalizeRetentionDays(data.retentionDays);
+            }
+            if (typeof data.autoCleanupEnabled === 'boolean') {
+              state.autoCleanupEnabled = data.autoCleanupEnabled;
+            }
+            if (typeof data.lastCleanupDate === 'string') {
+              state.lastCleanupDate = data.lastCleanupDate;
+            }
+            if (data.lastCleanupStats && typeof data.lastCleanupStats === 'object') {
+              state.lastCleanupStats = data.lastCleanupStats;
+            }
             reconcileCurrentMemberWithConfig();
             writeConfigCache();
           }
           renderAll({ preserveModals: true });
+          scheduleDailyAutoCleanup();
         },
         (err) => {
           state.configLoaded = true;
@@ -816,6 +864,10 @@
       await db.collection(getCollectionName()).doc(BC8_CONFIG_DOC_ID).set({
         members: state.members,
         adminPinHash: state.adminPinHash || BC8_DEFAULT_PIN_HASH,
+        retentionDays: state.retentionDays,
+        autoCleanupEnabled: state.autoCleanupEnabled,
+        lastCleanupDate: state.lastCleanupDate || '',
+        lastCleanupStats: state.lastCleanupStats || null,
         updatedAt: Date.now()
       }, { merge: true });
       setSyncIndicator('online', 'Đã đồng bộ realtime');
@@ -899,12 +951,233 @@
     }
   }
 
-  // Chỉ tải các thumbnail nào KHÔNG được nhúng inline (VD khi ngày cực đông > 700KB) — chạy song song 6 luồng
+  // ========================================================================
+  // TỰ ĐỘNG DỌN ẢNH CŨ QUÁ HẠN (MẶC ĐỊNH 10 NGÀY — CHỈ ÁP DỤNG BÁO CÁO 8NTTT)
+  // - Truy vấn CHỈ các doc ngày quá hạn qua __name__ (0 index phụ, 0 tải ảnh HD!)
+  // - Xóa hàng loạt doc ảnh HD (baocao8nttt_img_*) theo lô WriteBatch
+  // - Vẫn GIỮ NGUYÊN lịch sử báo cáo (tên, số ảnh, giờ báo, Ngày OFF, ghi chú)!
+  // ========================================================================
+  let autoCleanupTimer = null;
+
+  function purgeLocalCachesBefore(cutoffIso, retentionDays) {
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(BC8_DAY_CACHE_PREFIX)) {
+          const dStr = k.slice(BC8_DAY_CACHE_PREFIX.length);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dStr) && dStr < cutoffIso) {
+            toRemove.push(k);
+          }
+        }
+      }
+      toRemove.forEach((k) => { try { localStorage.removeItem(k); } catch (e) { } });
+    } catch (e) { }
+
+    const cutoffMs = Date.now() - normalizeRetentionDays(retentionDays) * 86400000;
+    openPhotoIdb().then((idb) => {
+      if (!idb) return;
+      try {
+        const tx = idb.transaction(BC8_IDB_STORE, 'readwrite');
+        const idx = tx.objectStore(BC8_IDB_STORE).index('savedAt');
+        const req = idx.openCursor();
+        req.onsuccess = (ev) => {
+          const cur = ev.target && ev.target.result;
+          if (!cur) return;
+          if (cur.value && Number(cur.value.savedAt) < cutoffMs) {
+            cur.delete();
+            cur.continue();
+          }
+        };
+      } catch (e) { }
+    }).catch(() => { });
+  }
+
+  function deletePhotoDocsInBackground(photoIds) {
+    const ids = Array.from(new Set((photoIds || []).filter(Boolean)));
+    if (!ids.length) return Promise.resolve(0);
+    const db = getDb();
+    if (!db) return Promise.resolve(0);
+    const col = db.collection(getCollectionName());
+    return (async () => {
+      let deleted = 0;
+      const CHUNK = 350;
+      for (let i = 0; i < ids.length; i += CHUNK) {
+        const slice = ids.slice(i, i + CHUNK);
+        try {
+          if (typeof db.batch === 'function') {
+            const batch = db.batch();
+            slice.forEach((pid) => batch.delete(col.doc(BC8_IMG_DOC_PREFIX + pid)));
+            await batch.commit();
+            deleted += slice.length;
+          } else {
+            await runWithConcurrency(slice, 4, (pid) => col.doc(BC8_IMG_DOC_PREFIX + pid).delete().catch(() => { }));
+            deleted += slice.length;
+          }
+        } catch (err) {
+          console.warn('[BaoCao8Nttt] deletePhotoDocsInBackground chunk failed:', err);
+        }
+      }
+      return deleted;
+    })();
+  }
+
+  async function runExpiredPhotoCleanup(opts = {}) {
+    const force = Boolean(opts && opts.force);
+    const days = normalizeRetentionDays(opts && opts.retentionDays !== undefined ? opts.retentionDays : state.retentionDays);
+    const todayIso = getTodayIso();
+    const cutoffIso = shiftIsoDate(todayIso, -days);
+
+    if (state.cleanupRunning) return { ok: false, skipped: true, reason: 'busy' };
+    if (!force && (!state.autoCleanupEnabled || state.lastCleanupDate === todayIso)) {
+      return { ok: true, skipped: true, reason: 'already_ran_today', cutoffDate: cutoffIso, deletedPhotos: 0, cleanedDays: 0 };
+    }
+
+    state.cleanupRunning = true;
+    if (state.adminModalOpen && state.adminTab === 'storage') renderAdminModal();
+
+    purgeLocalCachesBefore(cutoffIso, days);
+
+    const db = getDb();
+    if (!db) {
+      state.cleanupRunning = false;
+      if (state.adminModalOpen && state.adminTab === 'storage') renderAdminModal();
+      return { ok: false, skipped: true, reason: 'no_db', cutoffDate: cutoffIso, deletedPhotos: 0, cleanedDays: 0 };
+    }
+
+    try {
+      const col = db.collection(getCollectionName());
+      const docIdField = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.FieldPath && typeof firebase.firestore.FieldPath.documentId === 'function')
+        ? firebase.firestore.FieldPath.documentId()
+        : '__name__';
+
+      // Chỉ quét các doc ngày quá hạn (baocao8nttt_day_0000..baocao8nttt_day_<cutoffIso>) -> 0 index phụ, 0 tải ảnh HD!
+      const snap = await col
+        .orderBy(docIdField)
+        .startAt(BC8_DAY_DOC_PREFIX)
+        .endBefore(BC8_DAY_DOC_PREFIX + cutoffIso)
+        .get();
+
+      const docs = (snap && Array.isArray(snap.docs)) ? snap.docs : [];
+      const expiredPhotoIds = [];
+      const dayUpdates = [];
+      const now = Date.now();
+
+      docs.forEach((docSnap) => {
+        const docId = String(docSnap.id || '');
+        if (!docId.startsWith(BC8_DAY_DOC_PREFIX)) return;
+        const dateStr = docId.slice(BC8_DAY_DOC_PREFIX.length);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || dateStr >= cutoffIso) return;
+
+        const data = (typeof docSnap.data === 'function' ? docSnap.data() : docSnap.data) || {};
+        const rMap = (data.reportsMap && typeof data.reportsMap === 'object') ? data.reportsMap : {};
+        let dayModified = false;
+        const nextMap = {};
+
+        Object.keys(rMap).forEach((mId) => {
+          const rawRec = rMap[mId];
+          if (!rawRec || typeof rawRec !== 'object' || rawRec.deleted === true) return;
+          const rec = normalizeReportRecord(rawRec, mId);
+          if (!rec) return;
+          if (rec.status === 'working' && !rec.photosExpired && rec.photos.length > 0) {
+            rec.photos.forEach((p) => {
+              if (p.id) expiredPhotoIds.push(p.id);
+            });
+            nextMap[mId] = {
+              id: rec.id,
+              memberId: rec.memberId,
+              memberName: rec.memberName,
+              memberRole: rec.memberRole,
+              memberCode: rec.memberCode,
+              memberArea: rec.memberArea,
+              status: 'working',
+              note: rec.note,
+              photos: [],
+              photoCount: rec.photoCount || rec.photos.length,
+              photosExpired: true,
+              expiredAt: now,
+              createdAt: rec.createdAt,
+              updatedAt: rec.updatedAt
+            };
+            dayModified = true;
+          } else {
+            nextMap[mId] = rawRec;
+          }
+        });
+
+        if (dayModified) {
+          dayUpdates.push({ docId, dateStr, reportsMap: nextMap });
+        }
+      });
+
+      const deletedPhotos = await deletePhotoDocsInBackground(expiredPhotoIds);
+
+      for (let i = 0; i < dayUpdates.length; i++) {
+        const du = dayUpdates[i];
+        await col.doc(du.docId).set({
+          date: du.dateStr,
+          updatedAt: now,
+          photosCleanedAt: now,
+          reportsMap: du.reportsMap
+        }, { merge: false });
+      }
+
+      const summary = {
+        ranAt: now,
+        cutoffDate: cutoffIso,
+        retentionDays: days,
+        deletedPhotos,
+        cleanedDays: dayUpdates.length
+      };
+      state.lastCleanupDate = todayIso;
+      state.lastCleanupStats = summary;
+      writeConfigCache();
+
+      await col.doc(BC8_CONFIG_DOC_ID).set({
+        lastCleanupDate: todayIso,
+        lastCleanupStats: summary,
+        retentionDays: state.retentionDays,
+        autoCleanupEnabled: state.autoCleanupEnabled
+      }, { merge: true });
+
+      state.cleanupRunning = false;
+      if (state.adminModalOpen && state.adminTab === 'storage') renderAdminModal();
+      if (force) {
+        showBc8Toast(
+          deletedPhotos > 0
+            ? `🧹 Đã dọn ${deletedPhotos} ảnh quá hạn (${dayUpdates.length} ngày trước ${formatDateVn(cutoffIso)})!`
+            : `✅ Không có ảnh nào quá hạn ${days} ngày (trước ${formatDateVn(cutoffIso)}).`,
+          'success'
+        );
+      }
+      return { ok: true, skipped: false, ...summary };
+    } catch (err) {
+      console.warn('[BaoCao8Nttt] runExpiredPhotoCleanup error:', err);
+      state.cleanupRunning = false;
+      if (state.adminModalOpen && state.adminTab === 'storage') renderAdminModal();
+      if (force) {
+        showBc8Toast('Không thể dọn ảnh quá hạn lúc này. Vui lòng thử lại sau.', 'error');
+      }
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  function scheduleDailyAutoCleanup() {
+    if (!state.autoCleanupEnabled) return;
+    if (state.lastCleanupDate === getTodayIso()) return;
+    if (autoCleanupTimer || state.cleanupRunning) return;
+    autoCleanupTimer = setTimeout(() => {
+      autoCleanupTimer = null;
+      runExpiredPhotoCleanup({ force: false });
+    }, 3500);
+  }
+
+  // Chỉ tải các thumbnail nào KHÔNG được nhúng inline (VD khi ngày cực đông > 620KB) — bỏ qua ngày đã dọn ảnh!
   function prefetchMissingThumbs() {
     const missing = [];
     Object.keys(state.reportsMap || {}).forEach((k) => {
       const rec = normalizeReportRecord(state.reportsMap[k], k);
-      if (!rec || rec.status === 'off') return;
+      if (!rec || rec.status === 'off' || rec.photosExpired) return;
       rec.photos.forEach((p) => {
         if (p.id && !p.thumbUrl && !state.thumbCache.has(p.id) && !state.hdCache.has(p.id) && !state.imgInFlight.has(p.id)) {
           missing.push(p.id);
@@ -1163,6 +1436,8 @@
           id: p.photoId,
           thumbUrl: (allowInline && idx < BC8_MAX_INLINE_THUMBS_PER_MEMBER) ? (p.thumbUrl || '') : ''
         })),
+      photoCount: status === 'off' ? 0 : draftPhotosSnapshot.length,
+      photosExpired: false,
       createdAt: existingRec ? existingRec.createdAt : now,
       updatedAt: now
     });
@@ -1212,8 +1487,9 @@
       );
       const col = db.collection(getCollectionName());
 
-      // UPLOAD SONG SONG CÓ GIỚI HẠN (3 ảnh/lượt) + TỰ THỬ LẠI 3 LẦN KHI MẠNG CHẬP CHỜN!
+      // UPLOAD SONG SONG CÓ GIỚI HẠN (3 ảnh/lượt) + TỰ THỬ LẠI 3 LẦN + GẮN MỐC HẾT HẠN expireAt (Firestore TTL)!
       if (newPhotos.length > 0) {
+        const expireAtDate = new Date(now + normalizeRetentionDays(state.retentionDays) * 86400000);
         await runWithConcurrency(newPhotos, BC8_UPLOAD_CONCURRENCY, (ph) =>
           withRetry(() => col.doc(BC8_IMG_DOC_PREFIX + ph.photoId).set({
             photoId: ph.photoId,
@@ -1223,7 +1499,8 @@
             dataUrl: ph.fullUrl,
             thumbUrl: ph.thumbUrl,
             sizeBytes: ph.sizeBytes || ph.fullUrl.length,
-            createdAt: now
+            createdAt: now,
+            expireAt: expireAtDate
           }), 3, 350)
         );
       }
@@ -1421,6 +1698,8 @@
         }
       }, { merge: true }), 3, 350);
       pendingLocalWrites.delete(pendingKey);
+      // Xóa luôn doc ảnh HD vừa bỏ để giải phóng dung lượng Firebase ngay lập tức
+      deletePhotoDocsInBackground([photoId]);
       setSyncIndicator('online', 'Đã đồng bộ realtime');
       return true;
     } catch (err) {
@@ -1491,6 +1770,10 @@
         }
       }, { merge: true }), 3, 350);
       pendingLocalWrites.delete(pendingKey);
+      // Giải phóng luôn các doc ảnh HD của báo cáo vừa xóa để tiết kiệm dung lượng Firebase
+      if (rec.photos && rec.photos.length) {
+        deletePhotoDocsInBackground(rec.photos.map((p) => p.id));
+      }
       setSyncIndicator('online', 'Đã đồng bộ realtime');
       return true;
     } catch (err) {
@@ -1552,10 +1835,10 @@
         if (rec.status === 'off') {
           stateTag = 'off';
           offCount++;
-        } else if (rec.photos.length > 0) {
+        } else if (rec.photos.length > 0 || (rec.photosExpired && rec.photoCount > 0)) {
           stateTag = 'done';
           doneCount++;
-          totalPhotos += rec.photos.length;
+          totalPhotos += (rec.photos.length || rec.photoCount || 0);
         } else {
           pendingCount++;
         }
@@ -2194,8 +2477,9 @@
         </div>`
       : (visibleRows.length
         ? visibleRows.map(({ member, record, stateTag }, idx) => {
+          const shownPhotoCount = record ? (record.photos.length || record.photoCount || 0) : 0;
           const statusBadge = stateTag === 'done'
-            ? `<span class="bc8-status-pill is-done">✅ Đã nộp ${record.photos.length} ảnh</span>`
+            ? `<span class="bc8-status-pill is-done">✅ Đã nộp ${shownPhotoCount} ảnh</span>`
             : (stateTag === 'off'
               ? `<span class="bc8-status-pill is-off">🏖️ NGÀY OFF</span>`
               : `<span class="bc8-status-pill is-pending">⏳ Chưa báo cáo</span>`);
@@ -2204,22 +2488,24 @@
             ? `<span class="bc8-time-pill${stateTag === 'off' ? ' is-off' : ''}">🕒 ${stateTag === 'off' ? 'Báo OFF' : 'Báo cáo'} lúc ${formatDateTimeShort(record.updatedAt)}</span>`
             : '';
 
-          const thumbsHtml = (stateTag === 'done' && record && record.photos.length)
-            ? `<div class="bc8-thumb-grid">
-                ${record.photos.map((p, pIdx) => {
-                  const thumbSrc = state.thumbCache.get(p.id) || p.thumbUrl || state.hdCache.get(p.id) || '';
-                  return `
-                    <div class="bc8-thumb-wrap">
-                      <button type="button" class="bc8-thumb-btn" data-bc8-photo-id="${escapeHtml(p.id)}" data-bc8-lightbox-member="${escapeHtml(member.id)}" data-bc8-lightbox-idx="${pIdx}" title="Bấm xem ảnh rõ nét">
-                        ${thumbSrc
-                          ? `<img class="bc8-thumb-img" src="${thumbSrc}" alt="Ảnh 8NTTT ${pIdx + 1}" loading="lazy" decoding="async">`
-                          : `<span class="bc8-thumb-loading">⏳</span>`}
-                      </button>
-                      ${state.isAdmin ? `<button type="button" class="bc8-thumb-del" data-bc8-del-photo-member="${escapeHtml(member.id)}" data-bc8-del-photo-id="${escapeHtml(p.id)}" data-bc8-del-photo-idx="${pIdx}" title="Xóa ảnh #${pIdx + 1}" aria-label="Xóa ảnh #${pIdx + 1}">✕</button>` : ''}
-                    </div>`;
-                }).join('')}
-              </div>`
-            : '';
+          const thumbsHtml = (stateTag === 'done' && record && record.photosExpired)
+            ? `<div class="bc8-expired-note">🧹 Đã tự động dọn ${shownPhotoCount} ảnh sau ${state.retentionDays} ngày để giải phóng dung lượng Firebase (vẫn giữ nguyên lịch sử &amp; giờ báo cáo).</div>`
+            : ((stateTag === 'done' && record && record.photos.length)
+              ? `<div class="bc8-thumb-grid">
+                  ${record.photos.map((p, pIdx) => {
+                    const thumbSrc = state.thumbCache.get(p.id) || p.thumbUrl || state.hdCache.get(p.id) || '';
+                    return `
+                      <div class="bc8-thumb-wrap">
+                        <button type="button" class="bc8-thumb-btn" data-bc8-photo-id="${escapeHtml(p.id)}" data-bc8-lightbox-member="${escapeHtml(member.id)}" data-bc8-lightbox-idx="${pIdx}" title="Bấm xem ảnh rõ nét">
+                          ${thumbSrc
+                            ? `<img class="bc8-thumb-img" src="${thumbSrc}" alt="Ảnh 8NTTT ${pIdx + 1}" loading="lazy" decoding="async">`
+                            : `<span class="bc8-thumb-loading">⏳</span>`}
+                        </button>
+                        ${state.isAdmin ? `<button type="button" class="bc8-thumb-del" data-bc8-del-photo-member="${escapeHtml(member.id)}" data-bc8-del-photo-id="${escapeHtml(p.id)}" data-bc8-del-photo-idx="${pIdx}" title="Xóa ảnh #${pIdx + 1}" aria-label="Xóa ảnh #${pIdx + 1}">✕</button>` : ''}
+                      </div>`;
+                  }).join('')}
+                </div>`
+              : '');
 
           const offBannerHtml = stateTag === 'off'
             ? `<div class="bc8-off-note-box">🏖️ <strong>Ngày OFF</strong> — Đã ẩn mục chụp hình (xác nhận lúc <strong>${formatTimeHm(record.updatedAt)}</strong>).${record && record.note ? ` <span class="bc8-off-reason">Ghi chú: ${escapeHtml(record.note)}</span>` : ''}</div>`
@@ -2900,6 +3186,41 @@
       </div>
     `;
 
+    const cutoffPreviewIso = shiftIsoDate(getTodayIso(), -state.retentionDays);
+    const lastStats = state.lastCleanupStats;
+    const tabStorageHtml = `
+      <form class="bc8-admin-form" id="bc8AdminStorageForm">
+        <div class="bc8-admin-form-title">🧹 Tự động xóa ảnh 8NTTT cũ (tiết kiệm dung lượng Firebase)</div>
+        <label class="bc8-storage-toggle">
+          <input type="checkbox" id="bc8AutoCleanupChk"${state.autoCleanupEnabled ? ' checked' : ''}>
+          <span><strong>Bật tự động dọn ảnh quá hạn mỗi ngày</strong> (chỉ xóa file ảnh nặng — vẫn giữ nguyên lịch sử tên, số ảnh, giờ báo &amp; Ngày OFF)</span>
+        </label>
+
+        <div class="bc8-field-group">
+          <label class="bc8-field-lbl" for="bc8RetentionDaysInp">Số ngày giữ hình ảnh 8NTTT (mặc định 10 ngày)</label>
+          <div class="bc8-retention-presets">
+            ${[7, 10, 14, 30].map((dVal) => `
+              <button type="button" class="bc8-pill-tab${state.retentionDays === dVal ? ' is-active' : ''}" data-bc8-preset-days="${dVal}">${dVal} ngày${dVal === 10 ? ' (Mặc định)' : ''}</button>
+            `).join('')}
+          </div>
+          <div class="bc8-retention-custom-row">
+            <input type="number" id="bc8RetentionDaysInp" class="bc8-input bc8-input-sm" min="1" max="90" value="${state.retentionDays}">
+            <span>ngày (tự xóa ảnh chụp trước ngày <strong>${escapeHtml(formatDateVn(cutoffPreviewIso))}</strong>)</span>
+          </div>
+        </div>
+
+        <div class="bc8-storage-info">
+          <div>📅 Chính sách hiện tại: <strong>${state.autoCleanupEnabled ? `Giữ ảnh ${state.retentionDays} ngày gần nhất` : 'Đang tắt tự động dọn'}</strong></div>
+          <div>🕒 Lần dọn gần nhất: <strong>${lastStats && lastStats.ranAt ? `${formatDateTimeShort(lastStats.ranAt)} — đã xóa ${lastStats.deletedPhotos || 0} ảnh (${lastStats.cleanedDays || 0} ngày cũ)` : 'Chưa phát sinh ảnh quá hạn'}</strong></div>
+        </div>
+
+        <div class="bc8-admin-form-actions">
+          <button type="button" class="bc8-btn bc8-btn-sm" id="bc8BtnRunCleanupNow"${state.cleanupRunning ? ' disabled' : ''}>${state.cleanupRunning ? '⏳ Đang dọn ảnh...' : '🧹 Dọn ảnh quá hạn ngay'}</button>
+          <button type="submit" class="bc8-btn bc8-btn-sm bc8-btn-primary">💾 Lưu cấu hình lưu trữ</button>
+        </div>
+      </form>
+    `;
+
     const tabPinHtml = `
       <form class="bc8-admin-form" id="bc8AdminPinForm">
         <div class="bc8-admin-form-title">🔐 Đổi mã PIN Quản trị Báo cáo 8NTTT</div>
@@ -2930,11 +3251,12 @@
 
           <div class="bc8-admin-tabs">
             <button type="button" class="bc8-pill-tab${state.adminTab === 'members' ? ' is-active' : ''}" data-bc8-adm-tab="members">👥 Danh sách NV / PG (${state.members.length})</button>
+            <button type="button" class="bc8-pill-tab${state.adminTab === 'storage' ? ' is-active' : ''}" data-bc8-adm-tab="storage">🧹 Tự xóa ảnh (${state.retentionDays} ngày)</button>
             <button type="button" class="bc8-pill-tab${state.adminTab === 'pin' ? ' is-active' : ''}" data-bc8-adm-tab="pin">🔐 Đổi mã PIN</button>
           </div>
 
           <div class="bc8-modal-body">
-            ${state.adminTab === 'pin' ? tabPinHtml : tabMembersHtml}
+            ${state.adminTab === 'pin' ? tabPinHtml : (state.adminTab === 'storage' ? tabStorageHtml : tabMembersHtml)}
           </div>
 
           <div class="bc8-modal-foot">
@@ -3109,6 +3431,31 @@
       });
     });
 
+    const storageForm = document.getElementById('bc8AdminStorageForm');
+    if (storageForm) {
+      host.querySelectorAll('[data-bc8-preset-days]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = normalizeRetentionDays(btn.getAttribute('data-bc8-preset-days'));
+          state.retentionDays = val;
+          renderAdminModal();
+        });
+      });
+      const btnCleanupNow = document.getElementById('bc8BtnRunCleanupNow');
+      if (btnCleanupNow) {
+        btnCleanupNow.addEventListener('click', () => runExpiredPhotoCleanup({ force: true }));
+      }
+      storageForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const chk = document.getElementById('bc8AutoCleanupChk');
+        const inpDays = document.getElementById('bc8RetentionDaysInp');
+        state.autoCleanupEnabled = chk ? Boolean(chk.checked) : true;
+        state.retentionDays = normalizeRetentionDays(inpDays ? inpDays.value : BC8_DEFAULT_RETENTION_DAYS);
+        await saveConfigToFirebase();
+        renderAdminModal();
+        showBc8Toast(`✅ Đã lưu cấu hình tự động xóa ảnh sau ${state.retentionDays} ngày!`, 'success');
+      });
+    }
+
     const pinForm = document.getElementById('bc8AdminPinForm');
     if (pinForm) {
       pinForm.addEventListener('submit', async (e) => {
@@ -3276,6 +3623,7 @@
       submitCurrentReport,
       deleteSinglePhotoFromReport,
       deleteMemberReport,
+      runExpiredPhotoCleanup,
       setLoggedInMember,
       logoutCurrentMember,
       verifyAdminPin,

@@ -1002,6 +1002,71 @@
   color: #334155;
 }
 
+.bc8-expired-note {
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1.5px dashed #cbd5e1;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.bc8-storage-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.bc8-storage-toggle input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: #0891b2;
+  flex-shrink: 0;
+}
+
+.bc8-retention-presets {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+.bc8-retention-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #334155;
+}
+
+.bc8-retention-custom-row input {
+  width: 82px;
+  text-align: center;
+}
+
+.bc8-storage-info {
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #ecfeff;
+  border: 1px solid #a5f3fc;
+  color: #0e7490;
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1.45;
+}
+
 /* ---------- Modals ---------- */
 .bc8-modal-backdrop {
   position: fixed;
