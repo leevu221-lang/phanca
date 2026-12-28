@@ -559,7 +559,7 @@
 }
 
 .bc8-sync-pill {
-  display: inline-flex;
+  display: none !important;
   align-items: center;
   gap: 7px;
   padding: 5px 11px;
