@@ -228,7 +228,8 @@
       .replace(/[Oo]/g, '0')
       .replace(/[lI|]/g, '1')
       .replace(/\s+/g, '')
-      .replace(/[−–—]/g, '-');
+      .replace(/[−–—]/g, '-')
+      .replace(/^-{2,}(?=\d)/, '-');
     // Nhận diện dấu phẩy hàng nghìn (6,422 / 15,397) vs dấu thập phân (154.3 / 9,2)
     if (/^[+-]?\d{1,3}(,\d{3})+$/.test(s)) {
       s = s.replace(/,/g, '');
@@ -482,23 +483,101 @@
     // Chiều cao mực thực tế trên ảnh gốc (gạch ngang "—" chỉ cao <= 6px, số thật cao >= 16px)
     const origInkH = maxY >= minY ? ((maxY - minY + 1) / scale) : 0;
     const minRealDigitH = Math.max(13, box.h * 0.085);
+    const hasTallDigits = inkPx >= 40 && origInkH >= minRealDigitH;
+
+    // Nhận diện hình học dấu trừ "-" đứng đầu dải số (chống Tesseract PSM-7 bỏ sót dấu âm trên -111, -749, -85.2%)
+    let hasLeadingMinus = false;
+    if (hasTallDigits) {
+      const colMinY = new Int32Array(outW).fill(outH);
+      const colMaxY = new Int32Array(outW).fill(-1);
+      const colCnt = new Int32Array(outW);
+      for (let y = pad; y < outH - pad; y++) {
+        for (let x = pad; x < outW - pad; x++) {
+          if (d[(y * outW + x) * 4] < 140) {
+            colCnt[x]++;
+            if (y < colMinY[x]) colMinY[x] = y;
+            if (y > colMaxY[x]) colMaxY[x] = y;
+          }
+        }
+      }
+      const runs = [];
+      let inR = false;
+      let r0 = 0;
+      for (let x = pad; x < outW - pad; x++) {
+        if (colCnt[x] > 0 && !inR) { inR = true; r0 = x; }
+        else if (colCnt[x] === 0 && inR) { runs.push([r0, x - 1]); inR = false; }
+      }
+      if (inR) runs.push([r0, outW - pad - 1]);
+
+      if (runs.length >= 2) {
+        const stats = runs.map(([x0, x1]) => {
+          let mnY = outH;
+          let mxY = -1;
+          let cnt = 0;
+          for (let x = x0; x <= x1; x++) {
+            if (colMinY[x] < mnY) mnY = colMinY[x];
+            if (colMaxY[x] > mxY) mxY = colMaxY[x];
+            cnt += colCnt[x];
+          }
+          const rw = x1 - x0 + 1;
+          const rh = mxY - mnY + 1;
+          return { x0, x1, w: rw, minY: mnY, maxY: mxY, h: rh, midY: (mnY + mxY) / 2, fill: cnt / Math.max(1, rw * rh) };
+        });
+        const first = stats[0];
+        const minTallPx = Math.max(16, minRealDigitH * scale * 0.75);
+        const restTall = stats.slice(1).filter((s) => s.h >= minTallPx);
+        if (restTall.length) {
+          const digitTop = Math.min(...restTall.map((s) => s.minY));
+          const digitBot = Math.max(...restTall.map((s) => s.maxY));
+          const digitH = Math.max(1, digitBot - digitTop + 1);
+          const innerH = Math.max(1, outH - pad * 2);
+          const gapToNext = stats[1].x0 - first.x1;
+          const relMid = (first.midY - digitTop) / digitH;
+          hasLeadingMinus = (
+            digitH <= innerH * 0.85 &&
+            stats[1].h >= digitH * 0.65 &&
+            first.w >= digitH * 0.24 &&
+            first.w <= digitH * 1.05 &&
+            first.h >= 3 &&
+            first.h <= digitH * 0.30 &&
+            first.w / first.h >= 1.7 &&
+            first.fill >= 0.60 &&
+            relMid >= 0.28 && relMid <= 0.76 &&
+            gapToNext >= 1 && gapToNext <= digitH * 0.95
+          );
+        }
+      }
+    }
+
     return {
       canvas: c,
-      hasTallDigits: inkPx >= 40 && origInkH >= minRealDigitH,
+      hasTallDigits,
+      hasLeadingMinus,
       origInkH
     };
   }
 
   // ---------------- BỘ PHÂN TÍCH SỐ LIỆU KPI & TỰ KIỂM TRA CHÉO ----------------
   function extractFirstPercent(str) {
-    const m = String(str || '').match(/([+-]?\s*\d{1,4}(?:[.,]\d{1,2})?)\s*%/);
+    const m = String(str || '').match(/([+\-−–—]?\s*\d{1,4}(?:[.,]\d{1,2})?)\s*%/);
     if (!m) return null;
     return parseFormattedNumber(m[1]);
   }
 
+  function extractCardPercent(flat, valTagText) {
+    const vt = String(valTagText || '').trim();
+    if (vt && /^[+\-−–—]?\s*\d{1,4}(?:[.,]\d{1,2})?\s*%$/.test(vt)) {
+      const vp = extractFirstPercent(vt);
+      if (vp !== null) return vp;
+    }
+    const fp = extractFirstPercent(flat);
+    if (fp !== null) return fp;
+    return vt ? extractFirstPercent(vt) : null;
+  }
+
   function extractBigNumbers(str) {
     const out = [];
-    const re = /[+-]?\d[\d.,]*/g;
+    const re = /[+\-−–—]?\d[\d.,]*/g;
     let m;
     while ((m = re.exec(String(str || ''))) !== null) {
       const val = parseFormattedNumber(m[0]);
@@ -508,14 +587,19 @@
   }
 
   function extractCardPrimaryRevenue(lines) {
-    // Ưu tiên tuyệt đối giá trị từ dải số lớn giữa thẻ (__VAL__:252 / __VAL__:439 / __VAL__:6,673)
+    // Ưu tiên tuyệt đối giá trị từ dải số lớn giữa thẻ (__VAL__:-111 / __VAL__:-749 / __VAL__:252 / __VAL__:6,673)
     const valTagLine = lines.find((l) => /^__VAL__:/.test(l));
     if (valTagLine) {
       const rawTag = valTagLine.replace(/^__VAL__:/, '').trim();
       if (rawTag && !rawTag.includes('%')) {
         const cleaned = rawTag.replace(/\s+/g, '');
         const tagNum = parseFormattedNumber(cleaned);
-        if (tagNum !== null && tagNum >= 0) return tagNum;
+        if (tagNum !== null) return tagNum;
+        const mTag = cleaned.match(/[+\-−–—]?\d[\d.,]*/);
+        if (mTag) {
+          const fallbackTagNum = parseFormattedNumber(mTag[0]);
+          if (fallbackTagNum !== null) return fallbackTagNum;
+        }
       }
     }
 
@@ -524,17 +608,17 @@
       const stripped = String(line || '')
         .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
         .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
-        .replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ')
+        .replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ')
         .trim();
       if (!stripped) return null;
-      // Hỗ trợ số có khoảng trắng hàng nghìn (VD: "6 673" hoặc "6,673 tr" hoặc "6.673 tỷ")
-      const compactM = stripped.match(/^(?:~|≈)?\s*(\d{1,3}(?:[\s.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(t[ỷy]|tr(?:i[ệe]u)?)?$/i);
+      // Hỗ trợ số âm (-111, -749, -1,234) và số có khoảng trắng hàng nghìn (VD: "6 673" hoặc "6,673 tr" hoặc "6.673 tỷ")
+      const compactM = stripped.match(/^(?:~|≈)?\s*([+\-−–—]?\s*(?:\d{1,3}(?:[\s.,]\d{3})+|\d+(?:[.,]\d+)?))\s*(t[ỷy]|tr(?:i[ệe]u)?)?$/i);
       if (compactM) {
         const rawNum = compactM[1].replace(/\s+/g, '');
         let val = parseFormattedNumber(rawNum);
         if (val !== null) {
           const unit = stripDiacritics(compactM[2] || '').toLowerCase();
-          if (unit.startsWith('ty') && val > 0 && val < 100) val = Math.round(val * 1000);
+          if (unit.startsWith('ty') && Math.abs(val) > 0 && Math.abs(val) < 100) val = Math.round(val * 1000);
           return val;
         }
       }
@@ -558,9 +642,9 @@
       .join(' ')
       .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
       .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
-      .replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+      .replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
     const nums = extractBigNumbers(safeText);
-    const big = nums.find((x) => x.val >= 50) || nums[0];
+    const big = nums.find((x) => Math.abs(x.val) >= 50) || nums[0];
     return big ? big.val : null;
   }
 
@@ -599,8 +683,11 @@
       (norm.includes('khoan vay') && !norm.includes('luy ke') && !norm.includes('dt quy doi'))
     );
     if (isKhoanVayCard) {
-      const valLine = lines.find((l, i) => i > 0 && /^\d[\d.,]*$/.test(l.replace(/\s+/g, '')));
-      if (valLine) {
+      const valTagKv = valTagText && !valTagText.includes('%') ? parseFormattedNumber(valTagText.replace(/\s+/g, '')) : null;
+      const valLine = lines.find((l, i) => i > 0 && /^[+\-−–—]?\d[\d.,]*$/.test(l.replace(/\s+/g, '')));
+      if (valTagKv !== null) {
+        metrics.dtKhoanVay = valTagKv;
+      } else if (valLine) {
         metrics.dtKhoanVay = parseFormattedNumber(valLine);
       } else {
         const nums = extractBigNumbers(lines.slice(1).join(' '));
@@ -640,9 +727,9 @@
 
     // 4. % HT target DT (cả Lũy kế & Target ngày Realtime)
     if (norm.includes('target dt') || norm.includes('target ngay') || norm.includes('ht ngay') || (norm.includes('ht') && norm.includes('target') && !norm.includes('lnqd'))) {
-      const pct = extractFirstPercent(flatWithVal);
+      const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) metrics.htTargetDtPct = pct;
-      const noPctNorm = norm.replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+      const noPctNorm = norm.replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
       const tM = noPctNorm.match(/target(?:\s*(?:ngay|dt|qd|thang))?\s*[:\-]?\s*(\d[\d.,]*)/);
       if (tM) metrics.targetDt = parseFormattedNumber(tM[1]);
       return;
@@ -650,13 +737,13 @@
 
     // 5. TT vs TB 3 tháng
     if (norm.includes('tb 3') || norm.includes('tb3t') || norm.includes('3 thang')) {
-      const pct = extractFirstPercent(flat);
+      const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) metrics.ttTb3tPct = pct;
       const refM = norm.match(/(?:cua\s*so|tb3t)[^0-9]*(\d[\d.,]{2,})/);
       if (refM) {
         metrics.tb3tVal = parseFormattedNumber(refM[1]);
       } else {
-        const nums = extractBigNumbers(flat.replace(/[+-]?\d+(?:[.,]\d+)?\s*%/g, ' '));
+        const nums = extractBigNumbers(flat.replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' '));
         const big = nums.find((x) => x.val >= 100);
         if (big) metrics.tb3tVal = big.val;
       }
@@ -665,7 +752,7 @@
 
     // 6. SSG lũy kế / SSG hôm nay (VD: "Ngày 27/12/2025: 412 triệu đồng" hoặc "Cùng kỳ 2025: 4,969")
     if (norm.includes('ssg') || norm.includes('cung ky')) {
-      const pct = extractFirstPercent(flat);
+      const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) metrics.ssgPct = pct;
       const ckM = norm.match(/cung\s*ky\s*(20\d{2})?\s*[:\-]?\s*(\d[\d.,]{2,})/);
       const dayCkM = !ckM ? norm.match(/ngay\s*\d{1,2}\/\d{1,2}\/(20\d{2})\s*[:\-]?\s*(\d[\d.,]+)/) : null;
@@ -681,7 +768,7 @@
 
     // 7. TLPVTC lũy kế
     if (norm.includes('tlpvtc') || norm.includes('bill') && norm.includes('khach')) {
-      const pct = extractFirstPercent(flat);
+      const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) metrics.tlpvtcPct = pct;
       const bkM = norm.match(/(\d[\d.,]*)\s*bill\s*\/\s*(\d[\d.,]*)\s*khach/);
       if (bkM) {
@@ -693,7 +780,7 @@
 
     // 8. Tỷ trọng trả chậm
     if (norm.includes('tra cham') || norm.includes('dt thuc')) {
-      const pct = extractFirstPercent(flat);
+      const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) {
         metrics.traChamPct = pct;
         metrics.traChamNote = 'Tính trên doanh thu thực';
@@ -706,7 +793,7 @@
 
     // 9. % HT LNQĐ
     if (norm.includes('lnqd') || norm.includes('lnq') || (norm.includes('dat') && norm.includes('target'))) {
-      const pct = extractFirstPercent(flat);
+      const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) metrics.htLnqdPct = pct;
       const datM = norm.match(/dat\s*[:\s]*(\d[\d.,]*)/);
       if (datM) metrics.lnqdActual = parseFormattedNumber(datM[1]);
@@ -717,7 +804,7 @@
 
     // 10. Tỷ lệ E bill
     if (norm.includes('e bill') || norm.includes('ebill') || norm.includes('e-bill') || (norm.includes('don') && norm.includes('/'))) {
-      const pct = extractFirstPercent(flat);
+      const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) metrics.ebillPct = pct;
       const ratioM = norm.match(/(\d[\d.,]*)\s*\/\s*(\d[\d.,]*)\s*don/);
       if (ratioM) {
@@ -766,13 +853,17 @@
     if (parsedPct === null || !Number.isFinite(parsedPct)) {
       return Math.round(expectedPct * 10) / 10;
     }
-    // Nếu OCR bỏ sót dấu chấm thập phân (VD: 1543 thay vì 154.3, hoặc 92 thay vì 9.2)
+    // Nếu OCR bỏ sót dấu chấm thập phân (VD: 1543 thay vì 154.3, hoặc 92 thay vì 9.2, hoặc -852 thay vì -85.2)
     if (Math.abs(parsedPct / 10 - expectedPct) <= 1.2 && Math.abs(parsedPct - expectedPct) > 8) {
       return Math.round((parsedPct / 10) * 10) / 10;
     }
-    // Nếu OCR mất dấu âm (VD: +61.1 thay vì -61.1 khi thực tế giảm)
+    // Nếu OCR mất dấu âm (VD: +61.1 thay vì -61.1 hoặc +85.2 thay vì -85.2 khi thực tế âm)
     if (expectedPct < 0 && parsedPct > 0 && Math.abs(-parsedPct - expectedPct) <= 2.5) {
       return -parsedPct;
+    }
+    // Nếu OCR vừa mất dấu âm vừa mất dấu chấm thập phân (VD: 852 thay vì -85.2)
+    if (expectedPct < 0 && parsedPct > 0 && Math.abs(-(parsedPct / 10) - expectedPct) <= 2.5 && Math.abs(parsedPct - expectedPct) > 8) {
+      return -Math.round((parsedPct / 10) * 10) / 10;
     }
     return parsedPct;
   }
@@ -841,19 +932,19 @@
       sourceMode: String(raw.sourceMode || 'ocr')
     };
 
-    // Tự khôi phục & kiểm tra chéo đồng thuận cho DT quy đổi (chống OCR bỏ sót hoặc đọc nhầm icon thành số rác như "8")
-    if (m.sourceMode !== 'edited') {
-      const estTarget = (m.period === 'realtime' && m.targetDt !== null && m.targetDt > 0 && m.htTargetDtPct !== null && m.htTargetDtPct > 0 && m.htTargetDtPct <= 600)
+    // Tự khôi phục & kiểm tra chéo đồng thuận cho DT quy đổi (hỗ trợ cả doanh thu âm như -111, và chống OCR bỏ sót/đọc nhầm icon)
+    if (m.sourceMode !== 'edited' && m.sourceMode !== 'target_adjusted') {
+      const estTarget = (m.period === 'realtime' && m.targetDt !== null && m.targetDt > 0 && m.htTargetDtPct !== null && Math.abs(m.htTargetDtPct) <= 600)
         ? Math.round(m.targetDt * (m.htTargetDtPct / 100))
         : null;
-      const estTb3t = (m.tb3tVal !== null && m.tb3tVal > 0 && m.ttTb3tPct !== null && Math.abs(m.ttTb3tPct) <= 300)
+      const estTb3t = (m.tb3tVal !== null && m.tb3tVal > 0 && m.ttTb3tPct !== null && Math.abs(m.ttTb3tPct) <= 400)
         ? Math.round(m.tb3tVal * (1 + m.ttTb3tPct / 100))
         : null;
-      const estSsg = (m.cungKyVal !== null && m.cungKyVal > 0 && m.ssgPct !== null && Math.abs(m.ssgPct) <= 300)
+      const estSsg = (m.cungKyVal !== null && m.cungKyVal > 0 && m.ssgPct !== null && Math.abs(m.ssgPct) <= 400)
         ? Math.round(m.cungKyVal * (1 + m.ssgPct / 100))
         : null;
       let estProj = null;
-      if (m.period !== 'realtime' && m.dtDuKien !== null && m.dtDuKien > 0 && m.reportDate) {
+      if (m.period !== 'realtime' && m.dtDuKien !== null && m.dtDuKien !== 0 && m.reportDate) {
         const nowD = new Date();
         const dmM = String(m.reportDate).match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
         const dayOnlyM = !dmM ? String(m.reportDate).match(/(\d{1,2})/) : null;
@@ -865,14 +956,27 @@
         }
       }
 
-      const validEst = (v) => v !== null && Number.isFinite(v) && v > 0 && (m.dtDuKien === null || v <= m.dtDuKien * 1.12);
+      const validEst = (v) => {
+        if (v === null || !Number.isFinite(v)) return false;
+        if (m.dtDuKien !== null) {
+          if (m.dtDuKien > 0 && v > m.dtDuKien * 1.12) return false;
+          if (m.dtDuKien < 0 && v < m.dtDuKien * 1.12) return false;
+          if (m.period !== 'realtime' && ((m.dtDuKien > 0 && v < 0) || (m.dtDuKien < 0 && v > 0))) return false;
+        }
+        return true;
+      };
       const pool = [estTarget, estTb3t, estSsg, estProj].filter(validEst);
 
-      // Tìm nhóm đồng thuận (>= 2 nguồn độc lập lệch nhau <= 5%)
+      // Tìm nhóm đồng thuận (>= 2 nguồn độc lập cùng dấu, lệch nhau <= 5% hoặc <= 3 triệu)
       let consensus = null;
       let bestClusterSize = 0;
       for (let i = 0; i < pool.length; i++) {
-        const cluster = pool.filter((v) => Math.abs(v - pool[i]) / Math.max(v, pool[i]) <= 0.05);
+        const cluster = pool.filter((v) => {
+          if (v === 0 && pool[i] === 0) return true;
+          if ((v < 0) !== (pool[i] < 0)) return false;
+          const denom = Math.max(1, Math.abs(v), Math.abs(pool[i]));
+          return Math.abs(v - pool[i]) <= Math.max(3, denom * 0.05);
+        });
         if (cluster.length >= 2 && cluster.length > bestClusterSize) {
           bestClusterSize = cluster.length;
           consensus = Math.round(cluster.reduce((a, b) => a + b, 0) / cluster.length);
@@ -885,9 +989,17 @@
         else if (validEst(estProj)) m.dtQuyDoi = estProj;
         else if (validEst(estTb3t)) m.dtQuyDoi = estTb3t;
         else if (validEst(estSsg)) m.dtQuyDoi = estSsg;
-      } else if (consensus !== null && Math.abs(m.dtQuyDoi - consensus) / Math.max(1, consensus) > 0.30) {
-        // Nếu OCR đọc lệch hẳn > 30% so với >= 2 công thức độc lập đồng thuận (VD: icon "8" vs đồng thuận "252") -> tự sửa!
-        m.dtQuyDoi = consensus;
+      } else if (consensus !== null) {
+        const signMismatch = (m.dtQuyDoi < 0) !== (consensus < 0) && Math.abs(consensus) >= 5;
+        const absCons = Math.max(1, Math.abs(consensus));
+        const relDiff = Math.abs(m.dtQuyDoi - consensus) / absCons;
+        if (signMismatch && Math.abs(Math.abs(m.dtQuyDoi) - Math.abs(consensus)) <= Math.max(3, absCons * 0.05)) {
+          // OCR đọc đúng chữ số nhưng rớt dấu âm (VD: "111" vs đồng thuận "-111") -> khôi phục dấu âm, giữ nguyên chữ số chính xác!
+          m.dtQuyDoi = -m.dtQuyDoi;
+        } else if (signMismatch || relDiff > 0.30) {
+          // Nếu OCR đọc lệch hẳn > 30% so với >= 2 công thức độc lập đồng thuận (VD: icon "8" vs đồng thuận "252") -> tự sửa!
+          m.dtQuyDoi = consensus;
+        }
       }
     }
 
@@ -1425,8 +1537,12 @@
               if (valBand.hasTallDigits) {
                 try {
                   const vRes = await workerNum.recognize(valBand.canvas);
-                  const vStr = (vRes && vRes.data && vRes.data.text) ? vRes.data.text.replace(/\s+/g, ' ').trim() : '';
+                  let vStr = (vRes && vRes.data && vRes.data.text) ? vRes.data.text.replace(/\s+/g, ' ').trim() : '';
                   if (vStr && /\d/.test(vStr)) {
+                    if (valBand.hasLeadingMinus) {
+                      if (/^[.,]\s*\d/.test(vStr)) vStr = `-${vStr.replace(/^[.,]\s*/, '')}`;
+                      else if (!/^[+\-−–—]/.test(vStr)) vStr = `-${vStr}`;
+                    }
                     txt = txt ? `${txt}\n__VAL__:${vStr}` : `__VAL__:${vStr}`;
                   }
                 } catch (e) { }
@@ -1500,26 +1616,32 @@
       { label: 'TB 3 tháng', val: m.tb3tVal, color: '#38bdf8' },
       { label: isRt ? 'DT Realtime' : 'DT Lũy kế', val: m.dtQuyDoi, color: '#1d4ed8' },
       { label: isRt ? 'DK ngày' : 'DT Dự kiến', val: m.dtDuKien, color: '#16a34a' }
-    ].filter((it) => it.val !== null && it.val > 0);
+    ].filter((it) => it.val !== null && Number.isFinite(Number(it.val)));
 
     if (!items.length) {
       return `<div style="padding:36px 12px;text-align:center;color:#64748b;font-size:0.84rem;">Chưa có số liệu doanh thu để vẽ biểu đồ.</div>`;
     }
 
     const svgW = 540;
-    const svgH = 248;
-    const padTop = 36;
-    const padBottom = 42;
+    const hasNeg = items.some((i) => i.val < 0);
+    const svgH = hasNeg ? 264 : 248;
+    const padTop = 34;
+    const padBottom = hasNeg ? 54 : 42;
     const padX = 22;
     const chartH = svgH - padTop - padBottom;
-    const maxVal = Math.max(...items.map((i) => i.val), 1) * 1.12;
+    const rawMax = Math.max(...items.map((i) => i.val), 0);
+    const rawMin = Math.min(...items.map((i) => i.val), 0);
+    const posMax = rawMax > 0 ? rawMax * 1.14 : (hasNeg ? 0 : 1);
+    const negMin = rawMin < 0 ? rawMin * 1.14 : 0;
+    const span = Math.max(1, posMax - negMin);
+    const zeroY = Math.round(padTop + (posMax / span) * chartH);
     const slotW = (svgW - padX * 2) / items.length;
     const barW = Math.min(58, Math.round(slotW * 0.56));
 
     // Đường chuẩn Target (nếu có) — chỉ vẽ đường nét đứt thanh mảnh, nhãn nằm gọn trong header chống đè cột
     let targetLineHtml = '';
     if (m.targetDt !== null && m.targetDt > 0) {
-      const ty = Math.round(padTop + chartH - (m.targetDt / maxVal) * chartH);
+      const ty = Math.round(zeroY - (m.targetDt / span) * chartH);
       targetLineHtml = `<line x1="${padX}" y1="${ty}" x2="${svgW - padX}" y2="${ty}" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="6 4" />`;
     }
 
@@ -1528,20 +1650,29 @@
       return `<line x1="${padX}" y1="${y}" x2="${svgW - padX}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`;
     }).join('');
 
+    const zeroAxisHtml = hasNeg
+      ? `<line x1="${padX}" y1="${zeroY}" x2="${svgW - padX}" y2="${zeroY}" stroke="#94a3b8" stroke-width="1.5" />`
+      : '';
+
     const barsHtml = items.map((it, idx) => {
       const cx = Math.round(padX + slotW * idx + slotW / 2);
-      const bh = Math.max(8, Math.round((it.val / maxVal) * chartH));
+      const isNeg = it.val < 0;
+      const bh = it.val === 0 ? 4 : Math.max(8, Math.round((Math.abs(it.val) / span) * chartH));
       const bx = Math.round(cx - barW / 2);
-      const by = Math.round(padTop + chartH - bh);
+      const by = isNeg ? zeroY : Math.round(zeroY - bh);
+      const fillCol = isNeg ? '#dc2626' : it.color;
+      const valY = isNeg ? (by + bh + 15) : (by - 8);
+      const valColor = isNeg ? '#dc2626' : '#0f172a';
       return `
-        <rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="8" fill="${it.color}" />
-        <text x="${cx}" y="${by - 8}" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="700">${fmtInt(it.val)}</text>
+        <rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="8" fill="${fillCol}" />
+        <text x="${cx}" y="${valY}" text-anchor="middle" fill="${valColor}" font-size="13" font-weight="700">${fmtInt(it.val)}</text>
         <text x="${cx}" y="${svgH - 16}" text-anchor="middle" fill="#334155" font-size="11.5" font-weight="700">${escapeHtml(it.label)}</text>`;
     }).join('');
 
     return `
       <svg viewBox="0 0 ${svgW} ${svgH}" class="sk-bar-svg" role="img" aria-label="Biểu đồ so sánh doanh thu">
         ${gridHtml}
+        ${zeroAxisHtml}
         ${barsHtml}
         ${targetLineHtml}
       </svg>`;
@@ -2018,13 +2149,13 @@
       </div>
 
       <section class="sk-kpi-grid-4">
-        <article class="sk-kpi-card tone-blue">
+        <article class="sk-kpi-card ${m.dtQuyDoi !== null && m.dtQuyDoi < 0 ? 'tone-red' : 'tone-blue'}">
           <div class="sk-kpi-bar-top"></div>
           <div class="sk-kpi-top">
             <span class="sk-kpi-label">${isRt ? 'DT Quy Đổi Realtime' : 'DT Quy Đổi Lũy Kế'}</span>
             <span class="sk-kpi-tag is-neutral">${isRt ? (m.reportDate ? escapeHtml(m.reportDate) : 'Hôm nay') : (m.reportDate ? `Tới ${escapeHtml(m.reportDate)}` : 'Lũy kế')}</span>
           </div>
-          <div class="sk-kpi-val">${dtQdParts.text}${dtQdParts.unit ? `<span class="sk-kpi-unit">${dtQdParts.unit}</span>` : ''}</div>
+          <div class="sk-kpi-val${m.dtQuyDoi !== null && m.dtQuyDoi < 0 ? ' is-red' : ''}">${dtQdParts.text}${dtQdParts.unit ? `<span class="sk-kpi-unit">${dtQdParts.unit}</span>` : ''}</div>
           <div class="sk-kpi-sub">
             ${isRt ? 'DT dự kiến ngày' : 'DT dự kiến tháng'}: <strong>${fmtRev(m.dtDuKien)}</strong><br>
             Khoản vay QĐ: <strong>${fmtRev(m.dtKhoanVay)}</strong>${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}
@@ -2044,7 +2175,7 @@
           </div>
           <div class="sk-meter">
             <div class="sk-meter-fill ${m.htTargetDtPct !== null && m.htTargetDtPct < 88 ? 'is-red' : (m.htTargetDtPct !== null && m.htTargetDtPct < 100 ? 'is-amber' : '')}"
-              style="width:${m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0}%;"></div>
+              style="width:${m.htTargetDtPct !== null ? Math.min(100, Math.max(m.htTargetDtPct <= 0 ? 0 : 4, m.htTargetDtPct)) : 0}%;"></div>
           </div>
           <div class="sk-kpi-sub">
             ${isRt ? 'Thực hiện' : 'Dự kiến'} <strong>${fmtRev(isRt ? (m.dtQuyDoi !== null ? m.dtQuyDoi : m.dtDuKien) : m.dtDuKien)}</strong> / ${isRt ? 'Target ngày' : 'Target'} <strong>${fmtRev(m.targetDt)}</strong>
@@ -2217,17 +2348,18 @@
 
   // ---------------- COPY BÁO CÁO ZALO ----------------
   function formatZaloSummary(m) {
+    const isRt = m && m.period === 'realtime';
     const a = computeHealthAnalysis(m);
     const lines = [
-      `💚 BÁO CÁO SỨC KHOẺ SIÊU THỊ — ${m.storeName}${m.reportDate ? ` (Tới ${m.reportDate})` : ''}`,
+      `💚 BÁO CÁO SỨC KHOẺ SIÊU THỊ (${isRt ? 'REALTIME' : 'LŨY KẾ'}) — ${m.storeName}${m.reportDate ? ` (${isRt ? m.reportDate : `Tới ${m.reportDate}`})` : ''}`,
       `⭐ Điểm sức khoẻ: ${a.score}/100 (${a.grade})`,
       ``,
       `📊 DOANH THU & LỢI NHUẬN:`,
-      `• DT quy đổi lũy kế: ${fmtRev(m.dtQuyDoi)} (Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)})`,
-      `• DT dự kiến: ${fmtRev(m.dtDuKien)} / Target ${fmtRev(m.targetDt)} → ${m.htTargetDtPct !== null ? fmtDec(m.htTargetDtPct) + '%' : '—'}`,
+      `• ${isRt ? 'DT quy đổi realtime' : 'DT quy đổi lũy kế'}: ${fmtRev(m.dtQuyDoi)} (Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)})`,
+      `• ${isRt ? 'DT dự kiến ngày' : 'DT dự kiến'}: ${fmtRev(m.dtDuKien)} / ${isRt ? 'Target ngày' : 'Target'} ${fmtRev(m.targetDt)} → ${m.htTargetDtPct !== null ? fmtDec(m.htTargetDtPct) + '%' : '—'}`,
       `• LNQĐ: ${fmtInt(m.lnqdActual)} / Target ${fmtInt(m.lnqdTarget)} → ${m.htLnqdPct !== null ? fmtDec(m.htLnqdPct) + '%' : '—'}`,
       `• TT vs TB 3 tháng: ${fmtSignedPct(m.ttTb3tPct)} (TB3T: ${fmtRev(m.tb3tVal)})`,
-      `• SSG lũy kế: ${fmtSignedPct(m.ssgPct)} (Cùng kỳ ${m.cungKyYear || ''}: ${fmtRev(m.cungKyVal)})`,
+      `• ${isRt ? 'SSG ngày' : 'SSG lũy kế'}: ${fmtSignedPct(m.ssgPct)} (Cùng kỳ ${m.cungKyYear || ''}: ${fmtRev(m.cungKyVal)})`,
       ``,
       `🛒 VẬN HÀNH & BÁN HÀNG:`,
       `• TLPVTC: ${m.tlpvtcPct !== null ? fmtDec(m.tlpvtcPct) + '%' : '—'} (${fmtInt(m.bills)} bill / ${fmtInt(m.customers)} khách${a.avgBillVal !== null ? `, TB ${fmtDec(a.avgBillVal, 2)} tr/bill` : ''})`,
@@ -2372,10 +2504,10 @@
 
     const kpi4 = [
       {
-        accent: '#1c9ee8',
+        accent: m.dtQuyDoi !== null && m.dtQuyDoi < 0 ? '#dc2626' : '#1c9ee8',
         label: isRt ? 'DT QUY ĐỔI REALTIME' : 'DT QUY ĐỔI LŨY KẾ',
         val: fmtRev(m.dtQuyDoi),
-        valColor: '#000000',
+        valColor: m.dtQuyDoi !== null && m.dtQuyDoi < 0 ? '#dc2626' : '#000000',
         sub1: `${isRt ? 'DT dự kiến ngày' : 'DT dự kiến'}: ${fmtRev(m.dtDuKien)}`,
         sub2: `Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)}`
       },
@@ -2396,10 +2528,10 @@
         sub2: a.lnqdDiffTarget !== null ? `Chênh lệch: ${a.lnqdDiffTarget >= 0 ? '+' : ''}${fmtInt(a.lnqdDiffTarget)}` : ''
       },
       {
-        accent: '#16a34a',
+        accent: ((m.ttTb3tPct !== null && m.ttTb3tPct < 0) || (m.ssgPct !== null && m.ssgPct < 0)) ? '#dc2626' : '#16a34a',
         label: 'TĂNG TRƯỞNG (TB3T / SSG)',
         val: `${fmtSignedPct(m.ttTb3tPct)} | ${fmtSignedPct(m.ssgPct)}`,
-        valColor: '#15803d',
+        valColor: ((m.ttTb3tPct !== null && m.ttTb3tPct < 0) || (m.ssgPct !== null && m.ssgPct < 0)) ? '#dc2626' : '#15803d',
         sub1: `TB 3 tháng: ${fmtRev(m.tb3tVal)}`,
         sub2: `Cùng kỳ ${m.cungKyYear || ''}: ${fmtRev(m.cungKyVal)}`
       }
@@ -2453,35 +2585,52 @@
     ctx.fillText('SO SÁNH CÁC MỐC DOANH THU (TRIỆU ĐỒNG)', 66, row2Y + 40);
 
     const bars = [
-      { label: 'Target DT', val: m.targetDt, color: '#94a3b8' },
+      { label: isRt ? 'Target ngày' : 'Target DT', val: m.targetDt, color: '#94a3b8' },
       { label: `CK ${m.cungKyYear || ''}`.trim(), val: m.cungKyVal, color: '#64748b' },
       { label: 'TB 3 tháng', val: m.tb3tVal, color: '#38bdf8' },
-      { label: 'DT Lũy kế', val: m.dtQuyDoi, color: '#1d4ed8' },
-      { label: 'DT Dự kiến', val: m.dtDuKien, color: '#16a34a' }
-    ].filter((b) => b.val !== null && b.val > 0);
+      { label: isRt ? 'DT Realtime' : 'DT Lũy kế', val: m.dtQuyDoi, color: '#1d4ed8' },
+      { label: isRt ? 'DK ngày' : 'DT Dự kiến', val: m.dtDuKien, color: '#16a34a' }
+    ].filter((b) => b.val !== null && Number.isFinite(Number(b.val)));
 
     if (bars.length) {
-      const bMax = Math.max(...bars.map((b) => b.val), 1) * 1.15;
-      const baseLineY = row2Y + row2H - 48;
-      const chartAreaH = 200;
+      const hasNeg = bars.some((b) => b.val < 0);
+      const rawMax = Math.max(...bars.map((b) => b.val), 0);
+      const rawMin = Math.min(...bars.map((b) => b.val), 0);
+      const posMax = rawMax > 0 ? rawMax * 1.16 : (hasNeg ? 0 : 1);
+      const negMin = rawMin < 0 ? rawMin * 1.16 : 0;
+      const span = Math.max(1, posMax - negMin);
+      const chartTopY = row2Y + 86;
+      const chartAreaH = hasNeg ? 182 : 200;
+      const zeroLineY = Math.round(chartTopY + (posMax / span) * chartAreaH);
+      const labelBaseY = row2Y + row2H - 22;
       const slot = (leftW - 72) / bars.length;
       const bw = 78;
 
+      if (hasNeg) {
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(64, zeroLineY);
+        ctx.lineTo(40 + leftW - 24, zeroLineY);
+        ctx.stroke();
+      }
+
       bars.forEach((b, idx) => {
         const cx = 76 + idx * slot + slot / 2;
-        const bh = Math.max(12, Math.round((b.val / bMax) * chartAreaH));
-        const by = baseLineY - bh;
+        const isNeg = b.val < 0;
+        const bh = b.val === 0 ? 4 : Math.max(12, Math.round((Math.abs(b.val) / span) * chartAreaH));
+        const by = isNeg ? zeroLineY : (zeroLineY - bh);
         drawRoundRect(ctx, cx - bw / 2, by, bw, bh, 10);
-        ctx.fillStyle = b.color;
+        ctx.fillStyle = isNeg ? '#dc2626' : b.color;
         ctx.fill();
 
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#000000';
+        ctx.fillStyle = isNeg ? '#dc2626' : '#000000';
         ctx.font = `700 18px ${FONT}`;
-        ctx.fillText(fmtInt(b.val), cx, by - 10);
+        ctx.fillText(fmtInt(b.val), cx, isNeg ? (by + bh + 20) : (by - 10));
         ctx.fillStyle = '#334155';
         ctx.font = `700 15px ${FONT}`;
-        ctx.fillText(b.label, cx, baseLineY + 26);
+        ctx.fillText(b.label, cx, labelBaseY);
       });
       ctx.textAlign = 'left';
     }
@@ -2498,7 +2647,7 @@
     ctx.fillText('HIỆU SUẤT PHỤC VỤ & VẬN HÀNH', rightX + 26, row2Y + 40);
 
     const opsRows = [
-      { k: 'TLPVTC Lũy kế', v: `${m.tlpvtcPct !== null ? fmtDec(m.tlpvtcPct) + '%' : '—'}`, sub: `${fmtInt(m.bills)} bill / ${fmtInt(m.customers)} khách${a.avgBillVal ? ` • TB ${fmtDec(a.avgBillVal, 2)} tr/bill` : ''}`, c: '#1d4ed8' },
+      { k: isRt ? 'TLPVTC Realtime' : 'TLPVTC Lũy kế', v: `${m.tlpvtcPct !== null ? fmtDec(m.tlpvtcPct) + '%' : '—'}`, sub: `${fmtInt(m.bills)} bill / ${fmtInt(m.customers)} khách${a.avgBillVal !== null ? ` • TB ${fmtDec(a.avgBillVal, 2)} tr/bill` : ''}`, c: '#1d4ed8' },
       { k: 'Combo nhà mới CE + GD', v: `${fmtInt(m.comboCount)} combo (${fmtSignedPct(m.comboGrowthPct)})`, sub: `Dự kiến ${fmtInt(m.comboProjected)} • So ${m.comboPrevLabel || 'kỳ trước'}: ${fmtInt(m.comboPrevCount)} | CE ${fmtInt(m.comboCE)} • GD ${fmtInt(m.comboGD)}`, c: (m.comboGrowthPct !== null && m.comboGrowthPct < -15) ? '#dc2626' : '#15803d' },
       { k: 'Tỷ lệ E-Bill', v: `${m.ebillPct !== null ? fmtDec(m.ebillPct) + '%' : '—'}`, sub: `${fmtInt(m.ebillCount)}/${fmtInt(m.ebillTotal)} đơn`, c: '#0f172a' },
       { k: 'Tỷ trọng trả chậm', v: `${m.traChamPct !== null ? fmtDec(m.traChamPct) + '%' : '—'}`, sub: m.traChamPct !== null ? 'Tính trên DT thực' : 'Tính trên DT thực — cần quyền xem', c: '#64748b' }
@@ -2737,29 +2886,30 @@
       const cardW4 = (W - 72 - cardGap * 3) / 4;
       const cardH4 = 192;
 
+      const growthPosExp = (m.ttTb3tPct === null || m.ttTb3tPct >= 0) && (m.ssgPct === null || m.ssgPct >= 0);
       const kpi4 = [
         {
-          accent: '#1c9ee8',
+          accent: m.dtQuyDoi !== null && m.dtQuyDoi < 0 ? '#dc2626' : '#1c9ee8',
           label: isRt ? 'DT QUY ĐỔI REALTIME' : 'DT QUY ĐỔI LŨY KẾ',
           tag: isRt ? (m.reportDate || 'Hôm nay') : (m.reportDate ? `Tới ${m.reportDate}` : 'Lũy kế'),
           tagBg: '#f1f5f9', tagFg: '#475569',
           val: fmtRev(m.dtQuyDoi),
-          valColor: '#000000',
+          valColor: m.dtQuyDoi !== null && m.dtQuyDoi < 0 ? '#dc2626' : '#000000',
           barPct: null, barColor: '#1c9ee8',
-          sub1: `DT dự kiến tháng: ${fmtRev(m.dtDuKien)}`,
+          sub1: `${isRt ? 'DT dự kiến ngày' : 'DT dự kiến tháng'}: ${fmtRev(m.dtDuKien)}`,
           sub2: `Khoản vay QĐ: ${fmtRev(m.dtKhoanVay)}${m.giaiNganKhoanVay !== null ? ` (giải ngân ${fmtInt(m.giaiNganKhoanVay)})` : ''}`
         },
         {
           accent: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : (m.htTargetDtPct !== null && m.htTargetDtPct >= 88 ? '#f59e0b' : '#dc2626'),
-          label: '% HT TARGET DT',
+          label: isRt ? '% HT TARGET NGÀY' : '% HT TARGET DT',
           tag: m.htTargetDtPct !== null ? (m.htTargetDtPct >= 100 ? 'Vượt target' : 'Chưa đạt') : 'Chưa có',
           tagBg: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#dcfce7' : '#fee2e2',
           tagFg: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#15803d' : '#b91c1c',
           val: m.htTargetDtPct !== null ? `${fmtDec(m.htTargetDtPct)}%` : '—',
           valColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#15803d' : '#dc2626',
-          barPct: m.htTargetDtPct !== null ? Math.min(100, Math.max(4, m.htTargetDtPct)) : 0,
+          barPct: m.htTargetDtPct !== null ? Math.min(100, Math.max(m.htTargetDtPct <= 0 ? 0 : 4, m.htTargetDtPct)) : 0,
           barColor: m.htTargetDtPct !== null && m.htTargetDtPct >= 100 ? '#16a34a' : '#dc2626',
-          sub1: `Dự kiến ${fmtRev(m.dtDuKien)} / Target ${fmtRev(m.targetDt)}`,
+          sub1: `${isRt ? 'Thực hiện' : 'Dự kiến'} ${fmtRev(isRt ? (m.dtQuyDoi !== null ? m.dtQuyDoi : m.dtDuKien) : m.dtDuKien)} / ${isRt ? 'Target ngày' : 'Target'} ${fmtRev(m.targetDt)}`,
           sub2: a.dtDiffTarget !== null ? `Chênh lệch: ${fmtSignedRev(a.dtDiffTarget)}` : ''
         },
         {
@@ -2770,16 +2920,16 @@
           tagFg: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#15803d' : '#b45309',
           val: m.htLnqdPct !== null ? `${fmtDec(m.htLnqdPct)}%` : '—',
           valColor: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#15803d' : '#b45309',
-          barPct: m.htLnqdPct !== null ? Math.min(100, Math.max(4, m.htLnqdPct)) : 0,
+          barPct: m.htLnqdPct !== null ? Math.min(100, Math.max(m.htLnqdPct <= 0 ? 0 : 4, m.htLnqdPct)) : 0,
           barColor: m.htLnqdPct !== null && m.htLnqdPct >= 100 ? '#16a34a' : '#f59e0b',
           sub1: `Đạt ${fmtInt(m.lnqdActual)} / Target ${fmtInt(m.lnqdTarget)}`,
           sub2: a.lnqdDiffTarget !== null ? `Chênh lệch: ${a.lnqdDiffTarget >= 0 ? '+' : ''}${fmtInt(a.lnqdDiffTarget)}` : ''
         },
         {
-          accent: '#16a34a',
+          accent: growthPosExp ? '#16a34a' : '#f59e0b',
           label: 'TĂNG TRƯỞNG DT',
-          tag: ((m.ttTb3tPct === null || m.ttTb3tPct >= 0) && (m.ssgPct === null || m.ssgPct >= 0)) ? 'Tăng dương' : 'Biến động',
-          tagBg: '#dcfce7', tagFg: '#15803d',
+          tag: growthPosExp ? 'Tăng dương' : 'Biến động',
+          tagBg: growthPosExp ? '#dcfce7' : '#fef3c7', tagFg: growthPosExp ? '#15803d' : '#b45309',
           isGrowthDual: true,
           tbPct: fmtSignedPct(m.ttTb3tPct),
           tbColor: m.ttTb3tPct !== null && m.ttTb3tPct < 0 ? '#dc2626' : '#15803d',
@@ -2824,7 +2974,7 @@
           const boxH = 114;
           [
             { title: 'VS TB 3 THÁNG', val: c.tbPct, col: c.tbColor, sub: c.tbSub },
-            { title: 'SSG LŨY KẾ', val: c.ssgPct, col: c.ssgColor, sub: c.ssgSub }
+            { title: isRt ? 'SSG NGÀY' : 'SSG LŨY KẾ', val: c.ssgPct, col: c.ssgColor, sub: c.ssgSub }
           ].forEach((g, gi) => {
             const gx = x + 20 + gi * (boxW + 10);
             drawRoundRect(ctx, gx, boxY, boxW, boxH, 12);
@@ -3368,7 +3518,10 @@
     const sliderValEl = document.getElementById('skTaDtSliderVal');
     if (!taState.hasM1) return;
 
-    const dtProj = taState.m1DtDuKien;
+    const isRtTa = skState.storePeriod === 'realtime';
+    const dtProj = isRtTa
+      ? (taState.m1DtQuyDoi !== null ? taState.m1DtQuyDoi : taState.m1DtDuKien)
+      : taState.m1DtDuKien;
     const orig = taState.m1OrigTargetDt;
     const nextT = taState.m1DraftTargetDt;
     const valid = nextT !== null && Number.isFinite(nextT) && nextT > 0;
