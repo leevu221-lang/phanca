@@ -2313,7 +2313,9 @@
     if (!host) return;
 
     if (!nvState.data || !nvState.data.items.length) {
-      if (uploadCard) uploadCard.classList.remove('is-compact');
+      const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
+      const hasContestData = Boolean(tdnvMod && typeof tdnvMod.getData === 'function' && tdnvMod.getData() && tdnvMod.getData().programs && tdnvMod.getData().programs.length);
+      if (uploadCard) uploadCard.classList.toggle('is-compact', hasContestData);
       if (emptyEl) emptyEl.style.display = 'flex';
       host.classList.remove('is-visible');
       host.innerHTML = '';
@@ -4145,15 +4147,29 @@
     const btnEmptySample = document.getElementById('skNvBtnEmptySample');
     const uploadCard = document.getElementById('skNvUploadCard');
 
+    const btnQueuePasteMore = document.getElementById('skTdNvQueuePasteMore');
+
+    const handleUnifiedStaffFiles = async (files, sourcePrefix = 'Tệp ảnh') => {
+      const list = Array.from(files || []).filter((f) => f && (!f.type || String(f.type).startsWith('image/')));
+      if (!list.length) return;
+      const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
+      if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function') {
+        await tdnvMod.enqueueImageFiles(list, sourcePrefix);
+        return;
+      }
+      await analyzeStaffImageFile(list[0]);
+    };
+
     nvPasteCtrl = bindPasteImageControl({
-      buttons: [btnPaste, btnEmptyPaste],
+      buttons: [btnPaste, btnEmptyPaste, btnQueuePasteMore],
       catcher: pasteCatcher,
       closeBtn: pasteCatcherClose,
       editable: pasteEditable,
       uploadCard,
       notify: showToastMsg,
+      receivedMsg: '',
       onImages: async (files) => {
-        if (files && files[0]) await analyzeStaffImageFile(files[0]);
+        if (files && files.length) await handleUnifiedStaffFiles(files, 'Ảnh dán');
       }
     });
 
@@ -4179,9 +4195,8 @@
     if (btnPick && fileInp) btnPick.addEventListener('click', () => fileInp.click());
     if (fileInp) {
       fileInp.addEventListener('change', async (e) => {
-        const f = e.target && e.target.files && e.target.files[0];
-        if (!f) return;
-        await analyzeStaffImageFile(f);
+        const files = Array.from((e.target && e.target.files) || []);
+        if (files.length) await handleUnifiedStaffFiles(files, 'Tệp ảnh');
         fileInp.value = '';
       });
     }
@@ -4206,8 +4221,8 @@
         });
       });
       uploadCard.addEventListener('drop', async (e) => {
-        const f = Array.from((e.dataTransfer && e.dataTransfer.files) || []).find((x) => x && x.type && x.type.startsWith('image/'));
-        if (f) await analyzeStaffImageFile(f);
+        const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter((x) => x && x.type && x.type.startsWith('image/'));
+        if (files.length) await handleUnifiedStaffFiles(files, 'Ảnh kéo thả');
       });
     }
 

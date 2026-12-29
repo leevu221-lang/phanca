@@ -1836,19 +1836,23 @@
     const upTitleDt = document.getElementById('skNvUploadTitle');
     const upTitleTd = document.getElementById('skTdNvUploadTitle');
 
-    const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
-    const nvData = (nvMod && typeof nvMod.getData === 'function') ? nvMod.getData() : null;
-    const dtTitle = (nvData && nvData.title)
-      ? String(nvData.title).replace(/^\s*1\.\s*/, '').trim()
-      : SK_STAFF_DTQD_DEFAULT_LABEL;
-    if (upTitleDt) upTitleDt.textContent = `1. ${dtTitle}`;
+    if (upTitleTd) {
+      const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
+      const nvData = (nvMod && typeof nvMod.getData === 'function') ? nvMod.getData() : null;
+      const dtTitle = (nvData && nvData.title)
+        ? String(nvData.title).replace(/^\s*1\.\s*/, '').trim()
+        : SK_STAFF_DTQD_DEFAULT_LABEL;
+      if (upTitleDt) upTitleDt.textContent = `1. ${dtTitle}`;
 
-    const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
-    const tdnvData = (tdnvMod && typeof tdnvMod.getData === 'function') ? tdnvMod.getData() : null;
-    const tdTitle = (tdnvData && tdnvData.title)
-      ? String(tdnvData.title).replace(/^\s*2\.\s*/, '').trim()
-      : SK_STAFF_THIDUA_DEFAULT_LABEL;
-    if (upTitleTd) upTitleTd.textContent = `2. ${tdTitle}`;
+      const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
+      const tdnvData = (tdnvMod && typeof tdnvMod.getData === 'function') ? tdnvMod.getData() : null;
+      const tdTitle = (tdnvData && tdnvData.title)
+        ? String(tdnvData.title).replace(/^\s*2\.\s*/, '').trim()
+        : SK_STAFF_THIDUA_DEFAULT_LABEL;
+      upTitleTd.textContent = `2. ${tdTitle}`;
+    } else if (upTitleDt) {
+      upTitleDt.textContent = 'NHẬP DỮ LIỆU ẢNH · SỨC KHOẺ & THI ĐUA NHÂN VIÊN';
+    }
   }
 
   function setStaffSection(secName, shouldScroll = false) {
@@ -5026,25 +5030,19 @@
         const isStaffTab = skState.activeSubTab === 'staff' || Boolean(staffPanel && staffPanel.classList.contains('is-active'));
         if (isStaffTab) {
           const tdnvMod = window.SucKhoeThiDuaNhanVienModule;
-          const tdnvCatcher = document.getElementById('skTdNvPasteCatcher');
-          const tdnvPanel = document.getElementById('skStaffPanelThidua');
-          const isTdNvCatcherOpen = Boolean(tdnvCatcher && tdnvCatcher.classList.contains('is-open'));
-          const isInsideTdNv = Boolean(tdnvPanel && e.target && typeof tdnvPanel.contains === 'function' && tdnvPanel.contains(e.target));
-          const queueActive = Boolean(tdnvMod && typeof tdnvMod.getQueueCount === 'function' && tdnvMod.getQueueCount() > 0);
-          if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function' && (isTdNvCatcherOpen || isInsideTdNv || pasted.length > 1 || queueActive)) {
+          const nvMod = window.SucKhoeNhanVienModule;
+          if (tdnvMod && typeof tdnvMod.enqueueImageFiles === 'function') {
+            if (nvMod && typeof nvMod.closePasteCatcher === 'function') nvMod.closePasteCatcher();
             if (typeof tdnvMod.closePasteCatcher === 'function') tdnvMod.closePasteCatcher();
-            if (typeof tdnvMod.flashUploadCard === 'function') tdnvMod.flashUploadCard();
+            if (nvMod && typeof nvMod.flashUploadCard === 'function') nvMod.flashUploadCard();
+            else if (typeof tdnvMod.flashUploadCard === 'function') tdnvMod.flashUploadCard();
             await tdnvMod.enqueueImageFiles(pasted, 'Ảnh dán');
             return;
           }
-          if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.analyzeStaffImageFile === 'function') {
-            if (typeof window.SucKhoeNhanVienModule.closePasteCatcher === 'function') {
-              window.SucKhoeNhanVienModule.closePasteCatcher();
-            }
-            if (typeof window.SucKhoeNhanVienModule.flashUploadCard === 'function') {
-              window.SucKhoeNhanVienModule.flashUploadCard();
-            }
-            await window.SucKhoeNhanVienModule.analyzeStaffImageFile(pasted[0]);
+          if (nvMod && typeof nvMod.analyzeStaffImageFile === 'function') {
+            if (typeof nvMod.closePasteCatcher === 'function') nvMod.closePasteCatcher();
+            if (typeof nvMod.flashUploadCard === 'function') nvMod.flashUploadCard();
+            await nvMod.analyzeStaffImageFile(pasted[0]);
             return;
           }
         }

@@ -3845,8 +3845,11 @@
         const sig = buildImageSig(img.naturalWidth, img.naturalHeight, dataUrl);
         const existingItem = tdnvState.queue.find((q) => q.sig === sig);
         if (existingItem) {
-          // Nếu ảnh trước đó bị lỗi hoặc chưa lên được chương trình nào -> cho phép dán lại để quét lại ngay!
-          if (existingItem.status === 'error' || !tdnvState.data || !tdnvState.data.programs || !tdnvState.data.programs.length) {
+          // Nếu ảnh trước đó bị lỗi hoặc dữ liệu tương ứng đã bị xóa -> cho phép dán/chọn lại để quét lại ngay!
+          const nvMod = window.SucKhoeNhanVienModule;
+          const hasRoutedData = existingItem.status === 'routed' && Boolean(nvMod && typeof nvMod.getData === 'function' && nvMod.getData());
+          const hasContestData = existingItem.status === 'done' && Boolean(tdnvState.data && tdnvState.data.programs && tdnvState.data.programs.length);
+          if (existingItem.status === 'error' || (!hasRoutedData && !hasContestData)) {
             existingItem.status = 'pending';
             existingItem.detail = `⏳ Đang quét lại (${img.naturalWidth}×${img.naturalHeight})`;
             requeued++;
@@ -3972,11 +3975,8 @@
 
     try {
       const Tesseract = await ensureTesseract();
-      workers = await createStaffContestWorkers(Tesseract, (p) => {
-        setTdNvProgress(true, 'Đang tải gói Tiếng Việt OCR...', 10 + Math.round(p * 10));
-      });
 
-      // Vòng lặp động: tự động quét nối tiếp mọi ảnh mới được thêm/dán trong lúc đang chạy
+      // Vòng lặp động: tự động nhận diện loại báo cáo (DT QĐ NV hay BC Thi đua NV) & quét nối tiếp mọi ảnh mới được thêm/dán
       while (true) {
         const qItem = tdnvState.queue.find((q) => q.status === 'pending');
         if (!qItem) break;
@@ -3986,12 +3986,12 @@
         const liveTotal = processedCount + Math.max(0, remainingAfter);
 
         qItem.status = 'scanning';
-        qItem.detail = `⚙️ Đang quét ảnh ${processedCount}/${liveTotal}...`;
+        qItem.detail = `⚙️ Đang nhận diện ảnh ${processedCount}/${liveTotal}...`;
         renderQueueUi();
 
-        const basePct = 20 + Math.round(((processedCount - 1) / Math.max(1, liveTotal)) * 74);
-        const spanPct = Math.max(8, Math.round(74 / Math.max(1, liveTotal)));
-        setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal}: Đang nhận diện cấu trúc bảng...`, basePct);
+        const basePct = 14 + Math.round(((processedCount - 1) / Math.max(1, liveTotal)) * 80);
+        const spanPct = Math.max(8, Math.round(80 / Math.max(1, liveTotal)));
+        setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal}: Đang tự nhận diện loại báo cáo...`, basePct);
 
         try {
           const im = await new Promise((resolve, reject) => {
@@ -4008,22 +4008,39 @@
           srcCanvas.height = Math.round(im.naturalHeight * scale);
           srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, srcCanvas.width, srcCanvas.height);
 
-          // Tự phân loại thông minh: CHỈ chuyển qua bảng DT QĐ NV nếu chắc chắn là bảng chữ xanh DT QĐ (không phải ma trận / lưới Thi đua NV)
+          // Tự phân loại thông minh: ảnh bảng Doanh thu QĐ NV (Mục 1) vs ảnh Ma trận / Bảng BC Thi đua NV (Mục 2 & 3)
           const nvMod = window.SucKhoeNhanVienModule;
           const preGeom = detectStaffContestGeometry(srcCanvas);
-          const isBorderedContest = preGeom.layout === 'bordered_6col' || preGeom.layout === 'bordered_5col' || preGeom.layout === 'matrix_staff';
-          if (nvMod && typeof nvMod.isStaffRevenueTableImage === 'function' && nvMod.isStaffRevenueTableImage(srcCanvas) && !isStaffContestImage(srcCanvas) && !isBorderedContest) {
-            qItem.detail = '⚙️ Đang chuyển qua bảng DT QĐ NV...';
+          const isContestLayout = preGeom.layout === 'matrix_staff' || preGeom.layout === 'bordered_6col' || preGeom.layout === 'bordered_5col' || isStaffContestImage(srcCanvas);
+          if (nvMod && typeof nvMod.isStaffRevenueTableImage === 'function' && !isContestLayout && nvMod.isStaffRevenueTableImage(srcCanvas)) {
+            qItem.detail = '⚙️ Tự nhận diện → DT QĐ NV...';
             renderQueueUi();
-            await nvMod.analyzeStaffTableCanvas(srcCanvas, qItem.dataUrl, {
+            let revCanvas = srcCanvas;
+            if (im.naturalWidth > 1600) {
+              const revScale = 1600 / im.naturalWidth;
+              revCanvas = document.createElement('canvas');
+              revCanvas.width = Math.round(im.naturalWidth * revScale);
+              revCanvas.height = Math.round(im.naturalHeight * revScale);
+              revCanvas.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, revCanvas.width, revCanvas.height);
+            }
+            const parsedRev = await nvMod.analyzeStaffTableCanvas(revCanvas, qItem.dataUrl, {
               ensureTesseract,
               onProgress: (msg, p) => setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal} (DT QĐ NV): ${msg}`, basePct + Math.round((p / 100) * spanPct))
             });
+            const revCnt = parsedRev && Array.isArray(parsedRev.items) ? parsedRev.items.length : 0;
             qItem.status = 'routed';
-            qItem.detail = '✓ Tự nhận diện → DT QĐ NV';
+            qItem.detail = revCnt > 0 ? `✓ DT QĐ NV • ${revCnt} NV` : '✓ Tự nhận diện → DT QĐ NV';
             routedRevenueImgs++;
             renderQueueUi();
             continue;
+          }
+
+          // Chỉ khởi tạo cụm worker Thi đua NV khi có ảnh Thi đua NV cần quét (tiết kiệm thời gian khi chỉ tải ảnh DT QĐ NV)
+          if (!workers) {
+            setTdNvProgress(true, 'Đang khởi tạo bộ đọc OCR Ma trận Thi đua NV...', Math.max(12, basePct));
+            workers = await createStaffContestWorkers(Tesseract, (p) => {
+              setTdNvProgress(true, 'Đang tải gói Tiếng Việt OCR...', 12 + Math.round(p * 10));
+            });
           }
 
           const scanned = await scanSingleCanvasWithWorkers(srcCanvas, workers.workerVie, workers.workerNum, (b, tot) => {
@@ -5371,13 +5388,15 @@
   }
 
   function render() {
-    const uploadCard = document.getElementById('skTdNvUploadCard');
+    const uploadCard = document.getElementById('skTdNvUploadCard') || document.getElementById('skNvUploadCard');
     const host = document.getElementById('skTdNvDashboardHost');
     renderQueueUi();
     if (!host) return;
 
     if (!tdnvState.data || !tdnvState.data.programs.length) {
-      if (uploadCard) uploadCard.classList.remove('is-compact');
+      const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
+      const hasRevData = Boolean(nvMod && typeof nvMod.getData === 'function' && nvMod.getData() && nvMod.getData().items && nvMod.getData().items.length);
+      if (uploadCard) uploadCard.classList.toggle('is-compact', hasRevData);
       host.classList.remove('is-visible');
       host.innerHTML = '';
       return;
@@ -7150,6 +7169,7 @@
     tdnvState.initialized = true;
 
     const fileInp = document.getElementById('skTdNvInputFile');
+    const unifiedFileInp = fileInp || document.getElementById('skNvInputFile');
     const btnPick = document.getElementById('skTdNvBtnPickImg');
     const btnPaste = document.getElementById('skTdNvBtnPasteImg');
     const btnAddMore = document.getElementById('skTdNvQueueAddMore');
@@ -7161,8 +7181,8 @@
     const editable = document.getElementById('skTdNvPasteEditable');
     const uploadCard = document.getElementById('skTdNvUploadCard');
 
-    if (btnPick && fileInp) btnPick.addEventListener('click', () => fileInp.click());
-    if (btnAddMore && fileInp) btnAddMore.addEventListener('click', () => fileInp.click());
+    if (btnPick && unifiedFileInp) btnPick.addEventListener('click', () => unifiedFileInp.click());
+    if (btnAddMore && unifiedFileInp) btnAddMore.addEventListener('click', () => unifiedFileInp.click());
     if (fileInp) {
       fileInp.addEventListener('change', async (e) => {
         const files = Array.from((e.target && e.target.files) || []);
@@ -7185,7 +7205,7 @@
     }
 
     const clipUtils = window.SucKhoeNhanVienModule && window.SucKhoeNhanVienModule.clipboardUtils;
-    if (clipUtils && typeof clipUtils.bindPasteImageControl === 'function') {
+    if (catcher && clipUtils && typeof clipUtils.bindPasteImageControl === 'function') {
       tdnvPasteCtrl = clipUtils.bindPasteImageControl({
         buttons: [btnPaste, btnPasteMore],
         catcher,
@@ -7248,8 +7268,18 @@
     copyZalo,
     computeStats,
     getQueueCount: () => tdnvState.queue.length,
-    closePasteCatcher: () => { if (tdnvPasteCtrl) tdnvPasteCtrl.closeCatcher(); },
-    flashUploadCard: () => { if (tdnvPasteCtrl) tdnvPasteCtrl.flashCard(); },
+    closePasteCatcher: () => {
+      if (tdnvPasteCtrl) tdnvPasteCtrl.closeCatcher();
+      else if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.closePasteCatcher === 'function') {
+        window.SucKhoeNhanVienModule.closePasteCatcher();
+      }
+    },
+    flashUploadCard: () => {
+      if (tdnvPasteCtrl) tdnvPasteCtrl.flashCard();
+      else if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.flashUploadCard === 'function') {
+        window.SucKhoeNhanVienModule.flashUploadCard();
+      }
+    },
     render,
     setData: (raw) => {
       const next = normalizeData(raw);
