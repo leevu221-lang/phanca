@@ -5589,8 +5589,8 @@
         <!-- Chuyển chế độ xem: Theo chương trình / Theo nhân viên -->
         <div class="sk-tdnv-view-row">
           <div class="sk-tdnv-mode-tabs" role="tablist">
-            <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'program' ? ' is-active' : ''}" data-tdnv-view="program">📋 Theo chương trình (${stats.total})</button>
-            <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'staff' ? ' is-active' : ''}" data-tdnv-view="staff">👤 Theo nhân viên (${stats.staffMatrix.length})</button>
+            <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'program' ? ' is-active' : ''}" data-tdnv-view="program">📋 Theo chương trình <span class="sk-tdnv-mode-cnt">${stats.total}</span></button>
+            <button type="button" class="sk-tdnv-mode-btn${tdnvState.viewMode === 'staff' ? ' is-active' : ''}" data-tdnv-view="staff">👤 Theo nhân viên <span class="sk-tdnv-mode-cnt">${stats.staffMatrix.length}</span></button>
           </div>
           ${(tdnvState.viewMode === 'staff' && exportTargetStaff.length > 0) ? `
           <div class="sk-tdnv-view-right">
