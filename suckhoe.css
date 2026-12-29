@@ -3391,13 +3391,15 @@
     padding: 5px 9px;
     font-size: 0.69rem;
   }
-  /* Sửa triệt để lỗi select cao 140px trong flex-column */
-  .sk-td-toolbar > .sk-td-sort {
+  /* Sửa triệt để lỗi select cao 140px trong flex-column & chống luật global 16px !important trên mobile */
+  .sk-td-toolbar > .sk-td-sort,
+  .sk-td-toolbar > select.sk-td-sort {
     flex: 0 0 auto;
     width: 100%;
     height: auto;
-    padding: 7px 10px;
-    font-size: 0.75rem;
+    padding: 6px 10px;
+    font-size: 0.74rem !important;
+    line-height: 1.25;
   }
   .sk-nv-toolbar-right {
     width: 100%;
@@ -3406,14 +3408,17 @@
     gap: 6px;
   }
   .sk-nv-toolbar-right .sk-ta-search,
-  .sk-nv-toolbar-right .sk-td-sort {
+  .sk-nv-toolbar-right input.sk-ta-search,
+  .sk-nv-toolbar-right .sk-td-sort,
+  .sk-nv-toolbar-right select.sk-td-sort {
     width: 100%;
     min-width: 0;
     max-width: none;
     flex: none;
     height: auto;
-    padding: 7px 9px;
-    font-size: 0.73rem;
+    padding: 6px 8px;
+    font-size: 0.72rem !important;
+    line-height: 1.25;
   }
 
   /* Hiển thị TRỌN VẸN toàn bộ bảng trên Mobile (100% chiều rộng, không cuộn ngang, không cắt cột) */
@@ -5851,6 +5856,21 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   font-weight: 700;
   padding: 1px 6px;
   cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  select.sk-td-sort,
+  .sk-nv-toolbar-right select.sk-td-sort,
+  .sk-nv-toolbar-right input.sk-ta-search {
+    font-size: 0.72rem !important;
+    padding: 6px 8px;
+    line-height: 1.25;
+  }
+  select.sk-tdnv-proj-select {
+    font-size: 0.72rem !important;
+    padding: 2px 5px;
+    line-height: 1.2;
+  }
 }
 
 .sk-tdnv-proj-factor {
