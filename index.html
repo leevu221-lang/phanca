@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261229_v47">
+  <link rel="stylesheet" href="suckhoe.css?v=20261229_v48">
   <link rel="stylesheet" href="baocaocvst.css?v=20261228_v7">
   <link rel="stylesheet" href="baocao8nttt.css?v=20261228_v9">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
@@ -132,7 +132,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261229_v271';
+        window.__PHANCA_APP_VERSION = '20261229_v272';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -1020,7 +1020,8 @@
                     <p class="sk-upload-desc">Chọn hoặc <strong>dán 1 hoặc nhiều ảnh cùng lúc</strong> (<strong>DT Quy
                         đổi NV</strong> và/hoặc <strong>Ma trận BC Thi đua NV</strong> nhóm DV, CE, ICT) — hệ thống
                       <strong>tự nhận diện đúng loại dữ liệu</strong>, tính <strong>%HT dự kiến</strong> &amp; đồng bộ
-                      ngay.</p>
+                      ngay.
+                    </p>
                   </div>
                 </div>
                 <div class="sk-upload-btns">
@@ -1055,7 +1056,16 @@
               <!-- Khay hàng đợi nhiều ảnh chụp (tự phân loại DT QĐ NV & BC Thi đua NV) -->
               <div class="sk-tdnv-queue-wrap" id="skTdNvQueueWrap" aria-live="polite">
                 <div class="sk-tdnv-queue-head">
-                  <span class="sk-tdnv-queue-title" id="skTdNvQueueTitle">🖼️ Hàng đợi ảnh (0 ảnh)</span>
+                  <button type="button" class="sk-tdnv-queue-toggle" id="skTdNvQueueToggle" aria-expanded="true"
+                    aria-controls="skTdNvQueueBody" title="Thu gọn danh sách ảnh trong khay">
+                    <span class="sk-tdnv-queue-chevron" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+                        stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                      </svg>
+                    </span>
+                    <span class="sk-tdnv-queue-title" id="skTdNvQueueTitle">🖼️ Hàng đợi ảnh (0 ảnh)</span>
+                  </button>
                   <div class="sk-tdnv-queue-head-btns">
                     <button type="button" class="sk-btn sk-btn-sm" id="skTdNvQueueAddMore">➕ Thêm ảnh</button>
                     <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skTdNvQueuePasteMore">📋 Dán
@@ -1064,12 +1074,14 @@
                       khay</button>
                   </div>
                 </div>
-                <div class="sk-tdnv-queue-grid" id="skTdNvQueueGrid"></div>
-                <div class="sk-tdnv-queue-foot">
-                  <span class="sk-tdnv-queue-hint" id="skTdNvQueueHint">⚡ Ảnh sau khi thêm sẽ tự động nhận diện loại báo
-                    cáo (DT QĐ NV hoặc Ma trận Thi đua NV), ghép nhóm &amp; tính %HT dự kiến ngay lập tức.</span>
-                  <button type="button" class="sk-btn sk-btn-blue sk-tdnv-analyze-btn" id="skTdNvBtnAnalyzeBatch"
-                    style="display:none;">🔄 Quét lại ảnh lỗi</button>
+                <div class="sk-tdnv-queue-body" id="skTdNvQueueBody">
+                  <div class="sk-tdnv-queue-grid" id="skTdNvQueueGrid"></div>
+                  <div class="sk-tdnv-queue-foot">
+                    <span class="sk-tdnv-queue-hint" id="skTdNvQueueHint">⚡ Ảnh sau khi thêm sẽ tự động nhận diện loại báo
+                      cáo (DT QĐ NV hoặc Ma trận Thi đua NV), ghép nhóm &amp; tính %HT dự kiến ngay lập tức.</span>
+                    <button type="button" class="sk-btn sk-btn-blue sk-tdnv-analyze-btn" id="skTdNvBtnAnalyzeBatch"
+                      style="display:none;">🔄 Quét lại ảnh lỗi</button>
+                  </div>
                 </div>
               </div>
 
@@ -7525,7 +7537,7 @@ RẺ HƠN</textarea>
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261228_v20"></script>
   <script src="suckhoe-nhanvien.js?v=20261229_v33"></script>
-  <script src="suckhoe-thidua-nv.js?v=20261229_v33"></script>
+  <script src="suckhoe-thidua-nv.js?v=20261229_v34"></script>
   <script src="suckhoe.js?v=20261229_v37"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
   <script src="baocao8nttt.js?v=20261228_v11"></script>

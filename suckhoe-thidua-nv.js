@@ -20,6 +20,7 @@
   const tdnvState = {
     data: null,
     queue: [], // { id, name, file, dataUrl, width, height, sig, status: 'pending'|'scanning'|'done'|'routed'|'error', detail }
+    queueCollapsed: false,
     viewMode: 'program', // 'program' | 'staff'
     matrixCollapsed: false,
     matrixSortKey: 'dat', // 'dat' | 'rate' | 'name' | 'code' | 'prog:<key>'
@@ -3745,10 +3746,23 @@
     if (window.SucKhoeModule && typeof window.SucKhoeModule.updateStaffSectionBar === 'function') {
       window.SucKhoeModule.updateStaffSectionBar();
     }
+    const toggleBtn = document.getElementById('skTdNvQueueToggle');
     if (!total) {
+      tdnvState.queueCollapsed = false;
+      wrap.classList.remove('is-collapsed');
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        toggleBtn.title = 'Thu gọn danh sách ảnh trong khay';
+      }
       grid.innerHTML = '';
       if (btnRun) btnRun.style.display = 'none';
       return;
+    }
+
+    wrap.classList.toggle('is-collapsed', Boolean(tdnvState.queueCollapsed));
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', tdnvState.queueCollapsed ? 'false' : 'true');
+      toggleBtn.title = tdnvState.queueCollapsed ? 'Mở rộng danh sách ảnh trong khay' : 'Thu gọn danh sách ảnh trong khay';
     }
 
     const pendingCnt = tdnvState.queue.filter((q) => q.status === 'pending').length;
@@ -3901,6 +3915,7 @@
     }
 
     const workCount = added + requeued;
+    if (workCount > 0) tdnvState.queueCollapsed = false;
     renderQueueUi();
     const wrap = document.getElementById('skTdNvQueueWrap');
     if (workCount > 0 && wrap) {
@@ -7197,6 +7212,7 @@
     const btnAddMore = document.getElementById('skTdNvQueueAddMore');
     const btnPasteMore = document.getElementById('skTdNvQueuePasteMore');
     const btnClearQueue = document.getElementById('skTdNvQueueClear');
+    const btnQueueToggle = document.getElementById('skTdNvQueueToggle');
     const btnAnalyzeBatch = document.getElementById('skTdNvBtnAnalyzeBatch');
     const catcher = document.getElementById('skTdNvPasteCatcher');
     const closeBtn = document.getElementById('skTdNvPasteCatcherClose');
@@ -7210,6 +7226,13 @@
         const files = Array.from((e.target && e.target.files) || []);
         if (files.length) await enqueueImageFiles(files, 'Tệp ảnh');
         fileInp.value = '';
+      });
+    }
+
+    if (btnQueueToggle) {
+      btnQueueToggle.addEventListener('click', () => {
+        tdnvState.queueCollapsed = !tdnvState.queueCollapsed;
+        renderQueueUi();
       });
     }
 
