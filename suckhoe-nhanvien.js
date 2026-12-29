@@ -2208,7 +2208,7 @@
       const tdnvGeom = (tdnvMod && typeof tdnvMod.detectStaffContestGeometry === 'function')
         ? tdnvMod.detectStaffContestGeometry(srcCanvas)
         : null;
-      const isBorderedContest = Boolean(tdnvGeom && (tdnvGeom.layout === 'bordered_6col' || tdnvGeom.layout === 'bordered_5col'));
+      const isBorderedContest = Boolean(tdnvGeom && (tdnvGeom.layout === 'bordered_6col' || tdnvGeom.layout === 'bordered_5col' || tdnvGeom.layout === 'matrix_staff'));
       const isContestImg = Boolean(
         tdnvMod && (
           (typeof tdnvMod.isStaffContestImage === 'function' && tdnvMod.isStaffContestImage(srcCanvas)) ||

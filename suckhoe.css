@@ -3950,7 +3950,7 @@
 .sk-tdnv-host {
   display: none;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
 }
 
 .sk-tdnv-host.is-visible {
@@ -5563,7 +5563,7 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   color: #ffffff;
 }
 
-/* Header từng cột ngành hàng — độ rộng cố định bằng cột ĐẠT, tên dài tự xuống dòng */
+/* Header từng cột ngành hàng — độ rộng cố định bằng cột ĐẠT, màu tương đồng theo nhóm cha */
 .sk-tdnv-mx-th-prog {
   min-width: 84px;
   width: 84px;
@@ -5580,13 +5580,60 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   white-space: normal;
 }
 
-.sk-tdnv-mx-th-prog:hover {
-  background: #eff6ff;
+.sk-tdnv-mx-th-prog.is-ict {
+  background: #fde68a;
+  color: #78350f;
+  border-color: #f59e0b;
 }
 
-.sk-tdnv-mx-th-prog.is-sorted {
-  background: #dbeafe;
-  color: #1d4ed8;
+.sk-tdnv-mx-th-prog.is-ict:hover,
+.sk-tdnv-mx-th-prog.is-ict.is-sorted {
+  background: #fcd34d;
+  color: #78350f;
+}
+
+.sk-tdnv-mx-th-prog.is-service {
+  background: #a7f3d0;
+  color: #064e3b;
+  border-color: #34d399;
+}
+
+.sk-tdnv-mx-th-prog.is-service:hover,
+.sk-tdnv-mx-th-prog.is-service.is-sorted {
+  background: #6ee7b7;
+  color: #064e3b;
+}
+
+.sk-tdnv-mx-th-prog.is-cegd {
+  background: #bfdbfe;
+  color: #1e3a8a;
+  border-color: #60a5fa;
+}
+
+.sk-tdnv-mx-th-prog.is-cegd:hover,
+.sk-tdnv-mx-th-prog.is-cegd.is-sorted {
+  background: #93c5fd;
+  color: #1e3a8a;
+}
+
+.sk-tdnv-mx-th-prog.is-other {
+  background: #cbd5e1;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+.sk-tdnv-mx-th-prog.is-other:hover,
+.sk-tdnv-mx-th-prog.is-other.is-sorted {
+  background: #94a3b8;
+  color: #0f172a;
+}
+
+.sk-tdnv-mx-th-prog .sk-td-unit-tag {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.sk-tdnv-mx-th-prog .sk-tdnv-mx-sort-ico {
+  color: currentColor;
 }
 
 .sk-tdnv-mx-prog-lbl {
@@ -5729,4 +5776,41 @@ tbody tr:hover .sk-tdnv-mx-col-name {
 .sk-tdnv-mx-swatch.is-miss { background: #fee2e2; }
 .sk-tdnv-mx-swatch.is-zero { background: #fff1f2; }
 .sk-tdnv-mx-swatch.is-empty { background: #f8fafc; }
+
+.sk-tdnv-proj-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sk-tdnv-proj-select {
+  appearance: auto;
+  border: 1px solid #93c5fd;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.sk-tdnv-proj-factor {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
 

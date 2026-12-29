@@ -1424,14 +1424,23 @@
         return;
       }
 
-      // 1b. Kiểm tra ảnh bảng Thi Đua Nhân Viên (BC Thi đua mở rộng chi tiết từng NV -> Tab Sức Khoẻ Nhân Viên)
+      // 1b. Kiểm tra ảnh bảng Thi Đua Nhân Viên (Ma trận theo NV hoặc BC Thi đua mở rộng chi tiết từng NV -> Tab Sức Khoẻ Nhân Viên)
       const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
       const isStaffContest = tdnvMod && forcedMode === 'auto' &&
         typeof tdnvMod.isStaffContestImage === 'function' &&
         tdnvMod.isStaffContestImage(srcCanvas);
 
       if (isStaffContest) {
-        const resTdNv = await tdnvMod.analyzeStaffContestCanvas(srcCanvas, dataUrl, {
+        let contestCanvas = srcCanvas;
+        if (img.naturalWidth > srcCanvas.width) {
+          const maxTdW = 2400;
+          const tdScale = img.naturalWidth > maxTdW ? (maxTdW / img.naturalWidth) : 1;
+          contestCanvas = document.createElement('canvas');
+          contestCanvas.width = Math.round(img.naturalWidth * tdScale);
+          contestCanvas.height = Math.round(img.naturalHeight * tdScale);
+          contestCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, contestCanvas.width, contestCanvas.height);
+        }
+        const resTdNv = await tdnvMod.analyzeStaffContestCanvas(contestCanvas, dataUrl, {
           ensureTesseract: ensureTesseractLoaded,
           onProgress: (msg, pct) => setProgressUI(true, msg, pct)
         });
