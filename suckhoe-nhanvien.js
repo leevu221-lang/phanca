@@ -431,6 +431,16 @@
     return `${sign}${whole.toLocaleString('en-US')},${frac} tỷ`;
   }
 
+  function fmtRemainingRev(actual, target) {
+    if (actual === null || actual === undefined || target === null || target === undefined) return '';
+    const a = Number(actual);
+    const t = Number(target);
+    if (!Number.isFinite(a) || !Number.isFinite(t) || t <= 0) return '';
+    const diff = Math.round(a) - Math.round(t);
+    if (diff >= 0) return '';
+    return fmtRev(diff);
+  }
+
   // Hiển thị doanh thu/target Realtime: giữ tối đa 2 chữ số thập phân khi nhỏ hơn 1000 (VD: 10.08 tr, 15 tr, -120 tr)
   function fmtRtRev(n) {
     if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
@@ -2365,6 +2375,7 @@
       const roleChipHtml = (stats.hasRoster && !it.inRoster)
         ? `<span class="sk-nv-role-chip is-outside">Ngoài DS</span>`
         : '';
+      const remTxt = fmtRemainingRev(it.dtQd, it.targetQd);
 
       return `
         <tr class="${isNeg ? 'is-neg-row' : ''}">
@@ -2382,6 +2393,7 @@
           <td class="sk-td-num sk-nv-td-target" data-label="Target QĐ">${targetHtml}</td>
           <td class="sk-td-num sk-nv-td-dt ${dtClass}" data-label="Doanh thu QĐ">${fmtRev(it.dtQd)}</td>
           <td class="sk-td-num sk-nv-td-ht" data-label="% HT Dự kiến">${htHtml}</td>
+          <td class="sk-td-num sk-nv-td-rem${remTxt ? ' is-neg' : ''}" data-label="Còn lại">${esc(remTxt)}</td>
         </tr>`;
     }).join('');
 
@@ -2552,10 +2564,11 @@
                 <th class="sk-td-num sk-nv-th-target"><span class="sk-th-desk">TARGET QĐ</span><span class="sk-th-mob">TARGET</span></th>
                 <th class="sk-td-num sk-nv-th-dt"><span class="sk-th-desk">DOANH THU QĐ</span><span class="sk-th-mob">DT QĐ</span></th>
                 <th class="sk-td-num sk-nv-th-ht" title="${esc(stats.projInfo.label)}"><span class="sk-th-desk">% HT DỰ KIẾN</span><span class="sk-th-mob">% HT DK</span></th>
+                <th class="sk-td-num sk-nv-th-rem"><span class="sk-th-desk">CÒN LẠI</span><span class="sk-th-mob">CÒN LẠI</span></th>
               </tr>
             </thead>
             <tbody>
-              ${rowsHtml || `<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
+              ${rowsHtml || `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">Không có nhân viên nào phù hợp bộ lọc.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -2726,6 +2739,7 @@
     let maxDtW = measureW('DOANH THU QĐ', headFont);
     const htHeadW = measureW('% HT DỰ KIẾN', headFont);
     let maxHtValW = measureW('—', pillFont);
+    let maxRemW = measureW('CÒN LẠI', headFont);
 
     ranked.forEach((it) => {
       if (it.code) {
@@ -2758,6 +2772,12 @@
       const htTxt = it.htTargetPct !== null ? fmtPct(it.htTargetPct) : '—';
       const hw = measureW(htTxt, pillFont);
       if (hw > maxHtValW) maxHtValW = hw;
+
+      const remTxt = fmtRemainingRev(it.dtQd, it.targetQd);
+      if (remTxt) {
+        const remW = measureW(remTxt, numFont);
+        if (remW > maxRemW) maxRemW = remW;
+      }
     });
 
     const pillW = Math.max(88, Math.min(132, maxHtValW + 24));
@@ -2766,14 +2786,16 @@
     const colTargetW = maxTargetW;
     const colDtW = maxDtW;
     const colHtW = Math.max(pillW, htHeadW);
+    const colRemW = Math.max(76, maxRemW);
 
     const gapRankName = 20;
     const gapNameTarget = 28;
     const gapTargetDt = 24;
     const gapDtHt = 24;
+    const gapHtRem = 20;
 
-    const tableW = tblPadL + colRankW + gapRankName + colNameW + gapNameTarget + colTargetW + gapTargetDt + colDtW + gapDtHt + colHtW + tblPadR;
-    const W = Math.max(540, tableW + padX * 2);
+    const tableW = tblPadL + colRankW + gapRankName + colNameW + gapNameTarget + colTargetW + gapTargetDt + colDtW + gapDtHt + colHtW + gapHtRem + colRemW + tblPadR;
+    const W = Math.max(600, tableW + padX * 2);
     const innerW = W - padX * 2;
     const finalColNameW = colNameW + Math.max(0, innerW - tableW);
 
@@ -2783,6 +2805,7 @@
     const xTargetRight = xName + finalColNameW + gapNameTarget + colTargetW;
     const xDtRight = xTargetRight + gapTargetDt + colDtW;
     const xHtRight = xDtRight + gapDtHt + colHtW;
+    const xRemRight = xHtRight + gapHtRem + colRemW;
 
     const wrapWords = (text, font, maxW) => {
       mctx.font = font;
@@ -2950,6 +2973,7 @@
     ctx.fillText('TARGET QĐ', xTargetRight, tblY + 26);
     ctx.fillText('DOANH THU QĐ', xDtRight, tblY + 26);
     ctx.fillText('% HT DỰ KIẾN', xHtRight, tblY + 26);
+    ctx.fillText('CÒN LẠI', xRemRight, tblY + 26);
     ctx.textAlign = 'left';
 
     ranked.forEach((it, idx) => {
@@ -3034,6 +3058,15 @@
       ctx.fillStyle = pillFg;
       ctx.font = pillFont;
       ctx.fillText(it.htTargetPct !== null ? fmtPct(it.htTargetPct) : '—', pillX + pillW / 2, y + 27);
+
+      // Cột CÒN LẠI (âm hiển thị màu đỏ, dương/đạt ẩn)
+      const remTxt = fmtRemainingRev(it.dtQd, it.targetQd);
+      if (remTxt) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#dc2626';
+        ctx.font = numFont;
+        ctx.fillText(remTxt, xRemRight, y + 28);
+      }
       ctx.textAlign = 'left';
     });
     ctx.restore();

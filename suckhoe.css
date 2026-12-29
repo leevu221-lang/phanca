@@ -1711,15 +1711,19 @@
   }
   .sk-td-table.sk-nv-table .sk-nv-th-target,
   .sk-td-table.sk-nv-table .sk-nv-td-target {
-    width: 16%;
+    width: 13.5%;
   }
   .sk-td-table.sk-nv-table .sk-nv-th-dt,
   .sk-td-table.sk-nv-table .sk-nv-td-dt {
-    width: 17%;
+    width: 14.5%;
   }
   .sk-td-table.sk-nv-table .sk-nv-th-ht,
   .sk-td-table.sk-nv-table .sk-nv-td-ht {
-    width: 17%;
+    width: 14.5%;
+  }
+  .sk-td-table.sk-nv-table .sk-nv-th-rem,
+  .sk-td-table.sk-nv-table .sk-nv-td-rem {
+    width: 12.5%;
   }
   .sk-td-table.sk-nv-table .sk-nv-code-pill {
     min-width: 58px;
@@ -2854,6 +2858,12 @@
   white-space: nowrap;
 }
 
+.sk-td-table tbody td.sk-nv-td-rem {
+  font-weight: 700;
+  color: #dc2626;
+  white-space: nowrap;
+}
+
 .sk-nv-custom-tag {
   display: inline-block;
   margin-left: 4px;
@@ -3451,12 +3461,19 @@
     background: #f8fafc;
   }
 
-  /* Bảng Doanh Thu & Target QĐ Nhân Viên (5 cột tỷ lệ vàng cho màn hình 360px+) */
-  .sk-nv-th-rank { width: 11%; text-align: center !important; }
-  .sk-nv-th-name { width: 41%; }
-  .sk-nv-th-target { width: 14.5%; }
-  .sk-nv-th-dt { width: 15.5%; }
-  .sk-nv-th-ht { width: 18%; padding-right: 6px !important; }
+  /* Bảng Doanh Thu & Target QĐ Nhân Viên (6 cột gồm CÒN LẠI vừa khít 100% màn hình mobile 360px+) */
+  .sk-nv-th-rank { width: 9%; text-align: center !important; }
+  .sk-nv-th-name { width: 33%; }
+  .sk-nv-th-target { width: 13%; }
+  .sk-nv-th-dt { width: 13.5%; }
+  .sk-nv-th-ht { width: 17%; }
+  .sk-nv-th-rem { width: 14.5%; padding-right: 5px !important; }
+  /* Bảng Realtime giữ 5 cột cân đối */
+  .sk-rt-staff-table .sk-nv-th-rank { width: 11%; }
+  .sk-rt-staff-table .sk-nv-th-name { width: 41%; }
+  .sk-rt-staff-table .sk-nv-th-target { width: 14.5%; }
+  .sk-rt-staff-table .sk-nv-th-dt { width: 15.5%; }
+  .sk-rt-staff-table .sk-nv-th-ht { width: 18%; padding-right: 6px !important; }
 
   .sk-nv-td-rank {
     text-align: center;
@@ -3532,12 +3549,18 @@
   }
   .sk-nv-td-ht {
     padding-left: 2px !important;
-    padding-right: 6px !important;
+    padding-right: 3px !important;
   }
   .sk-nv-td-ht .sk-nv-ht-pill {
-    min-width: 48px;
-    padding: 2.5px 6px;
-    font-size: 0.67rem;
+    min-width: 44px;
+    padding: 2.5px 5px;
+    font-size: 0.65rem;
+  }
+  .sk-td-table tbody td.sk-nv-td-rem {
+    font-size: 0.69rem;
+    padding-left: 2px !important;
+    padding-right: 5px !important;
+    color: #dc2626;
   }
 
   /* Bảng BC Thi Đua (Mục 5 — 6 cột gồm STT vừa khít 100% màn hình mobile 360px+) */
