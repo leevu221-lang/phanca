@@ -5613,10 +5613,10 @@
               ${stats.hasRoster && stats.expandedCount > 0 ? `<span>📋 Khớp Cấu hình NV (${stats.listedStaffCount}/${stats.rosterCount} NV${stats.hiddenOutsideCount > 0 ? ` • ẩn ${stats.hiddenOutsideCount} ngoài DS` : ''})</span>` : ''}
             </div>
           </div>
-          <div class="sk-td-header-actions sk-tdnv-header-actions">
+          <div class="sk-td-header-actions sk-tdnv-header-actions" hidden style="display:none;">
             <button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnCopyZalo" hidden style="display:none;">📋 Copy Zalo</button>
-            ${tdnvState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnViewSource">🖼️ Ảnh gốc</button>` : ''}
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skTdNvBtnClear">🗑️ Xóa bảng</button>
+            ${tdnvState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnViewSource" hidden style="display:none;">🖼️ Ảnh gốc</button>` : ''}
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skTdNvBtnClear" hidden style="display:none;">🗑️ Xóa bảng</button>
           </div>
         </div>
 
