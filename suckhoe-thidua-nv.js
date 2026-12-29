@@ -806,9 +806,8 @@
     if (!rawPrograms.length) return null;
     const sourceMode = String(raw.sourceMode || 'ocr');
     const isMatrixSource = sourceMode === 'matrix' || Boolean(raw.projCalculated);
-    const projDaysOverride = (raw.projDaysOverride !== null && raw.projDaysOverride !== undefined && raw.projDaysOverride !== '' && Number.isFinite(Number(raw.projDaysOverride)))
-      ? Math.round(Number(raw.projDaysOverride))
-      : null;
+    // Luôn tự động tính ngày lũy kế chuẩn theo ngày chụp / Tab 1 (tránh kẹt mốc chọn tay cũ khi đã ẩn bộ chọn ngày)
+    const projDaysOverride = null;
 
     let projInfo = null;
     let programs = null;
@@ -5568,7 +5567,7 @@
         <div class="sk-td-header">
           <div class="sk-td-header-left">
             <h4 class="sk-td-title">🏆 ${/^\s*2\./.test(d.title || '') ? esc(d.title) : `2. ${esc(d.title)}`}</h4>
-            <div class="sk-td-sub">
+            <div class="sk-td-sub" hidden style="display:none;">
               ${storeCode ? `<span>🏬 MÃ ST: ${esc(storeCode)}</span>` : ''}
               ${d.capturedAt ? `<span>🕒 Chụp lúc ${esc(d.capturedAt)}</span>` : ''}
               ${projControlHtml}
