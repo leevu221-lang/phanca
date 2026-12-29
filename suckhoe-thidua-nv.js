@@ -5577,7 +5577,7 @@
             </div>
           </div>
           <div class="sk-td-header-actions sk-tdnv-header-actions">
-            <button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnCopyZalo">📋 Copy Zalo</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnCopyZalo" hidden style="display:none;">📋 Copy Zalo</button>
             ${tdnvState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnViewSource">🖼️ Ảnh gốc</button>` : ''}
             <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skTdNvBtnClear">🗑️ Xóa bảng</button>
           </div>
