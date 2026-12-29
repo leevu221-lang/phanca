@@ -591,7 +591,7 @@
       if (year < 100) year += 2000;
       if (day >= 1 && day <= 31 && month >= 1 && month <= 12) return { day, month, year };
     }
-    const dm = s.match(/(?:^|[^0-9])(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*\/\s*\d)/);
+    const dm = s.match(/(?:^|[^0-9])(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)(?!\s*\/\s*\d)/);
     if (dm) {
       const a = parseInt(dm[1], 10);
       const b = parseInt(dm[2], 10);
@@ -629,9 +629,16 @@
       storeCur = (st && st.current) ? st.current : null;
     } catch (e) { }
     const fromStore = parseDayMonthYear(storeCur && storeCur.reportDate);
+    let fromNv = null;
+    try {
+      const nvMod = window.SucKhoeNhanVienModule;
+      const nvData = (nvMod && typeof nvMod.getData === 'function') ? nvMod.getData() : null;
+      fromNv = parseDayMonthYear((nvData && nvData.reportDate) || (nvData && nvData.title));
+    } catch (e) { }
+    const refStoreDate = fromStore || fromNv;
 
-    let month = (fromTitle && fromTitle.month) || (fromCapture && fromCapture.month) || (fromStore && fromStore.month) || curMonth;
-    let year = (fromTitle && fromTitle.year) || (fromCapture && fromCapture.year) || (fromStore && fromStore.year) || curYear;
+    let month = (fromTitle && fromTitle.month) || (fromCapture && fromCapture.month) || (refStoreDate && refStoreDate.month) || curMonth;
+    let year = (fromTitle && fromTitle.year) || (fromCapture && fromCapture.year) || (refStoreDate && refStoreDate.year) || curYear;
     if (!year || Math.abs(year - curYear) > 2) year = curYear;
 
     const daysInMonth = new Date(year, month, 0).getDate();
@@ -651,14 +658,14 @@
       } else {
         // Báo cáo lũy kế mặc định chốt tới hết ngày hôm trước ngày chụp (khớp Tab 1 & Bảng DT QĐ NV)
         elapsedDays = fromCapture.day > 1 ? (fromCapture.day - 1) : 1;
-        // Nếu Tab 1 Sức Khoẻ Siêu Thị chốt cùng tháng với ngày nằm sát ngày chụp (D hoặc D-1), đồng bộ theo Tab 1
-        if (fromStore && (!fromStore.month || fromStore.month === month) &&
-          (fromStore.day === fromCapture.day || fromStore.day === fromCapture.day - 1)) {
-          elapsedDays = fromStore.day;
+        // Nếu Tab 1 Sức Khoẻ Siêu Thị / Mục 1 DT QĐ NV chốt cùng tháng với ngày nằm sát ngày chụp (D hoặc D-1), đồng bộ theo đó
+        if (refStoreDate && (!refStoreDate.month || refStoreDate.month === month) &&
+          (refStoreDate.day === fromCapture.day || refStoreDate.day === fromCapture.day - 1)) {
+          elapsedDays = refStoreDate.day;
         }
       }
-    } else if (fromStore && (!fromStore.month || fromStore.month === month)) {
-      elapsedDays = fromStore.day;
+    } else if (refStoreDate && (!refStoreDate.month || refStoreDate.month === month)) {
+      elapsedDays = refStoreDate.day;
     } else {
       elapsedDays = Math.max(1, now.getDate() - 1);
     }
@@ -754,6 +761,22 @@
       factorTxt,
       label
     };
+  }
+
+  function formatContestDisplayTitle(d, opts = {}) {
+    const info = (d && d.projInfo) || resolveContestProjectionInfo(d || {}, (d && d.programs) || []);
+    const dd = info && info.elapsedDays ? String(info.elapsedDays).padStart(2, '0') : '';
+    const mm = info && info.month ? String(info.month).padStart(2, '0') : '';
+    const yyyy = info && info.year ? String(info.year) : '';
+    const prefix = opts.prefix || '2. BC THI ĐUA NHÂN VIÊN';
+    if (mm && yyyy && dd) {
+      return `${prefix} · THÁNG ${mm}/${yyyy} · LŨY KẾ ĐẾN NGÀY ${dd}/${mm}`;
+    }
+    if (mm && yyyy) {
+      return `${prefix} · THÁNG ${mm}/${yyyy} · LŨY KẾ`;
+    }
+    const rawTitle = String((d && d.title) || 'BC THI ĐUA NHÂN VIÊN · LŨY KẾ').trim();
+    return /^\s*2\./.test(rawTitle) ? rawTitle : `2. ${rawTitle}`;
   }
 
   function applyMatrixProjections(programs, projInfo) {
@@ -5115,7 +5138,7 @@
 
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    const heroTitle = '🏆 TỔNG HỢP THI ĐUA NHÂN VIÊN · LŨY KẾ';
+    const heroTitle = `🏆 ${formatContestDisplayTitle(d, { prefix: 'TỔNG HỢP THI ĐUA NHÂN VIÊN' })}`;
     let heroTitleSize = 26;
     ctx.font = `700 ${heroTitleSize}px ${fontStack}`;
     while (heroTitleSize > 15 && ctx.measureText(heroTitle).width > tableW - 48) {
@@ -5566,7 +5589,7 @@
       <section class="sk-td-card sk-tdnv-card" id="skTdNvSummaryCard">
         <div class="sk-td-header">
           <div class="sk-td-header-left">
-            <h4 class="sk-td-title">🏆 ${/^\s*2\./.test(d.title || '') ? esc(d.title) : `2. ${esc(d.title)}`}</h4>
+            <h4 class="sk-td-title">🏆 ${esc(formatContestDisplayTitle(d))}</h4>
             <div class="sk-td-sub" hidden style="display:none;">
               ${storeCode ? `<span>🏬 MÃ ST: ${esc(storeCode)}</span>` : ''}
               ${d.capturedAt ? `<span>🕒 Chụp lúc ${esc(d.capturedAt)}</span>` : ''}
@@ -5816,7 +5839,7 @@
     const stats = computeStats(d);
     const expanded = stats.programs.filter((p) => p.staff && p.staff.length);
     const targets = expanded.length ? expanded : stats.programs.slice(0, 10);
-    const numberedTitle = /^\s*2\./.test(d.title || '') ? d.title : `2. ${d.title}`;
+    const numberedTitle = formatContestDisplayTitle(d);
     const lines = [
       `🏆 ${numberedTitle}`,
       d.capturedAt ? `🕒 Chụp lúc ${d.capturedAt}${d.projInfo ? ` • ${d.projInfo.shortLabel} (${d.projInfo.factorTxt})` : ''} • ${stats.expandedCount}/${stats.total} CT có chi tiết NV` : '',
@@ -6047,7 +6070,7 @@
     ctx.fillStyle = grad;
     ctx.fill();
 
-    const numberedTitle = /^\s*2\./.test(d.title || '') ? d.title : `2. ${d.title}`;
+    const numberedTitle = formatContestDisplayTitle(d);
     const titleStr = singleProg
       ? `🏆 2. THI ĐUA NV · ${singleProg.name.toUpperCase()} [${singleProg.unit}]`
       : `🏆 ${numberedTitle}`;
