@@ -729,9 +729,56 @@
     if (norm.includes('target dt') || norm.includes('target ngay') || norm.includes('ht ngay') || (norm.includes('ht') && norm.includes('target') && !norm.includes('lnqd'))) {
       const pct = extractCardPercent(flat, valTagText);
       if (pct !== null) metrics.htTargetDtPct = pct;
-      const noPctNorm = norm.replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
-      const tM = noPctNorm.match(/target(?:\s*(?:ngay|dt|qd|thang))?\s*[:\-]?\s*(\d[\d.,]*)/);
-      if (tM) metrics.targetDt = parseFormattedNumber(tM[1]);
+
+      const isSameAsPct = (v) => pct !== null && v !== null && (
+        Math.abs(v - pct) <= 0.15 ||
+        (Math.abs(v - Math.round(v)) >= 0.05 && Math.abs(v - pct) <= 1.2)
+      );
+
+      let foundTarget = null;
+      // Ưu tiên 1: Quét từ dòng thứ 2 trở đi (bỏ dòng tiêu đề "% HT target DT" để KHÔNG bắt nhầm số % đứng ngay sau chữ "target DT")
+      const bodyLines = lines.slice(1);
+      for (let i = bodyLines.length - 1; i >= 0; i--) {
+        const bNorm = stripDiacritics(bodyLines[i]).toLowerCase()
+          .replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+        const mBody = bNorm.match(/(?:target|targ[ec1l][t1l]?)(?:\s*(?:ngay|dt|qd|thang|thuc))?\s*[:\-]?\s*(\d[\d.,]*)/);
+        if (mBody) {
+          const val = parseFormattedNumber(mBody[1]);
+          if (val !== null && val > 0 && !isSameAsPct(val)) {
+            foundTarget = val;
+            break;
+          }
+        }
+      }
+
+      // Ưu tiên 2: Nếu OCR gộp chung 1 dòng, lấy lần khớp CUỐI CÙNG không phải tiêu đề "ht target dt ..." và không trùng số %
+      if (foundTarget === null) {
+        const noPctNorm = norm.replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+        const reTarget = /(?:target|targ[ec1l][t1l]?)(?:\s*(?:ngay|dt|qd|thang|thuc))?\s*([:\-])?\s*(\d[\d.,]*)/g;
+        const candidates = [];
+        let tm;
+        while ((tm = reTarget.exec(noPctNorm)) !== null) {
+          const prefixBefore = noPctNorm.slice(Math.max(0, tm.index - 8), tm.index);
+          const hasSep = Boolean(tm[1]);
+          const val = parseFormattedNumber(tm[2]);
+          if (val !== null && val > 0) {
+            candidates.push({ val, hasSep, isTitlePrefix: /\bht\s*$/.test(prefixBefore) && !hasSep });
+          }
+        }
+        const preferred = [...candidates].reverse().find((c) => !c.isTitlePrefix && !isSameAsPct(c.val))
+          || [...candidates].reverse().find((c) => c.hasSep && !isSameAsPct(c.val))
+          || [...candidates].reverse().find((c) => !c.isTitlePrefix);
+        if (preferred) foundTarget = preferred.val;
+      }
+
+      // Ưu tiên 3: Nếu OCR mất chữ "Target" ở dòng cuối, lấy số nguyên cuối cùng ở dòng chân thẻ khác với số %
+      if (foundTarget === null && bodyLines.length >= 2) {
+        const tailText = bodyLines.slice(1).join(' ').replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+        const tailNums = extractBigNumbers(tailText).filter((x) => x.val > 0 && !isSameAsPct(x.val) && Math.abs(x.val - Math.round(x.val)) < 0.01);
+        if (tailNums.length) foundTarget = tailNums[tailNums.length - 1].val;
+      }
+
+      if (foundTarget !== null) metrics.targetDt = foundTarget;
       return;
     }
 
@@ -999,6 +1046,48 @@
         } else if (signMismatch || relDiff > 0.30) {
           // Nếu OCR đọc lệch hẳn > 30% so với >= 2 công thức độc lập đồng thuận (VD: icon "8" vs đồng thuận "252") -> tự sửa!
           m.dtQuyDoi = consensus;
+        }
+      }
+    }
+
+    // Tự kiểm tra chéo & khôi phục Target DT khi OCR bắt nhầm số % ở tiêu đề (VD: 151.7 -> 152 thay vì 4,896) hoặc mất chữ số hàng nghìn
+    if (m.sourceMode !== 'edited' && m.sourceMode !== 'target_adjusted') {
+      const refRevForTarget = m.period === 'realtime'
+        ? (m.dtQuyDoi !== null ? m.dtQuyDoi : m.dtDuKien)
+        : m.dtDuKien;
+      const refRevConsistent = m.period === 'realtime'
+        ? (refRevForTarget !== null && refRevForTarget > 0)
+        : (refRevForTarget !== null && refRevForTarget > 0 && (m.dtQuyDoi === null || m.dtQuyDoi <= 0 || refRevForTarget >= m.dtQuyDoi * 0.85));
+      if (refRevConsistent && m.htTargetDtPct !== null && m.htTargetDtPct >= 5 && m.htTargetDtPct <= 600) {
+        const impliedTarget = Math.round(refRevForTarget / (m.htTargetDtPct / 100));
+        const minSaneTarget = m.period === 'realtime' ? 10 : 100;
+        const impliedSane = m.period === 'realtime'
+          ? (impliedTarget >= minSaneTarget)
+          : (impliedTarget >= minSaneTarget && (m.dtQuyDoi === null || m.dtQuyDoi <= 0 || impliedTarget >= m.dtQuyDoi * 0.12));
+
+        if (impliedSane) {
+          const oldTarget = m.targetDt;
+          if (oldTarget === null || oldTarget <= 0) {
+            m.targetDt = impliedTarget;
+            if (m.origTargetDt === null || m.origTargetDt <= 0) m.origTargetDt = impliedTarget;
+          } else {
+            const rawExpPct = (refRevForTarget / oldTarget) * 100;
+            const isPctDecimalTypo = Math.abs(m.htTargetDtPct / 10 - rawExpPct) <= 2.5 && Math.abs(m.htTargetDtPct - rawExpPct) > 8;
+            const targetRelErr = Math.abs(oldTarget - impliedTarget) / Math.max(1, impliedTarget);
+            const pctMatchesTarget = Math.abs(oldTarget - m.htTargetDtPct) <= 1.2 || Math.abs(oldTarget - Math.round(m.htTargetDtPct)) <= 0.5;
+            const hasDecimalFraction = Math.abs(oldTarget - Math.round(oldTarget)) >= 0.05;
+            const isClearlyCorruptedTarget = !isPctDecimalTypo && (
+              (pctMatchesTarget && targetRelErr > 0.08) ||
+              (hasDecimalFraction && targetRelErr > 0.05) ||
+              (targetRelErr > 0.15)
+            );
+            if (isClearlyCorruptedTarget) {
+              m.targetDt = impliedTarget;
+              if (m.origTargetDt === null || m.origTargetDt <= 0 || Math.abs(m.origTargetDt - oldTarget) < 0.6) {
+                m.origTargetDt = impliedTarget;
+              }
+            }
+          }
         }
       }
     }
