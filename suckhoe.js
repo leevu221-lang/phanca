@@ -227,10 +227,14 @@
     let s = String(rawStr)
       .replace(/[Oo]/g, '0')
       .replace(/[lI|]/g, '1')
+      .replace(/['’‘`´]/g, '')
       .replace(/\s+/g, '')
       .replace(/[−–—]/g, '-')
-      .replace(/^-{2,}(?=\d)/, '-');
-    // Nhận diện dấu phẩy hàng nghìn (6,422 / 15,397) vs dấu thập phân (154.3 / 9,2)
+      .replace(/^-{2,}(?=\d)/, '-')
+      .replace(/^[.,]+|[.,]+$/g, '')
+      .replace(/[.,]{2,}/g, ',');
+    if (!s || s === '-' || s === '+') return null;
+    // Nhận diện dấu phẩy / dấu chấm hàng nghìn (5,014 / 5.014 / 6,422 / 15,397) vs dấu thập phân (145.5 / 9,2)
     if (/^[+-]?\d{1,3}(,\d{3})+$/.test(s)) {
       s = s.replace(/,/g, '');
     } else if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(s)) {
@@ -587,22 +591,27 @@
   }
 
   function extractCardPrimaryRevenue(lines) {
-    // Ưu tiên tuyệt đối giá trị từ dải số lớn giữa thẻ (__VAL__:-111 / __VAL__:-749 / __VAL__:252 / __VAL__:6,673)
+    // 1. Đọc giá trị từ dải số lớn giữa thẻ (__VAL__:-111 / __VAL__:252 / __VAL__:5,014 / __VAL__:5,309)
+    let tagCandidate = null;
     const valTagLine = lines.find((l) => /^__VAL__:/.test(l));
     if (valTagLine) {
       const rawTag = valTagLine.replace(/^__VAL__:/, '').trim();
       if (rawTag && !rawTag.includes('%')) {
         const cleaned = rawTag.replace(/\s+/g, '');
         const tagNum = parseFormattedNumber(cleaned);
-        if (tagNum !== null) return tagNum;
-        const mTag = cleaned.match(/[+\-−–—]?\d[\d.,]*/);
-        if (mTag) {
-          const fallbackTagNum = parseFormattedNumber(mTag[0]);
-          if (fallbackTagNum !== null) return fallbackTagNum;
+        if (tagNum !== null) {
+          tagCandidate = tagNum;
+        } else {
+          const mTag = cleaned.match(/[+\-−–—]?\d[\d.,]*/);
+          if (mTag) {
+            const fallbackTagNum = parseFormattedNumber(mTag[0]);
+            if (fallbackTagNum !== null) tagCandidate = fallbackTagNum;
+          }
         }
       }
     }
 
+    // 2. Đọc dự phòng từ các dòng nội dung chính của thẻ (bỏ dòng 0 tiêu đề & bỏ dòng khoản vay/khung giờ)
     const contentLines = lines.filter((l) => !/^__VAL__:/.test(l));
     const cleanNumLine = (line) => {
       const stripped = String(line || '')
@@ -611,7 +620,7 @@
         .replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ')
         .trim();
       if (!stripped) return null;
-      // Hỗ trợ số âm (-111, -749, -1,234) và số có khoảng trắng hàng nghìn (VD: "6 673" hoặc "6,673 tr" hoặc "6.673 tỷ")
+      // Hỗ trợ số âm (-111, -749, -1,234) và số có dấu phẩy/chấm/khoảng trắng hàng nghìn (VD: "5,014", "5 309", "5,014 tỷ")
       const compactM = stripped.match(/^(?:~|≈)?\s*([+\-−–—]?\s*(?:\d{1,3}(?:[\s.,]\d{3})+|\d+(?:[.,]\d+)?))\s*(t[ỷy]|tr(?:i[ệe]u)?)?$/i);
       if (compactM) {
         const rawNum = compactM[1].replace(/\s+/g, '');
@@ -625,27 +634,43 @@
       return null;
     };
 
+    let bodyCandidate = null;
     for (let i = 1; i < contentLines.length; i++) {
       const n = stripDiacritics(contentLines[i]).toLowerCase();
-      if (n.includes('khoan vay') || n.includes('giai ngan')) continue;
+      if (n.includes('khoan vay') || n.includes('giai ngan') || n.includes('khung gio')) continue;
       const v = cleanNumLine(contentLines[i]);
-      if (v !== null) return v;
+      if (v !== null) {
+        bodyCandidate = v;
+        break;
+      }
     }
 
-    // KHÔNG bao giờ lấy số rác từ dòng 0 (tiêu đề + biểu tượng [đ] dễ bị OCR đọc thành số 8!)
-    const safeText = contentLines
-      .slice(1)
-      .filter((l) => {
-        const n = stripDiacritics(l).toLowerCase();
-        return !n.includes('khoan vay') && !n.includes('giai ngan') && !n.includes('khung gio');
-      })
-      .join(' ')
-      .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
-      .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
-      .replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
-    const nums = extractBigNumbers(safeText);
-    const big = nums.find((x) => Math.abs(x.val) >= 50) || nums[0];
-    return big ? big.val : null;
+    if (bodyCandidate === null) {
+      const safeText = contentLines
+        .slice(1)
+        .filter((l) => {
+          const n = stripDiacritics(l).toLowerCase();
+          return !n.includes('khoan vay') && !n.includes('giai ngan') && !n.includes('khung gio');
+        })
+        .join(' ')
+        .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
+        .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ')
+        .replace(/[+\-−–—]?\d+(?:[.,]\d+)?\s*%/g, ' ');
+      const nums = extractBigNumbers(safeText);
+      const big = nums.find((x) => Math.abs(x.val) >= 50) || nums[0];
+      if (big) bodyCandidate = big.val;
+    }
+
+    // Nếu dải __VAL__ bị OCR đọc thành số lẻ nhỏ (VD: 5.01 thay vì 5,014) hoặc số 1 chữ số trong khi thân thẻ đọc rõ số nguyên >= 500 -> ưu tiên số nguyên ở thân thẻ
+    if (tagCandidate !== null) {
+      const tagIsFrac = Math.abs(tagCandidate - Math.round(tagCandidate)) >= 0.01;
+      const bodyIsBigInt = bodyCandidate !== null && Math.abs(bodyCandidate) >= 500 && Math.abs(bodyCandidate - Math.round(bodyCandidate)) < 0.01;
+      if (bodyIsBigInt && (tagIsFrac || Math.abs(tagCandidate) < 100)) {
+        return bodyCandidate;
+      }
+      return tagCandidate;
+    }
+    return bodyCandidate;
   }
 
   function parseSingleCardIntoMetrics(rawText, metrics) {
@@ -678,9 +703,9 @@
 
     // 1. DT quy đổi khoản vay (chỉ khớp khi tiêu đề / nội dung là thẻ Khoản vay, không cướp nhầm thẻ DT quy đổi chính)
     const isKhoanVayCard = !norm.includes('du kien') && (
-      firstLineNorm.includes('khoan vay') ||
-      norm.includes('giai ngan') ||
-      (norm.includes('khoan vay') && !norm.includes('luy ke') && !norm.includes('dt quy doi'))
+      /khoan\s*v[ao]y/.test(firstLineNorm) ||
+      /giai\s*ng[aeo]n/.test(norm) ||
+      (/khoan\s*v[ao]y/.test(norm) && !norm.includes('luy ke') && !norm.includes('dt quy doi'))
     );
     if (isKhoanVayCard) {
       const valTagKv = valTagText && !valTagText.includes('%') ? parseFormattedNumber(valTagText.replace(/\s+/g, '')) : null;
@@ -693,7 +718,7 @@
         const nums = extractBigNumbers(lines.slice(1).join(' '));
         if (nums.length) metrics.dtKhoanVay = nums[0].val;
       }
-      const gnM = norm.match(/giai\s*ngan\s*(\d[\d.,]*)/);
+      const gnM = norm.match(/giai\s*ng[aeo]n\s*(\d[\d.,]*)/);
       if (gnM) metrics.giaiNganKhoanVay = parseFormattedNumber(gnM[1]);
       return;
     }
@@ -706,7 +731,9 @@
     );
     if (isDtQuyDoiCard) {
       const revVal = extractCardPrimaryRevenue(allLines);
-      if (revVal !== null) metrics.dtQuyDoi = revVal;
+      if (revVal !== null && !(metrics.dtQuyDoi !== null && Math.abs(metrics.dtQuyDoi) >= 100 && revVal >= 0 && revVal < 50)) {
+        metrics.dtQuyDoi = revVal;
+      }
       const kvM = norm.match(/(?:khoan\s*vay(?:\s*qd)?|qd)\s*[:\s]*(\d[\d.,]*)/);
       if (kvM && metrics.dtKhoanVay === null) {
         metrics.dtKhoanVay = parseFormattedNumber(kvM[1]);
@@ -979,8 +1006,23 @@
       sourceMode: String(raw.sourceMode || 'ocr')
     };
 
-    // Tự khôi phục & kiểm tra chéo đồng thuận cho DT quy đổi (hỗ trợ cả doanh thu âm như -111, và chống OCR bỏ sót/đọc nhầm icon)
+    // Tự khôi phục & kiểm tra chéo đồng thuận cho DT quy đổi & DT dự kiến (hỗ trợ số âm, chống hiểu nhầm 5,014 tỷ -> 5 tr hay 5,309 tỷ -> 5 tr)
     if (m.sourceMode !== 'edited' && m.sourceMode !== 'target_adjusted') {
+      let repDay = 0;
+      let repDaysInMonth = 30;
+      if (m.period !== 'realtime' && m.reportDate) {
+        const nowD = new Date();
+        const dmM = String(m.reportDate).match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+        const dayOnlyM = !dmM ? String(m.reportDate).match(/(\d{1,2})/) : null;
+        const dVal = dmM ? Number(dmM[1]) : (dayOnlyM ? Number(dayOnlyM[1]) : 0);
+        const moVal = dmM ? Number(dmM[2]) : (nowD.getMonth() + 1);
+        const dim = (moVal >= 1 && moVal <= 12) ? new Date(nowD.getFullYear(), moVal, 0).getDate() : 30;
+        if (dVal >= 1 && dVal <= dim) {
+          repDay = dVal;
+          repDaysInMonth = dim;
+        }
+      }
+
       const estTarget = (m.period === 'realtime' && m.targetDt !== null && m.targetDt > 0 && m.htTargetDtPct !== null && Math.abs(m.htTargetDtPct) <= 600)
         ? Math.round(m.targetDt * (m.htTargetDtPct / 100))
         : null;
@@ -990,17 +1032,65 @@
       const estSsg = (m.cungKyVal !== null && m.cungKyVal > 0 && m.ssgPct !== null && Math.abs(m.ssgPct) <= 400)
         ? Math.round(m.cungKyVal * (1 + m.ssgPct / 100))
         : null;
-      let estProj = null;
-      if (m.period !== 'realtime' && m.dtDuKien !== null && m.dtDuKien !== 0 && m.reportDate) {
-        const nowD = new Date();
-        const dmM = String(m.reportDate).match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
-        const dayOnlyM = !dmM ? String(m.reportDate).match(/(\d{1,2})/) : null;
-        const day = dmM ? Number(dmM[1]) : (dayOnlyM ? Number(dayOnlyM[1]) : 0);
-        const month = dmM ? Number(dmM[2]) : (nowD.getMonth() + 1);
-        const daysInMonth = (month >= 1 && month <= 12) ? new Date(nowD.getFullYear(), month, 0).getDate() : 30;
-        if (day >= 1 && day <= daysInMonth) {
-          estProj = Math.round(m.dtDuKien * (day / daysInMonth));
+
+      // Bước 1: Đồng thuận độc lập từ TB3T & SSG (không bị ảnh hưởng nếu DT dự kiến bị đọc nhầm nhỏ như 5.309 -> 5)
+      let tbSsgConsensus = null;
+      if (estTb3t !== null && estSsg !== null && (estTb3t < 0) === (estSsg < 0)) {
+        const denom = Math.max(1, Math.abs(estTb3t), Math.abs(estSsg));
+        if (Math.abs(estTb3t - estSsg) <= Math.max(3, denom * 0.05)) {
+          tbSsgConsensus = Math.round((estTb3t + estSsg) / 2);
         }
+      }
+      if (tbSsgConsensus !== null) {
+        if (m.dtQuyDoi !== null && m.dtQuyDoi > 0 && m.dtQuyDoi < 100 && Math.abs(m.dtQuyDoi - Math.round(m.dtQuyDoi)) >= 0.0005 &&
+            tbSsgConsensus >= 1000 && Math.abs(m.dtQuyDoi * 1000 - tbSsgConsensus) / tbSsgConsensus <= 0.06) {
+          // Chống lỗi dấu phẩy hàng nghìn bị hiểu thành thập phân (VD: 5.014 -> 5,014 tỷ = 5014 tr)
+          m.dtQuyDoi = Math.round(m.dtQuyDoi * 1000);
+        } else if (m.dtQuyDoi === null || Math.abs(m.dtQuyDoi - tbSsgConsensus) / Math.max(1, Math.abs(tbSsgConsensus)) > 0.30) {
+          if (m.dtQuyDoi !== null && (m.dtQuyDoi < 0) !== (tbSsgConsensus < 0) &&
+              Math.abs(Math.abs(m.dtQuyDoi) - Math.abs(tbSsgConsensus)) <= Math.max(3, Math.abs(tbSsgConsensus) * 0.05)) {
+            m.dtQuyDoi = -m.dtQuyDoi;
+          } else {
+            m.dtQuyDoi = tbSsgConsensus;
+          }
+        }
+      }
+
+      // Bước 2: Kiểm tra chéo & khôi phục DT dự kiến tháng (VD: 5.309 -> 5,309 tỷ = 5309 tr, hoặc đọc nhầm số khoản vay "5")
+      if (m.period !== 'realtime') {
+        const estDkTarget = (m.targetDt !== null && m.targetDt >= 100 && m.htTargetDtPct !== null && m.htTargetDtPct >= 5 && m.htTargetDtPct <= 600)
+          ? Math.round(m.targetDt * (m.htTargetDtPct / 100))
+          : null;
+        const qdAnchor = tbSsgConsensus || (m.dtQuyDoi !== null && m.dtQuyDoi >= 100 ? m.dtQuyDoi : null);
+        const estDkFromQd = (qdAnchor !== null && repDay >= 1 && repDay <= repDaysInMonth)
+          ? Math.round(qdAnchor * (repDaysInMonth / repDay))
+          : null;
+        const dkAgree = Boolean(
+          estDkTarget !== null && estDkFromQd !== null &&
+          Math.abs(estDkTarget - estDkFromQd) / Math.max(1, estDkTarget) <= 0.14
+        );
+        const dkRef = dkAgree
+          ? estDkTarget
+          : ((estDkTarget !== null && (qdAnchor === null || estDkTarget >= qdAnchor * 0.90)) ? estDkTarget : estDkFromQd);
+
+        if (dkRef !== null && dkRef >= 100) {
+          if (m.dtDuKien !== null && m.dtDuKien > 0 && m.dtDuKien < 100 && Math.abs(m.dtDuKien - Math.round(m.dtDuKien)) >= 0.0005 &&
+              dkRef >= 1000 && Math.abs(m.dtDuKien * 1000 - dkRef) / dkRef <= 0.08) {
+            m.dtDuKien = Math.round(m.dtDuKien * 1000);
+          } else if (m.dtDuKien === null) {
+            m.dtDuKien = dkRef;
+          } else if (dkAgree && Math.abs(m.dtDuKien - estDkTarget) / Math.max(1, estDkTarget) > 0.25) {
+            m.dtDuKien = estDkTarget;
+          } else if (qdAnchor !== null && m.dtDuKien < qdAnchor * 0.85 && dkRef >= qdAnchor * 0.90) {
+            m.dtDuKien = dkRef;
+          }
+        }
+      }
+
+      // Bước 3: Kiểm tra đồng thuận đầy đủ cho DT quy đổi (kèm ước lượng từ DT dự kiến đã chuẩn hóa)
+      let estProj = null;
+      if (m.period !== 'realtime' && m.dtDuKien !== null && m.dtDuKien !== 0 && repDay >= 1 && repDay <= repDaysInMonth) {
+        estProj = Math.round(m.dtDuKien * (repDay / repDaysInMonth));
       }
 
       const validEst = (v) => {
@@ -1040,7 +1130,10 @@
         const signMismatch = (m.dtQuyDoi < 0) !== (consensus < 0) && Math.abs(consensus) >= 5;
         const absCons = Math.max(1, Math.abs(consensus));
         const relDiff = Math.abs(m.dtQuyDoi - consensus) / absCons;
-        if (signMismatch && Math.abs(Math.abs(m.dtQuyDoi) - Math.abs(consensus)) <= Math.max(3, absCons * 0.05)) {
+        if (m.dtQuyDoi > 0 && m.dtQuyDoi < 100 && Math.abs(m.dtQuyDoi - Math.round(m.dtQuyDoi)) >= 0.0005 &&
+            consensus >= 1000 && Math.abs(m.dtQuyDoi * 1000 - consensus) / consensus <= 0.06) {
+          m.dtQuyDoi = Math.round(m.dtQuyDoi * 1000);
+        } else if (signMismatch && Math.abs(Math.abs(m.dtQuyDoi) - Math.abs(consensus)) <= Math.max(3, absCons * 0.05)) {
           // OCR đọc đúng chữ số nhưng rớt dấu âm (VD: "111" vs đồng thuận "-111") -> khôi phục dấu âm, giữ nguyên chữ số chính xác!
           m.dtQuyDoi = -m.dtQuyDoi;
         } else if (signMismatch || relDiff > 0.30) {
