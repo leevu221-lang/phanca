@@ -4031,19 +4031,21 @@
     let workers = null;
     const allRawDumps = [];
     let accData = reanalyzeAll ? null : tdnvState.data;
+    let accInstallmentData = null;
     let lastExpandedKey = reanalyzeAll ? '' : (tdnvState.lastExpandedKey || '');
     let pendingOrphans = reanalyzeAll ? [] : [...(tdnvState.pendingOrphans || [])];
     let totalStitched = 0;
     let totalDedup = 0;
     let successContestImgs = 0;
     let routedRevenueImgs = 0;
+    let routedInstallmentImgs = 0;
     let failedImgs = 0;
     let processedCount = 0;
 
     try {
       const Tesseract = await ensureTesseract();
 
-      // Vòng lặp động: tự động nhận diện loại báo cáo (DT QĐ NV hay BC Thi đua NV) & quét nối tiếp mọi ảnh mới được thêm/dán
+      // Vòng lặp động: tự động nhận diện loại báo cáo (DT QĐ NV, Tỷ Trọng Trả Góp hay BC Thi đua NV) & quét nối tiếp mọi ảnh mới
       while (true) {
         const qItem = tdnvState.queue.find((q) => q.status === 'pending');
         if (!qItem) break;
@@ -4075,8 +4077,9 @@
           srcCanvas.height = Math.round(im.naturalHeight * scale);
           srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, srcCanvas.width, srcCanvas.height);
 
-          // Tự phân loại thông minh: ảnh bảng Doanh thu QĐ NV (Mục 1) vs ảnh Ma trận / Bảng BC Thi đua NV (Mục 2 & 3)
+          // Tự phân loại thông minh 3 luồng: DT QĐ NV (Mục 1) • BC Thi đua NV (Mục 2 & 3) • Tỷ Trọng Trả Góp (Mục 4)
           const nvMod = window.SucKhoeNhanVienModule;
+          const tgMod = window.SucKhoeTraGopModule;
           const preGeom = detectStaffContestGeometry(srcCanvas);
           if (preGeom.layout !== 'matrix_staff' && window.SucKhoeModule && typeof window.SucKhoeModule.detectKpiCardBoxes === 'function') {
             try {
@@ -4090,7 +4093,34 @@
             }
           }
           const isContestLayout = preGeom.layout === 'matrix_staff' || preGeom.layout === 'bordered_6col' || preGeom.layout === 'bordered_5col' || isStaffContestImage(srcCanvas);
-          if (nvMod && typeof nvMod.isStaffRevenueTableImage === 'function' && !isContestLayout && nvMod.isStaffRevenueTableImage(srcCanvas)) {
+          const isRevLayout = Boolean(nvMod && typeof nvMod.isStaffRevenueTableImage === 'function' && !isContestLayout && nvMod.isStaffRevenueTableImage(srcCanvas));
+          if (tgMod && typeof tgMod.isInstallmentShareTableImage === 'function' && !isContestLayout && !isRevLayout && tgMod.isInstallmentShareTableImage(srcCanvas)) {
+            qItem.detail = '⚙️ Tự nhận diện → Tỷ Trọng Trả Góp...';
+            renderQueueUi();
+            let tgCanvas = srcCanvas;
+            if (im.naturalWidth > 1400) {
+              const tgScale = 1400 / im.naturalWidth;
+              tgCanvas = document.createElement('canvas');
+              tgCanvas.width = Math.round(im.naturalWidth * tgScale);
+              tgCanvas.height = Math.round(im.naturalHeight * tgScale);
+              tgCanvas.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, tgCanvas.width, tgCanvas.height);
+            }
+            const parsedTg = await tgMod.analyzeInstallmentTableCanvas(tgCanvas, qItem.dataUrl, {
+              ensureTesseract,
+              onProgress: (msg, p) => setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal} (Tỷ Trọng Trả Góp): ${msg}`, basePct + Math.round((p / 100) * spanPct))
+            });
+            accInstallmentData = accInstallmentData
+              ? tgMod.mergeInstallmentData(accInstallmentData, parsedTg)
+              : parsedTg;
+            tgMod.setData(accInstallmentData);
+            const tgCnt = parsedTg && Array.isArray(parsedTg.items) ? parsedTg.items.length : 0;
+            qItem.status = 'routed';
+            qItem.detail = tgCnt > 0 ? `✓ Tỷ Trọng Trả Góp • ${tgCnt} NV` : '✓ Tự nhận diện → Tỷ Trọng Trả Góp';
+            routedInstallmentImgs++;
+            renderQueueUi();
+            continue;
+          }
+          if (isRevLayout) {
             qItem.detail = '⚙️ Tự nhận diện → DT QĐ NV...';
             renderQueueUi();
             let revCanvas = srcCanvas;
@@ -4171,10 +4201,11 @@
       if (allRawDumps.length) tdnvState.rawOcrDump = allRawDumps.join('\n\n');
 
       setTdNvProgress(false, '', 100);
-      if ((successContestImgs > 0 || routedRevenueImgs > 0) && window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+      if ((successContestImgs > 0 || routedRevenueImgs > 0 || routedInstallmentImgs > 0) && window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
         const syncKeys = [];
         if (successContestImgs > 0) syncKeys.push('staffContest');
         if (routedRevenueImgs > 0) syncKeys.push('staffHealth');
+        if (routedInstallmentImgs > 0) syncKeys.push('staffInstallment');
         await window.SucKhoeModule.syncNow(syncKeys);
       }
 
@@ -4183,9 +4214,20 @@
       const parts = [];
       if (successContestImgs > 0) parts.push(`${successContestImgs} ảnh Thi đua NV (${expTotal} CT có chi tiết NV)`);
       if (routedRevenueImgs > 0) parts.push(`${routedRevenueImgs} ảnh tự nhận diện → DT QĐ NV`);
+      if (routedInstallmentImgs > 0) {
+        const tgTotal = accInstallmentData && Array.isArray(accInstallmentData.items) ? accInstallmentData.items.length : 0;
+        parts.push(`${routedInstallmentImgs} ảnh tự nhận diện → Tỷ Trọng Trả Góp${tgTotal ? ` (${tgTotal} NV)` : ''}`);
+      }
       if (totalStitched > 0) parts.push(`tự nối ${totalStitched} dòng NV bị cắt`);
       if (totalDedup > 0) parts.push(`lọc ${totalDedup} dòng trùng`);
       if (failedImgs > 0) parts.push(`${failedImgs} ảnh lỗi`);
+
+      if (routedInstallmentImgs > 0 && successContestImgs === 0 && routedRevenueImgs === 0) {
+        const tgEl = document.getElementById('skTgCardBox') || document.getElementById('skTgDashboardHost');
+        if (tgEl && typeof tgEl.scrollIntoView === 'function') {
+          try { tgEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { }
+        }
+      }
 
       if (successContestImgs > 0 && !accData && pendingOrphanStaff > 0) {
         showToastMsg(`⏳ Đã đọc ${pendingOrphanStaff} dòng NV nhưng ảnh chưa có dòng tên chương trình — hãy dán thêm ảnh có tên ngành hàng để tự ghép!`, 'info');
@@ -4194,7 +4236,7 @@
           parts.length
             ? `🧠 Tự động phân tích hoàn tất: ${parts.join(' • ')} & đã đồng bộ!`
             : 'Không có dữ liệu mới nào được phân tích.',
-          failedImgs > 0 && successContestImgs === 0 && routedRevenueImgs === 0 ? 'error' : 'success'
+          failedImgs > 0 && successContestImgs === 0 && routedRevenueImgs === 0 && routedInstallmentImgs === 0 ? 'error' : 'success'
         );
       }
       return tdnvState.data;

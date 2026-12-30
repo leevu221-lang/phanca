@@ -2025,6 +2025,10 @@
           if (found.staffContest) window.SucKhoeThiDuaNhanVienModule.setData(found.staffContest);
           else if (typeof window.SucKhoeThiDuaNhanVienModule.clearData === 'function') window.SucKhoeThiDuaNhanVienModule.clearData();
         }
+        if (window.SucKhoeTraGopModule && found.staffInstallment !== undefined) {
+          if (found.staffInstallment) window.SucKhoeTraGopModule.setData(found.staffInstallment);
+          else if (typeof window.SucKhoeTraGopModule.clearData === 'function') window.SucKhoeTraGopModule.clearData();
+        }
         renderDashboard();
       });
     });
@@ -2076,6 +2080,9 @@
     }
     if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
       window.SucKhoeThiDuaNhanVienModule.render();
+    }
+    if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
+      window.SucKhoeTraGopModule.render();
     }
     if (shouldScroll) {
       const v = String(secName || '').trim().toLowerCase();
@@ -2266,6 +2273,9 @@
       }
       if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
         window.SucKhoeThiDuaNhanVienModule.render();
+      }
+      if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
+        window.SucKhoeTraGopModule.render();
       }
     }
     if (updateUrl) {
@@ -4221,6 +4231,9 @@
       const staffContestObj = (window.SucKhoeThiDuaNhanVienModule && window.SucKhoeThiDuaNhanVienModule.getData)
         ? window.SucKhoeThiDuaNhanVienModule.getData()
         : null;
+      const staffInstallmentObj = (window.SucKhoeTraGopModule && window.SucKhoeTraGopModule.getData)
+        ? window.SucKhoeTraGopModule.getData()
+        : null;
       localStorage.setItem(getStoreCacheKey(skState.storeCode), JSON.stringify({
         storeCode: skState.storeCode,
         passwordHash: skState.storePasswordHash || '',
@@ -4232,6 +4245,7 @@
         realtimeStaffHealth: realtimeStaffObj || null,
         staffRoster: rosterObj || null,
         staffContest: staffContestObj || null,
+        staffInstallment: staffInstallmentObj || null,
         reports: skState.savedReports || [],
         pendingSyncKeys: Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : [],
         updatedAt: skState.lastUpdatedAt || Date.now()
@@ -4373,6 +4387,13 @@
         window.SucKhoeThiDuaNhanVienModule.setData(data.staffContest);
       } else if (typeof window.SucKhoeThiDuaNhanVienModule.clearData === 'function') {
         window.SucKhoeThiDuaNhanVienModule.clearData();
+      }
+    }
+    if (window.SucKhoeTraGopModule && !pendingSet.has('staffInstallment')) {
+      if (data.staffInstallment) {
+        window.SucKhoeTraGopModule.setData(data.staffInstallment);
+      } else if (typeof window.SucKhoeTraGopModule.clearData === 'function') {
+        window.SucKhoeTraGopModule.clearData();
       }
     }
     saveStoreLocalCache();
@@ -4548,6 +4569,9 @@
     const staffContestObj = (window.SucKhoeThiDuaNhanVienModule && window.SucKhoeThiDuaNhanVienModule.getData)
       ? window.SucKhoeThiDuaNhanVienModule.getData()
       : null;
+    const staffInstallmentObj = (window.SucKhoeTraGopModule && window.SucKhoeTraGopModule.getData)
+      ? window.SucKhoeTraGopModule.getData()
+      : null;
 
     const nowTs = Date.now();
     skState.lastUpdatedAt = Math.max((skState.lastUpdatedAt || 0) + 1, nowTs);
@@ -4561,6 +4585,7 @@
       realtimeStaffHealth: realtimeStaffObj || null,
       staffRoster: rosterObj || null,
       staffContest: staffContestObj || null,
+      staffInstallment: staffInstallmentObj || null,
       reports: skState.savedReports || []
     };
 
@@ -4588,6 +4613,7 @@
       realtimeContest: r.realtimeContest || null,
       staffHealth: r.staffHealth || null,
       realtimeStaffHealth: r.realtimeStaffHealth || null,
+      staffInstallment: r.staffInstallment || null,
       updatedAt: r.updatedAt || Date.now()
     }));
   }
@@ -4681,13 +4707,16 @@
     const staffContestObj = (window.SucKhoeThiDuaNhanVienModule && window.SucKhoeThiDuaNhanVienModule.getData)
       ? window.SucKhoeThiDuaNhanVienModule.getData()
       : null;
-    if (!skState.current && !skState.realtimeCurrent && !contestObj && !realtimeContestObj && !staffObj && !realtimeStaffObj && !staffContestObj) {
+    const staffInstallmentObj = (window.SucKhoeTraGopModule && window.SucKhoeTraGopModule.getData)
+      ? window.SucKhoeTraGopModule.getData()
+      : null;
+    if (!skState.current && !skState.realtimeCurrent && !contestObj && !realtimeContestObj && !staffObj && !realtimeStaffObj && !staffContestObj && !staffInstallmentObj) {
       showSkToast('Chưa có dữ liệu KPI, BC Thi đua hoặc Sức khoẻ nhân viên để lưu mốc lịch sử.', 'info');
       return;
     }
     const entry = {
       id: 'sk_' + Date.now().toString(36),
-      reportDate: (skState.current && skState.current.reportDate) || (skState.realtimeCurrent && skState.realtimeCurrent.reportDate) || (contestObj && contestObj.capturedAt) || (realtimeContestObj && realtimeContestObj.capturedAt) || (staffObj && staffObj.reportDate) || (realtimeStaffObj && realtimeStaffObj.reportDate) || (staffContestObj && staffContestObj.capturedAt) || 'Hôm nay',
+      reportDate: (skState.current && skState.current.reportDate) || (skState.realtimeCurrent && skState.realtimeCurrent.reportDate) || (contestObj && contestObj.capturedAt) || (realtimeContestObj && realtimeContestObj.capturedAt) || (staffObj && staffObj.reportDate) || (realtimeStaffObj && realtimeStaffObj.reportDate) || (staffContestObj && staffContestObj.capturedAt) || (staffInstallmentObj && staffInstallmentObj.capturedAt) || 'Hôm nay',
       current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
       realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
       contest: contestObj || null,
@@ -4695,6 +4724,7 @@
       staffHealth: staffObj || null,
       realtimeStaffHealth: realtimeStaffObj || null,
       staffContest: staffContestObj || null,
+      staffInstallment: staffInstallmentObj || null,
       updatedAt: Date.now()
     };
     skState.savedReports = [entry, ...skState.savedReports.filter((r) => r.id !== entry.id)].slice(0, 12);
@@ -4759,6 +4789,9 @@
     }
     if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.clearData === 'function') {
       window.SucKhoeThiDuaNhanVienModule.clearData();
+    }
+    if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.clearData === 'function') {
+      window.SucKhoeTraGopModule.clearData();
     }
   }
 
@@ -4849,6 +4882,9 @@
         }
         if (window.SucKhoeThiDuaNhanVienModule && seed.staffContest) {
           window.SucKhoeThiDuaNhanVienModule.setData(seed.staffContest);
+        }
+        if (window.SucKhoeTraGopModule && seed.staffInstallment) {
+          window.SucKhoeTraGopModule.setData(seed.staffInstallment);
         }
       }
       saveStoreLocalCache();
@@ -5499,6 +5535,9 @@
       }
       if (window.SucKhoeThiDuaNhanVienModule && cached.staffContest) {
         window.SucKhoeThiDuaNhanVienModule.setData(cached.staffContest);
+      }
+      if (window.SucKhoeTraGopModule && cached.staffInstallment) {
+        window.SucKhoeTraGopModule.setData(cached.staffInstallment);
       }
     }
     setStorePeriod(readInitialStorePeriod(), false);

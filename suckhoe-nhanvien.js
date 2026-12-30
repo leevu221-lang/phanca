@@ -2227,6 +2227,14 @@
       srcCanvas.height = Math.round(img.naturalHeight * scale);
       srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
+      // Tự nhận diện nếu là ảnh Tỷ Trọng Trả Góp (bảng 2 cột Nhân viên | Tỷ trọng trả chậm %)
+      const tgMod = typeof window !== 'undefined' ? window.SucKhoeTraGopModule : null;
+      if (tgMod && typeof tgMod.isInstallmentShareTableImage === 'function' && !isStaffRevenueTableImage(srcCanvas) && tgMod.isInstallmentShareTableImage(srcCanvas)) {
+        setNvProgress(false, '', 0);
+        nvState.scanning = false;
+        return await tgMod.analyzeInstallmentImageFile(file);
+      }
+
       // Tự nhận diện nếu người dùng dán ảnh Bảng Thi Đua Nhân Viên (mở rộng chi tiết NV hoặc bảng lưới 5–6 cột) -> đưa vào khay nhiều ảnh Thi đua NV
       const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
       const tdnvGeom = (tdnvMod && typeof tdnvMod.detectStaffContestGeometry === 'function')
@@ -2339,7 +2347,9 @@
     if (!nvState.data || !nvState.data.items.length) {
       const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
       const hasContestData = Boolean(tdnvMod && typeof tdnvMod.getData === 'function' && tdnvMod.getData() && tdnvMod.getData().programs && tdnvMod.getData().programs.length);
-      if (uploadCard) uploadCard.classList.toggle('is-compact', hasContestData);
+      const tgMod = typeof window !== 'undefined' ? window.SucKhoeTraGopModule : null;
+      const hasTgData = Boolean(tgMod && typeof tgMod.getData === 'function' && tgMod.getData() && tgMod.getData().items && tgMod.getData().items.length);
+      if (uploadCard) uploadCard.classList.toggle('is-compact', hasContestData || hasTgData);
       if (emptyEl) emptyEl.style.display = 'flex';
       host.classList.remove('is-visible');
       host.innerHTML = '';
@@ -2652,6 +2662,9 @@
         render();
         if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
           window.SucKhoeThiDuaNhanVienModule.render();
+        }
+        if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
+          window.SucKhoeTraGopModule.render();
         }
         if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
           await window.SucKhoeModule.syncNow(['staffRoster']);
@@ -3711,6 +3724,9 @@
     if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
       window.SucKhoeThiDuaNhanVienModule.render();
     }
+    if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
+      window.SucKhoeTraGopModule.render();
+    }
     closeRosterModal();
     if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
       await window.SucKhoeModule.syncNow(['staffRoster']);
@@ -4512,6 +4528,9 @@
       if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
         window.SucKhoeThiDuaNhanVienModule.render();
       }
+      if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
+        window.SucKhoeTraGopModule.render();
+      }
       return nvState.roster;
     },
     clearRoster: () => {
@@ -4520,6 +4539,9 @@
       renderRealtime();
       if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.render === 'function') {
         window.SucKhoeThiDuaNhanVienModule.render();
+      }
+      if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
+        window.SucKhoeTraGopModule.render();
       }
     },
     loadSample: () => {

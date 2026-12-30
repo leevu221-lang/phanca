@@ -6029,3 +6029,63 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   font-weight: 700;
 }
 
+/* ==========================================================================
+   MỤC 4: BẢNG TỶ TRỌNG TRẢ GÓP NHÂN VIÊN (.sk-tg-*)
+   ========================================================================== */
+.sk-tg-host {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-tg-host.is-visible {
+  display: flex;
+}
+
+.sk-tg-th-pct {
+  min-width: 210px;
+}
+
+.sk-tg-pct-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+
+.sk-tg-bar-track {
+  flex: 0 1 130px;
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.sk-tg-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.sk-tg-bar-fill.is-pass { background: linear-gradient(90deg, #16a34a, #22c55e); }
+.sk-tg-bar-fill.is-near { background: linear-gradient(90deg, #d97706, #f59e0b); }
+.sk-tg-bar-fill.is-miss { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+.sk-tg-table tbody tr.is-tg-zero-row td {
+  background: #fef2f2;
+}
+
+@media (max-width: 720px) {
+  .sk-tg-th-pct {
+    min-width: 112px;
+  }
+  .sk-tg-pct-cell {
+    gap: 6px;
+  }
+  .sk-tg-bar-track {
+    display: none;
+  }
+}
+
+
