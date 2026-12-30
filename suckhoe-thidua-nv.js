@@ -536,17 +536,35 @@
   function normalizeGroupId(rawGrp) {
     const s = stripVn(String(rawGrp || '')).replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (!s) return '';
-    if (s === 'ict' || /\bict\b/.test(s)) return 'ict';
-    if (s === 'service' || /\bdv\b/.test(s) || s.includes('dich vu')) return 'service';
-    if (s === 'cegd' || /\bce\b/.test(s) || s.includes('gia dung') || s.includes('dien may')) return 'cegd';
-    if (s === 'other') return 'other';
+    if (s === 'ict' || /\b[il1]ct\b/.test(s) || /nhom\s*[il1]c/.test(s)) return 'ict';
+    if (s === 'service' || /\bdv\b/.test(s) || s.includes('dich vu') || /nhom\s*d[vy]/.test(s)) return 'service';
+    if (s === 'cegd' || /\bce\b/.test(s) || s.includes('gia dung') || s.includes('dien may') || /nhom\s*c[ef]/.test(s)) return 'cegd';
     return '';
+  }
+
+  function isGarbageContestProgramName(name) {
+    const raw = String(name || '').trim();
+    if (!raw) return true;
+    const norm = stripVn(raw).replace(/[^a-z0-9%]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!norm) return true;
+    // Lọc các cụm chữ bị lọt nhầm từ ảnh thẻ KPI Sức Khoẻ Siêu Thị hoặc tiêu đề bảng
+    if (
+      /trieu\s*dong|luy\s*ke\s*toi|het\s*ngay|gom\s*khoan|khoan\s*vay|giai\s*ngan|cung\s*cua\s*so|\btb3t\b|cung\s*ky|tinh\s*tren\s*dt|quyen\s*xem|khung\s*gio|dt\s*quy\s*doi|dt\s*du\s*kien|tlpvtc|ty\s*le\s*e\s*bill|ty\s*trong\s*tra\s*cham|combo\s*nha\s*moi/.test(norm) ||
+      /^(?:chuong\s*trinh|nganh\s*hang|thuc\s*hien|target|hang\s*vung|stt|tong\s*hop)$/.test(norm)
+    ) {
+      return true;
+    }
+    // Lọc các dòng chỉ toàn số / phần trăm / ký tự nhiễu 1 chữ cái (VD: "1.7%", "o 1.7%", "7.7%")
+    if (/%/.test(raw) && !/[a-z]{3,}/.test(norm.replace(/%/g, ''))) return true;
+    const meaningfulWords = norm.replace(/%/g, '').split(' ').filter((w) => /[a-z]{2,}/.test(w));
+    if (!meaningfulWords.length) return true;
+    return false;
   }
 
   function normalizeProgram(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const name = String(raw.name || '').trim();
-    if (!name) return null;
+    if (!name || isGarbageContestProgramName(name)) return null;
     const unit = String(raw.unit || 'DT').toUpperCase() === 'SL' ? 'SL' : 'DT';
     const actual = (raw.actual === null || raw.actual === undefined || raw.actual === '') ? null : Number(raw.actual);
     const target = (raw.target === null || raw.target === undefined || raw.target === '') ? null : Number(raw.target);
@@ -561,6 +579,10 @@
     if (!Number.isFinite(projPct)) projPct = cumPct;
 
     const { staff } = dedupeAndSortStaff(Array.isArray(raw.staff) ? raw.staff : [], unit);
+    const hasAnyRealMetric = (Number.isFinite(actual) && actual > 0) ||
+      (Number.isFinite(target) && target > 0) ||
+      staff.some((st) => (Number.isFinite(st.actual) && st.actual > 0) || (Number.isFinite(st.target) && st.target > 0));
+    if (!hasAnyRealMetric && !classifyContestGroupStrict(name)) return null;
     const rawStoreRank = String(raw.storeRank || raw.rank || '').trim();
     const storeRank = /^\d{1,4}(?:\/\d{1,4})?$/.test(rawStoreRank) ? rawStoreRank : '—';
     const groupId = normalizeGroupId(raw.groupId || raw.group || '');
@@ -3107,16 +3129,27 @@
       const hasStarTxt = /[★☆⭐*]/.test(rawHdr);
       const cleaned = cleanProgramNameAndUnit(rawHdr);
       const finalName = cleaned.name || rawHdr || `Chương trình ${ci + 1}`;
-      const grpId = detectedGroupId || classifyContestGroup(finalName);
+      const strictGid = detectedGroupId || classifyContestGroupStrict(finalName);
       progMeta.push({
         colIndex: ci,
         rawHeader: rawHdr,
         name: finalName,
         unit: cleaned.unit || 'DT',
         star: Boolean(starProbe.hasStar || hasStarTxt),
-        groupId: grpId
+        groupId: strictGid
       });
     }
+    // Nếu tiêu đề tầng 1 (Nhóm DV / CE / ICT) đọc thiếu -> bầu chọn theo nhóm chiếm đa số trong chính ảnh ma trận này
+    let majorityGid = detectedGroupId;
+    if (!majorityGid) {
+      const cnts = { ict: 0, service: 0, cegd: 0 };
+      progMeta.forEach((pm) => { if (pm.groupId && cnts[pm.groupId] !== undefined) cnts[pm.groupId]++; });
+      const ranked = Object.entries(cnts).sort((a, b) => b[1] - a[1]);
+      if (ranked[0][1] > 0) majorityGid = ranked[0][0];
+    }
+    progMeta.forEach((pm) => {
+      pm.groupId = majorityGid || pm.groupId || classifyContestGroup(pm.name);
+    });
 
     // 4. Đọc cột NHÂN VIÊN (lô 1 lần siêu nhanh + dự phòng từng ô nếu dòng nào ngắn/rớt mã NV)
     emitStep(3, 10);
@@ -4048,6 +4081,17 @@
           // Tự phân loại thông minh: ảnh bảng Doanh thu QĐ NV (Mục 1) vs ảnh Ma trận / Bảng BC Thi đua NV (Mục 2 & 3)
           const nvMod = window.SucKhoeNhanVienModule;
           const preGeom = detectStaffContestGeometry(srcCanvas);
+          if (preGeom.layout !== 'matrix_staff' && window.SucKhoeModule && typeof window.SucKhoeModule.detectKpiCardBoxes === 'function') {
+            try {
+              const kpiBoxes = window.SucKhoeModule.detectKpiCardBoxes(srcCanvas);
+              const kpiCols = new Set(kpiBoxes.map((b) => b.col)).size;
+              if (kpiCols >= 2 && kpiBoxes.length >= 6) {
+                throw new Error('Ảnh này là KPI Sức Khoẻ Siêu Thị — hãy nạp ở Tab 1 (Sức Khoẻ Siêu Thị).');
+              }
+            } catch (kpiChkErr) {
+              if (kpiChkErr && /KPI Sức Khoẻ Siêu Thị/.test(String(kpiChkErr.message || ''))) throw kpiChkErr;
+            }
+          }
           const isContestLayout = preGeom.layout === 'matrix_staff' || preGeom.layout === 'bordered_6col' || preGeom.layout === 'bordered_5col' || isStaffContestImage(srcCanvas);
           if (nvMod && typeof nvMod.isStaffRevenueTableImage === 'function' && !isContestLayout && nvMod.isStaffRevenueTableImage(srcCanvas)) {
             qItem.detail = '⚙️ Tự nhận diện → DT QĐ NV...';
@@ -4652,25 +4696,31 @@
   const MATRIX_GROUP_DEFS = [
     { id: 'ict', label: 'NHÓM ICT', icon: '📱' },
     { id: 'service', label: 'NHÓM DỊCH VỤ', icon: '⚙️' },
-    { id: 'cegd', label: 'NHÓM CE & GD', icon: '🛒' },
-    { id: 'other', label: 'NHÓM KHÁC', icon: '📦' }
+    { id: 'cegd', label: 'NHÓM CE & GD', icon: '🛒' }
   ];
 
-  function classifyContestGroup(progName) {
+  function classifyContestGroupStrict(progName) {
     const k = stripVn(String(progName || '')).replace(/[^a-z0-9]+/g, ' ').trim();
     const c = k.replace(/\s+/g, '');
-    if (!k) return 'other';
+    if (!k) return '';
     // 1. NHÓM DỊCH VỤ (kiểm tra trước để "Trả chậm Điện máy & Gia dụng" hay "Bảo hiểm" không bị lọt vào CE & GD)
     if (
       (k.includes('sim') && (k.includes('vas') || k.includes('dmx') || k.includes('so'))) ||
       c.includes('simvas') ||
+      /\bsim\b/.test(k) ||
+      /\bvas\b/.test(k) ||
       k.includes('bao hiem') ||
+      k.includes('bao hanh') ||
+      k.includes('gia han') ||
+      /\bncc\b/.test(k) ||
       k.includes('nap rut') ||
       k.includes('vay tien') ||
+      /\bvay\b/.test(k) ||
       k.includes('mo the') ||
       k.includes('the tin dung') ||
       k.includes('tra cham') ||
       k.includes('tra gop') ||
+      k.includes('khong tinh hc') ||
       k.includes('home credit') ||
       c.includes('homecredit') ||
       k.includes('fe credit') ||
@@ -4680,13 +4730,15 @@
       k.includes('mango') ||
       k.includes('icallme') ||
       k.includes('dich vu') ||
-      k.includes('thu ho')
+      k.includes('thu ho') ||
+      k.includes('tai chinh')
     ) {
       return 'service';
     }
     // 2. NHÓM ICT
     if (
       k.includes('dien thoai') ||
+      /\bdtdd\b/.test(k) ||
       k.includes('oppo') ||
       k.includes('vivo') ||
       k.includes('realme') ||
@@ -4712,10 +4764,11 @@
       k.includes('ban phim') ||
       k.includes('router') ||
       k.includes('wifi') ||
+      k.includes('may in') ||
       /\bloa\b/.test(k) ||
       k.includes('nlmt') ||
       k.includes('nang luong mat') ||
-      k.includes('den ')
+      /\bden\b/.test(k)
     ) {
       return 'ict';
     }
@@ -4726,6 +4779,7 @@
       k.includes('tivi') ||
       /\btv\b/.test(k) ||
       k.includes('tcl') ||
+      k.includes('samsung') ||
       k.includes('dien tu') ||
       k.includes('may loc nuoc') ||
       k.includes('loc nuoc') ||
@@ -4743,18 +4797,29 @@
       k.includes('nuoc nong') ||
       k.includes('noi com') ||
       k.includes('noi chien') ||
+      k.includes('noi ') ||
       k.includes('quat') ||
       k.includes('may lanh') ||
       k.includes('dieu hoa') ||
       k.includes('gia dung') ||
       k.includes('bep') ||
       k.includes('vi song') ||
+      k.includes('lo nuong') ||
       k.includes('may xay') ||
-      k.includes('may ep')
+      k.includes('may ep') ||
+      k.includes('ban ui') ||
+      k.includes('am dun') ||
+      k.includes('binh dun') ||
+      k.includes('xe dap') ||
+      k.includes('cay nuoc')
     ) {
       return 'cegd';
     }
-    return 'other';
+    return '';
+  }
+
+  function classifyContestGroup(progName) {
+    return classifyContestGroupStrict(progName) || 'cegd';
   }
 
   function buildSummaryMatrixModel(stats, searchQuery = '') {
@@ -4765,11 +4830,11 @@
       return { groups: [], columns: [], rows: [], totalCols: 0 };
     }
 
-    const bucketMap = { ict: [], service: [], cegd: [], other: [] };
+    const bucketMap = { ict: [], service: [], cegd: [] };
     expandedProgs.forEach((p) => {
       const explicitGid = normalizeGroupId(p.groupId || p.group || '');
       const gid = (explicitGid && bucketMap[explicitGid]) ? explicitGid : classifyContestGroup(p.name);
-      (bucketMap[gid] || bucketMap.other).push(p);
+      (bucketMap[gid] || bucketMap.cegd).push(p);
     });
 
     const groups = [];
