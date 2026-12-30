@@ -549,7 +549,7 @@
     if (!norm) return true;
     // Lọc các cụm chữ bị lọt nhầm từ ảnh thẻ KPI Sức Khoẻ Siêu Thị hoặc tiêu đề bảng
     if (
-      /trieu\s*dong|luy\s*ke\s*toi|het\s*ngay|gom\s*khoan|khoan\s*vay|giai\s*ngan|cung\s*cua\s*so|\btb3t\b|cung\s*ky|tinh\s*tren\s*dt|quyen\s*xem|khung\s*gio|dt\s*quy\s*doi|dt\s*du\s*kien|tlpvtc|ty\s*le\s*e\s*bill|ty\s*trong\s*tra\s*cham|combo\s*nha\s*moi/.test(norm) ||
+      /trieu\s*dong|luy\s*ke\s*toi|het\s*ngay|\bgom\s+kho|\bgom\b.*vay|kho[a-z0-9]{1,3}\s*vay|vay\s+q[dpb]|giai\s*ngan|cung\s*cua\s*so|\btb3t\b|cung\s*ky|tinh\s*tren\s*dt|quyen\s*xem|khung\s*gio|dt\s*quy\s*doi|dt\s*du\s*kien|tlpvtc|ty\s*le\s*e\s*bill|ty\s*trong\s*tra\s*cham|combo\s*nha\s*moi/.test(norm) ||
       /^(?:chuong\s*trinh|nganh\s*hang|thuc\s*hien|target|hang\s*vung|stt|tong\s*hop)$/.test(norm)
     ) {
       return true;
@@ -4715,7 +4715,6 @@
       /\bncc\b/.test(k) ||
       k.includes('nap rut') ||
       k.includes('vay tien') ||
-      /\bvay\b/.test(k) ||
       k.includes('mo the') ||
       k.includes('the tin dung') ||
       k.includes('tra cham') ||
