@@ -1537,104 +1537,9 @@
         }
       }
 
-      // 1. Kiểm tra ảnh bảng Doanh thu Quy đổi Nhân viên:
-      // - Nếu đang ở tab Sức khoẻ siêu thị -> REALTIME: nạp trực tiếp vào Bảng Doanh thu Nhân viên Realtime ngay trong tab REALTIME!
-      // - Nếu đang ở tab Lũy kế: chuyển qua Tab Sức Khoẻ Nhân Viên (Lũy kế) như cũ.
-      const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
-      let isStaffRev = false;
-      try {
-        isStaffRev = Boolean(
-          nvMod && forcedMode === 'auto' &&
-          typeof nvMod.isStaffRevenueTableImage === 'function' &&
-          nvMod.isStaffRevenueTableImage(srcCanvas)
-        );
-      } catch (clsErr) {
-        console.warn('isStaffRevenueTableImage check error:', clsErr);
-      }
-
-      if (isStaffRev) {
-        if (lockedStorePeriod === 'realtime' && typeof nvMod.analyzeRealtimeStaffCanvas === 'function') {
-          const parsedRtStaff = await nvMod.analyzeRealtimeStaffCanvas(srcCanvas, dataUrl, {
-            ensureTesseract: ensureTesseractLoaded,
-            onProgress: (msg, pct) => setProgressUI(true, msg, pct)
-          });
-          renderDashboard();
-          const synced = await syncActiveStoreToCloud(['realtimeStaffHealth']);
-          setProgressUI(false, '', 100);
-          const cnt = parsedRtStaff && parsedRtStaff.items ? parsedRtStaff.items.length : 0;
-          showSkToast(
-            synced
-              ? `Phân tích xong Bảng Doanh thu Nhân viên ⚡ REALTIME (${cnt} NV) & đã đồng bộ mọi thiết bị!`
-              : `Phân tích xong Bảng Doanh thu Nhân viên ⚡ REALTIME (${cnt} NV) — đang chờ mạng để đồng bộ Cloud...`,
-            synced ? 'success' : 'info'
-          );
-          return;
-        }
-        const parsedStaff = await nvMod.analyzeStaffTableCanvas(srcCanvas, dataUrl, {
-          ensureTesseract: ensureTesseractLoaded,
-          onProgress: (msg, pct) => setProgressUI(true, msg, pct)
-        });
-        setSubTab('staff', true);
-        setStaffSection('dtqd', true);
-        renderDashboard();
-        const synced = await syncActiveStoreToCloud(['staffHealth']);
-        setProgressUI(false, '', 100);
-        const cnt = parsedStaff && parsedStaff.items ? parsedStaff.items.length : 0;
-        showSkToast(
-          synced
-            ? `Phân tích xong bảng Doanh thu QĐ Nhân viên (${cnt} NV) & đã đồng bộ mọi thiết bị!`
-            : `Phân tích xong bảng Doanh thu QĐ Nhân viên (${cnt} NV) — đang chờ mạng để đồng bộ Cloud...`,
-          synced ? 'success' : 'info'
-        );
-        return;
-      }
-
-      // 1b. Kiểm tra ảnh bảng Thi Đua Nhân Viên (Ma trận theo NV hoặc BC Thi đua mở rộng chi tiết từng NV -> Tab Sức Khoẻ Nhân Viên)
-      const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
-      let isStaffContest = false;
-      try {
-        isStaffContest = Boolean(
-          tdnvMod && forcedMode === 'auto' &&
-          typeof tdnvMod.isStaffContestImage === 'function' &&
-          tdnvMod.isStaffContestImage(srcCanvas)
-        );
-      } catch (clsErr) {
-        console.warn('isStaffContestImage check error:', clsErr);
-      }
-
-      if (isStaffContest) {
-        let contestCanvas = srcCanvas;
-        if (img.naturalWidth > srcCanvas.width) {
-          const maxTdW = 2400;
-          const maxTdPixels = 9000000;
-          let tdScale = img.naturalWidth > maxTdW ? (maxTdW / img.naturalWidth) : 1;
-          const estTdPx = (img.naturalWidth * tdScale) * (img.naturalHeight * tdScale);
-          if (estTdPx > maxTdPixels) tdScale *= Math.sqrt(maxTdPixels / estTdPx);
-          contestCanvas = document.createElement('canvas');
-          contestCanvas.width = Math.max(1, Math.round(img.naturalWidth * tdScale));
-          contestCanvas.height = Math.max(1, Math.round(img.naturalHeight * tdScale));
-          contestCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, contestCanvas.width, contestCanvas.height);
-        }
-        const resTdNv = await tdnvMod.analyzeStaffContestCanvas(contestCanvas, dataUrl, {
-          ensureTesseract: ensureTesseractLoaded,
-          onProgress: (msg, pct) => setProgressUI(true, msg, pct)
-        });
-        setSubTab('staff', true);
-        setStaffSection('thidua', true);
-        renderDashboard();
-        const synced = await syncActiveStoreToCloud(['staffContest']);
-        setProgressUI(false, '', 100);
-        const expCnt = resTdNv && resTdNv.data ? resTdNv.data.programs.filter((p) => p.staff && p.staff.length).length : 0;
-        showSkToast(
-          synced
-            ? `Phân tích xong Bảng Thi Đua Nhân Viên (${expCnt} CT có chi tiết NV) & đã đồng bộ mọi thiết bị!`
-            : `Phân tích xong Bảng Thi Đua Nhân Viên (${expCnt} CT) — đang chờ mạng để đồng bộ Cloud...`,
-          synced ? 'success' : 'info'
-        );
-        return;
-      }
-
-      // 2. Kiểm tra xem ảnh là bảng BC Thi đua hay ảnh lưới thẻ chỉ số KPI (tránh nhận nhầm lưới 10-11 thẻ KPI thành bảng Thi đua)
+      // 1. Phân tích trước bố cục lưới thẻ KPI & bảng BC Thi đua Siêu thị
+      // Lưu ý: Khung tải ảnh của Tab 1 (Sức Khoẻ Siêu Thị · Lũy kế) CHỈ xử lý Chỉ số KPI & BC Thi Đua Siêu Thị,
+      // KHÔNG tự động nhảy sang Tab 2 (Sức Khoẻ Nhân Viên) để tránh nhận nhầm ảnh KPI/Thi đua của các siêu thị có độ phân giải khác.
       const kpiBoxesPre = forcedMode === 'auto' ? detectKpiCardBoxes(srcCanvas) : [];
       const kpiColsPre = new Set(kpiBoxesPre.map((b) => b.col)).size;
       const looksLikeMultiColKpiGrid = kpiColsPre >= 2 && kpiBoxesPre.length >= 6;
@@ -1653,6 +1558,40 @@
           }
         } catch (clsErr) {
           console.warn('detectContestTableGeometry check error:', clsErr);
+        }
+      }
+
+      // Riêng tab REALTIME (nằm ngay trong Tab 1 Sức Khoẻ Siêu Thị): hỗ trợ thêm ảnh Bảng Doanh thu Nhân viên Realtime
+      // Chỉ nhận diện khi ảnh KHÔNG phải lưới thẻ KPI và KHÔNG phải bảng BC Thi đua.
+      if (lockedStorePeriod === 'realtime' && forcedMode === 'auto' && !looksLikeMultiColKpiGrid && !isContest) {
+        const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
+        let isStaffRevRt = false;
+        try {
+          isStaffRevRt = Boolean(
+            nvMod &&
+            typeof nvMod.isStaffRevenueTableImage === 'function' &&
+            typeof nvMod.analyzeRealtimeStaffCanvas === 'function' &&
+            nvMod.isStaffRevenueTableImage(srcCanvas)
+          );
+        } catch (clsErr) {
+          console.warn('isStaffRevenueTableImage check error:', clsErr);
+        }
+        if (isStaffRevRt) {
+          const parsedRtStaff = await nvMod.analyzeRealtimeStaffCanvas(srcCanvas, dataUrl, {
+            ensureTesseract: ensureTesseractLoaded,
+            onProgress: (msg, pct) => setProgressUI(true, msg, pct)
+          });
+          renderDashboard();
+          const synced = await syncActiveStoreToCloud(['realtimeStaffHealth']);
+          setProgressUI(false, '', 100);
+          const cnt = parsedRtStaff && parsedRtStaff.items ? parsedRtStaff.items.length : 0;
+          showSkToast(
+            synced
+              ? `Phân tích xong Bảng Doanh thu Nhân viên ⚡ REALTIME (${cnt} NV) & đã đồng bộ mọi thiết bị!`
+              : `Phân tích xong Bảng Doanh thu Nhân viên ⚡ REALTIME (${cnt} NV) — đang chờ mạng để đồng bộ Cloud...`,
+            synced ? 'success' : 'info'
+          );
+          return;
         }
       }
 

@@ -915,8 +915,14 @@
     const aspect = canvas.width / canvas.height;
     if (aspect < 0.8) return false;
     const geo = detectStaffTableGeometry(canvas);
-    // Bảng Doanh thu Nhân viên: có dải header xám, >= 3 dòng tên màu xanh dương, và KHÔNG có thanh bar màu thi đua
-    return Boolean(geo.headerBand && geo.blueRowCount >= 3 && geo.barColorRatio < 0.008);
+    if (!geo.headerBand || geo.blueRowCount < 3 || geo.barColorRatio >= 0.008) return false;
+    // Loại trừ ảnh lưới thẻ KPI: dải header bảng thật luôn mảnh gọn (<= 16% chiều cao) và các dòng tên xanh có chiều cao đồng đều
+    const hdrH = geo.headerBand[1] - geo.headerBand[0];
+    if (hdrH < 16 || hdrH > canvas.height * 0.16) return false;
+    const heights = (geo.rowBands || []).map((b) => b[1] - b[0]).sort((a, b) => a - b);
+    const medRowH = heights.length ? heights[Math.floor(heights.length / 2)] : 0;
+    if (medRowH < 7 || medRowH > Math.max(46, canvas.height * 0.07)) return false;
+    return true;
   }
 
   // Tạo dải ảnh cột siêu nét, lọc sạch 100% watermark chéo (lum >= 195 -> trắng tuyệt đối)
