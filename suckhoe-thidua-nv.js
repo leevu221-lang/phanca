@@ -5533,9 +5533,14 @@
     if (!tdnvState.data || !tdnvState.data.programs.length) {
       const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
       const hasRevData = Boolean(nvMod && typeof nvMod.getData === 'function' && nvMod.getData() && nvMod.getData().items && nvMod.getData().items.length);
-      if (uploadCard) uploadCard.classList.toggle('is-compact', hasRevData);
+      const tgMod = typeof window !== 'undefined' ? window.SucKhoeTraGopModule : null;
+      const hasTgData = Boolean(tgMod && typeof tgMod.getData === 'function' && tgMod.getData() && tgMod.getData().items && tgMod.getData().items.length);
+      if (uploadCard) uploadCard.classList.toggle('is-compact', hasRevData || hasTgData);
       host.classList.remove('is-visible');
       host.innerHTML = '';
+      if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+        window.SucKhoeTongHopNhanVienModule.render();
+      }
       return;
     }
 
@@ -5934,6 +5939,9 @@
         }
         showToastMsg('Đã xóa Bảng Thi Đua Nhân Viên.', 'info');
       });
+    }
+    if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+      window.SucKhoeTongHopNhanVienModule.render();
     }
   }
 
@@ -7425,6 +7433,7 @@
     exportAllStaffContestPngs,
     copyZalo,
     computeStats,
+    buildSummaryMatrixModel,
     getQueueCount: () => tdnvState.queue.length,
     closePasteCatcher: () => {
       if (tdnvPasteCtrl) tdnvPasteCtrl.closeCatcher();

@@ -2084,6 +2084,9 @@
     if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
       window.SucKhoeTraGopModule.render();
     }
+    if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+      window.SucKhoeTongHopNhanVienModule.render();
+    }
     if (shouldScroll) {
       const v = String(secName || '').trim().toLowerCase();
       const targetId = (v === 'thidua' || v === 'contest' || v === '2') ? 'skStaffPanelThidua' : 'skStaffPanelDtqd';
@@ -2277,6 +2280,9 @@
       if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.render === 'function') {
         window.SucKhoeTraGopModule.render();
       }
+      if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+        window.SucKhoeTongHopNhanVienModule.render();
+      }
     }
     if (updateUrl) {
       syncSubTabToUrl(next);
@@ -2340,6 +2346,14 @@
     const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
     if (tdnvMod && typeof tdnvMod.render === 'function') {
       tdnvMod.render();
+    }
+    const tgMod = typeof window !== 'undefined' ? window.SucKhoeTraGopModule : null;
+    if (tgMod && typeof tgMod.render === 'function') {
+      tgMod.render();
+    }
+    const sumMod = typeof window !== 'undefined' ? window.SucKhoeTongHopNhanVienModule : null;
+    if (sumMod && typeof sumMod.render === 'function') {
+      sumMod.render();
     }
     const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest(skState.storePeriod));
     const hasRtStaff = Boolean(isRt && nvMod && typeof nvMod.getRealtimeData === 'function' && nvMod.getRealtimeData());

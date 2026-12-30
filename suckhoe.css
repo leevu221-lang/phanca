@@ -6088,4 +6088,162 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   }
 }
 
+/* ==========================================================================
+   BẢNG TỔNG HỢP SỨC KHOẺ NHÂN VIÊN — ĐẦU TAB SỨC KHOẺ NHÂN VIÊN (.sk-sum-*)
+   ========================================================================== */
+.sk-sum-nv-host {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-sum-nv-host.is-visible {
+  display: flex;
+}
+
+.sk-sum-nv-card {
+  border-color: #bfdbfe;
+  box-shadow: 0 10px 26px -14px rgba(29, 78, 216, 0.28);
+}
+
+.sk-sum-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.sk-sum-src-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sk-sum-src-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sk-sum-src-pill.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sk-sum-src-pill.is-wait {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.sk-sum-hint {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.sk-sum-th-sort {
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sk-sum-th-sort:hover {
+  background: #e2e8f0;
+  color: #1d4ed8;
+}
+
+.sk-sum-th-sort.is-sorted {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.sk-sum-sort-ico {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 0.66rem;
+  vertical-align: middle;
+}
+
+.sk-sum-sort-ico.is-idle {
+  opacity: 0.42;
+}
+
+.sk-sum-sort-ico.is-active {
+  color: #1d4ed8;
+  opacity: 1;
+}
+
+.sk-sum-muted {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.sk-sum-table tfoot tr.sk-sum-foot-row td {
+  background: #eff6ff;
+  border-top: 2px solid #93c5fd;
+  color: #1e3a8a;
+  font-weight: 700;
+  padding-top: 11px;
+  padding-bottom: 11px;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .sk-sum-hint {
+    display: none;
+  }
+  .sk-sum-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table {
+    table-layout: auto !important;
+    min-width: 590px;
+    width: 100%;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table thead th,
+  .sk-td-table.sk-nv-table.sk-sum-table tbody td,
+  .sk-td-table.sk-nv-table.sk-sum-table tfoot td {
+    white-space: nowrap;
+    padding: 8px 8px;
+    font-size: 0.75rem;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-sum-th-name,
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-sum-td-name {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    min-width: 148px;
+    max-width: 175px;
+    background: #ffffff;
+    box-shadow: 2px 0 6px -3px rgba(15, 23, 42, 0.16);
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table thead .sk-sum-th-name {
+    background: #f1f5f9;
+    z-index: 3;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table thead .sk-sum-th-name.is-sorted {
+    background: #dbeafe;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table tbody tr:nth-child(even) .sk-sum-td-name {
+    background: #f8fafc;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table tfoot tr.sk-sum-foot-row .sk-sum-td-name {
+    background: #eff6ff;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-td-prog-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 125px;
+    display: inline-block;
+    vertical-align: middle;
+  }
+}
+
 

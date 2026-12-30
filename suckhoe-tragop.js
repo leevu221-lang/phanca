@@ -997,6 +997,9 @@
     if (!tgState.data || !Array.isArray(tgState.data.items) || !tgState.data.items.length) {
       host.classList.remove('is-visible');
       host.innerHTML = '';
+      if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+        window.SucKhoeTongHopNhanVienModule.render();
+      }
       return;
     }
 
@@ -1186,6 +1189,9 @@
         }
         showToastMsg('Đã xóa bảng Tỷ Trọng Trả Góp.', 'info');
       });
+    }
+    if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+      window.SucKhoeTongHopNhanVienModule.render();
     }
   }
 

@@ -2353,6 +2353,9 @@
       if (emptyEl) emptyEl.style.display = 'flex';
       host.classList.remove('is-visible');
       host.innerHTML = '';
+      if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+        window.SucKhoeTongHopNhanVienModule.render();
+      }
       return;
     }
 
@@ -2677,6 +2680,9 @@
     if (btnCopy) btnCopy.addEventListener('click', copyStaffZalo);
     if (btnEditAll) btnEditAll.addEventListener('click', openEditModal);
     if (btnSrc) btnSrc.addEventListener('click', openSourceModal);
+    if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
+      window.SucKhoeTongHopNhanVienModule.render();
+    }
   }
 
   // ---------------- COPY ZALO & XUẤT ẢNH PNG SẮC NÉT (1600px, XEM TRƯỚC DÁN ZALO) ----------------
