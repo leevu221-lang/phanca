@@ -1392,13 +1392,25 @@
   }
 
   // ---------------- NẠP TESSERACT.JS V5 & CHẠY OCR TRÊN ẢNH TẢI LÊN ----------------
-  function loadExternalScript(src) {
+  function loadExternalScript(src, timeoutMs = 15000) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
+      let settled = false;
+      const done = (ok, err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (ok) resolve();
+        else {
+          try { if (s.parentNode) s.parentNode.removeChild(s); } catch (e) { }
+          reject(err);
+        }
+      };
+      const timer = setTimeout(() => done(false, new Error('Hết thời gian tải bộ đọc chữ OCR: ' + src)), timeoutMs);
       s.src = src;
       s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error('Không tải được thư viện OCR: ' + src));
+      s.onload = () => done(true);
+      s.onerror = () => done(false, new Error('Không tải được thư viện OCR: ' + src));
       document.head.appendChild(s);
     });
   }
@@ -1436,45 +1448,109 @@
   }
 
   function fileToImageElement(file) {
-    return new Promise((resolve, reject) => {
+    const loadViaDataUrl = () => new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
       reader.onload = () => {
         const dataUrl = String(reader.result || '');
         const img = new Image();
-        img.onerror = () => reject(new Error('Tệp không phải hình ảnh hợp lệ.'));
-        img.onload = () => resolve({ img, dataUrl });
+        img.onerror = () => reject(new Error('Không giải mã được định dạng ảnh (nếu là file HEIC/Live Photo, hãy chụp màn hình hoặc dùng ảnh JPG/PNG).'));
+        img.onload = () => {
+          if (!img.naturalWidth || !img.naturalHeight) {
+            reject(new Error('Tệp ảnh rỗng hoặc không hợp lệ.'));
+            return;
+          }
+          resolve({ img, dataUrl, revoke: null });
+        };
         img.src = dataUrl;
       };
       reader.readAsDataURL(file);
     });
+
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      return new Promise((resolve, reject) => {
+        let objUrl = '';
+        try {
+          objUrl = URL.createObjectURL(file);
+        } catch (e) {
+          loadViaDataUrl().then(resolve, reject);
+          return;
+        }
+        const img = new Image();
+        const cleanup = () => {
+          try { URL.revokeObjectURL(objUrl); } catch (e) { }
+        };
+        img.onload = () => {
+          if (!img.naturalWidth || !img.naturalHeight) {
+            cleanup();
+            loadViaDataUrl().then(resolve, reject);
+            return;
+          }
+          resolve({ img, dataUrl: '', revoke: cleanup });
+        };
+        img.onerror = () => {
+          cleanup();
+          loadViaDataUrl().then(resolve, reject);
+        };
+        img.src = objUrl;
+      });
+    }
+    return loadViaDataUrl();
   }
 
   async function analyzeUploadedImageFile(file, forcedMode = 'auto') {
-    if (!file || skState.scanning) return;
+    if (!file) return;
+    if (skState.scanning) {
+      showSkToast('⏳ Đang phân tích ảnh trước đó, vui lòng đợi xong rồi thêm tiếp...', 'info');
+      return;
+    }
     const lockedStorePeriod = normStorePeriod(skState.storePeriod);
     skState.scanning = true;
     setProgressUI(true, 'Đang nạp ảnh & nhận diện loại báo cáo...', 8);
 
+    let revokeObjUrl = null;
     try {
-      const { img, dataUrl } = await fileToImageElement(file);
+      const loaded = await fileToImageElement(file);
+      const img = loaded.img;
+      revokeObjUrl = loaded.revoke;
 
-      // Vẽ ảnh gốc ra canvas
+      // Vẽ ảnh gốc ra canvas (giới hạn <= 6.5MP để tránh tràn bộ nhớ Canvas trên iOS Safari / Zalo WebView)
       const srcCanvas = document.createElement('canvas');
       const maxW = 1600;
-      const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
-      srcCanvas.width = Math.round(img.naturalWidth * scale);
-      srcCanvas.height = Math.round(img.naturalHeight * scale);
+      const maxPixels = 6500000;
+      let scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
+      const estPixels = (img.naturalWidth * scale) * (img.naturalHeight * scale);
+      if (estPixels > maxPixels) {
+        scale *= Math.sqrt(maxPixels / estPixels);
+      }
+      srcCanvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      srcCanvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
       const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
       sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
+
+      let dataUrl = loaded.dataUrl || '';
+      if (!dataUrl) {
+        try {
+          dataUrl = srcCanvas.toDataURL('image/jpeg', 0.86);
+        } catch (e) {
+          dataUrl = '';
+        }
+      }
 
       // 1. Kiểm tra ảnh bảng Doanh thu Quy đổi Nhân viên:
       // - Nếu đang ở tab Sức khoẻ siêu thị -> REALTIME: nạp trực tiếp vào Bảng Doanh thu Nhân viên Realtime ngay trong tab REALTIME!
       // - Nếu đang ở tab Lũy kế: chuyển qua Tab Sức Khoẻ Nhân Viên (Lũy kế) như cũ.
       const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
-      const isStaffRev = nvMod && forcedMode === 'auto' &&
-        typeof nvMod.isStaffRevenueTableImage === 'function' &&
-        nvMod.isStaffRevenueTableImage(srcCanvas);
+      let isStaffRev = false;
+      try {
+        isStaffRev = Boolean(
+          nvMod && forcedMode === 'auto' &&
+          typeof nvMod.isStaffRevenueTableImage === 'function' &&
+          nvMod.isStaffRevenueTableImage(srcCanvas)
+        );
+      } catch (clsErr) {
+        console.warn('isStaffRevenueTableImage check error:', clsErr);
+      }
 
       if (isStaffRev) {
         if (lockedStorePeriod === 'realtime' && typeof nvMod.analyzeRealtimeStaffCanvas === 'function') {
@@ -1515,18 +1591,28 @@
 
       // 1b. Kiểm tra ảnh bảng Thi Đua Nhân Viên (Ma trận theo NV hoặc BC Thi đua mở rộng chi tiết từng NV -> Tab Sức Khoẻ Nhân Viên)
       const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
-      const isStaffContest = tdnvMod && forcedMode === 'auto' &&
-        typeof tdnvMod.isStaffContestImage === 'function' &&
-        tdnvMod.isStaffContestImage(srcCanvas);
+      let isStaffContest = false;
+      try {
+        isStaffContest = Boolean(
+          tdnvMod && forcedMode === 'auto' &&
+          typeof tdnvMod.isStaffContestImage === 'function' &&
+          tdnvMod.isStaffContestImage(srcCanvas)
+        );
+      } catch (clsErr) {
+        console.warn('isStaffContestImage check error:', clsErr);
+      }
 
       if (isStaffContest) {
         let contestCanvas = srcCanvas;
         if (img.naturalWidth > srcCanvas.width) {
           const maxTdW = 2400;
-          const tdScale = img.naturalWidth > maxTdW ? (maxTdW / img.naturalWidth) : 1;
+          const maxTdPixels = 9000000;
+          let tdScale = img.naturalWidth > maxTdW ? (maxTdW / img.naturalWidth) : 1;
+          const estTdPx = (img.naturalWidth * tdScale) * (img.naturalHeight * tdScale);
+          if (estTdPx > maxTdPixels) tdScale *= Math.sqrt(maxTdPixels / estTdPx);
           contestCanvas = document.createElement('canvas');
-          contestCanvas.width = Math.round(img.naturalWidth * tdScale);
-          contestCanvas.height = Math.round(img.naturalHeight * tdScale);
+          contestCanvas.width = Math.max(1, Math.round(img.naturalWidth * tdScale));
+          contestCanvas.height = Math.max(1, Math.round(img.naturalHeight * tdScale));
           contestCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, contestCanvas.width, contestCanvas.height);
         }
         const resTdNv = await tdnvMod.analyzeStaffContestCanvas(contestCanvas, dataUrl, {
@@ -1555,14 +1641,18 @@
       const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
       let isContest = false;
       if (tdMod) {
-        if (forcedMode === 'contest') {
-          isContest = true;
-        } else if (forcedMode === 'auto' && typeof tdMod.detectContestTableGeometry === 'function') {
-          const tdGeom = tdMod.detectContestTableGeometry(srcCanvas);
-          const matchContest = tdGeom.rows.length >= 4 && tdGeom.coloredBarRows >= 3;
-          isContest = matchContest && (!looksLikeMultiColKpiGrid || tdGeom.layout === 'realtime_grid' || tdGeom.layout === 'cumulative_grid');
-        } else if (forcedMode === 'auto' && typeof tdMod.isContestTableImage === 'function') {
-          isContest = !looksLikeMultiColKpiGrid && tdMod.isContestTableImage(srcCanvas);
+        try {
+          if (forcedMode === 'contest') {
+            isContest = true;
+          } else if (forcedMode === 'auto' && typeof tdMod.detectContestTableGeometry === 'function') {
+            const tdGeom = tdMod.detectContestTableGeometry(srcCanvas);
+            const matchContest = tdGeom.rows.length >= 4 && tdGeom.coloredBarRows >= 3;
+            isContest = matchContest && (!looksLikeMultiColKpiGrid || tdGeom.layout === 'realtime_grid' || tdGeom.layout === 'cumulative_grid');
+          } else if (forcedMode === 'auto' && typeof tdMod.isContestTableImage === 'function') {
+            isContest = !looksLikeMultiColKpiGrid && tdMod.isContestTableImage(srcCanvas);
+          }
+        } catch (clsErr) {
+          console.warn('detectContestTableGeometry check error:', clsErr);
         }
       }
 
@@ -1720,6 +1810,9 @@
       setProgressUI(false, '', 0);
       showSkToast('Lỗi phân tích ảnh: ' + (err && err.message ? err.message : err), 'error');
     } finally {
+      if (typeof revokeObjUrl === 'function') {
+        try { revokeObjUrl(); } catch (e) { }
+      }
       skState.scanning = false;
     }
   }
@@ -4324,7 +4417,7 @@
   }
 
   function ensureStoreCloudFresh(force = false) {
-    if (!skState.storeCode) return;
+    if (!skState.storeCode || skState.scanning) return;
     if (skState.pendingSyncKeys && skState.pendingSyncKeys.length) {
       syncActiveStoreToCloud([...skState.pendingSyncKeys]);
     }
@@ -4950,7 +5043,16 @@
     }
 
     if (btnPick && fileInput) {
-      btnPick.addEventListener('click', () => fileInput.click());
+      if (String(btnPick.tagName || '').toUpperCase() !== 'LABEL') {
+        btnPick.addEventListener('click', () => fileInput.click());
+      } else {
+        btnPick.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInput.click();
+          }
+        });
+      }
     }
     if (btnPickContest && contestFileInput) {
       btnPickContest.addEventListener('click', () => contestFileInput.click());
@@ -4958,18 +5060,23 @@
     if (fileInput) {
       fileInput.addEventListener('change', async (e) => {
         const files = Array.from((e.target && e.target.files) || []);
+        try { fileInput.value = ''; } catch (err) { }
+        if (!files.length) return;
+        if (skState.scanning) {
+          showSkToast('⏳ Đang phân tích ảnh trước đó, vui lòng đợi xong rồi thêm tiếp...', 'info');
+          return;
+        }
         for (let i = 0; i < files.length; i++) {
           await analyzeUploadedImageFile(files[i], 'auto');
         }
-        fileInput.value = '';
       });
     }
     if (contestFileInput) {
       contestFileInput.addEventListener('change', async (e) => {
         const f = e.target && e.target.files && e.target.files[0];
+        try { contestFileInput.value = ''; } catch (err) { }
         if (!f) return;
         await analyzeUploadedImageFile(f, 'contest');
-        contestFileInput.value = '';
       });
     }
 

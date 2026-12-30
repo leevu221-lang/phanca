@@ -7219,13 +7219,26 @@
     const editable = document.getElementById('skTdNvPasteEditable');
     const uploadCard = document.getElementById('skTdNvUploadCard');
 
-    if (btnPick && unifiedFileInp) btnPick.addEventListener('click', () => unifiedFileInp.click());
-    if (btnAddMore && unifiedFileInp) btnAddMore.addEventListener('click', () => unifiedFileInp.click());
+    if (btnPick && unifiedFileInp && String(btnPick.tagName || '').toUpperCase() !== 'LABEL') {
+      btnPick.addEventListener('click', () => unifiedFileInp.click());
+    }
+    if (btnAddMore && unifiedFileInp) {
+      if (String(btnAddMore.tagName || '').toUpperCase() !== 'LABEL') {
+        btnAddMore.addEventListener('click', () => unifiedFileInp.click());
+      } else {
+        btnAddMore.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            unifiedFileInp.click();
+          }
+        });
+      }
+    }
     if (fileInp) {
       fileInp.addEventListener('change', async (e) => {
         const files = Array.from((e.target && e.target.files) || []);
+        try { fileInp.value = ''; } catch (err) { }
         if (files.length) await enqueueImageFiles(files, 'Tệp ảnh');
-        fileInp.value = '';
       });
     }
 

@@ -1620,8 +1620,10 @@
               <div class="sk-td-sub"><span>${previewTarget}</span></div>
             </div>
             <div class="sk-td-header-actions">
-              <input type="file" id="skRtStaffInputFile" class="sk-file-hidden" accept="image/*">
-              <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skRtStaffBtnPick">📷 Chọn ảnh DT NV Realtime</button>
+              <label class="sk-btn sk-btn-sm sk-btn-primary sk-file-trigger" id="skRtStaffBtnPick" for="skRtStaffInputFile" role="button" tabindex="0">
+                <span>📷 Chọn ảnh DT NV Realtime</span>
+                <input type="file" id="skRtStaffInputFile" class="sk-file-overlay" accept="image/*" aria-label="Chọn ảnh DT NV Realtime">
+              </label>
               <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
               <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnRoster">⚙️ Cấu hình DS NV${rosterMembers.length ? ` (${rosterMembers.length})` : ''}</button>
             </div>
@@ -1631,12 +1633,14 @@
       const inp = document.getElementById('skRtStaffInputFile');
       const btnPick = document.getElementById('skRtStaffBtnPick');
       const btnRos = document.getElementById('skRtStaffBtnRoster');
-      if (btnPick && inp) btnPick.addEventListener('click', () => inp.click());
+      if (btnPick && inp && String(btnPick.tagName || '').toUpperCase() !== 'LABEL') {
+        btnPick.addEventListener('click', () => inp.click());
+      }
       if (inp) {
         inp.addEventListener('change', async (e) => {
           const f = e.target && e.target.files && e.target.files[0];
+          try { inp.value = ''; } catch (err) { }
           if (f) await analyzeRealtimeStaffFile(f);
-          inp.value = '';
         });
       }
       if (btnRos) btnRos.addEventListener('click', openRosterModal);
@@ -1731,8 +1735,10 @@
             </div>
           </div>
           <div class="sk-td-header-actions">
-            <input type="file" id="skRtStaffInputFile" class="sk-file-hidden" accept="image/*">
-            <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnPick">📷 Chọn ảnh</button>
+            <label class="sk-btn sk-btn-sm sk-file-trigger" id="skRtStaffBtnPick" for="skRtStaffInputFile" role="button" tabindex="0">
+              <span>📷 Chọn ảnh</span>
+              <input type="file" id="skRtStaffInputFile" class="sk-file-overlay" accept="image/*" aria-label="Chọn ảnh DT NV Realtime">
+            </label>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skRtStaffBtnExportPng">📸 Xuất ảnh PNG</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skRtStaffBtnClear">🗑️ Xóa</button>
@@ -1825,12 +1831,14 @@
     const btnToggleOut = document.getElementById('skRtStaffBtnToggleOutside');
     const btnPng = document.getElementById('skRtStaffBtnExportPng');
     const btnClear = document.getElementById('skRtStaffBtnClear');
-    if (btnPick && inp) btnPick.addEventListener('click', () => inp.click());
+    if (btnPick && inp && String(btnPick.tagName || '').toUpperCase() !== 'LABEL') {
+      btnPick.addEventListener('click', () => inp.click());
+    }
     if (inp) {
       inp.addEventListener('change', async (e) => {
         const f = e.target && e.target.files && e.target.files[0];
+        try { inp.value = ''; } catch (err) { }
         if (f) await analyzeRealtimeStaffFile(f);
-        inp.value = '';
       });
     }
     if (btnRos) btnRos.addEventListener('click', openRosterModal);
@@ -4225,12 +4233,23 @@
       showToastMsg('Đã nạp dữ liệu mẫu Doanh thu QĐ Nhân viên (20 nhân sự)!', 'success');
     };
 
-    if (btnPick && fileInp) btnPick.addEventListener('click', () => fileInp.click());
+    if (btnPick && fileInp) {
+      if (String(btnPick.tagName || '').toUpperCase() !== 'LABEL') {
+        btnPick.addEventListener('click', () => fileInp.click());
+      } else {
+        btnPick.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInp.click();
+          }
+        });
+      }
+    }
     if (fileInp) {
       fileInp.addEventListener('change', async (e) => {
         const files = Array.from((e.target && e.target.files) || []);
+        try { fileInp.value = ''; } catch (err) { }
         if (files.length) await handleUnifiedStaffFiles(files, 'Tệp ảnh');
-        fileInp.value = '';
       });
     }
     if (btnOpenRos) btnOpenRos.addEventListener('click', openRosterModal);
