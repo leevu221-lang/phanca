@@ -549,7 +549,7 @@
               <option value="dtQd"${effectiveSortKey === 'dtQd' ? ' selected' : ''}>Sắp theo: DT Quy đổi</option>
               <option value="htPct"${effectiveSortKey === 'htPct' ? ' selected' : ''}>Sắp theo: % HT Dự kiến</option>
               <option value="passCount"${effectiveSortKey === 'passCount' ? ' selected' : ''}>Sắp theo: Số ngành đạt</option>
-              <option value="rate"${effectiveSortKey === 'rate' ? ' selected' : ''}>Sắp theo: Tỷ lệ đạt %</option>
+              <option value="rate"${effectiveSortKey === 'rate' ? ' selected' : ''}>Sắp theo: Tỷ lệ NH %</option>
               <option value="traGopPct"${effectiveSortKey === 'traGopPct' ? ' selected' : ''}>Sắp theo: Tỷ trọng trả góp</option>
               <option value="name"${effectiveSortKey === 'name' ? ' selected' : ''}>Sắp theo: Tên NV (A-Z)</option>
             </select>
@@ -574,7 +574,7 @@
                   <span class="sk-th-desk">ĐẠT (NGÀNH)</span><span class="sk-th-mob">ĐẠT</span> ${sortIco('passCount')}
                 </th>
                 <th class="sk-td-num sk-sum-th-sort${effectiveSortKey === 'rate' ? ' is-sorted' : ''}" data-sum-sort="rate" title="Tỷ lệ % số ngành hàng đạt (Mục 2)">
-                  <span class="sk-th-desk">TỶ LỆ</span><span class="sk-th-mob">TỶ LỆ</span> ${sortIco('rate')}
+                  <span class="sk-th-desk">TỶ LỆ NH</span><span class="sk-th-mob">TỶ LỆ NH</span> ${sortIco('rate')}
                 </th>
                 <th class="sk-td-num sk-sum-th-sort${effectiveSortKey === 'traGopPct' ? ' is-sorted' : ''}" data-sum-sort="traGopPct" title="Tỷ trọng trả góp % (Mục 4)">
                   <span class="sk-th-desk">TỶ TRỌNG TRẢ GÓP</span><span class="sk-th-mob">TRẢ GÓP</span> ${sortIco('traGopPct')}
@@ -813,7 +813,7 @@
     ctx.fillText('DT QUY ĐỔI', xDtRight, tblY + 27);
     ctx.fillText('% HT DK', xHtRight, tblY + 27);
     ctx.fillText('ĐẠT (NGÀNH)', xDatRight, tblY + 27);
-    ctx.fillText('TỶ LỆ', xRateRight, tblY + 27);
+    ctx.fillText('TỶ LỆ NH', xRateRight, tblY + 27);
     ctx.fillText('TRẢ GÓP %', xTgRight, tblY + 27);
     ctx.textAlign = 'left';
 
