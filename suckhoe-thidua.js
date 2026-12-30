@@ -246,6 +246,18 @@
     return { name: finalName, unit };
   }
 
+  function isContestHeaderNoiseRow(name, actual, target, cumPct, projPct) {
+    const k = stripVn(String(name || '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!k) return true;
+    const exactHeader = /^(?:chuong\s*trinh|ten\s*chuong\s*trinh|nganh\s*hang|ten\s*nganh\s*hang|thuc\s*hien|target|target\s*ngay|hang\s*vung|stt|tong\s*hop)$/.test(k);
+    if (exactHeader) return true;
+    const hasAnyMetric = Number.isFinite(actual) || Number.isFinite(target) || Number.isFinite(cumPct) || Number.isFinite(projPct);
+    if (!hasAnyMetric && /\b(?:chuong\s*trinh|nganh\s*hang|thuc\s*hien|hang\s*vung)\b/.test(k) && !/\d/.test(k)) {
+      return true;
+    }
+    return false;
+  }
+
   function normalizeContestItem(raw, period = 'cumulative') {
     if (!raw || typeof raw !== 'object') return null;
     const rawName = String(raw.name || '').trim();
@@ -257,6 +269,7 @@
     const target = (raw.target === null || raw.target === undefined || raw.target === '') ? null : Number(raw.target);
     let cumPct = (raw.cumPct === null || raw.cumPct === undefined || raw.cumPct === '') ? null : Number(raw.cumPct);
     let projPct = (raw.projPct === null || raw.projPct === undefined || raw.projPct === '') ? null : Number(raw.projPct);
+    if (isContestHeaderNoiseRow(name, actual, target, cumPct, projPct)) return null;
 
     if (Number.isFinite(actual) && Number.isFinite(target) && target > 0) {
       cumPct = Math.round(((actual / target) * 100) * 10) / 10;
@@ -469,9 +482,9 @@
     const hCenters = hLines.map((c) => Math.round(c.reduce((a, b) => a + b, 0) / c.length));
 
     function scanBorderedGridRows(nameRightX, pctX0, pctX1) {
-      const headerTopY = hCenters[0] < h * 0.14 ? hCenters[0] : 0;
-      const headerBottomY = hCenters[0] < h * 0.14 ? hCenters[1] : hCenters[0];
-      const startRowIdx = hCenters[0] < h * 0.14 ? 1 : 0;
+      let headerTopY = hCenters[0] < h * 0.36 ? hCenters[0] : 0;
+      let headerBottomY = hCenters[0] < h * 0.36 ? hCenters[1] : hCenters[0];
+      const startRowIdx = hCenters[0] < h * 0.36 ? 1 : 0;
       const gridRows = [];
       let coloredPctRows = 0;
 
@@ -481,6 +494,7 @@
         if (cellY1 - cellY0 < 20) continue;
 
         let darkNamePx = 0;
+        let plusMarginPx = 0;
         let goldPx = 0;
         let greenPx = 0;
         let amberPx = 0;
@@ -488,6 +502,9 @@
         let coloredAnyPx = 0;
 
         for (let y = cellY0 + 3; y < cellY1 - 3; y += 2) {
+          for (let x = Math.round(w * 0.012); x < Math.round(w * 0.062); x += 2) {
+            if (pxAt(x, y).lum < 155) plusMarginPx++;
+          }
           for (let x = Math.round(w * 0.068); x < nameRightX - 6; x += 3) {
             const p = pxAt(x, y);
             if (p.lum < 155) darkNamePx++;
@@ -519,8 +536,15 @@
           cellY1,
           cy: Math.round((cellY0 + cellY1) / 2),
           star: goldPx >= 10,
-          barColor
+          barColor,
+          plusMarginPx
         });
+      }
+      // Nếu dòng đầu tiên không có dấu + mở rộng, không có sao vàng, không có màu % (chính là hàng tiêu đề CHƯƠNG TRÌNH bị lọt vào) -> loại bỏ
+      if (gridRows.length >= 2 && gridRows[0].barColor === 'none' && !gridRows[0].star && gridRows[0].plusMarginPx < 6 && gridRows[0].cellY0 < h * 0.40) {
+        headerTopY = gridRows[0].cellY0;
+        headerBottomY = gridRows[0].cellY1;
+        gridRows.shift();
       }
       return { headerTopY, headerBottomY, gridRows, coloredPctRows };
     }
