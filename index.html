@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20261230_v49">
+  <link rel="stylesheet" href="suckhoe.css?v=20261230_v50">
   <link rel="stylesheet" href="baocaocvst.css?v=20261228_v7">
   <link rel="stylesheet" href="baocao8nttt.css?v=20261228_v9">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
@@ -132,8 +132,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261230_v278';
-        window.__PHANCA_APP_VERSION = '20261230_v280';
+        window.__PHANCA_APP_VERSION = '20261230_v281';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -926,8 +925,7 @@
                 </div>
                 <div>
                   <h3 class="sk-upload-title" id="skUploadTitle">Tải ảnh Chỉ số KPI hoặc Bảng BC Thi đua (Lũy kế)</h3>
-                  <p class="sk-upload-desc" id="skUploadDesc">Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán
-                      ảnh</strong>, kéo thả vào đây
+                  <p class="sk-upload-desc" id="skUploadDesc">Chọn 1 hoặc cả 2 ảnh cùng lúc, kéo thả vào đây
                     hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — lưu trực tiếp vào tab <strong>LŨY KẾ</strong> &amp;
                     đồng bộ ngay mọi thiết bị.</p>
                 </div>
@@ -940,7 +938,7 @@
                   <input type="file" id="skInputFile" class="sk-file-overlay" accept="image/*" multiple
                     aria-label="Chọn ảnh KPI hoặc BC Thi đua">
                 </label>
-                <button type="button" class="sk-btn sk-btn-paste" id="skBtnPasteImage"
+                <button type="button" class="sk-btn sk-btn-paste" id="skBtnPasteImage" hidden style="display:none;"
                   title="Bấm để tự động dán ảnh KPI hoặc BC Thi đua từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋 Dán
                   ảnh</button>
                 <button type="button" class="sk-btn sk-btn-blue" id="skBtnPickContest" hidden style="display:none;">🏆
@@ -982,8 +980,7 @@
           <!-- Empty State -->
           <div class="sk-empty-state" id="skEmptyState">
             <h3 class="sk-empty-title" id="skEmptyTitle">SIÊU THỊ NÀY CHƯA CÓ DỮ LIỆU PHÂN TÍCH</h3>
-            <p class="sk-empty-sub" id="skEmptySub">Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Dán
-                ảnh"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard và đồng bộ ngay tới tất
+            <p class="sk-empty-sub" id="skEmptySub">Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard và đồng bộ ngay tới tất
               cả thiết bị của siêu
               thị.</p>
             <button type="button" class="sk-btn sk-btn-primary" id="skBtnEmptySample">⚡ Xem thử Dashboard mẫu</button>
@@ -1035,7 +1032,7 @@
                     <input type="file" id="skNvInputFile" class="sk-file-overlay" accept="image/*" multiple
                       aria-label="Chọn ảnh báo cáo nhân viên">
                   </label>
-                  <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnPasteImg"
+                  <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnPasteImg" hidden style="display:none;"
                     title="Bấm để dán ảnh chụp DT QĐ NV hoặc Ma trận BC Thi đua NV từ bộ nhớ tạm (hoặc nhấn Ctrl+V / Cmd+V)">📋
                     Dán
                     ảnh</button>
@@ -1077,7 +1074,7 @@
                   <div class="sk-tdnv-queue-head-btns">
                     <label class="sk-btn sk-btn-sm sk-file-trigger" id="skTdNvQueueAddMore" for="skNvInputFile"
                       role="button" tabindex="0">➕ Thêm ảnh</label>
-                    <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skTdNvQueuePasteMore">📋 Dán
+                    <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skTdNvQueuePasteMore" hidden style="display:none;">📋 Dán
                       thêm</button>
                     <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skTdNvQueueClear">🗑️ Xóa
                       khay</button>
@@ -1119,12 +1116,12 @@
             <!-- Empty State Nhân Viên -->
             <div class="sk-empty-state" id="skNvEmptyState">
               <h3 class="sk-empty-title">1. CHƯA CÓ DỮ LIỆU DOANH THU HỢP NHẤT · NHÂN VIÊN · DT QUY ĐỔI</h3>
-              <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh báo cáo"</strong>, bấm <strong>"Dán ảnh"</strong> (hoặc
+              <p class="sk-empty-sub">Hãy bấm <strong>"Chọn ảnh báo cáo"</strong> (hoặc
                 nhấn <strong>Ctrl+V / Cmd+V</strong>) — hỗ trợ chọn cùng lúc cả ảnh <strong>DT QĐ NV</strong> lẫn
                 <strong>Ma trận BC Thi đua NV</strong>.
               </p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-                <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnEmptyPaste">📋 Dán ảnh trực tiếp</button>
+                <button type="button" class="sk-btn sk-btn-paste" id="skNvBtnEmptyPaste" hidden style="display:none;">📋 Dán ảnh trực tiếp</button>
                 <button type="button" class="sk-btn sk-btn-primary" id="skNvBtnEmptyRoster">⚙️ Cấu hình DS NV</button>
                 <button type="button" class="sk-btn" id="skNvBtnEmptyEditor">➕ Nhập / Dán bảng NV</button>
                 <button type="button" class="sk-btn sk-btn-blue" id="skNvBtnEmptySample">⚡ Xem thử mẫu NV</button>
@@ -7546,10 +7543,9 @@ RẺ HƠN</textarea>
   <!-- Triển Khai, Sức Khoẻ Siêu Thị & Báo Cáo CVST Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
   <script src="suckhoe-thidua.js?v=20261230_v21"></script>
-  <script src="suckhoe-nhanvien.js?v=20261230_v35"></script>
-  <script src="suckhoe-thidua-nv.js?v=20261230_v36"></script>
-  <script src="suckhoe-thidua-nv.js?v=20261230_v38"></script>
-  <script src="suckhoe.js?v=20261230_v41"></script>
+  <script src="suckhoe-nhanvien.js?v=20261230_v36"></script>
+  <script src="suckhoe-thidua-nv.js?v=20261230_v39"></script>
+  <script src="suckhoe.js?v=20261230_v42"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
   <script src="baocao8nttt.js?v=20261228_v11"></script>
 

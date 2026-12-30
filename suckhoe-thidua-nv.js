@@ -3732,9 +3732,6 @@
       tdnvState.lastExpandedKey = mergedRes.lastExpandedKey;
       tdnvState.pendingOrphans = mergedRes.pendingOrphans || [];
       if (tdnvState.data) {
-        tdnvState.data.programs.forEach((p) => {
-          if (p.staff && p.staff.length) tdnvState.expandedKeys[p.key] = true;
-        });
         tdnvState.filter = tdnvState.data.programs.some((p) => p.staff && p.staff.length) ? 'expanded' : 'all';
       }
       render();
@@ -4158,9 +4155,6 @@
           // Hiển thị kết quả tăng dần ngay sau mỗi ảnh xong để người dùng xem tức thì
           if (accData) {
             tdnvState.data = accData;
-            accData.programs.forEach((p) => {
-              if (p.staff && p.staff.length) tdnvState.expandedKeys[p.key] = true;
-            });
             tdnvState.filter = accData.programs.some((p) => p.staff && p.staff.length) ? 'expanded' : 'all';
             render();
           } else {
@@ -7404,12 +7398,20 @@
     },
     render,
     setData: (raw) => {
+      const prevData = tdnvState.data;
       const next = normalizeData(raw);
       tdnvState.data = next;
       if (next) {
-        next.programs.forEach((p) => {
-          if (p.staff && p.staff.length) tdnvState.expandedKeys[p.key] = true;
-        });
+        // Mặc định thu gọn toàn bộ thẻ ngành hàng trong mục 3; chỉ giữ trạng thái đang mở
+        // nếu người dùng đã chủ động bấm mở rộng trên cùng bộ dữ liệu trước đó.
+        if (!prevData) {
+          tdnvState.expandedKeys = {};
+        } else {
+          const validKeys = new Set(next.programs.map((p) => p.key));
+          Object.keys(tdnvState.expandedKeys).forEach((k) => {
+            if (!validKeys.has(k)) delete tdnvState.expandedKeys[k];
+          });
+        }
         tdnvState.filter = next.programs.some((p) => p.staff && p.staff.length) ? 'expanded' : 'all';
       } else {
         tdnvState.expandedKeys = {};
@@ -7430,9 +7432,6 @@
       const next = normalizeData({ ...SK_SAMPLE_STAFF_CONTEST, updatedAt: Date.now() });
       tdnvState.data = next;
       tdnvState.expandedKeys = {};
-      next.programs.forEach((p) => {
-        if (p.staff && p.staff.length) tdnvState.expandedKeys[p.key] = true;
-      });
       tdnvState.filter = 'expanded';
       tdnvState.viewMode = 'program';
       tdnvState.search = '';

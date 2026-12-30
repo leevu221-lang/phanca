@@ -153,7 +153,12 @@
   pointer-events: none;
 }
 
-#skBtnPickContest {
+#skBtnPickContest,
+#skBtnPasteImage,
+#skNvBtnPasteImg,
+#skTdNvQueuePasteMore,
+#skNvBtnEmptyPaste,
+#skRtStaffBtnPaste {
   display: none !important;
 }
 
@@ -1411,15 +1416,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
   }
+  #skUploadCard .sk-upload-btns {
+    grid-template-columns: 1fr;
+  }
   .sk-upload-btns .sk-btn {
     width: 100%;
     padding: 9px 7px;
     font-size: 0.74rem;
     border-radius: 10px;
     gap: 5px;
-  }
-  #skNvBtnOpenRoster {
-    grid-column: 1 / -1;
   }
   #skBtnPickContest,
   #skBtnLoadSample {
@@ -3382,7 +3387,8 @@
   }
   #skNvBtnExportPng,
   #skTdBtnExportCombined,
-  #skTdBtnExportPng {
+  #skTdBtnExportPng,
+  #skRtStaffBtnExportPng {
     order: -1;
     grid-column: 1 / -1;
     padding: 9px 10px;
@@ -5153,7 +5159,7 @@
   .sk-tdnv-queue-head-btns {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
   }
   .sk-tdnv-queue-head-btns .sk-btn {

@@ -2178,8 +2178,8 @@
     }
     if (uploadDesc) {
       uploadDesc.innerHTML = isRt
-        ? 'Chọn hoặc <strong>dán ảnh báo cáo REALTIME</strong> (KPI trong ngày, BC Thi đua ngày, hoặc <strong>Doanh thu Nhân viên Realtime</strong>) — lưu &amp; đồng bộ riêng vào tab <strong>REALTIME</strong>.'
-        : 'Chọn 1 hoặc cả 2 ảnh cùng lúc, bấm <strong>Dán ảnh</strong>, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — lưu trực tiếp vào tab <strong>LŨY KẾ</strong> &amp; đồng bộ ngay mọi thiết bị.';
+        ? 'Chọn ảnh báo cáo <strong>REALTIME</strong> (KPI trong ngày, BC Thi đua ngày, hoặc <strong>Doanh thu Nhân viên Realtime</strong>) — lưu &amp; đồng bộ riêng vào tab <strong>REALTIME</strong>.'
+        : 'Chọn 1 hoặc cả 2 ảnh cùng lúc, kéo thả vào đây hoặc nhấn <strong>Ctrl+V / Cmd+V</strong> — lưu trực tiếp vào tab <strong>LŨY KẾ</strong> &amp; đồng bộ ngay mọi thiết bị.';
     }
     if (emptyTitle) {
       emptyTitle.textContent = isRt
@@ -2188,8 +2188,8 @@
     }
     if (emptySub) {
       emptySub.innerHTML = isRt
-        ? 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Dán ảnh"</strong> chụp màn hình <strong>REALTIME</strong> để theo dõi tiến độ trong ngày.'
-        : 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> hoặc <strong>"Dán ảnh"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard Lũy kế và đồng bộ ngay tới tất cả thiết bị.';
+        ? 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> chụp màn hình <strong>REALTIME</strong> để theo dõi tiến độ trong ngày.'
+        : 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard Lũy kế và đồng bộ ngay tới tất cả thiết bị.';
     }
   }
 

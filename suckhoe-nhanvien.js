@@ -1630,7 +1630,7 @@
                 <span>📷 Chọn ảnh DT NV Realtime</span>
                 <input type="file" id="skRtStaffInputFile" class="sk-file-overlay" accept="image/*" aria-label="Chọn ảnh DT NV Realtime">
               </label>
-              <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
+              <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" hidden style="display:none;" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
               <button type="button" class="sk-btn sk-btn-sm" id="skRtStaffBtnRoster">⚙️ Cấu hình DS NV${rosterMembers.length ? ` (${rosterMembers.length})` : ''}</button>
             </div>
           </div>
@@ -1745,7 +1745,7 @@
               <span>📷 Chọn ảnh</span>
               <input type="file" id="skRtStaffInputFile" class="sk-file-overlay" accept="image/*" aria-label="Chọn ảnh DT NV Realtime">
             </label>
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-paste" id="skRtStaffBtnPaste" hidden style="display:none;" title="Bấm để dán ảnh trực tiếp từ bộ nhớ tạm">📋 Dán ảnh</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skRtStaffBtnExportPng">📸 Xuất ảnh PNG</button>
             <button type="button" class="sk-btn sk-btn-sm sk-btn-danger" id="skRtStaffBtnClear">🗑️ Xóa</button>
           </div>
