@@ -1397,11 +1397,12 @@
     const st = getStoreState();
     const storeCode = st.storeCode || '';
     const totalFundVnd = parseFundVnd(rwState.fundInput);
-    const splitTeamVnd = totalFundVnd !== null ? Math.round(totalFundVnd * 0.6) : null;
+    const splitTeamGrossVnd = totalFundVnd !== null ? Math.round(totalFundVnd * 0.6) : null;
     const splitManagerVnd = totalFundVnd !== null ? Math.round(totalFundVnd * 0.3) : null;
     const splitShiftVnd = totalFundVnd !== null ? Math.round(totalFundVnd * 0.1) : null;
-    const splitStoreFundVnd = splitTeamVnd !== null ? Math.round(splitTeamVnd * 0.5) : null;
-    const autoStaffFundVnd = splitTeamVnd !== null ? (splitTeamVnd - splitStoreFundVnd) : null;
+    const splitStoreFundVnd = splitTeamGrossVnd !== null ? Math.round(splitTeamGrossVnd * 0.5) : null;
+    const splitTeamVnd = splitTeamGrossVnd !== null ? (splitTeamGrossVnd - splitStoreFundVnd) : null;
+    const autoStaffFundVnd = splitTeamVnd;
 
     const manualStaffFund = parseFundMillion(rwState.staffFundInput);
     const inheritedFund = (manualStaffFund === null && autoStaffFundVnd !== null && autoStaffFundVnd > 0)
@@ -1560,6 +1561,7 @@
       teamTotalTiered,
       teamTotalCapped,
       totalFundVnd,
+      splitTeamGrossVnd,
       splitTeamVnd,
       splitManagerVnd,
       splitShiftVnd,
@@ -1744,7 +1746,7 @@
               <tbody>
                 <tr class="is-team">
                   <td class="sk-rwnv-split-name">Tập Thể Siêu Thị</td>
-                  <td class="sk-rwnv-split-pct"><strong>60%</strong></td>
+                  <td class="sk-rwnv-split-pct"><strong>30%</strong> <span class="sk-rwnv-split-note">(1/2 của 60%)</span></td>
                   <td class="sk-rwnv-split-amt">${stats.splitTeamVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitTeamVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
                 </tr>
                 <tr class="is-mgr">
@@ -1759,7 +1761,7 @@
                 </tr>
                 <tr class="is-store-fund">
                   <td class="sk-rwnv-split-name">Quỹ Siêu Thị</td>
-                  <td class="sk-rwnv-split-pct"><span class="sk-rwnv-split-subratio"><strong>50%</strong> Tập Thể Siêu Thị</span></td>
+                  <td class="sk-rwnv-split-pct"><span class="sk-rwnv-split-subratio"><strong>30%</strong> <span class="sk-rwnv-split-note">(1/2 Tập Thể Siêu Thị)</span></span></td>
                   <td class="sk-rwnv-split-amt">${stats.splitStoreFundVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitStoreFundVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
                 </tr>
               </tbody>
@@ -1783,7 +1785,7 @@
               <span>💰 Quỹ thưởng chia NV (VNĐ):</span>
               <input type="text" inputmode="numeric" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
                 value="${esc(formatVndLiveInput(rwState.staffFundInput))}" placeholder="${stats.fundFromTotal ? `${formatVndLiveInput(String(stats.autoStaffFundVnd))}` : 'VD: 9.000.000'}">
-              ${stats.fundFromTotal ? `<span class="sk-rw-rec-sub">(tự lấy 50% Tập Thể ST còn lại: ${esc(fmtVndShort(stats.autoStaffFundVnd))})</span>` : ''}
+              ${stats.fundFromTotal ? `<span class="sk-rw-rec-sub">(tự lấy từ Tập Thể ST: ${esc(fmtVndShort(stats.autoStaffFundVnd))})</span>` : ''}
             </label>
             <div class="sk-rwnv-toppct-wrap" title="Nhập % danh sách nhân viên đứng đầu được chia thưởng (VD: 50 = Top 50%, 100 = toàn bộ NV)">
               <label class="sk-rw-fund-input-wrap" for="skRwNvTopPctInput">
