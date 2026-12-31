@@ -499,11 +499,17 @@
     return formatVndLiveInput(s);
   }
 
-  function parseFundMillion(raw) {
+  function parseFundVnd(raw) {
     const digits = String(raw || '').replace(/\D+/g, '');
     if (!digits) return null;
     const vnd = Number(digits);
     if (!Number.isFinite(vnd) || vnd <= 0) return null;
+    return Math.round(vnd);
+  }
+
+  function parseFundMillion(raw) {
+    const vnd = parseFundVnd(raw);
+    if (vnd === null) return null;
     return vnd / 1000000;
   }
 
@@ -1390,11 +1396,19 @@
 
     const st = getStoreState();
     const storeCode = st.storeCode || '';
+    const totalFundVnd = parseFundVnd(rwState.fundInput);
+    const splitTeamVnd = totalFundVnd !== null ? Math.round(totalFundVnd * 0.6) : null;
+    const splitManagerVnd = totalFundVnd !== null ? Math.round(totalFundVnd * 0.3) : null;
+    const splitShiftVnd = totalFundVnd !== null ? Math.round(totalFundVnd * 0.1) : null;
+    const splitStoreFundVnd = splitTeamVnd !== null ? Math.round(splitTeamVnd * 0.5) : null;
+    const autoStaffFundVnd = splitTeamVnd !== null ? (splitTeamVnd - splitStoreFundVnd) : null;
+
     const manualStaffFund = parseFundMillion(rwState.staffFundInput);
-    const storeFund = parseFundMillion(rwState.fundInput);
-    const inheritedFund = (manualStaffFund === null && storeFund !== null) ? (storeFund * 0.6) : null;
+    const inheritedFund = (manualStaffFund === null && autoStaffFundVnd !== null && autoStaffFundVnd > 0)
+      ? (autoStaffFundVnd / 1000000)
+      : null;
     const fundTeamMillion = manualStaffFund !== null ? manualStaffFund : inheritedFund;
-    const fundFromTab1 = manualStaffFund === null && inheritedFund !== null;
+    const fundFromTotal = manualStaffFund === null && inheritedFund !== null;
 
     const staffRows = matrixRows.map((row, idx) => {
       const tierBreakdown = {}; // { tierIdx: count }
@@ -1545,8 +1559,15 @@
       teamAvgPerProgPct,
       teamTotalTiered,
       teamTotalCapped,
+      totalFundVnd,
+      splitTeamVnd,
+      splitManagerVnd,
+      splitShiftVnd,
+      splitStoreFundVnd,
+      autoStaffFundVnd,
       fundTeamMillion,
-      fundFromTab1,
+      fundFromTab1: fundFromTotal,
+      fundFromTotal,
       topPct,
       eligibleCount,
       eligibleTotalSum
@@ -1707,27 +1728,42 @@
         </div>
 
         ${rwState.staffCollapsed ? '' : `
-        <!-- 4 Ô Tổng Kết Hệ Số Toàn Đội -->
-        <div class="sk-td-summary-grid sk-rw-kpi-grid">
-          <div class="sk-td-stat" style="background:#eff6ff;border-color:#93c5fd;">
-            <span class="sk-td-stat-lbl">Tổng Hệ Số Toàn Đội</span>
-            <span class="sk-td-stat-val" style="color:#1d4ed8;">${sumTeamStr}</span>
-            <span class="sk-td-stat-sub">TB <strong>${stats.teamAvgPerStaff}</strong> điểm / NV (${stats.totalStaff} NV)</span>
+        <!-- 1. TỈ LỆ CHIA THƯỞNG (thay thế 4 ô tổng kết theo biểu mẫu) -->
+        <div class="sk-rwnv-split-card">
+          <div class="sk-rwnv-split-head">
+            <h5 class="sk-rwnv-split-title">1. TỈ LỆ CHIA THƯỞNG</h5>
+            <label class="sk-rwnv-total-input-wrap" for="skRwNvTotalFundInput">
+              <span>Tổng thưởng (VNĐ):</span>
+              <input type="text" inputmode="numeric" id="skRwNvTotalFundInput" class="sk-input sk-rwnv-total-input"
+                value="${esc(formatVndLiveInput(rwState.fundInput))}" placeholder="VD: 30.000.000"
+                aria-label="Nhập tổng thưởng siêu thị (VNĐ)">
+            </label>
           </div>
-          <div class="sk-td-stat is-pass">
-            <span class="sk-td-stat-lbl">Top 1 Dẫn Đầu Hệ Số</span>
-            <span class="sk-td-stat-val" style="font-size:1.12rem;">${stats.top1 ? esc(stats.top1.name) : '—'}</span>
-            <span class="sk-td-stat-sub">${stats.top1 ? `Tổng <strong>${Math.round(stats.top1.sumRecognized * 100) / 100}</strong> (${stats.top1.tieredCount}/${stats.totalCols} NH ≥ 1.0)` : '—'}</span>
-          </div>
-          <div class="sk-td-stat">
-            <span class="sk-td-stat-lbl">TB Hệ Số / Ngành (Toàn Đội)</span>
-            <span class="sk-td-stat-val" style="color:#1e3a8a;">${fmtCoeff(stats.teamAvgPerProg)}</span>
-            <span class="sk-td-stat-sub">Tương đương <strong>${fmtPct2(stats.teamAvgPerProgPct)}</strong> / ${stats.totalCols} NH</span>
-          </div>
-          <div class="sk-td-stat is-near">
-            <span class="sk-td-stat-lbl">Tổng Lượt Đạt Hệ Số (≥ 1.0)</span>
-            <span class="sk-td-stat-val">${stats.teamTotalTiered} lượt</span>
-            <span class="sk-td-stat-sub">Trong đó <strong>${stats.teamTotalCapped}</strong> lượt kịch trần ${esc(fmtCoeffShort(stats.topCoeff))}</span>
+          <div class="sk-rwnv-split-table-wrap">
+            <table class="sk-rwnv-split-table">
+              <tbody>
+                <tr class="is-team">
+                  <td class="sk-rwnv-split-name">Tập Thể Siêu Thị</td>
+                  <td class="sk-rwnv-split-pct"><strong>60%</strong></td>
+                  <td class="sk-rwnv-split-amt">${stats.splitTeamVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitTeamVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
+                </tr>
+                <tr class="is-mgr">
+                  <td class="sk-rwnv-split-name">Quản Lý</td>
+                  <td class="sk-rwnv-split-pct"><strong>30%</strong></td>
+                  <td class="sk-rwnv-split-amt">${stats.splitManagerVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitManagerVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
+                </tr>
+                <tr class="is-shift">
+                  <td class="sk-rwnv-split-name">All Trưởng Ca</td>
+                  <td class="sk-rwnv-split-pct"><strong>10%</strong></td>
+                  <td class="sk-rwnv-split-amt">${stats.splitShiftVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitShiftVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
+                </tr>
+                <tr class="is-store-fund">
+                  <td class="sk-rwnv-split-name">Quỹ Siêu Thị</td>
+                  <td class="sk-rwnv-split-pct"><span class="sk-rwnv-split-subratio"><strong>50%</strong> Tập Thể Siêu Thị</span></td>
+                  <td class="sk-rwnv-split-amt">${stats.splitStoreFundVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitStoreFundVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -1746,8 +1782,8 @@
             <label class="sk-rw-fund-input-wrap" title="Nhập số tiền quỹ thưởng tập thể (VD: 9.000.000) để tự tính cột Thưởng dự kiến = (Hệ số NV / Tổng hệ số nhóm được chia) × Quỹ thưởng">
               <span>💰 Quỹ thưởng chia NV (VNĐ):</span>
               <input type="text" inputmode="numeric" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
-                value="${esc(formatVndLiveInput(rwState.staffFundInput))}" placeholder="${stats.fundFromTab1 ? `${formatVndLiveInput(String(Math.round(stats.fundTeamMillion * 1000000)))}` : 'VD: 9.000.000'}">
-              ${stats.fundFromTab1 ? `<span class="sk-rw-rec-sub">(tự lấy 60% từ Tab 1: ${esc(fmtVndShort(Math.round(stats.fundTeamMillion * 1000000)))})</span>` : ''}
+                value="${esc(formatVndLiveInput(rwState.staffFundInput))}" placeholder="${stats.fundFromTotal ? `${formatVndLiveInput(String(stats.autoStaffFundVnd))}` : 'VD: 9.000.000'}">
+              ${stats.fundFromTotal ? `<span class="sk-rw-rec-sub">(tự lấy 50% Tập Thể ST còn lại: ${esc(fmtVndShort(stats.autoStaffFundVnd))})</span>` : ''}
             </label>
             <div class="sk-rwnv-toppct-wrap" title="Nhập % danh sách nhân viên đứng đầu được chia thưởng (VD: 50 = Top 50%, 100 = toàn bộ NV)">
               <label class="sk-rw-fund-input-wrap" for="skRwNvTopPctInput">
@@ -1834,6 +1870,27 @@
         if (nextInp) {
           nextInp.focus();
           try { nextInp.setSelectionRange(caret, caret); } catch (e) { }
+        }
+      });
+    }
+
+    const totalFundInp = document.getElementById('skRwNvTotalFundInput');
+    if (totalFundInp) {
+      totalFundInp.addEventListener('input', () => {
+        const rawVal = totalFundInp.value || '';
+        const rawCaret = totalFundInp.selectionStart ?? rawVal.length;
+        const digitsBefore = rawVal.slice(0, rawCaret).replace(/\D+/g, '').length;
+        const formatted = formatVndLiveInput(rawVal);
+        rwState.fundInput = formatted;
+        rwState.staffFundInput = '';
+        saveStorePref(storeCode);
+        render();
+        renderStaff();
+        const nextInp = document.getElementById('skRwNvTotalFundInput');
+        if (nextInp) {
+          nextInp.focus();
+          const nextPos = caretAfterDigits(formatted, digitsBefore);
+          try { nextInp.setSelectionRange(nextPos, nextPos); } catch (e) { }
         }
       });
     }
@@ -1980,7 +2037,7 @@
       `${stats.totalStaff} NV × ${stats.totalCols} ngành hàng`,
       cfg.subMode === 'zero' ? 'Chỉ cộng hệ số từ 1.0 trở lên' : `Cộng cả % thực tế < ${fmtPctClean(stats.firstMinPct)}`,
       isFilteredTop ? `Chia Top ${topPctLabel}% (${stats.eligibleCount}/${stats.totalStaff} NV)` : '',
-      hasFund ? `Quỹ Tập Thể: ${fmtVndShort(Math.round(stats.fundTeamMillion * 1000000))}` : ''
+      hasFund ? `Quỹ chia NV: ${fmtVndShort(Math.round(stats.fundTeamMillion * 1000000))}` : ''
     ].filter(Boolean);
     ctx.fillText(subParts.join('  •  '), padX + 22, 18 + 63, innerW - 44);
 

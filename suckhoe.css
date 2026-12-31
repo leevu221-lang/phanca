@@ -6898,6 +6898,173 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   display: flex;
 }
 
+/* Bảng 1. TỈ LỆ CHIA THƯỞNG (Mục 5 - Sức Khoẻ NV) */
+.sk-rwnv-split-card {
+  border: 1.5px solid #86efac;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.08);
+}
+
+.sk-rwnv-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, #bbf7d0 0%, #dcfce7 100%);
+  border-bottom: 1.5px solid #86efac;
+}
+
+.sk-rwnv-split-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.01em;
+}
+
+.sk-rwnv-total-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #14532d;
+}
+
+.sk-rwnv-total-input {
+  width: 158px !important;
+  padding: 6px 10px !important;
+  font-size: 0.88rem !important;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  background: #ffffff !important;
+  border-color: #4ade80 !important;
+  color: #0f172a !important;
+}
+
+.sk-rwnv-total-input:focus {
+  border-color: #16a34a !important;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16) !important;
+}
+
+.sk-rwnv-split-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sk-rwnv-split-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.sk-rwnv-split-table td {
+  padding: 9px 14px;
+  border-bottom: 1px solid #cbd5e1;
+  vertical-align: middle;
+}
+
+.sk-rwnv-split-table tr:last-child td {
+  border-bottom: none;
+}
+
+.sk-rwnv-split-name {
+  font-weight: 700;
+  color: #0f172a;
+  width: 44%;
+  border-right: 1px solid #cbd5e1;
+}
+
+.sk-rwnv-split-pct {
+  font-weight: 800;
+  color: #0f172a;
+  width: 28%;
+  border-right: 1px solid #cbd5e1;
+  white-space: nowrap;
+}
+
+.sk-rwnv-split-amt {
+  text-align: right;
+  font-weight: 800;
+  color: #15803d;
+  width: 28%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sk-rwnv-split-table tr.is-mgr .sk-rwnv-split-amt {
+  color: #1d4ed8;
+}
+
+.sk-rwnv-split-table tr.is-shift .sk-rwnv-split-amt {
+  color: #b45309;
+}
+
+.sk-rwnv-split-table tr.is-store-fund td {
+  background: #f0fdf4;
+  border-top: 1.5px solid #86efac;
+}
+
+.sk-rwnv-split-table tr.is-store-fund .sk-rwnv-split-name {
+  color: #166534;
+  font-weight: 800;
+}
+
+.sk-rwnv-split-table tr.is-store-fund .sk-rwnv-split-amt {
+  color: #166534;
+}
+
+.sk-rwnv-split-subratio {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #166534;
+}
+
+.sk-rwnv-split-empty {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .sk-rwnv-split-head {
+    padding: 9px 11px;
+  }
+  .sk-rwnv-total-input-wrap {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .sk-rwnv-total-input {
+    width: 150px !important;
+  }
+  .sk-rwnv-split-table {
+    font-size: 0.8rem;
+  }
+  .sk-rwnv-split-table td {
+    padding: 8px 10px;
+  }
+  .sk-rwnv-split-name {
+    width: 38%;
+  }
+  .sk-rwnv-split-pct {
+    width: 34%;
+    white-space: normal;
+  }
+  .sk-rwnv-split-amt {
+    width: 28%;
+  }
+  .sk-rwnv-split-subratio {
+    font-size: 0.74rem;
+  }
+}
+
 .sk-rwnv-fund-controls {
   display: flex;
   align-items: center;
