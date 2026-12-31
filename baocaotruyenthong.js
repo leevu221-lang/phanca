@@ -1006,9 +1006,16 @@
   }
 
   // ========================================================================
-  // TỰ ĐỘNG DỌN ẢNH CŨ QUÁ HẠN (MẶC ĐỊNH 10 NGÀY)
+  // TỰ ĐỘNG DỌN ẢNH CŨ QUÁ HẠN (GIỮ ĐÚNG 10 NGÀY GẦN NHẤT: QUA NGÀY 11 XÓA NGÀY 1)
   // ========================================================================
-  function purgeLocalCachesBefore(cutoffIso, retentionDays) {
+  function getRetentionCutoffIso(todayIso, retentionDays) {
+    const days = normalizeRetentionDays(retentionDays);
+    // Tính cả ngày hiện tại là ngày thứ N -> giữ từ (today - (N - 1)) đến today.
+    // VD N = 10: ngày 10 giữ ngày 1..10; sang ngày 11 giữ ngày 2..11 và xóa ảnh ngày 1!
+    return shiftIsoDate(todayIso || getTodayIso(), -(days - 1));
+  }
+
+  function purgeLocalCachesBefore(cutoffIso) {
     try {
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -1023,7 +1030,7 @@
       toRemove.forEach((k) => { try { localStorage.removeItem(k); } catch (e) { } });
     } catch (e) { }
 
-    const cutoffMs = Date.now() - normalizeRetentionDays(retentionDays) * 86400000;
+    const cutoffMs = parseIsoDateLocal(cutoffIso).getTime();
     openPhotoIdb().then((idb) => {
       if (!idb) return;
       try {
@@ -1074,8 +1081,10 @@
   async function runExpiredPhotoCleanup(opts = {}) {
     const force = Boolean(opts && opts.force);
     const days = normalizeRetentionDays(opts && opts.retentionDays !== undefined ? opts.retentionDays : state.retentionDays);
-    const todayIso = getTodayIso();
-    const cutoffIso = shiftIsoDate(todayIso, -days);
+    const todayIso = (opts && typeof opts.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.todayIso))
+      ? opts.todayIso
+      : getTodayIso();
+    const cutoffIso = getRetentionCutoffIso(todayIso, days);
 
     if (state.cleanupRunning) return { ok: false, skipped: true, reason: 'busy' };
     if (!force && (!state.autoCleanupEnabled || state.lastCleanupDate === todayIso)) {
@@ -1085,7 +1094,7 @@
     state.cleanupRunning = true;
     if (state.adminModalOpen && state.adminTab === 'storage') renderAdminModal();
 
-    purgeLocalCachesBefore(cutoffIso, days);
+    purgeLocalCachesBefore(cutoffIso);
 
     const db = getDb();
     if (!db) {
@@ -1507,7 +1516,8 @@
       const col = db.collection(getCollectionName());
 
       if (newPhotos.length > 0) {
-        const expireAtDate = new Date(now + normalizeRetentionDays(state.retentionDays) * 86400000);
+        // Ảnh lưu đúng N ngày gần nhất: ngày 1 hết hạn đúng 00:00 sang ngày (N+1) (VD 10 ngày -> sang ngày 11 xóa ngày 1)
+        const expireAtDate = parseIsoDateLocal(shiftIsoDate(dateKey, normalizeRetentionDays(state.retentionDays)));
         await runWithConcurrency(newPhotos, BCTT_UPLOAD_CONCURRENCY, (ph) =>
           withRetry(() => col.doc(BCTT_IMG_DOC_PREFIX + ph.photoId).set({
             photoId: ph.photoId,
@@ -1816,6 +1826,7 @@
     if (state.autoFollowToday && state.selectedDate !== today) {
       state.selectedDate = today;
       subscribeDayDoc(today, true);
+      scheduleDailyAutoCleanup();
       return true;
     }
     return false;
@@ -2596,7 +2607,7 @@
         <div class="bctt-hero-top">
           <div class="bctt-hero-left">
             <h2 class="bctt-hero-title">📣 BÁO CÁO TRUYỀN THÔNG</h2>
-            <p class="bctt-hero-sub">3 khung giờ <b>9h · 12h · 15h</b> • Mỗi NV tối đa <b>3 ảnh</b> (đủ 3 ảnh = <b>Hoàn tất báo cáo</b>)</p>
+            <p class="bctt-hero-sub">3 khung giờ <b>9h · 12h · 15h</b> • Đủ <b>3 ảnh</b> = <b>Hoàn tất</b> • Lưu ảnh <b>${state.retentionDays} ngày gần nhất</b> (qua ngày ${state.retentionDays + 1} tự xóa ngày 1)</p>
             ${state.isAdmin ? `<div class="bctt-hero-user-row"><span class="bctt-user-chip is-admin">👑 Chế độ Quản trị (Quản lý DS nhân viên)</span></div>` : ''}
           </div>
           <div class="bctt-hero-actions">
@@ -3222,17 +3233,18 @@
       </div>
     `;
 
-    const cutoffPreviewIso = shiftIsoDate(getTodayIso(), -state.retentionDays);
+    const todayPreviewIso = getTodayIso();
+    const cutoffPreviewIso = getRetentionCutoffIso(todayPreviewIso, state.retentionDays);
     const lastStats = state.lastCleanupStats;
     const tabStorageHtml = `
       <form class="bctt-admin-form" id="bcttAdminStorageForm">
-        <div class="bctt-admin-form-title">🧹 Tự động xóa ảnh Truyền thông cũ (tiết kiệm dung lượng Firebase)</div>
+        <div class="bctt-admin-form-title">🧹 Tự động giữ ảnh ${state.retentionDays} ngày gần nhất (qua ngày ${state.retentionDays + 1} xóa ngày 1)</div>
         <label class="bctt-storage-toggle">
           <input type="checkbox" id="bcttAutoCleanupChk"${state.autoCleanupEnabled ? ' checked' : ''}>
-          <span><strong>Bật tự động dọn ảnh quá hạn mỗi ngày</strong> (chỉ xóa file ảnh nặng — vẫn giữ lịch sử số ảnh từng khung giờ)</span>
+          <span><strong>Bật tự động dọn ảnh quá hạn mỗi ngày</strong> — luôn giữ đúng <strong>${state.retentionDays} ngày gần nhất</strong>, sang ngày thứ ${state.retentionDays + 1} tự động xóa ảnh ngày thứ 1 (vẫn giữ lịch sử số ảnh từng khung giờ)</span>
         </label>
         <div class="bctt-field-group">
-          <label class="bctt-field-lbl" for="bcttRetentionDaysInp">Số ngày giữ ảnh (mặc định 10 ngày)</label>
+          <label class="bctt-field-lbl" for="bcttRetentionDaysInp">Số ngày lưu ảnh gần nhất (mặc định 10 ngày)</label>
           <div class="bctt-retention-presets">
             ${[7, 10, 14, 30].map((dVal) => `
               <button type="button" class="bctt-pill-tab${state.retentionDays === dVal ? ' is-active' : ''}" data-bctt-preset-days="${dVal}">${dVal} ngày${dVal === 10 ? ' (Mặc định)' : ''}</button>
@@ -3240,11 +3252,11 @@
           </div>
           <div class="bctt-retention-custom-row">
             <input type="number" id="bcttRetentionDaysInp" class="bctt-input bctt-input-sm" min="1" max="90" value="${state.retentionDays}">
-            <span>ngày (tự xóa ảnh trước ngày <strong>${escapeHtml(formatDateVn(cutoffPreviewIso))}</strong>)</span>
+            <span>ngày gần nhất (giữ từ <strong>${escapeHtml(formatDateVn(cutoffPreviewIso))}</strong> → <strong>${escapeHtml(formatDateVn(todayPreviewIso))}</strong>, tự xóa ảnh trước ngày <strong>${escapeHtml(formatDateVn(cutoffPreviewIso))}</strong>)</span>
           </div>
         </div>
         <div class="bctt-storage-info">
-          <div>📅 Chính sách: <strong>${state.autoCleanupEnabled ? `Giữ ảnh ${state.retentionDays} ngày gần nhất` : 'Đang tắt tự động dọn'}</strong></div>
+          <div>📅 Chính sách: <strong>${state.autoCleanupEnabled ? `Lưu ảnh ${state.retentionDays} ngày gần nhất (${formatDateVn(cutoffPreviewIso)} → ${formatDateVn(todayPreviewIso)})` : 'Đang tắt tự động dọn'}</strong></div>
           <div>🕒 Lần dọn gần nhất: <strong>${lastStats && lastStats.ranAt ? `${formatDateTimeShort(lastStats.ranAt)} — đã xóa ${lastStats.deletedPhotos || 0} ảnh (${lastStats.cleanedDays || 0} ngày)` : 'Chưa phát sinh ảnh quá hạn'}</strong></div>
         </div>
         <div class="bctt-admin-form-actions">
@@ -3657,6 +3669,7 @@
       submitCurrentReport,
       deleteSinglePhotoFromReport,
       deleteMemberReport,
+      getRetentionCutoffIso,
       runExpiredPhotoCleanup,
       verifyAdminPin,
       openAdminEntry,
