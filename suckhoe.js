@@ -71,7 +71,7 @@
     pendingSyncKeys: [],
     pendingTargetSync: false,
     localFieldWriteAt: {},
-    targetOverrides: { updatedAt: 0, realtime: null, cumulative: null },
+    targetOverrides: { updatedAt: 0, realtime: null, cumulative: null, rewardPrefs: null },
     current: null, // Lũy kế
     realtimeCurrent: null, // Realtime trong ngày
     sourceImageUrl: '',
@@ -274,6 +274,10 @@
           if (nextC !== curC) tdMod.setContest(nextC, p);
         }
       });
+    }
+    const rwMod = typeof window !== 'undefined' ? window.SucKhoeThuongModule : null;
+    if (rwMod && typeof rwMod.setRewardPrefs === 'function' && skState.targetOverrides && skState.targetOverrides.rewardPrefs) {
+      rwMod.setRewardPrefs(skState.targetOverrides.rewardPrefs, { silent: true });
     }
   }
 
@@ -4547,6 +4551,7 @@
         updatedAt: Number(skState.targetOverrides && skState.targetOverrides.updatedAt) || Date.now(),
         realtime: (skState.targetOverrides && skState.targetOverrides.realtime) || null,
         cumulative: (skState.targetOverrides && skState.targetOverrides.cumulative) || null,
+        rewardPrefs: (skState.targetOverrides && skState.targetOverrides.rewardPrefs) || null,
         pendingTargetSync: Boolean(skState.pendingTargetSync)
       }));
     } catch (e) { }
@@ -4581,6 +4586,23 @@
         }
       }
     });
+    if (data.rewardPrefs && typeof data.rewardPrefs === 'object') {
+      const incPrefs = {
+        fundInput: String(data.rewardPrefs.fundInput || ''),
+        staffTopPctInput: String(data.rewardPrefs.staffTopPctInput || '100'),
+        selectedChannel: String(data.rewardPrefs.selectedChannel || ''),
+        updatedAt: Number(data.rewardPrefs.updatedAt) || 0
+      };
+      const localPrefs = skState.targetOverrides && skState.targetOverrides.rewardPrefs;
+      const localTs = Number(localPrefs && localPrefs.updatedAt) || 0;
+      if (incPrefs.updatedAt >= localTs) {
+        const sameP = localPrefs && JSON.stringify(localPrefs) === JSON.stringify(incPrefs);
+        if (!sameP) {
+          skState.targetOverrides.rewardPrefs = incPrefs;
+          changed = true;
+        }
+      }
+    }
     const remoteTs = Number(data.updatedAt) || 0;
     if (remoteTs > (skState.targetOverrides.updatedAt || 0)) {
       skState.targetOverrides.updatedAt = remoteTs;
@@ -4612,7 +4634,8 @@
       storeCode: skState.storeCode,
       updatedAt: Number(skState.targetOverrides.updatedAt) || Date.now(),
       realtime: skState.targetOverrides.realtime || null,
-      cumulative: skState.targetOverrides.cumulative || null
+      cumulative: skState.targetOverrides.cumulative || null,
+      rewardPrefs: skState.targetOverrides.rewardPrefs || null
     });
     const docRef = db.collection(getFirestoreCol()).doc(getTargetDocId(skState.storeCode));
     const attemptWrite = async () => {
@@ -4647,6 +4670,28 @@
         return false;
       }
     }
+  }
+
+  async function syncRewardPrefsNow(prefsObj) {
+    if (!skState.storeCode || !prefsObj || typeof prefsObj !== 'object') return false;
+    const nowTs = Math.max(
+      Number(prefsObj.updatedAt) || 0,
+      (Number(skState.targetOverrides && skState.targetOverrides.updatedAt) || 0) + 1,
+      Date.now()
+    );
+    skState.targetOverrides.rewardPrefs = {
+      fundInput: String(prefsObj.fundInput || ''),
+      staffTopPctInput: String(prefsObj.staffTopPctInput || '100'),
+      selectedChannel: String(prefsObj.selectedChannel || ''),
+      updatedAt: nowTs
+    };
+    skState.targetOverrides.updatedAt = Math.max(Number(skState.targetOverrides.updatedAt) || 0, nowTs);
+    saveTargetLocalCache();
+    const [tOk, sOk] = await Promise.all([
+      syncTargetOverridesToCloud(),
+      syncActiveStoreToCloud(['targetOverrides'])
+    ]);
+    return Boolean(tOk || sOk);
   }
 
   function saveStoreLocalCache() {
@@ -4866,6 +4911,9 @@
       if (data.rewardRuleConfig) {
         window.SucKhoeThuongModule.setRuleConfig(data.rewardRuleConfig);
       }
+    }
+    if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.setRewardPrefs === 'function' && skState.targetOverrides && skState.targetOverrides.rewardPrefs) {
+      window.SucKhoeThuongModule.setRewardPrefs(skState.targetOverrides.rewardPrefs, { silent: true });
     }
     saveStoreLocalCache();
     renderAuthViewState();
@@ -5325,7 +5373,7 @@
     skState.pendingSyncKeys = [];
     skState.pendingTargetSync = false;
     skState.localFieldWriteAt = {};
-    skState.targetOverrides = { updatedAt: 0, realtime: null, cumulative: null };
+    skState.targetOverrides = { updatedAt: 0, realtime: null, cumulative: null, rewardPrefs: null };
     if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
       window.SucKhoeThiDuaModule.clearContest('all');
     }
@@ -5465,6 +5513,9 @@
         if (window.SucKhoeThuongModule && seed.rewardRuleConfig && typeof window.SucKhoeThuongModule.setRuleConfig === 'function') {
           window.SucKhoeThuongModule.setRuleConfig(seed.rewardRuleConfig);
         }
+      }
+      if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.setRewardPrefs === 'function' && skState.targetOverrides && skState.targetOverrides.rewardPrefs) {
+        window.SucKhoeThuongModule.setRewardPrefs(skState.targetOverrides.rewardPrefs, { silent: true });
       }
       saveTargetLocalCache();
       saveStoreLocalCache();
@@ -6151,6 +6202,9 @@
         window.SucKhoeThuongModule.setRuleConfig(cached.rewardRuleConfig);
       }
     }
+    if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.setRewardPrefs === 'function' && skState.targetOverrides && skState.targetOverrides.rewardPrefs) {
+      window.SucKhoeThuongModule.setRewardPrefs(skState.targetOverrides.rewardPrefs, { silent: true });
+    }
     setStorePeriod(readInitialStorePeriod(), false);
     setSubTab(readInitialSubTab(), false);
     renderAuthViewState();
@@ -6209,6 +6263,7 @@
     openChangePasswordModal,
     submitChangePasswordModal,
     syncNow: syncActiveStoreToCloud,
+    syncRewardPrefsNow,
     pullNow: (showFeedback = true) => pullStoreFromServer(skState.storeCode, showFeedback),
     normalizeStoreCode,
     hashStorePassword,

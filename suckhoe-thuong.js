@@ -32,7 +32,7 @@
   const REGION_TOTAL_TOP50 = 304;
 
   const SPLIT_RULES = [
-    { id: 'team', label: 'Tập Thể Nhân Viên Siêu Thị', pct: 60, icon: '🏪', tone: 'is-team' },
+    { id: 'team', label: 'Tập Thể Siêu Thị', pct: 60, icon: '🏪', tone: 'is-team' },
     { id: 'manager', label: 'Quản Lý', pct: 30, icon: '👔', tone: 'is-mgr' },
     { id: 'shift', label: 'All Trưởng Ca', pct: 10, icon: '⭐', tone: 'is-shift' }
   ];
@@ -71,8 +71,10 @@
     staffCollapsed: false,
     staffExpandedKeys: {},
     staffFundInput: '',
-    staffTopPctInput: '100'
+    staffTopPctInput: '100',
+    prefsUpdatedAt: 0
   };
+  let rwPrefsSyncTimer = null;
 
   function cloneDefaultRuleConfig() {
     return {
@@ -165,10 +167,14 @@
       if (!raw) return;
       const obj = JSON.parse(raw);
       if (obj && typeof obj === 'object') {
-        if (typeof obj.selectedChannel === 'string') rwState.selectedChannel = obj.selectedChannel;
-        if (typeof obj.fundInput === 'string') rwState.fundInput = migrateLegacyMillionInput(obj.fundInput);
-        if (typeof obj.staffFundInput === 'string') rwState.staffFundInput = migrateLegacyMillionInput(obj.staffFundInput);
-        if (typeof obj.staffTopPctInput === 'string') rwState.staffTopPctInput = obj.staffTopPctInput;
+        const localTs = Number(obj.prefsUpdatedAt) || 0;
+        if (!rwState.prefsUpdatedAt || localTs > rwState.prefsUpdatedAt) {
+          if (typeof obj.selectedChannel === 'string') rwState.selectedChannel = obj.selectedChannel;
+          if (typeof obj.fundInput === 'string') rwState.fundInput = migrateLegacyMillionInput(obj.fundInput);
+          if (typeof obj.staffFundInput === 'string') rwState.staffFundInput = migrateLegacyMillionInput(obj.staffFundInput);
+          if (typeof obj.staffTopPctInput === 'string') rwState.staffTopPctInput = obj.staffTopPctInput;
+          if (localTs > 0) rwState.prefsUpdatedAt = localTs;
+        }
         if (obj.ruleConfig && Number(obj.ruleConfig.updatedAt) > 0 && (!rwState.ruleConfig || !rwState.ruleConfig.updatedAt)) {
           rwState.ruleConfig = normalizeRuleConfig(obj.ruleConfig);
         }
@@ -185,9 +191,82 @@
         fundInput: rwState.fundInput || '',
         staffFundInput: rwState.staffFundInput || '',
         staffTopPctInput: rwState.staffTopPctInput || '',
+        prefsUpdatedAt: Number(rwState.prefsUpdatedAt) || 0,
         ruleConfig: getActiveRuleConfig()
       }));
     } catch (e) { }
+  }
+
+  function getRewardPrefs() {
+    const st = getStoreState();
+    if (st.storeCode) loadStorePref(st.storeCode);
+    return {
+      fundInput: formatVndLiveInput(rwState.fundInput || ''),
+      staffTopPctInput: fmtTopPctClean(parseTopPct(rwState.staffTopPctInput)),
+      selectedChannel: rwState.selectedChannel || '',
+      updatedAt: Number(rwState.prefsUpdatedAt) || 0
+    };
+  }
+
+  function setRewardPrefs(raw, opts = {}) {
+    if (!raw || typeof raw !== 'object') return false;
+    const st = getStoreState();
+    const storeCode = st.storeCode || '';
+    if (storeCode) loadStorePref(storeCode);
+    const incTs = Number(raw.updatedAt) || 0;
+    const curTs = Number(rwState.prefsUpdatedAt) || 0;
+    if (incTs < curTs) return false;
+
+    const nextFund = typeof raw.fundInput === 'string'
+      ? formatVndLiveInput(migrateLegacyMillionInput(raw.fundInput))
+      : rwState.fundInput;
+    const nextTop = (typeof raw.staffTopPctInput === 'string' && raw.staffTopPctInput.trim())
+      ? fmtTopPctClean(parseTopPct(raw.staffTopPctInput))
+      : (rwState.staffTopPctInput || '100');
+    const nextChannel = typeof raw.selectedChannel === 'string'
+      ? raw.selectedChannel.trim()
+      : rwState.selectedChannel;
+
+    const changed = nextFund !== (rwState.fundInput || '')
+      || nextTop !== (rwState.staffTopPctInput || '100')
+      || nextChannel !== (rwState.selectedChannel || '');
+
+    rwState.fundInput = nextFund;
+    rwState.staffTopPctInput = nextTop;
+    rwState.selectedChannel = nextChannel;
+    rwState.staffFundInput = '';
+    if (incTs > curTs) rwState.prefsUpdatedAt = incTs;
+    saveStorePref(storeCode);
+
+    if (changed && !opts.silent) {
+      render();
+      renderStaff();
+    }
+    return changed;
+  }
+
+  function scheduleRewardPrefsCloudSync(immediate = false) {
+    const st = getStoreState();
+    const storeCode = st.storeCode || '';
+    rwState.prefsUpdatedAt = Math.max((Number(rwState.prefsUpdatedAt) || 0) + 1, Date.now());
+    saveStorePref(storeCode);
+    if (rwPrefsSyncTimer) {
+      clearTimeout(rwPrefsSyncTimer);
+      rwPrefsSyncTimer = null;
+    }
+    const flush = () => {
+      if (window.SucKhoeModule && typeof window.SucKhoeModule.syncRewardPrefsNow === 'function') {
+        window.SucKhoeModule.syncRewardPrefsNow(getRewardPrefs());
+      }
+    };
+    if (immediate) {
+      flush();
+    } else {
+      rwPrefsSyncTimer = setTimeout(() => {
+        rwPrefsSyncTimer = null;
+        flush();
+      }, 350);
+    }
   }
 
   function detectChannelFromPath(storePath) {
@@ -814,12 +893,12 @@
           <div class="sk-rw-qw-body">
             <strong>Ưu tiên kéo để tăng hệ số nhanh nhất (${stats.quickWins.length} NH sát mốc):</strong>
             ${stats.quickWins.slice(0, 4).map((it) => {
-              const nextTag = !it.tier.isTiered
-                ? `chạm <strong>${fmtCoeffShort(it.tier.nextCoeff)}</strong>`
-                : `lên bậc <strong>${fmtCoeffShort(it.tier.nextCoeff)}</strong>`;
-              const avgBoost = stats.total > 0 ? ((it.tier.gainCoeffAtNext / stats.total) * 100).toFixed(2) : '0';
-              return `<span class="sk-rw-qw-item">${it.star ? '★ ' : ''}${esc(it.name)} (<em>${fmtPct1(it.usedPct)}</em> → thiếu <strong>+${it.tier.deltaPctToNext.toFixed(1)}%</strong> để ${nextTag}, +${avgBoost}% điểm TB)</span>`;
-            }).join(' • ')}
+        const nextTag = !it.tier.isTiered
+          ? `chạm <strong>${fmtCoeffShort(it.tier.nextCoeff)}</strong>`
+          : `lên bậc <strong>${fmtCoeffShort(it.tier.nextCoeff)}</strong>`;
+        const avgBoost = stats.total > 0 ? ((it.tier.gainCoeffAtNext / stats.total) * 100).toFixed(2) : '0';
+        return `<span class="sk-rw-qw-item">${it.star ? '★ ' : ''}${esc(it.name)} (<em>${fmtPct1(it.usedPct)}</em> → thiếu <strong>+${it.tier.deltaPctToNext.toFixed(1)}%</strong> để ${nextTag}, +${avgBoost}% điểm TB)</span>`;
+      }).join(' • ')}
           </div>
         </div>`
       : '';
@@ -1047,7 +1126,7 @@
     host.querySelectorAll('[data-rw-channel]').forEach((btn) => {
       btn.addEventListener('click', () => {
         rwState.selectedChannel = btn.getAttribute('data-rw-channel') || 'DML';
-        saveStorePref(storeCode);
+        scheduleRewardPrefsCloudSync(true);
         render();
       });
     });
@@ -1060,7 +1139,7 @@
         const digitsBefore = rawVal.slice(0, rawCaret).replace(/\D+/g, '').length;
         const formatted = formatVndLiveInput(rawVal);
         rwState.fundInput = formatted;
-        saveStorePref(storeCode);
+        scheduleRewardPrefsCloudSync(false);
         render();
         renderStaff();
         const nextInp = document.getElementById('skRwFundInput');
@@ -1069,6 +1148,9 @@
           const nextPos = caretAfterDigits(formatted, digitsBefore);
           try { nextInp.setSelectionRange(nextPos, nextPos); } catch (e) { }
         }
+      });
+      fundInp.addEventListener('blur', () => {
+        scheduleRewardPrefsCloudSync(true);
       });
     }
 
@@ -1744,7 +1826,7 @@
             <table class="sk-rwnv-split-table">
               <tbody>
                 <tr class="is-team">
-                  <td class="sk-rwnv-split-name">Tập Thể Nhân Viên Siêu Thị</td>
+                  <td class="sk-rwnv-split-name">Tập Thể Siêu Thị</td>
                   <td class="sk-rwnv-split-pct"><strong>30%</strong> <span class="sk-rwnv-split-note">(1/2 của 60%)</span></td>
                   <td class="sk-rwnv-split-amt">${stats.splitTeamVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitTeamVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
                 </tr>
@@ -1760,7 +1842,7 @@
                 </tr>
                 <tr class="is-store-fund">
                   <td class="sk-rwnv-split-name">Quỹ Siêu Thị</td>
-                  <td class="sk-rwnv-split-pct"><span class="sk-rwnv-split-subratio"><strong>30%</strong> <span class="sk-rwnv-split-note">(1/2 Tập Thể Nhân Viên Siêu Thị)</span></span></td>
+                  <td class="sk-rwnv-split-pct"><span class="sk-rwnv-split-subratio"><strong>30%</strong> <span class="sk-rwnv-split-note">(1/2 Tập Thể Siêu Thị)</span></span></td>
                   <td class="sk-rwnv-split-amt">${stats.splitStoreFundVnd !== null ? `<strong>${esc(fmtVndShort(stats.splitStoreFundVnd))}</strong>` : '<span class="sk-rwnv-split-empty">—</span>'}</td>
                 </tr>
               </tbody>
@@ -1888,7 +1970,7 @@
         const formatted = formatVndLiveInput(rawVal);
         rwState.fundInput = formatted;
         rwState.staffFundInput = '';
-        saveStorePref(storeCode);
+        scheduleRewardPrefsCloudSync(false);
         render();
         renderStaff();
         const nextInp = document.getElementById('skRwNvTotalFundInput');
@@ -1896,6 +1978,14 @@
           nextInp.focus();
           const nextPos = caretAfterDigits(formatted, digitsBefore);
           try { nextInp.setSelectionRange(nextPos, nextPos); } catch (e) { }
+        }
+      });
+      totalFundInp.addEventListener('blur', () => {
+        scheduleRewardPrefsCloudSync(true);
+      });
+      totalFundInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          scheduleRewardPrefsCloudSync(true);
         }
       });
     }
@@ -1908,7 +1998,7 @@
         const cleanedBefore = sanitizeTopPctInput(rawVal.slice(0, rawCaret));
         const cleaned = sanitizeTopPctInput(rawVal);
         rwState.staffTopPctInput = cleaned;
-        saveStorePref(storeCode);
+        scheduleRewardPrefsCloudSync(false);
         renderStaff();
         const nextInp = document.getElementById('skRwNvTopPctInput');
         if (nextInp) {
@@ -1921,8 +2011,10 @@
         const normalized = fmtTopPctClean(parseTopPct(rwState.staffTopPctInput));
         if (rwState.staffTopPctInput !== normalized) {
           rwState.staffTopPctInput = normalized;
-          saveStorePref(storeCode);
+          scheduleRewardPrefsCloudSync(true);
           renderStaff();
+        } else {
+          scheduleRewardPrefsCloudSync(true);
         }
       });
     }
@@ -1931,7 +2023,7 @@
       btn.addEventListener('click', () => {
         const val = btn.getAttribute('data-rwnv-toppct') || '100';
         rwState.staffTopPctInput = val;
-        saveStorePref(storeCode);
+        scheduleRewardPrefsCloudSync(true);
         renderStaff();
       });
     });
@@ -2238,6 +2330,8 @@
     render,
     renderStaff,
     getRuleConfig: () => getActiveRuleConfig(),
+    getRewardPrefs,
+    setRewardPrefs,
     setRuleConfig: (raw) => {
       rwState.ruleConfig = (raw && Number(raw.updatedAt) > 0)
         ? normalizeRuleConfig(raw)
@@ -2247,12 +2341,17 @@
       return rwState.ruleConfig;
     },
     clearRuleConfig: () => {
+      if (rwPrefsSyncTimer) {
+        clearTimeout(rwPrefsSyncTimer);
+        rwPrefsSyncTimer = null;
+      }
       rwState.ruleConfig = cloneDefaultRuleConfig();
       rwState.loadedPrefStore = '';
       rwState.selectedChannel = '';
       rwState.fundInput = '';
       rwState.staffFundInput = '';
       rwState.staffTopPctInput = '100';
+      rwState.prefsUpdatedAt = 0;
       rwState.staffExpandedKeys = {};
       render();
       renderStaff();
