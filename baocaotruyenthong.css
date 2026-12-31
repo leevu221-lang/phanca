@@ -1173,6 +1173,10 @@
   gap: 10px;
 }
 
+.bctt-capture-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .bctt-capture-btn {
   display: flex;
   flex-direction: column;
@@ -1216,6 +1220,11 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+
+.bctt-draft-grid.is-single {
+  grid-template-columns: minmax(0, 220px);
+  justify-content: center;
 }
 
 .bctt-draft-item {

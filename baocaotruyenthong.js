@@ -33,6 +33,7 @@
 
   const BCTT_DEFAULT_PIN = '43751';
   const BCTT_DEFAULT_RETENTION_DAYS = 10;
+  const BCTT_MAX_PHOTOS_PER_SLOT = 1;
   const BCTT_MAX_PHOTOS_PER_DAY = 3;
   const BCTT_MAX_HD_BYTES = 380 * 1024;
   const BCTT_MAX_DAY_INLINE_BUDGET = 620 * 1024;
@@ -272,6 +273,7 @@
           const arr = Array.isArray(raw.slots[slotId]) ? raw.slots[slotId] : [];
           arr.forEach((item) => {
             if (totalTaken >= BCTT_MAX_PHOTOS_PER_DAY) return;
+            if (slots[slotId].length >= BCTT_MAX_PHOTOS_PER_SLOT) return;
             const ref = normalizePhotoRef(item, slotId);
             if (!ref || seenIds.has(ref.id)) return;
             seenIds.add(ref.id);
@@ -285,6 +287,7 @@
           if (totalTaken >= BCTT_MAX_PHOTOS_PER_DAY) return;
           const ref = normalizePhotoRef(item, '9h');
           if (!ref || seenIds.has(ref.id)) return;
+          if (slots[ref.slot].length >= BCTT_MAX_PHOTOS_PER_SLOT) return;
           seenIds.add(ref.id);
           slots[ref.slot].push(ref);
           totalTaken++;
@@ -340,6 +343,13 @@
       return { ok: false, error: 'Không tìm thấy nhân viên cần báo cáo.' };
     }
     const slots = (draft.slots && typeof draft.slots === 'object') ? draft.slots : createEmptySlotsMap();
+    for (let i = 0; i < BCTT_SLOT_IDS.length; i++) {
+      const sid = BCTT_SLOT_IDS[i];
+      const cnt = Array.isArray(slots[sid]) ? slots[sid].length : 0;
+      if (cnt > BCTT_MAX_PHOTOS_PER_SLOT) {
+        return { ok: false, error: `Mỗi khung giờ (${sid}) chỉ được thêm tối đa ${BCTT_MAX_PHOTOS_PER_SLOT} ảnh.` };
+      }
+    }
     const total = BCTT_SLOT_IDS.reduce((sum, sid) => sum + (Array.isArray(slots[sid]) ? slots[sid].length : 0), 0);
     if (total === 0) {
       return { ok: false, error: 'Vui lòng thêm ít nhất 1 ảnh báo cáo vào khung giờ 9h, 12h hoặc 15h.' };
@@ -1335,8 +1345,17 @@
     const files = Array.from(fileList || []).filter((f) => f && (!f.type || /^image\//i.test(f.type)));
     if (!files.length) return;
 
+    const slotCurrent = ((state.reportDraftSlots[slotId] || []).length) + state.reportCompressingCount;
+    const slotRemaining = BCTT_MAX_PHOTOS_PER_SLOT - slotCurrent;
+    if (slotRemaining <= 0) {
+      state.reportDraftError = `Khung ${slotId} chỉ được thêm tối đa ${BCTT_MAX_PHOTOS_PER_SLOT} ảnh. Hãy bấm ✕ xóa ảnh cũ nếu muốn đổi ảnh khác.`;
+      renderReportModal();
+      return;
+    }
+
     const currentTotal = getDraftTotalPhotoCount() + state.reportCompressingCount;
-    const remaining = BCTT_MAX_PHOTOS_PER_DAY - currentTotal;
+    const dayRemaining = BCTT_MAX_PHOTOS_PER_DAY - currentTotal;
+    const remaining = Math.min(slotRemaining, dayRemaining);
     if (remaining <= 0) {
       state.reportDraftError = `Đã đủ tối đa ${BCTT_MAX_PHOTOS_PER_DAY}/${BCTT_MAX_PHOTOS_PER_DAY} ảnh cho cả 3 khung giờ (9h, 12h, 15h). Hãy xóa bớt ảnh nếu muốn thay thế.`;
       renderReportModal();
@@ -1346,7 +1365,7 @@
     const skippedCount = Math.max(0, files.length - remaining);
     const batch = files.slice(0, remaining);
     state.reportDraftError = skippedCount > 0
-      ? `Mỗi nhân viên tối đa ${BCTT_MAX_PHOTOS_PER_DAY} ảnh/ngày (3 khung giờ) — chỉ giữ ${batch.length} ảnh đầu (đã bỏ qua ${skippedCount} ảnh vượt giới hạn).`
+      ? `Mỗi khung giờ chỉ thêm tối đa ${BCTT_MAX_PHOTOS_PER_SLOT} ảnh — chỉ giữ ảnh đầu tiên (đã bỏ qua ${skippedCount} ảnh dư).`
       : '';
     state.reportCompressingCount += batch.length;
     renderReportModal();
@@ -2532,7 +2551,7 @@
                 ${slotsToDisplay.map((slot) => {
                   const slotPhotos = record ? (record.slots[slot.id] || []) : [];
                   const slotTs = (record && record.slotUpdatedAt && record.slotUpdatedAt[slot.id]) || 0;
-                  const canAddMore = photoCount < BCTT_MAX_PHOTOS_PER_DAY;
+                  const canAddToSlot = slotPhotos.length < BCTT_MAX_PHOTOS_PER_SLOT && photoCount < BCTT_MAX_PHOTOS_PER_DAY;
                   const thumbsHtml = slotPhotos.map((p, pIdx) => {
                     const thumbSrc = state.thumbCache.get(p.id) || p.thumbUrl || state.hdCache.get(p.id) || '';
                     return `
@@ -2551,16 +2570,14 @@
                       <div class="bctt-slot-head">
                         <span class="bctt-slot-title">${slot.icon} ${slot.title}</span>
                         ${slotPhotos.length
-                          ? `<span class="bctt-slot-done-tag">✓ ${slotPhotos.length} ảnh${slotTs ? ` • ${formatTimeHm(slotTs)}` : ''}</span>`
-                          : `<span class="bctt-slot-empty-tag">${completed ? 'Đủ 3/3' : 'Chưa nộp'}</span>`}
+                          ? `<span class="bctt-slot-done-tag">✓ 1/1 ảnh${slotTs ? ` • ${formatTimeHm(slotTs)}` : ''}</span>`
+                          : `<span class="bctt-slot-empty-tag">Chưa nộp</span>`}
                       </div>
                       <div class="bctt-slot-body">
                         ${slotPhotos.length ? `<div class="bctt-slot-thumbs">${thumbsHtml}</div>` : ''}
-                        ${canAddMore
-                          ? `<button type="button" class="bctt-slot-add-btn${slotPhotos.length ? ' is-compact' : ''}" data-bctt-open-member="${escapeHtml(member.id)}" data-bctt-open-slot="${escapeHtml(slot.id)}">
-                              ${slotPhotos.length ? `+ Thêm ảnh ${slot.label}` : `📷 Thêm ảnh ${slot.label}`}
-                            </button>`
-                          : (!slotPhotos.length ? `<div class="bctt-slot-capped-msg">Đã đủ tối đa 3/3 ảnh ngày</div>` : '')}
+                        ${canAddToSlot
+                          ? `<button type="button" class="bctt-slot-add-btn" data-bctt-open-member="${escapeHtml(member.id)}" data-bctt-open-slot="${escapeHtml(slot.id)}">🖼️ Thêm ảnh ${slot.label}</button>`
+                          : ''}
                       </div>
                     </div>`;
                 }).join('')}
@@ -2569,6 +2586,15 @@
           const noteHtml = (record && record.note)
             ? `<div class="bctt-card-note">📝 ${escapeHtml(record.note)}</div>`
             : '';
+
+          const preferredSlot = (() => {
+            if (state.slotFilter !== 'all') return state.slotFilter;
+            const cur = getDefaultSlotForCurrentTime();
+            const curCount = record ? (record.slots[cur] || []).length : 0;
+            if (curCount < BCTT_MAX_PHOTOS_PER_SLOT) return cur;
+            const firstEmpty = BCTT_SLOT_IDS.find((sid) => ((record ? (record.slots[sid] || []).length : 0) < BCTT_MAX_PHOTOS_PER_SLOT));
+            return firstEmpty || cur;
+          })();
 
           return `
             <article class="bctt-member-card is-${stateTag}">
@@ -2587,8 +2613,8 @@
                 <div class="bctt-card-head-right">
                   ${statusBadge}
                   <div class="bctt-card-actions">
-                    <button type="button" class="bctt-btn bctt-btn-sm${!completed ? ' bctt-btn-primary' : ''}" data-bctt-open-member="${escapeHtml(member.id)}" data-bctt-open-slot="${escapeHtml(state.slotFilter === 'all' ? getDefaultSlotForCurrentTime() : state.slotFilter)}">
-                      ${completed ? '✏️ Xem / Sửa' : `📸 Thêm ảnh (${photoCount}/3)`}
+                    <button type="button" class="bctt-btn bctt-btn-sm${!completed ? ' bctt-btn-primary' : ''}" data-bctt-open-member="${escapeHtml(member.id)}" data-bctt-open-slot="${escapeHtml(preferredSlot)}">
+                      ${completed ? '✏️ Xem / Sửa' : `🖼️ Thêm ảnh (${photoCount}/3)`}
                     </button>
                     ${(state.isAdmin && record) ? `<button type="button" class="bctt-btn bctt-btn-sm bctt-btn-danger-outline" data-bctt-delete-report="${escapeHtml(member.id)}" title="Quản trị xóa báo cáo">🗑️</button>` : ''}
                   </div>
@@ -2842,8 +2868,10 @@
     const activePhotos = state.reportDraftSlots[activeSlot] || [];
     const totalCount = getDraftTotalPhotoCount();
     const pendingTotal = totalCount + state.reportCompressingCount;
-    const remainingSlots = Math.max(0, BCTT_MAX_PHOTOS_PER_DAY - pendingTotal);
-    const canAddMore = remainingSlots > 0;
+    const remainingDay = Math.max(0, BCTT_MAX_PHOTOS_PER_DAY - pendingTotal);
+    const slotRemaining = Math.max(0, BCTT_MAX_PHOTOS_PER_SLOT - (activePhotos.length + state.reportCompressingCount));
+    const canAddToActiveSlot = slotRemaining > 0 && remainingDay > 0;
+    const isSlotFull = activePhotos.length >= BCTT_MAX_PHOTOS_PER_SLOT;
     const isComplete = totalCount >= BCTT_MAX_PHOTOS_PER_DAY;
 
     host.innerHTML = `
@@ -2862,7 +2890,7 @@
             <div class="bctt-progress-banner${isComplete ? ' is-complete' : ''}">
               <div>
                 <strong>${isComplete ? '✅ Đã đủ 3/3 ảnh — Hoàn tất báo cáo ngày!' : `Tổng ảnh trong ngày: ${totalCount}/${BCTT_MAX_PHOTOS_PER_DAY} ảnh`}</strong>
-                <span>${isComplete ? 'Mỗi nhân viên tối đa 3 ảnh cho cả 3 khung giờ (9h, 12h, 15h).' : `Còn thêm được ${remainingSlots} ảnh (đủ ${BCTT_MAX_PHOTOS_PER_DAY} ảnh sẽ hoàn tất báo cáo).`}</span>
+                <span>${isComplete ? 'Mỗi khung giờ (9h, 12h, 15h) tối đa 1 ảnh — tổng 3 ảnh hoàn tất báo cáo.' : `Mỗi khung giờ tối đa 1 ảnh — còn thiếu ${remainingDay} khung giờ để hoàn tất.`}</span>
               </div>
               <span class="bctt-progress-badge">${totalCount}/${BCTT_MAX_PHOTOS_PER_DAY}</span>
             </div>
@@ -2874,46 +2902,40 @@
                 return `
                   <button type="button" class="bctt-slot-tab is-slot-${s.id}${activeSlot === s.id ? ' is-active' : ''}${cnt > 0 ? ' has-photo' : ''}" data-bctt-modal-slot="${s.id}"${state.reportSubmitting ? ' disabled' : ''}>
                     <span class="bctt-slot-tab-top">${s.icon} ${s.title}</span>
-                    <span class="bctt-slot-tab-cnt">${cnt > 0 ? `✓ ${cnt} ảnh` : 'Trống'}</span>
+                    <span class="bctt-slot-tab-cnt">${cnt > 0 ? '✓ 1/1 ảnh' : '0/1 (Trống)'}</span>
                   </button>`;
               }).join('')}
             </div>
 
-            <!-- Khu vực thêm ảnh cho khung giờ đang chọn -->
+            <!-- Khu vực thêm ảnh cho khung giờ đang chọn (chỉ chọn từ thư viện / dán ảnh, tối đa 1 ảnh/khung) -->
             <div class="bctt-photo-section">
               <div class="bctt-photo-sec-head">
                 <label class="bctt-field-lbl">Ảnh báo cáo ${activeSlotMeta.icon} <strong>${activeSlotMeta.title}</strong></label>
-                <span class="bctt-photo-counter${isComplete ? ' is-full' : ''}">Khung ${activeSlotMeta.label}: ${activePhotos.length} ảnh • Tổng: ${totalCount}/${BCTT_MAX_PHOTOS_PER_DAY}</span>
+                <span class="bctt-photo-counter${isSlotFull ? ' is-full' : ''}">Khung ${activeSlotMeta.label}: ${activePhotos.length}/${BCTT_MAX_PHOTOS_PER_SLOT} ảnh • Tổng: ${totalCount}/${BCTT_MAX_PHOTOS_PER_DAY}</span>
               </div>
 
-              <div class="bctt-capture-grid">
-                <button type="button" class="bctt-capture-btn is-camera" id="bcttBtnCamera"${!canAddMore || state.reportSubmitting ? ' disabled' : ''}>
-                  <span class="bctt-capture-ico">📷</span>
-                  <strong>Chụp ảnh (${activeSlotMeta.label})</strong>
-                  <span>${canAddMore ? `Còn thêm được ${remainingSlots} ảnh` : `Đã đủ tối đa ${BCTT_MAX_PHOTOS_PER_DAY} ảnh`}</span>
-                </button>
-                <button type="button" class="bctt-capture-btn is-gallery" id="bcttBtnGallery"${!canAddMore || state.reportSubmitting ? ' disabled' : ''}>
+              <div class="bctt-capture-grid is-single">
+                <button type="button" class="bctt-capture-btn is-gallery" id="bcttBtnGallery"${!canAddToActiveSlot || state.reportSubmitting ? ' disabled' : ''}>
                   <span class="bctt-capture-ico">🖼️</span>
-                  <strong>Thêm từ thư viện</strong>
-                  <span>${canAddMore ? `Chọn ảnh khung ${activeSlotMeta.label}` : 'Bấm ✕ xóa ảnh cũ nếu muốn thay'}</span>
+                  <strong>${canAddToActiveSlot ? `Chọn ảnh báo cáo (${activeSlotMeta.title})` : `Khung ${activeSlotMeta.label} đã đủ 1/1 ảnh`}</strong>
+                  <span>${canAddToActiveSlot ? 'Chọn 1 ảnh từ thư viện hoặc dán ảnh (Ctrl+V)' : 'Bấm ✕ ở ảnh bên dưới để đổi ảnh hoặc chọn khung giờ khác'}</span>
                 </button>
-                <input type="file" id="bcttInputCamera" accept="image/*" capture="environment" class="bctt-hidden-input">
-                <input type="file" id="bcttInputGallery" accept="image/*" multiple class="bctt-hidden-input">
+                <input type="file" id="bcttInputGallery" accept="image/*" class="bctt-hidden-input">
               </div>
 
               ${state.reportCompressingCount > 0 ? `<div class="bctt-compress-banner">⚡ Đang nén &amp; tối ưu ${state.reportCompressingCount} ảnh...</div>` : ''}
 
               ${activePhotos.length > 0 ? `
-                <div class="bctt-draft-grid">
+                <div class="bctt-draft-grid is-single">
                   ${activePhotos.map((p, idx) => `
                     <div class="bctt-draft-item">
                       ${p.thumbUrl || p.fullUrl
                         ? `<img class="bctt-draft-img" src="${p.thumbUrl || p.fullUrl}" alt="Ảnh ${activeSlotMeta.label} ${idx + 1}">`
                         : `<div class="bctt-draft-placeholder">⏳</div>`}
-                      <span class="bctt-draft-num">${activeSlotMeta.label} #${idx + 1}</span>
-                      <button type="button" class="bctt-draft-remove" data-bctt-remove-slot="${activeSlot}" data-bctt-remove-idx="${idx}" title="Xóa ảnh này" aria-label="Xóa ảnh"${state.reportSubmitting ? ' disabled' : ''}>✕</button>
+                      <span class="bctt-draft-num">${activeSlotMeta.title}</span>
+                      <button type="button" class="bctt-draft-remove" data-bctt-remove-slot="${activeSlot}" data-bctt-remove-idx="${idx}" title="Xóa ảnh để chọn lại" aria-label="Xóa ảnh"${state.reportSubmitting ? ' disabled' : ''}>✕</button>
                     </div>`).join('')}
-                </div>` : `<div class="bctt-draft-empty">Chưa có ảnh ở <strong>${activeSlotMeta.title}</strong> — bấm <strong>📷 Chụp ảnh</strong>, <strong>🖼️ Thêm từ thư viện</strong> hoặc dán ảnh (Ctrl+V).</div>`}
+                </div>` : `<div class="bctt-draft-empty">Chưa có ảnh ở <strong>${activeSlotMeta.title}</strong> — bấm <strong>🖼️ Chọn ảnh báo cáo</strong> hoặc dán ảnh (Ctrl+V).</div>`}
             </div>
 
             <div class="bctt-field-group">
@@ -2951,19 +2973,10 @@
       });
     });
 
-    const inpCamera = document.getElementById('bcttInputCamera');
     const inpGallery = document.getElementById('bcttInputGallery');
-    const btnCamera = document.getElementById('bcttBtnCamera');
     const btnGallery = document.getElementById('bcttBtnGallery');
 
-    if (btnCamera && inpCamera) btnCamera.addEventListener('click', () => inpCamera.click());
     if (btnGallery && inpGallery) btnGallery.addEventListener('click', () => inpGallery.click());
-    if (inpCamera) {
-      inpCamera.addEventListener('change', async () => {
-        if (inpCamera.files && inpCamera.files.length) await handleAddDraftFiles(inpCamera.files, state.reportActiveSlot);
-        inpCamera.value = '';
-      });
-    }
     if (inpGallery) {
       inpGallery.addEventListener('change', async () => {
         if (inpGallery.files && inpGallery.files.length) await handleAddDraftFiles(inpGallery.files, state.reportActiveSlot);
@@ -3652,6 +3665,7 @@
   if (typeof window !== 'undefined') {
     window.BaoCaoTruyenThongModule = {
       SLOTS: BCTT_SLOTS,
+      MAX_PHOTOS_PER_SLOT: BCTT_MAX_PHOTOS_PER_SLOT,
       MAX_PHOTOS_PER_DAY: BCTT_MAX_PHOTOS_PER_DAY,
       init,
       onOpen,
