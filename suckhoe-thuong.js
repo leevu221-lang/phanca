@@ -1605,8 +1605,8 @@
           </div>
         </div>
 
-        <!-- Dải bậc hệ số đang áp dụng chung với Tab 1 -->
-        <div class="sk-rw-scale-wrap">
+        <!-- Dải bậc hệ số đang áp dụng chung với Tab 1 (đã ẩn theo yêu cầu) -->
+        <div class="sk-rw-scale-wrap" hidden style="display:none;">
           <div class="sk-rw-scale-head">
             <div class="sk-rw-scale-title">⚖️ Bậc Hệ Số Đang Áp Dụng (dùng chung với Sức Khoẻ Siêu Thị)${isCustom ? ' <span class="sk-rw-custom-tag">Đã tùy chỉnh</span>' : ''}:</div>
             <button type="button" class="sk-rw-rule-toggle" id="skRwNvBtnConfigInline">⚙️ Chỉnh hệ số</button>
