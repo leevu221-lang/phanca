@@ -6540,6 +6540,33 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   font-variant-numeric: tabular-nums;
 }
 
+.sk-rw-locked-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sk-rw-fund-input.is-locked {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a;
+  opacity: 1 !important;
+  padding-right: 28px !important;
+  cursor: not-allowed !important;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sk-rw-lock-ico {
+  position: absolute;
+  right: 8px;
+  font-size: 0.72rem;
+  line-height: 1;
+  color: #64748b;
+  pointer-events: none;
+}
+
 .sk-rw-split-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

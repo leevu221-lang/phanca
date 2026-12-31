@@ -1404,12 +1404,11 @@
     const splitTeamVnd = splitTeamGrossVnd !== null ? (splitTeamGrossVnd - splitStoreFundVnd) : null;
     const autoStaffFundVnd = splitTeamVnd;
 
-    const manualStaffFund = parseFundMillion(rwState.staffFundInput);
-    const inheritedFund = (manualStaffFund === null && autoStaffFundVnd !== null && autoStaffFundVnd > 0)
+    // Khóa cứng Quỹ thưởng chia NV luôn bằng Tập Thể Nhân Viên Siêu Thị (30% Tổng thưởng)
+    const fundTeamMillion = (autoStaffFundVnd !== null && autoStaffFundVnd > 0)
       ? (autoStaffFundVnd / 1000000)
       : null;
-    const fundTeamMillion = manualStaffFund !== null ? manualStaffFund : inheritedFund;
-    const fundFromTotal = manualStaffFund === null && inheritedFund !== null;
+    const fundFromTotal = fundTeamMillion !== null;
 
     const staffRows = matrixRows.map((row, idx) => {
       const tierBreakdown = {}; // { tierIdx: count }
@@ -1781,11 +1780,15 @@
         <!-- Thanh nhập Quỹ thưởng chia NV, Top % chia thưởng & tìm kiếm -->
         <div class="sk-td-toolbar sk-rwnv-toolbar">
           <div class="sk-rwnv-fund-controls">
-            <label class="sk-rw-fund-input-wrap" title="Nhập số tiền quỹ thưởng tập thể (VD: 9.000.000) để tự tính cột Thưởng dự kiến = (Hệ số NV / Tổng hệ số nhóm được chia) × Quỹ thưởng">
+            <label class="sk-rw-fund-input-wrap is-locked" title="Khóa cứng — tự động lấy theo Tập Thể Nhân Viên Siêu Thị (30% Tổng thưởng), không thể sửa tay">
               <span>💰 Quỹ thưởng chia NV (VNĐ):</span>
-              <input type="text" inputmode="numeric" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
-                value="${esc(formatVndLiveInput(rwState.staffFundInput))}" placeholder="${stats.fundFromTotal ? `${formatVndLiveInput(String(stats.autoStaffFundVnd))}` : 'VD: 9.000.000'}">
-              ${stats.fundFromTotal ? `<span class="sk-rw-rec-sub">(tự lấy từ Tập Thể NV Siêu Thị: ${esc(fmtVndShort(stats.autoStaffFundVnd))})</span>` : ''}
+              <span class="sk-rw-locked-field">
+                <input type="text" id="skRwNvFundInput" class="sk-input sk-rw-fund-input is-locked"
+                  value="${stats.autoStaffFundVnd !== null ? esc(formatVndLiveInput(String(stats.autoStaffFundVnd))) : ''}"
+                  placeholder="Nhập Tổng thưởng" readonly disabled tabindex="-1" aria-readonly="true"
+                  aria-label="Quỹ thưởng chia nhân viên (khóa cứng theo Tập Thể Nhân Viên Siêu Thị)">
+                <span class="sk-rw-lock-ico" aria-hidden="true">🔒</span>
+              </span>
             </label>
             <div class="sk-rwnv-toppct-wrap" title="Nhập % danh sách nhân viên đứng đầu được chia thưởng (VD: 50 = Top 50%, 100 = toàn bộ NV)">
               <label class="sk-rw-fund-input-wrap" for="skRwNvTopPctInput">
@@ -1889,25 +1892,6 @@
         render();
         renderStaff();
         const nextInp = document.getElementById('skRwNvTotalFundInput');
-        if (nextInp) {
-          nextInp.focus();
-          const nextPos = caretAfterDigits(formatted, digitsBefore);
-          try { nextInp.setSelectionRange(nextPos, nextPos); } catch (e) { }
-        }
-      });
-    }
-
-    const fundInp = document.getElementById('skRwNvFundInput');
-    if (fundInp) {
-      fundInp.addEventListener('input', () => {
-        const rawVal = fundInp.value || '';
-        const rawCaret = fundInp.selectionStart ?? rawVal.length;
-        const digitsBefore = rawVal.slice(0, rawCaret).replace(/\D+/g, '').length;
-        const formatted = formatVndLiveInput(rawVal);
-        rwState.staffFundInput = formatted;
-        saveStorePref(storeCode);
-        renderStaff();
-        const nextInp = document.getElementById('skRwNvFundInput');
         if (nextInp) {
           nextInp.focus();
           const nextPos = caretAfterDigits(formatted, digitsBefore);
