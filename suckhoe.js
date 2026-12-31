@@ -14,6 +14,8 @@
 
   const SK_STORE_DOC_PREFIX = 'suckhoe_store_';
   const SK_STORE_CACHE_PREFIX = 'PHANCA_SUCKHOE_STORE_CACHE_';
+  const SK_TARGET_DOC_PREFIX = 'suckhoe_targets_';
+  const SK_TARGET_CACHE_PREFIX = 'PHANCA_SUCKHOE_TARGETS_';
   const SK_AUTH_SESSION_KEY = 'PHANCA_SUCKHOE_AUTH_SESSION_V1';
   const SK_TESSERACT_URLS = [
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
@@ -67,6 +69,9 @@
     lastUpdatedAt: 0,
     lastServerPullAt: 0,
     pendingSyncKeys: [],
+    pendingTargetSync: false,
+    localFieldWriteAt: {},
+    targetOverrides: { updatedAt: 0, realtime: null, cumulative: null },
     current: null, // Lũy kế
     realtimeCurrent: null, // Realtime trong ngày
     sourceImageUrl: '',
@@ -81,9 +86,196 @@
   let skTesseractPromise = null;
   let skDb = null;
   let skUnsub = null;
+  let skTargetUnsub = null;
   let skReconnectTimer = null;
   let skReconnectDelayMs = 4000;
   let skPullInFlight = null;
+
+  function pad2Local(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function getLocalDayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2Local(d.getMonth() + 1)}-${pad2Local(d.getDate())}`;
+  }
+
+  function getLocalMonthKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2Local(d.getMonth() + 1)}`;
+  }
+
+  function normalizeContestItemKey(name) {
+    return String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getCurrentPeriodKey(period) {
+    return normStorePeriod(period) === 'realtime' ? getLocalDayKey() : getLocalMonthKey();
+  }
+
+  function normalizeTargetOverrideEntry(raw, period) {
+    if (!raw || typeof raw !== 'object') return null;
+    const p = normStorePeriod(period);
+    const periodKey = String(raw.periodKey || raw.dayKey || raw.monthKey || '').trim();
+    const targetDt = (numOrNull(raw.targetDt) !== null && numOrNull(raw.targetDt) > 0) ? numOrNull(raw.targetDt) : null;
+    const origTargetDt = (numOrNull(raw.origTargetDt) !== null && numOrNull(raw.origTargetDt) > 0) ? numOrNull(raw.origTargetDt) : null;
+    const updatedAt = Number(raw.updatedAt) || 0;
+    const clearedAt = Number(raw.clearedAt) || 0;
+    const contestTargets = {};
+    if (raw.contestTargets && typeof raw.contestTargets === 'object') {
+      Object.keys(raw.contestTargets).forEach((k) => {
+        const v = numOrNull(raw.contestTargets[k]);
+        if (k && v !== null && v > 0) contestTargets[k] = v;
+      });
+    }
+    const contestClearedAt = Number(raw.contestClearedAt) || 0;
+    if (!periodKey && targetDt === null && clearedAt === 0 && !Object.keys(contestTargets).length && contestClearedAt === 0) {
+      return null;
+    }
+    return {
+      period: p,
+      periodKey: periodKey || getCurrentPeriodKey(p),
+      targetDt,
+      origTargetDt,
+      updatedAt,
+      clearedAt,
+      contestTargets,
+      contestClearedAt
+    };
+  }
+
+  function isTargetOverrideActive(entry, period) {
+    if (!entry || typeof entry !== 'object') return false;
+    const expectedKey = getCurrentPeriodKey(period);
+    return !entry.periodKey || entry.periodKey === expectedKey;
+  }
+
+  function applyTargetOverrideToMetrics(metrics, period) {
+    if (!metrics) return null;
+    const p = normStorePeriod(period || metrics.period);
+    const healed = selfHealMetrics({ ...metrics, period: p });
+    const ov = skState.targetOverrides && skState.targetOverrides[p];
+    if (!ov || !isTargetOverrideActive(ov, p)) return healed;
+
+    const refNum = p === 'realtime'
+      ? (healed.dtQuyDoi !== null ? healed.dtQuyDoi : healed.dtDuKien)
+      : healed.dtDuKien;
+
+    if (ov.targetDt !== null && ov.targetDt > 0 && (ov.updatedAt || 0) >= (ov.clearedAt || 0)) {
+      const orig = (healed.origTargetDt !== null && healed.origTargetDt > 0)
+        ? healed.origTargetDt
+        : ((ov.origTargetDt !== null && ov.origTargetDt > 0) ? ov.origTargetDt : healed.targetDt);
+      const nextHtPct = refNum !== null
+        ? Math.round(((refNum / ov.targetDt) * 100) * 10) / 10
+        : healed.htTargetDtPct;
+      return {
+        ...healed,
+        targetDt: ov.targetDt,
+        origTargetDt: orig || ov.targetDt,
+        htTargetDtPct: nextHtPct,
+        sourceMode: 'target_adjusted',
+        updatedAt: Math.max(Number(healed.updatedAt) || 0, Number(ov.updatedAt) || 0)
+      };
+    }
+
+    if (ov.clearedAt > 0 && ov.targetDt === null && healed.sourceMode === 'target_adjusted' && (Number(healed.updatedAt) || 0) <= ov.clearedAt) {
+      const orig = (healed.origTargetDt !== null && healed.origTargetDt > 0)
+        ? healed.origTargetDt
+        : ((ov.origTargetDt !== null && ov.origTargetDt > 0) ? ov.origTargetDt : healed.targetDt);
+      if (orig !== null && orig > 0) {
+        const nextHtPct = refNum !== null
+          ? Math.round(((refNum / orig) * 100) * 10) / 10
+          : healed.htTargetDtPct;
+        return {
+          ...healed,
+          targetDt: orig,
+          origTargetDt: orig,
+          htTargetDtPct: nextHtPct,
+          sourceMode: 'ocr',
+          updatedAt: Math.max(Number(healed.updatedAt) || 0, ov.clearedAt)
+        };
+      }
+    }
+    return healed;
+  }
+
+  function applyTargetOverrideToContest(contest, period) {
+    if (!contest || !Array.isArray(contest.items)) return contest;
+    const p = normStorePeriod(period || contest.period);
+    const ov = skState.targetOverrides && skState.targetOverrides[p];
+    if (!ov || !isTargetOverrideActive(ov, p)) return contest;
+    const map = ov.contestTargets || {};
+    const keys = Object.keys(map);
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    if (!tdMod || typeof tdMod.computeAdjustedContestItem !== 'function') return contest;
+
+    if (keys.length > 0 && (ov.updatedAt || 0) >= (ov.contestClearedAt || 0)) {
+      let touched = false;
+      const nextItems = contest.items.map((it) => {
+        const k = normalizeContestItemKey(it && it.name);
+        if (k && Object.prototype.hasOwnProperty.call(map, k)) {
+          const val = Number(map[k]);
+          if (Number.isFinite(val) && val > 0 && (it.target === null || Math.abs(val - it.target) >= 0.005)) {
+            touched = true;
+            return tdMod.computeAdjustedContestItem(it, val);
+          }
+        }
+        return it;
+      });
+      if (touched) {
+        return {
+          ...contest,
+          items: nextItems,
+          sourceMode: 'target_adjusted',
+          updatedAt: Math.max(Number(contest.updatedAt) || 0, Number(ov.updatedAt) || 0)
+        };
+      }
+    } else if (ov.contestClearedAt > 0 && keys.length === 0 && contest.sourceMode === 'target_adjusted' && (Number(contest.updatedAt) || 0) <= ov.contestClearedAt) {
+      let touched = false;
+      const nextItems = contest.items.map((it) => {
+        const orig = (it && Number.isFinite(Number(it.origTarget)) && Number(it.origTarget) > 0) ? Number(it.origTarget) : null;
+        if (orig !== null && (it.target === null || Math.abs(orig - it.target) >= 0.005)) {
+          touched = true;
+          return tdMod.computeAdjustedContestItem(it, orig);
+        }
+        return it;
+      });
+      if (touched) {
+        return {
+          ...contest,
+          items: nextItems,
+          sourceMode: 'ocr',
+          updatedAt: Math.max(Number(contest.updatedAt) || 0, ov.contestClearedAt)
+        };
+      }
+    }
+    return contest;
+  }
+
+  function reapplyAllTargetOverridesInMemory() {
+    if (skState.current) {
+      skState.current = applyTargetOverrideToMetrics(skState.current, 'cumulative');
+    }
+    if (skState.realtimeCurrent) {
+      skState.realtimeCurrent = applyTargetOverrideToMetrics(skState.realtimeCurrent, 'realtime');
+    }
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    if (tdMod && typeof tdMod.getContest === 'function' && typeof tdMod.setContest === 'function') {
+      ['cumulative', 'realtime'].forEach((p) => {
+        const curC = tdMod.getContest(p);
+        if (curC) {
+          const nextC = applyTargetOverrideToContest(curC, p);
+          if (nextC !== curC) tdMod.setContest(nextC, p);
+        }
+      });
+    }
+  }
 
   function normStorePeriod(p) {
     return p === 'realtime' ? 'realtime' : 'cumulative';
@@ -94,9 +286,11 @@
     return p === 'realtime' ? skState.realtimeCurrent : skState.current;
   }
 
-  function setActiveMetrics(val, period) {
+  function setActiveMetrics(val, period, skipOverride = false) {
     const p = period ? normStorePeriod(period) : skState.storePeriod;
-    const next = val ? selfHealMetrics({ ...val, period: p }) : null;
+    const next = val
+      ? (skipOverride ? selfHealMetrics({ ...val, period: p }) : applyTargetOverrideToMetrics(val, p))
+      : null;
     if (p === 'realtime') skState.realtimeCurrent = next;
     else skState.current = next;
     return next;
@@ -1699,6 +1893,12 @@
         if (tdMod && typeof tdMod.setPeriod === 'function' && tdMod.getPeriod && tdMod.getPeriod() !== targetPeriod) {
           tdMod.setPeriod(targetPeriod);
         }
+        if (parsedContest && tdMod && typeof tdMod.setContest === 'function') {
+          const withTargetOv = applyTargetOverrideToContest(parsedContest, targetPeriod);
+          if (withTargetOv && withTargetOv !== parsedContest) {
+            tdMod.setContest(withTargetOv, targetPeriod);
+          }
+        }
         const curMetrics = getActiveMetrics(targetPeriod);
         let updatedStoreName = false;
         if (parsedContest && parsedContest.storePath && curMetrics && (!curMetrics.storeName || curMetrics.storeName.startsWith('SIÊU THỊ '))) {
@@ -2039,7 +2239,7 @@
         skState.savedReports = skState.savedReports.filter((x) => x.id !== id);
         if (skState.activeSavedId === id) skState.activeSavedId = null;
         renderHistoryBar();
-        await syncActiveStoreToCloud();
+        await syncActiveStoreToCloud(['reports']);
         showSkToast('Đã xóa mốc lịch sử.', 'info');
       });
     });
@@ -3739,10 +3939,29 @@
       sourceMode: 'edited',
       period: skState.storePeriod
     });
-    setActiveMetrics(updated, skState.storePeriod);
+    const editPeriod = skState.storePeriod;
+    if (nextTargetDt !== null && nextTargetDt > 0) {
+      const nowEd = Date.now();
+      const origEd = updated.origTargetDt || nextTargetDt;
+      const isBackToOrigEd = Math.abs(nextTargetDt - origEd) < 0.01;
+      const prevOvEd = (skState.targetOverrides && skState.targetOverrides[editPeriod]) || {};
+      skState.targetOverrides[editPeriod] = normalizeTargetOverrideEntry({
+        ...prevOvEd,
+        period: editPeriod,
+        periodKey: getCurrentPeriodKey(editPeriod),
+        targetDt: isBackToOrigEd ? null : nextTargetDt,
+        origTargetDt: origEd,
+        updatedAt: nowEd,
+        clearedAt: isBackToOrigEd ? nowEd : (prevOvEd.clearedAt || 0)
+      }, editPeriod);
+      skState.targetOverrides.updatedAt = Math.max((skState.targetOverrides.updatedAt || 0) + 1, nowEd);
+      saveTargetLocalCache();
+    }
+    setActiveMetrics(updated, editPeriod, true);
     renderDashboard();
     closeEditModal();
-    syncActiveStoreToCloud();
+    syncTargetOverridesToCloud();
+    syncActiveStoreToCloud([editPeriod === 'realtime' ? 'realtimeCurrent' : 'current', 'targetOverrides']);
     showSkToast(`Đã cập nhật & đồng bộ số liệu mã ST ${skState.storeCode}!`, 'success');
   }
 
@@ -4141,8 +4360,21 @@
   async function submitTargetAdjustModal() {
     let changedM1 = false;
     let changedM5Count = 0;
+    const period = skState.storePeriod;
+    const nowTs = Date.now();
+    const prevOv = (skState.targetOverrides && skState.targetOverrides[period]) || {};
+    const nextOv = {
+      period,
+      periodKey: getCurrentPeriodKey(period),
+      targetDt: prevOv.targetDt || null,
+      origTargetDt: prevOv.origTargetDt || null,
+      updatedAt: prevOv.updatedAt || 0,
+      clearedAt: prevOv.clearedAt || 0,
+      contestTargets: { ...(prevOv.contestTargets || {}) },
+      contestClearedAt: prevOv.contestClearedAt || 0
+    };
 
-    const activeM = getActiveMetrics();
+    const activeM = getActiveMetrics(period);
     if (taState.hasM1 && activeM) {
       const dtInp = document.getElementById('skTaTargetDtInput');
       const parsedDt = formatTargetDtDigits(dtInp ? dtInp.value : taState.m1DraftTargetDt).num;
@@ -4151,33 +4383,57 @@
         if (dtInp) dtInp.focus();
         return;
       }
-      const prev = selfHealMetrics({ ...activeM, period: skState.storePeriod });
-      const refNum = skState.storePeriod === 'realtime'
+      const prev = selfHealMetrics({ ...activeM, period });
+      const origDt = taState.m1OrigTargetDt || prev.origTargetDt || prev.targetDt || parsedDt;
+      const refNum = period === 'realtime'
         ? (prev.dtQuyDoi !== null ? prev.dtQuyDoi : prev.dtDuKien)
         : prev.dtDuKien;
       const nextHtPct = (refNum !== null && parsedDt > 0)
         ? Math.round(((refNum / parsedDt) * 100) * 10) / 10
         : prev.htTargetDtPct;
-      if (prev.targetDt === null || Math.abs(parsedDt - prev.targetDt) >= 0.01) {
+      const isResetToOrig = origDt > 0 && Math.abs(parsedDt - origDt) < 0.01;
+
+      if (prev.targetDt === null || Math.abs(parsedDt - prev.targetDt) >= 0.01 ||
+          (isResetToOrig && prevOv.targetDt !== null) ||
+          (!isResetToOrig && (prevOv.targetDt === null || Math.abs(parsedDt - prevOv.targetDt) >= 0.01))) {
         changedM1 = true;
       }
+
+      nextOv.origTargetDt = origDt;
+      if (isResetToOrig) {
+        nextOv.targetDt = null;
+        nextOv.clearedAt = nowTs;
+        nextOv.updatedAt = nowTs;
+      } else {
+        nextOv.targetDt = parsedDt;
+        nextOv.updatedAt = nowTs;
+      }
+
       setActiveMetrics({
         ...prev,
         targetDt: parsedDt,
-        origTargetDt: taState.m1OrigTargetDt || prev.origTargetDt || prev.targetDt || parsedDt,
+        origTargetDt: origDt,
         htTargetDtPct: nextHtPct,
-        updatedAt: Date.now(),
-        sourceMode: 'target_adjusted'
-      }, skState.storePeriod);
+        updatedAt: nowTs,
+        sourceMode: isResetToOrig ? 'ocr' : 'target_adjusted'
+      }, period, true);
     }
 
     if (taState.hasM5) {
       const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
       const overrides = {};
+      const nextContestTargets = {};
       for (let i = 0; i < taState.m5Items.length; i++) {
         const it = taState.m5Items[i];
-        const v = Number(it.draftTarget);
+        const rawDraft = it.draftTarget;
+        const hadValidOrig = (it.target !== null && it.target > 0) || (it.origTarget !== null && it.origTarget > 0);
+        // Không chặn lưu Mục 1 khi 1 dòng Mục 5 vốn không có target (null/0) và người dùng không nhập
+        if ((rawDraft === null || rawDraft === undefined || rawDraft === '') && !hadValidOrig) {
+          continue;
+        }
+        const v = Number(rawDraft);
         if (!Number.isFinite(v) || v <= 0) {
+          if (!hadValidOrig) continue;
           showSkToast(`Target của "${it.name}" cần là số lớn hơn 0.`, 'error');
           return;
         }
@@ -4185,25 +4441,63 @@
         if (it.target === null || Math.abs(v - it.target) >= 0.005) {
           changedM5Count++;
         }
+        const origT = (it.origTarget && it.origTarget > 0) ? it.origTarget : it.target;
+        if (origT && Math.abs(v - origT) >= 0.005) {
+          const itemKey = normalizeContestItemKey(it.name);
+          if (itemKey) nextContestTargets[itemKey] = Math.round(v * 100) / 100;
+        }
       }
       if (changedM5Count > 0 && tdMod && typeof tdMod.applyTargetAdjustments === 'function') {
+        if (typeof tdMod.setPeriod === 'function') tdMod.setPeriod(period);
         tdMod.applyTargetAdjustments(overrides);
       }
+      if (changedM5Count > 0 || Object.keys(nextContestTargets).length !== Object.keys(prevOv.contestTargets || {}).length) {
+        nextOv.contestTargets = nextContestTargets;
+        nextOv.updatedAt = nowTs;
+        if (Object.keys(nextContestTargets).length === 0) {
+          nextOv.contestClearedAt = nowTs;
+        }
+      }
+    }
+
+    const shouldSyncTargets = changedM1 || changedM5Count > 0;
+    if (shouldSyncTargets) {
+      skState.targetOverrides[period] = normalizeTargetOverrideEntry(nextOv, period);
+      skState.targetOverrides.updatedAt = Math.max((skState.targetOverrides.updatedAt || 0) + 1, nowTs);
+      saveTargetLocalCache();
     }
 
     renderDashboard();
     closeTargetAdjustModal();
+
     const taSyncKeys = [];
-    if (changedM1) taSyncKeys.push(skState.storePeriod === 'realtime' ? 'realtimeCurrent' : 'current');
-    if (changedM5Count > 0) taSyncKeys.push(skState.storePeriod === 'realtime' ? 'realtimeContest' : 'contest');
-    if (taSyncKeys.length) await syncActiveStoreToCloud(taSyncKeys);
+    if (changedM1) taSyncKeys.push(period === 'realtime' ? 'realtimeCurrent' : 'current');
+    if (changedM5Count > 0) taSyncKeys.push(period === 'realtime' ? 'realtimeContest' : 'contest');
+    if (shouldSyncTargets) taSyncKeys.push('targetOverrides');
+
+    let syncedTargets = false;
+    let syncedStore = false;
+    if (shouldSyncTargets) {
+      const [tOk, sOk] = await Promise.all([
+        syncTargetOverridesToCloud(),
+        taSyncKeys.length ? syncActiveStoreToCloud(taSyncKeys) : Promise.resolve(true)
+      ]);
+      syncedTargets = Boolean(tOk);
+      syncedStore = Boolean(sOk);
+    }
 
     const parts = [];
-    const curAfter = getActiveMetrics();
+    const curAfter = getActiveMetrics(period);
     if (changedM1 && curAfter) parts.push(`Target DT: ${fmtRev(curAfter.targetDt)}`);
     if (changedM5Count > 0) parts.push(`${changedM5Count} ngành hàng Mục 5`);
     const detail = parts.length ? ` (${parts.join(' • ')})` : '';
-    showSkToast(`Đã lưu & đồng bộ Target mới${detail} cho mã ST ${skState.storeCode}!`, 'success');
+    if (!shouldSyncTargets) {
+      showSkToast(`Target không thay đổi${detail}.`, 'info');
+    } else if (syncedTargets || syncedStore) {
+      showSkToast(`✅ Đã lưu & đồng bộ Target mới${detail} tới tất cả trình duyệt (Mã ST ${skState.storeCode})!`, 'success');
+    } else {
+      showSkToast(`⚠️ Đã lưu Target mới${detail} trên máy — mạng chậm/ngoại tuyến, sẽ tự đồng bộ lại khi có mạng.`, 'info');
+    }
   }
 
   function openSourceModal() {
@@ -4235,6 +4529,124 @@
 
   function getStoreCacheKey(code) {
     return `${SK_STORE_CACHE_PREFIX}${normalizeStoreCode(code)}`;
+  }
+
+  function getTargetDocId(code) {
+    return `${SK_TARGET_DOC_PREFIX}${normalizeStoreCode(code)}`;
+  }
+
+  function getTargetCacheKey(code) {
+    return `${SK_TARGET_CACHE_PREFIX}${normalizeStoreCode(code)}`;
+  }
+
+  function saveTargetLocalCache() {
+    if (!skState.storeCode) return;
+    try {
+      localStorage.setItem(getTargetCacheKey(skState.storeCode), JSON.stringify({
+        storeCode: skState.storeCode,
+        updatedAt: Number(skState.targetOverrides && skState.targetOverrides.updatedAt) || Date.now(),
+        realtime: (skState.targetOverrides && skState.targetOverrides.realtime) || null,
+        cumulative: (skState.targetOverrides && skState.targetOverrides.cumulative) || null,
+        pendingTargetSync: Boolean(skState.pendingTargetSync)
+      }));
+    } catch (e) { }
+  }
+
+  function readTargetLocalCache(code) {
+    const clean = normalizeStoreCode(code);
+    if (!clean) return null;
+    try {
+      const raw = localStorage.getItem(getTargetCacheKey(clean));
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function mergeTargetOverrideDocIntoState(data) {
+    if (!data || typeof data !== 'object') return false;
+    let changed = false;
+    ['realtime', 'cumulative'].forEach((p) => {
+      if (data[p] === undefined) return;
+      const incoming = normalizeTargetOverrideEntry(data[p], p);
+      const local = skState.targetOverrides && skState.targetOverrides[p];
+      const localTs = local ? Math.max(Number(local.updatedAt) || 0, Number(local.clearedAt) || 0, Number(local.contestClearedAt) || 0) : 0;
+      const incTs = incoming ? Math.max(Number(incoming.updatedAt) || 0, Number(incoming.clearedAt) || 0, Number(incoming.contestClearedAt) || 0) : 0;
+      if (incoming && incTs >= localTs) {
+        const same = local && JSON.stringify(local) === JSON.stringify(incoming);
+        if (!same) {
+          skState.targetOverrides[p] = incoming;
+          changed = true;
+        }
+      }
+    });
+    const remoteTs = Number(data.updatedAt) || 0;
+    if (remoteTs > (skState.targetOverrides.updatedAt || 0)) {
+      skState.targetOverrides.updatedAt = remoteTs;
+    }
+    return changed;
+  }
+
+  function applyRemoteTargetDoc(data, meta = {}) {
+    if (!data || typeof data !== 'object') return;
+    const fromCache = Boolean(meta && meta.fromCache);
+    const hasPendingWrites = Boolean(meta && meta.hasPendingWrites);
+    if (fromCache && !hasPendingWrites && skState.pendingTargetSync) return;
+    const changed = mergeTargetOverrideDocIntoState(data);
+    if (changed) {
+      reapplyAllTargetOverridesInMemory();
+      saveTargetLocalCache();
+      saveStoreLocalCache();
+      renderDashboard();
+    }
+  }
+
+  async function syncTargetOverridesToCloud() {
+    if (!skState.storeCode) return false;
+    skState.pendingTargetSync = true;
+    saveTargetLocalCache();
+    const db = getSkDb();
+    if (!db) return false;
+    const payload = sanitizeForFirestore({
+      storeCode: skState.storeCode,
+      updatedAt: Number(skState.targetOverrides.updatedAt) || Date.now(),
+      realtime: skState.targetOverrides.realtime || null,
+      cumulative: skState.targetOverrides.cumulative || null
+    });
+    const docRef = db.collection(getFirestoreCol()).doc(getTargetDocId(skState.storeCode));
+    const attemptWrite = async () => {
+      const writePromise = docRef.set(payload, { merge: false });
+      let timerId = null;
+      const timedOut = await Promise.race([
+        writePromise.then(() => false),
+        new Promise((resolve) => { timerId = setTimeout(() => resolve(true), 10000); })
+      ]).finally(() => {
+        if (timerId) clearTimeout(timerId);
+      });
+      if (timedOut) {
+        writePromise.then(() => {
+          skState.pendingTargetSync = false;
+          saveTargetLocalCache();
+        }).catch(() => { });
+        return false;
+      }
+      skState.pendingTargetSync = false;
+      saveTargetLocalCache();
+      return true;
+    };
+    try {
+      return await attemptWrite();
+    } catch (err) {
+      console.warn('Firestore target override sync error (retrying once):', err);
+      try {
+        await new Promise((r) => setTimeout(r, 400));
+        return await attemptWrite();
+      } catch (err2) {
+        console.error('Firestore target override retry failed:', err2);
+        return false;
+      }
+    }
   }
 
   function saveStoreLocalCache() {
@@ -4277,6 +4689,7 @@
         staffContest: staffContestObj || null,
         staffInstallment: staffInstallmentObj || null,
         rewardRuleConfig: rewardRuleConfigObj || null,
+        targetOverrides: skState.targetOverrides || null,
         reports: skState.savedReports || [],
         pendingSyncKeys: Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : [],
         updatedAt: skState.lastUpdatedAt || Date.now()
@@ -4359,36 +4772,58 @@
 
     const fromCache = Boolean(meta && meta.fromCache);
     const fromPull = Boolean(meta && meta.fromPull);
+    const hasPendingWrites = Boolean(meta && meta.hasPendingWrites);
     const remoteUpdatedAt = Number(data.updatedAt) || 0;
     // Không để cache IndexedDB cũ hoặc request get(server) đến trễ đè ngược dữ liệu mới hơn
-    if ((fromCache || fromPull) && skState.lastUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < skState.lastUpdatedAt) {
+    if ((fromCache || fromPull) && !hasPendingWrites && skState.lastUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < skState.lastUpdatedAt) {
       return;
     }
 
     const pendingSet = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
+    const shouldAcceptRemoteField = (fieldKey, localObj, remoteObj) => {
+      if (pendingSet.has(fieldKey)) return false;
+      const localWriteTs = Number(skState.localFieldWriteAt && skState.localFieldWriteAt[fieldKey]) || 0;
+      const localTs = Math.max(Number(localObj && localObj.updatedAt) || 0, localWriteTs);
+      const remoteTs = Number(remoteObj && remoteObj.updatedAt) || 0;
+      // Không bao giờ để bản ghi cũ hơn từ cache/pull/stream trễ ghi đè bản mới hơn vừa chỉnh trên máy
+      if (localTs > 0 && remoteTs > 0 && remoteTs < localTs) {
+        if (fromCache || fromPull || localWriteTs > 0) return false;
+      }
+      if (fromCache && !hasPendingWrites && localWriteTs > 0 && (!remoteTs || remoteTs < localWriteTs)) {
+        return false;
+      }
+      return true;
+    };
+
     skState.storePasswordHash = remoteHash;
     if (remoteUpdatedAt > skState.lastUpdatedAt) skState.lastUpdatedAt = remoteUpdatedAt;
 
-    if (!pendingSet.has('current')) {
-      skState.current = data.current ? selfHealMetrics({ ...data.current, period: 'cumulative' }) : null;
+    if (data.targetOverrides && typeof data.targetOverrides === 'object') {
+      mergeTargetOverrideDocIntoState(data.targetOverrides);
     }
-    if (!pendingSet.has('realtimeCurrent')) {
-      skState.realtimeCurrent = data.realtimeCurrent ? selfHealMetrics({ ...data.realtimeCurrent, period: 'realtime' }) : null;
+
+    if (shouldAcceptRemoteField('current', skState.current, data.current)) {
+      skState.current = data.current ? applyTargetOverrideToMetrics({ ...data.current, period: 'cumulative' }, 'cumulative') : null;
+    }
+    if (shouldAcceptRemoteField('realtimeCurrent', skState.realtimeCurrent, data.realtimeCurrent)) {
+      skState.realtimeCurrent = data.realtimeCurrent ? applyTargetOverrideToMetrics({ ...data.realtimeCurrent, period: 'realtime' }, 'realtime') : null;
     }
     if (!pendingSet.has('reports')) {
       skState.savedReports = Array.isArray(data.reports) ? data.reports : [];
     }
     if (window.SucKhoeThiDuaModule) {
-      if (!pendingSet.has('contest')) {
+      const localCumC = typeof window.SucKhoeThiDuaModule.getContest === 'function' ? window.SucKhoeThiDuaModule.getContest('cumulative') : null;
+      if (shouldAcceptRemoteField('contest', localCumC, data.contest)) {
         if (data.contest) {
-          window.SucKhoeThiDuaModule.setContest(data.contest, 'cumulative');
+          window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(data.contest, 'cumulative'), 'cumulative');
         } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
           window.SucKhoeThiDuaModule.clearContest('cumulative');
         }
       }
-      if (!pendingSet.has('realtimeContest')) {
+      const localRtC = typeof window.SucKhoeThiDuaModule.getContest === 'function' ? window.SucKhoeThiDuaModule.getContest('realtime') : null;
+      if (shouldAcceptRemoteField('realtimeContest', localRtC, data.realtimeContest)) {
         if (data.realtimeContest) {
-          window.SucKhoeThiDuaModule.setContest(data.realtimeContest, 'realtime');
+          window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(data.realtimeContest, 'realtime'), 'realtime');
         } else if (typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
           window.SucKhoeThiDuaModule.clearContest('realtime');
         }
@@ -4446,6 +4881,10 @@
       try { skUnsub(); } catch (e) { }
     }
     skUnsub = null;
+    if (typeof skTargetUnsub === 'function') {
+      try { skTargetUnsub(); } catch (e) { }
+    }
+    skTargetUnsub = null;
   }
 
   function scheduleRealtimeReconnect(storeCode) {
@@ -4474,13 +4913,22 @@
     skState.lastServerPullAt = Date.now();
     skPullInFlight = (async () => {
       try {
-        const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(clean));
+        const col = db.collection(getFirestoreCol());
+        const docRef = col.doc(getStoreDocId(clean));
+        const targetRef = col.doc(getTargetDocId(clean));
         let snap = null;
+        let targetSnap = null;
         try {
-          snap = await Promise.race([
-            docRef.get({ source: 'server' }),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('server_get_timeout')), 8000))
-          ]);
+          let pullTimer = null;
+          [snap, targetSnap] = await Promise.race([
+            Promise.all([
+              docRef.get({ source: 'server' }),
+              targetRef.get({ source: 'server' }).catch(() => null)
+            ]),
+            new Promise((_, reject) => { pullTimer = setTimeout(() => reject(new Error('server_get_timeout')), 8000); })
+          ]).finally(() => {
+            if (pullTimer) clearTimeout(pullTimer);
+          });
         } catch (srvErr) {
           if (showFeedback) {
             console.warn('Firestore server pull error:', srvErr);
@@ -4489,6 +4937,9 @@
         }
         if (skState.storeCode !== clean) return false;
         skState.syncState = 'live';
+        if (targetSnap && targetSnap.exists) {
+          applyRemoteTargetDoc(targetSnap.data() || {}, { fromCache: false, fromPull: true });
+        }
         if (snap && snap.exists) {
           applyRemoteStoreDoc(snap.data() || {}, { fromCache: false, fromPull: true });
         } else {
@@ -4507,10 +4958,13 @@
 
   function ensureStoreCloudFresh(force = false) {
     if (!skState.storeCode || skState.scanning) return;
+    if (skState.pendingTargetSync) {
+      syncTargetOverridesToCloud();
+    }
     if (skState.pendingSyncKeys && skState.pendingSyncKeys.length) {
       syncActiveStoreToCloud([...skState.pendingSyncKeys]);
     }
-    if (!skUnsub) {
+    if (!skUnsub || !skTargetUnsub) {
       startStoreRealtimeSync(skState.storeCode);
       return;
     }
@@ -4534,11 +4988,29 @@
     renderAuthViewState();
 
     try {
-      const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(clean));
+      const col = db.collection(getFirestoreCol());
+      const docRef = col.doc(getStoreDocId(clean));
+      const targetRef = col.doc(getTargetDocId(clean));
+
+      skTargetUnsub = targetRef.onSnapshot(
+        { includeMetadataChanges: true },
+        (doc) => {
+          if (doc && doc.exists) {
+            const fromCache = Boolean(doc.metadata && doc.metadata.fromCache);
+            const hasPendingWrites = Boolean(doc.metadata && doc.metadata.hasPendingWrites);
+            applyRemoteTargetDoc(doc.data() || {}, { fromCache, hasPendingWrites });
+          }
+        },
+        (err) => {
+          console.warn('Firestore target override listener error:', err);
+        }
+      );
+
       skUnsub = docRef.onSnapshot(
         { includeMetadataChanges: true },
         (doc) => {
           const fromCache = Boolean(doc && doc.metadata && doc.metadata.fromCache);
+          const hasPendingWrites = Boolean(doc && doc.metadata && doc.metadata.hasPendingWrites);
           if (!fromCache) {
             skReconnectDelayMs = 4000;
             skState.syncState = 'live';
@@ -4546,7 +5018,7 @@
             skState.syncState = 'syncing';
           }
           if (doc && doc.exists) {
-            applyRemoteStoreDoc(doc.data() || {}, { fromCache });
+            applyRemoteStoreDoc(doc.data() || {}, { fromCache, hasPendingWrites });
           } else {
             renderAuthViewState();
             renderDashboard();
@@ -4626,6 +5098,7 @@
       staffContest: staffContestObj || null,
       staffInstallment: staffInstallmentObj || null,
       rewardRuleConfig: rewardRuleConfigObj || null,
+      targetOverrides: skState.targetOverrides || null,
       reports: skState.savedReports || []
     };
 
@@ -4662,7 +5135,10 @@
     if (!skState.storeCode) return false;
     const { payload, keys } = buildStoreSyncPayload(onlyKeys);
     const pendingSet = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
-    keys.forEach((k) => pendingSet.add(k));
+    keys.forEach((k) => {
+      pendingSet.add(k);
+      skState.localFieldWriteAt[k] = skState.lastUpdatedAt;
+    });
     skState.pendingSyncKeys = Array.from(pendingSet);
     saveStoreLocalCache();
 
@@ -4680,14 +5156,36 @@
       const rem = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
       keys.forEach((k) => rem.delete(k));
       skState.pendingSyncKeys = Array.from(rem);
+      saveStoreLocalCache();
+    };
+
+    const writeAtomic = async (dataObj) => {
+      // Dùng update() để thay thế nguyên khối từng top-level key (VD: realtimeCurrent) tránh merge trộn field cũ, fallback set(merge) khi doc chưa tồn tại
+      if (typeof docRef.update === 'function') {
+        try {
+          await docRef.update(dataObj);
+          return;
+        } catch (updErr) {
+          const code = String((updErr && (updErr.code || updErr.message)) || '').toLowerCase();
+          if (code.includes('not-found') || code.includes('no document to update')) {
+            await docRef.set(dataObj, { merge: true });
+            return;
+          }
+          throw updErr;
+        }
+      }
+      await docRef.set(dataObj, { merge: true });
     };
 
     try {
-      const writePromise = docRef.set(payload, { merge: true });
+      const writePromise = writeAtomic(payload);
+      let syncTimer = null;
       const timedOut = await Promise.race([
         writePromise.then(() => false),
-        new Promise((resolve) => setTimeout(() => resolve(true), 12000))
-      ]);
+        new Promise((resolve) => { syncTimer = setTimeout(() => resolve(true), 12000); })
+      ]).finally(() => {
+        if (syncTimer) clearTimeout(syncTimer);
+      });
       if (timedOut) {
         // Không treo khóa quét/dán ảnh nếu mạng di động chậm — Firestore vẫn tiếp tục đồng bộ nền
         writePromise.then(() => {
@@ -4710,18 +5208,28 @@
     } catch (err) {
       console.error('Firestore sync error:', err);
       const errMsg = String((err && (err.code || err.message)) || '').toLowerCase();
-      // Nếu doc trên Cloud gần vượt 1MB do lịch sử cũ phình to -> tự nén reports rồi thử ghi lại 1 lần
+      // Nếu doc trên Cloud gần vượt 1MB do lịch sử cũ phình to -> tự nén reports (tối đa 2 lần) rồi thử ghi lại
       if (errMsg.includes('exceeds') || errMsg.includes('too large') || errMsg.includes('invalid-argument') || errMsg.includes('resource-exhausted')) {
         try {
-          skState.savedReports = compactReportsForSizeLimit(skState.savedReports);
+          skState.savedReports = compactReportsForSizeLimit(skState.savedReports).slice(0, 3);
           const retryPayload = sanitizeForFirestore({ ...payload, reports: skState.savedReports });
-          await docRef.set(retryPayload, { merge: true });
+          await writeAtomic(retryPayload);
           clearSyncedKeys();
           skState.syncState = 'live';
           renderAuthViewState();
           return true;
         } catch (retryErr) {
-          console.error('Firestore retry after compacting reports failed:', retryErr);
+          try {
+            skState.savedReports = [];
+            const minPayload = sanitizeForFirestore({ ...payload, reports: [] });
+            await writeAtomic(minPayload);
+            clearSyncedKeys();
+            skState.syncState = 'live';
+            renderAuthViewState();
+            return true;
+          } catch (retryErr2) {
+            console.error('Firestore retry after compacting reports failed:', retryErr2);
+          }
         }
       }
       skState.syncState = 'offline';
@@ -4815,6 +5323,9 @@
     skState.lastUpdatedAt = 0;
     skState.lastServerPullAt = 0;
     skState.pendingSyncKeys = [];
+    skState.pendingTargetSync = false;
+    skState.localFieldWriteAt = {};
+    skState.targetOverrides = { updatedAt: 0, realtime: null, cumulative: null };
     if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
       window.SucKhoeThiDuaModule.clearContest('all');
     }
@@ -4862,22 +5373,38 @@
     try {
       let storedHash = '';
       let remoteDocData = null;
+      let remoteTargetData = null;
       const db = getSkDb();
       if (db) {
         try {
-          const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(code));
+          const col = db.collection(getFirestoreCol());
+          const docRef = col.doc(getStoreDocId(code));
+          const targetRef = col.doc(getTargetDocId(code));
           let snap = null;
+          let targetSnap = null;
           try {
-            snap = await Promise.race([
-              docRef.get({ source: 'server' }),
-              new Promise((_, reject) => setTimeout(() => reject(new Error('login_server_timeout')), 6000))
-            ]);
+            let loginTimer = null;
+            [snap, targetSnap] = await Promise.race([
+              Promise.all([
+                docRef.get({ source: 'server' }),
+                targetRef.get({ source: 'server' }).catch(() => null)
+              ]),
+              new Promise((_, reject) => { loginTimer = setTimeout(() => reject(new Error('login_server_timeout')), 6000); })
+            ]).finally(() => {
+              if (loginTimer) clearTimeout(loginTimer);
+            });
           } catch (srvErr) {
-            snap = await docRef.get();
+            [snap, targetSnap] = await Promise.all([
+              docRef.get(),
+              targetRef.get().catch(() => null)
+            ]);
           }
           if (snap && snap.exists) {
             remoteDocData = snap.data() || {};
             storedHash = typeof remoteDocData.passwordHash === 'string' ? remoteDocData.passwordHash : '';
+          }
+          if (targetSnap && targetSnap.exists) {
+            remoteTargetData = targetSnap.data() || {};
           }
         } catch (e) { }
       }
@@ -4906,13 +5433,19 @@
       saveAuthSession(code, check.activeHash);
 
       const seed = remoteDocData || localCached;
+      const localTargetSeed = readTargetLocalCache(code);
+      if (localTargetSeed) mergeTargetOverrideDocIntoState(localTargetSeed);
+      if (seed && seed.targetOverrides) mergeTargetOverrideDocIntoState(seed.targetOverrides);
+      if (remoteTargetData) mergeTargetOverrideDocIntoState(remoteTargetData);
+
       if (seed) {
-        skState.current = seed.current ? selfHealMetrics({ ...seed.current, period: 'cumulative' }) : null;
-        skState.realtimeCurrent = seed.realtimeCurrent ? selfHealMetrics({ ...seed.realtimeCurrent, period: 'realtime' }) : null;
+        skState.lastUpdatedAt = Number(seed.updatedAt) || 0;
+        skState.current = seed.current ? applyTargetOverrideToMetrics({ ...seed.current, period: 'cumulative' }, 'cumulative') : null;
+        skState.realtimeCurrent = seed.realtimeCurrent ? applyTargetOverrideToMetrics({ ...seed.realtimeCurrent, period: 'realtime' }, 'realtime') : null;
         skState.savedReports = Array.isArray(seed.reports) ? seed.reports : [];
         if (window.SucKhoeThiDuaModule) {
-          if (seed.contest) window.SucKhoeThiDuaModule.setContest(seed.contest, 'cumulative');
-          if (seed.realtimeContest) window.SucKhoeThiDuaModule.setContest(seed.realtimeContest, 'realtime');
+          if (seed.contest) window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(seed.contest, 'cumulative'), 'cumulative');
+          if (seed.realtimeContest) window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(seed.realtimeContest, 'realtime'), 'realtime');
         }
         if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
           window.SucKhoeNhanVienModule.setRoster(seed.staffRoster || null);
@@ -4933,6 +5466,7 @@
           window.SucKhoeThuongModule.setRuleConfig(seed.rewardRuleConfig);
         }
       }
+      saveTargetLocalCache();
       saveStoreLocalCache();
 
       // Khởi tạo doc siêu thị trên Firebase nếu là lần đầu tiên đăng nhập mã siêu thị này
@@ -5115,9 +5649,22 @@
         if (skState.storeCode) {
           stopStoreRealtimeSync();
           startStoreRealtimeSync(skState.storeCode);
+          if (skState.pendingTargetSync) {
+            syncTargetOverridesToCloud();
+          }
           if (skState.pendingSyncKeys && skState.pendingSyncKeys.length) {
             syncActiveStoreToCloud([...skState.pendingSyncKeys]);
           }
+        }
+      });
+      // Đồng bộ tức thì 0ms giữa nhiều tab trong cùng trình duyệt
+      window.addEventListener('storage', (ev) => {
+        if (!skState.storeCode || !ev || !ev.key || !ev.newValue) return;
+        if (ev.key === getTargetCacheKey(skState.storeCode)) {
+          try {
+            const parsed = JSON.parse(ev.newValue);
+            applyRemoteTargetDoc(parsed, { fromCache: false, hasPendingWrites: false });
+          } catch (e) { }
         }
       });
     }
@@ -5439,6 +5986,12 @@
         }
         renderTaM1LivePreview();
       });
+      taDtInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitTargetAdjustModal();
+        }
+      });
     }
     if (taDtSlider) {
       taDtSlider.addEventListener('input', () => {
@@ -5562,22 +6115,31 @@
     skState.storeCode = sess.storeCode;
     skState.sessionPassHash = sess.passHash;
     const cached = readStoreLocalCache(sess.storeCode);
+    const cachedTargets = readTargetLocalCache(sess.storeCode);
+    if (cachedTargets) {
+      mergeTargetOverrideDocIntoState(cachedTargets);
+      skState.pendingTargetSync = Boolean(cachedTargets.pendingTargetSync);
+    }
     if (cached) {
       skState.storePasswordHash = cached.passwordHash || '';
       skState.lastUpdatedAt = Number(cached.updatedAt) || 0;
       skState.pendingSyncKeys = Array.isArray(cached.pendingSyncKeys) ? cached.pendingSyncKeys : [];
-      skState.current = cached.current ? selfHealMetrics({ ...cached.current, period: 'cumulative' }) : null;
-      skState.realtimeCurrent = cached.realtimeCurrent ? selfHealMetrics({ ...cached.realtimeCurrent, period: 'realtime' }) : null;
+      if (cached.targetOverrides) mergeTargetOverrideDocIntoState(cached.targetOverrides);
+      skState.current = cached.current ? applyTargetOverrideToMetrics({ ...cached.current, period: 'cumulative' }, 'cumulative') : null;
+      skState.realtimeCurrent = cached.realtimeCurrent ? applyTargetOverrideToMetrics({ ...cached.realtimeCurrent, period: 'realtime' }, 'realtime') : null;
       skState.savedReports = Array.isArray(cached.reports) ? cached.reports : [];
       if (window.SucKhoeThiDuaModule) {
-        if (cached.contest) window.SucKhoeThiDuaModule.setContest(cached.contest, 'cumulative');
-        if (cached.realtimeContest) window.SucKhoeThiDuaModule.setContest(cached.realtimeContest, 'realtime');
+        if (cached.contest) window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(cached.contest, 'cumulative'), 'cumulative');
+        if (cached.realtimeContest) window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(cached.realtimeContest, 'realtime'), 'realtime');
       }
       if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
         window.SucKhoeNhanVienModule.setRoster(cached.staffRoster || null);
       }
       if (window.SucKhoeNhanVienModule && cached.staffHealth) {
         window.SucKhoeNhanVienModule.setData(cached.staffHealth);
+      }
+      if (window.SucKhoeNhanVienModule && cached.realtimeStaffHealth && typeof window.SucKhoeNhanVienModule.setRealtimeData === 'function') {
+        window.SucKhoeNhanVienModule.setRealtimeData(cached.realtimeStaffHealth);
       }
       if (window.SucKhoeThiDuaNhanVienModule && cached.staffContest) {
         window.SucKhoeThiDuaNhanVienModule.setData(cached.staffContest);
@@ -5594,6 +6156,9 @@
     renderAuthViewState();
     renderDashboard();
     startStoreRealtimeSync(sess.storeCode);
+    if (skState.pendingTargetSync) {
+      syncTargetOverridesToCloud();
+    }
     if (skState.pendingSyncKeys && skState.pendingSyncKeys.length) {
       syncActiveStoreToCloud([...skState.pendingSyncKeys]);
     }
@@ -5657,6 +6222,10 @@
     exportDashboardPng,
     exportCombined1And5Png,
     openTargetAdjustModal,
+    submitTargetAdjustModal,
+    applyTargetOverrideToMetrics,
+    applyRemoteStoreDoc,
+    applyRemoteTargetDoc,
     openPngPreview: openPngPreviewModal,
     copyPreviewPngToClipboard,
     loadData: (obj, period) => {
