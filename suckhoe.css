@@ -6898,8 +6898,122 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   display: flex;
 }
 
+.sk-rwnv-fund-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.sk-rwnv-toppct-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sk-rwnv-pct-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sk-rw-toppct-input {
+  width: 64px !important;
+  padding: 6px 8px !important;
+  font-size: 0.82rem !important;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sk-rwnv-pct-unit {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #475569;
+}
+
+.sk-rwnv-pct-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sk-rwnv-pct-preset {
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.sk-rwnv-pct-preset:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.sk-rwnv-pct-preset.is-active {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 2px 6px -2px rgba(29, 78, 216, 0.45);
+}
+
+.sk-rwnv-pct-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sk-rwnv-pct-count.is-filtered {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
 .sk-rwnv-row {
   cursor: pointer;
+}
+
+.sk-rwnv-row.is-rwnv-excluded td {
+  background: #f8fafc;
+  color: #94a3b8;
+}
+
+.sk-rwnv-row.is-rwnv-excluded td > * {
+  opacity: 0.62;
+}
+
+.sk-rwnv-row.is-rwnv-excluded:hover td > * {
+  opacity: 0.85;
+}
+
+.sk-rwnv-row.is-rwnv-cutoff td {
+  border-top: 2px dashed #f59e0b !important;
+}
+
+.sk-rwnv-out-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .sk-rwnv-row:hover td {
