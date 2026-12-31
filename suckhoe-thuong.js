@@ -37,7 +37,10 @@
     { id: 'shift', label: 'All Trưởng Ca', pct: 10, icon: '⭐', tone: 'is-shift' }
   ];
 
+  const RULE_CONFIG_SCHEMA_VERSION = 2;
+
   const DEFAULT_RULE_CONFIG = {
+    schemaVersion: RULE_CONFIG_SCHEMA_VERSION,
     subMode: 'zero', // 'zero' (chỉ cộng hệ số từ 1.0 trở lên, dưới 100% = 0) | 'actual' (cộng cả % thực tế dưới 100%)
     tiers: [
       { minPct: 100, coeff: 1.0 },
@@ -65,6 +68,7 @@
 
   function cloneDefaultRuleConfig() {
     return {
+      schemaVersion: RULE_CONFIG_SCHEMA_VERSION,
       subMode: DEFAULT_RULE_CONFIG.subMode,
       tiers: DEFAULT_RULE_CONFIG.tiers.map((t) => ({ minPct: t.minPct, coeff: t.coeff })),
       updatedAt: 0
@@ -73,7 +77,9 @@
 
   function normalizeRuleConfig(raw) {
     if (!raw || typeof raw !== 'object') return cloneDefaultRuleConfig();
-    const subMode = raw.subMode === 'actual' ? 'actual' : 'zero';
+    const rawVer = Number(raw.schemaVersion) || 1;
+    // Tự nâng cấp cấu hình cũ (< v2) sang chuẩn mới "chỉ cộng hệ số từ 1.0 trở lên" (subMode = 'zero')
+    const subMode = (rawVer >= RULE_CONFIG_SCHEMA_VERSION && raw.subMode === 'actual') ? 'actual' : 'zero';
     const rawTiers = Array.isArray(raw.tiers) ? raw.tiers : [];
     const byMin = new Map();
     rawTiers.forEach((t) => {
@@ -87,6 +93,7 @@
     const tiers = Array.from(byMin.values()).sort((a, b) => a.minPct - b.minPct);
     if (!tiers.length) return cloneDefaultRuleConfig();
     return {
+      schemaVersion: RULE_CONFIG_SCHEMA_VERSION,
       subMode,
       tiers,
       updatedAt: Number(raw.updatedAt) || 0
@@ -655,6 +662,7 @@
     }
 
     rwState.ruleConfig = normalizeRuleConfig({
+      schemaVersion: RULE_CONFIG_SCHEMA_VERSION,
       subMode: rwState.draftConfig.subMode,
       tiers: validRaw,
       updatedAt: Date.now()
@@ -830,10 +838,10 @@
         ${rwState.collapsed ? '' : `
         <!-- 4 Ô Tổng Kết Điểm Thi Đua Rule 2027 -->
         <div class="sk-td-summary-grid sk-rw-kpi-grid">
-          <div class="sk-td-stat ${avgTone}">
-            <span class="sk-td-stat-lbl">Hệ Số Ghi Nhận Chung (Rule 2027)</span>
-            <span class="sk-td-stat-val">${fmtCoeff(stats.avgRecognized)}</span>
-            <span class="sk-td-stat-sub">Tổng <strong>${sumCleanStr}</strong> / ${stats.total} NH (${cfg.subMode === 'zero' ? `${stats.tieredCount} NH ≥ 1.0 • ` : ''}${fmtPct2(stats.avgRecognizedPct)})</span>
+          <div class="sk-td-stat" style="background:#eff6ff;border-color:#93c5fd;">
+            <span class="sk-td-stat-lbl">Tổng Hệ Số Ghi Nhận (Rule 2027)</span>
+            <span class="sk-td-stat-val" style="color:#1d4ed8;">${sumCleanStr}</span>
+            <span class="sk-td-stat-sub">${cfg.subMode === 'zero' ? `<strong>${stats.tieredCount}/${stats.total} NH ≥ 1.0</strong> • ` : ''}TB <strong>${fmtCoeff(stats.avgRecognized)}</strong>/NH (${fmtPct2(stats.avgRecognizedPct)})</span>
           </div>
           <div class="sk-td-stat is-pass">
             <span class="sk-td-stat-lbl">Nhóm Hàng Đạt Hệ Số (≥ ${esc(fmtPctClean(stats.firstMinPct))})</span>
@@ -904,9 +912,9 @@
                 <td class="sk-td-num">TB gốc: ${fmtPct1(stats.rawAvgPct)}</td>
                 <td class="sk-td-num">Đạt ≥${esc(fmtPctClean(stats.firstMinPct))}: ${stats.tieredCount}/${stats.total}</td>
                 <td class="sk-td-num">
-                  <strong class="sk-rw-foot-score">${sumCleanStr} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)}</strong>
+                  <strong class="sk-rw-foot-score">Tổng: ${sumCleanStr}</strong>
                 </td>
-                <td class="sk-td-num">Tỉ lệ: <strong>${fmtPct2(stats.avgRecognizedPct)}</strong></td>
+                <td class="sk-td-num">TB: <strong>${fmtCoeff(stats.avgRecognized)}</strong> / ${stats.total} NH (${fmtPct2(stats.avgRecognizedPct)})</td>
               </tr>
             </tfoot>
           </table>
@@ -1113,7 +1121,7 @@
     const kpiGap = 10;
     const kpiW = (innerW - kpiGap * 3) / 4;
     const kpis = [
-      { lbl: 'HỆ SỐ GHI NHẬN CHUNG', val: fmtCoeff(stats.avgRecognized), sub: `Tổng ${sumCleanPng} / ${stats.total} NH · ${fmtPct2(stats.avgRecognizedPct)}`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
+      { lbl: 'TỔNG HỆ SỐ GHI NHẬN', val: sumCleanPng, sub: `${stats.tieredCount}/${stats.total} NH ≥ 1.0 · TB ${fmtCoeff(stats.avgRecognized)} (${fmtPct2(stats.avgRecognizedPct)})`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
       { lbl: `NHÓM ĐẠT HỆ SỐ (≥${fmtPctClean(stats.firstMinPct)})`, val: `${stats.tieredCount} / ${stats.total} NH`, sub: `${stats.cappedCount} kịch trần ${fmtCoeffShort(stats.topCoeff)} • ${stats.subCount} <${fmtPctClean(stats.firstMinPct)}`, bg: '#f0fdf4', bd: '#86efac', col: '#15803d' },
       { lbl: 'TB % GỐC (CHƯA TRẦN)', val: fmtPct1(stats.rawAvgPct), sub: stats.capDiffPct < 0 ? `Áp rule: ${stats.capDiffPct.toFixed(1)}%` : (stats.capDiffPct > 0 ? `Áp rule: +${stats.capDiffPct.toFixed(1)}%` : 'Bằng TB gốc'), bg: '#ffffff', bd: '#cbd5e1', col: '#0f172a' },
       { lbl: `MỤC TIÊU KÊNH ${activeChannel.label}`, val: `Top ${activeChannel.top50} ST`, sub: `50% kênh • Vùng ${REGION_TOTAL_TOP50} ST`, bg: '#fffbeb', bd: '#fcd34d', col: '#b45309' }
@@ -1265,7 +1273,7 @@
     ctx.fillText(`TB gốc: ${fmtPct1(stats.rawAvgPct)}`, xPctRight, fy + 28);
     ctx.fillStyle = '#1d4ed8';
     ctx.font = `700 15.5px ${FONT}`;
-    ctx.fillText(`${sumCleanPng} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)} (${fmtPct2(stats.avgRecognizedPct)})`, xNextRight, fy + 28);
+    ctx.fillText(`Tổng: ${sumCleanPng}  (TB ${fmtCoeff(stats.avgRecognized)} / ${stats.total} NH · ${fmtPct2(stats.avgRecognizedPct)})`, xNextRight, fy + 28);
 
     ctx.restore();
     rrect(ctx, padX, tblY, innerW, tblH, 14);
