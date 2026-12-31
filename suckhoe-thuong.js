@@ -166,6 +166,7 @@
       if (obj && typeof obj === 'object') {
         if (typeof obj.selectedChannel === 'string') rwState.selectedChannel = obj.selectedChannel;
         if (typeof obj.fundInput === 'string') rwState.fundInput = obj.fundInput;
+        if (typeof obj.staffFundInput === 'string') rwState.staffFundInput = obj.staffFundInput;
         if (obj.ruleConfig && Number(obj.ruleConfig.updatedAt) > 0 && (!rwState.ruleConfig || !rwState.ruleConfig.updatedAt)) {
           rwState.ruleConfig = normalizeRuleConfig(obj.ruleConfig);
         }
@@ -180,6 +181,7 @@
       localStorage.setItem(`${SK_REWARD_PREF_PREFIX}${code}`, JSON.stringify({
         selectedChannel: rwState.selectedChannel || '',
         fundInput: rwState.fundInput || '',
+        staffFundInput: rwState.staffFundInput || '',
         ruleConfig: getActiveRuleConfig()
       }));
     } catch (e) { }
@@ -995,6 +997,7 @@
         saveStorePref(storeCode);
         const caret = fundInp.selectionStart;
         render();
+        renderStaff();
         const nextInp = document.getElementById('skRwFundInput');
         if (nextInp) {
           nextInp.focus();
@@ -1327,7 +1330,11 @@
 
     const st = getStoreState();
     const storeCode = st.storeCode || '';
-    const fundTeamMillion = parseFundMillion(rwState.staffFundInput);
+    const manualStaffFund = parseFundMillion(rwState.staffFundInput);
+    const storeFund = parseFundMillion(rwState.fundInput);
+    const inheritedFund = (manualStaffFund === null && storeFund !== null) ? (storeFund * 0.6) : null;
+    const fundTeamMillion = manualStaffFund !== null ? manualStaffFund : inheritedFund;
+    const fundFromTab1 = manualStaffFund === null && inheritedFund !== null;
 
     const staffRows = matrixRows.map((row, idx) => {
       const tierBreakdown = {}; // { tierIdx: count }
@@ -1401,11 +1408,15 @@
     const teamTotalTiered = staffRows.reduce((s, r) => s + r.tieredCount, 0);
     const teamTotalCapped = staffRows.reduce((s, r) => s + r.cappedCount, 0);
 
-    // Gắn ước tính thưởng theo tỉ trọng hệ số nếu có nhập quỹ tập thể
+    // Gắn tỷ lệ hệ số (Hệ số NV / Tổng hệ số toàn đội) & thưởng dự kiến = tỷ lệ × Quỹ thưởng
     staffRows.forEach((r) => {
-      r.sharePct = teamTotalSum > 0 ? Math.round(((r.sumRecognized / teamTotalSum) * 100) * 10) / 10 : 0;
+      r.shareRatio = teamTotalSum > 0 ? (r.sumRecognized / teamTotalSum) : 0;
+      r.sharePct = Math.round((r.shareRatio * 100) * 10) / 10;
       r.estRewardMillion = (fundTeamMillion !== null && teamTotalSum > 0)
-        ? (fundTeamMillion * r.sumRecognized) / teamTotalSum
+        ? (fundTeamMillion * r.shareRatio)
+        : null;
+      r.estRewardVnd = r.estRewardMillion !== null
+        ? Math.round((r.estRewardMillion * 1000000) / 1000) * 1000
         : null;
     });
 
@@ -1450,8 +1461,14 @@
       teamAvgPerProgPct,
       teamTotalTiered,
       teamTotalCapped,
-      fundTeamMillion
+      fundTeamMillion,
+      fundFromTab1
     };
+  }
+
+  function fmtVndShort(vnd) {
+    if (vnd === null || vnd === undefined || !Number.isFinite(Number(vnd))) return '—';
+    return `${Math.round(Number(vnd)).toLocaleString('vi-VN')} đ`;
   }
 
   function renderStaff() {
@@ -1504,7 +1521,7 @@
         <strong class="sk-rw-scale-val">${cfg.subMode === 'zero' ? '0' : 'Thực tế'}</strong>
       </div>`);
 
-    const colSpanTotal = hasFund ? 7 : 6;
+    const colSpanTotal = 6;
 
     const rowsHtml = visibleRows.map((r) => {
       const rankCls = r.rank === 1 ? 'is-top1' : (r.rank === 2 ? 'is-top2' : (r.rank === 3 ? 'is-top3' : ''));
@@ -1515,8 +1532,10 @@
         ? r.tierChips.map((ch) => `<span class="sk-rwnv-tier-chip ${ch.tone}">${ch.count}×${esc(fmtCoeffShort(ch.coeff))}</span>`).join('')
         : '<span class="sk-sum-muted">Chưa có NH ≥ 1.0</span>';
 
-      const estMoney = (hasFund && r.estRewardMillion !== null) ? fmtMoneyMillion(r.estRewardMillion) : null;
       const sumTone = r.sumRecognized >= stats.teamAvgPerStaff && r.sumRecognized > 0 ? 'is-pass' : (r.sumRecognized > 0 ? 'is-near' : 'is-miss');
+      const rewardCellHtml = (hasFund && r.estRewardVnd !== null)
+        ? `<strong style="color:#15803d;">${esc(fmtVndShort(r.estRewardVnd))}</strong> <span class="sk-rw-rec-sub">(${r.sharePct.toFixed(1)}%)</span>`
+        : `<strong>${r.sharePct.toFixed(1)}%</strong> <span class="sk-rw-rec-sub">(tỷ lệ)</span>`;
 
       let detailTr = '';
       if (isOpen) {
@@ -1557,8 +1576,7 @@
           <td class="sk-td-num"><strong>${r.tieredCount}/${r.totalCols}</strong></td>
           <td class="sk-rwnv-td-chips"><div class="sk-rwnv-chip-wrap">${chipsHtml}</div></td>
           <td class="sk-td-num"><span class="sk-rwnv-sum-pill ${sumTone}">${sumStr}</span></td>
-          <td class="sk-td-num"><strong>${fmtCoeff(r.avgRecognized)}</strong> <span class="sk-rw-rec-sub">(${fmtPct1(r.avgRecognizedPct)})</span></td>
-          ${hasFund ? `<td class="sk-td-num"><strong style="color:#15803d;">${estMoney ? estMoney.tr : '0 tr'}</strong> <span class="sk-rw-rec-sub">(${r.sharePct}%)</span></td>` : ''}
+          <td class="sk-td-num">${rewardCellHtml}</td>
         </tr>${detailTr}`;
     }).join('');
 
@@ -1614,12 +1632,13 @@
           <div class="sk-rw-scale-grid" style="--rw-scale-cols:${Math.min(8, cfg.tiers.length + 1)};">${scaleItems.join('')}</div>
         </div>
 
-        <!-- Thanh tìm kiếm & ô nhập Quỹ Tập Thể 60% tùy chọn -->
+        <!-- Thanh nhập Quỹ thưởng chia NV & tìm kiếm -->
         <div class="sk-td-toolbar sk-rwnv-toolbar">
-          <label class="sk-rw-fund-input-wrap">
-            <span>💰 Chia thử Quỹ Tập Thể 60% (triệu):</span>
+          <label class="sk-rw-fund-input-wrap" title="Nhập số tiền quỹ thưởng tập thể (VD: 18 triệu = 18,000,000đ) để tự tính cột Thưởng dự kiến = (Hệ số NV / Tổng hệ số) × Quỹ thưởng">
+            <span>💰 Quỹ thưởng chia NV (triệu):</span>
             <input type="text" inputmode="decimal" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
-              value="${esc(rwState.staffFundInput)}" placeholder="VD: 18">
+              value="${esc(rwState.staffFundInput)}" placeholder="${stats.fundFromTab1 ? `${Math.round(stats.fundTeamMillion * 100) / 100} (từ Tab 1)` : 'VD: 18'}">
+            ${stats.fundFromTab1 ? `<span class="sk-rw-rec-sub">(đang lấy 60% từ Tab 1: ${esc(fmtMoneyMillion(stats.fundTeamMillion).tr)})</span>` : ''}
           </label>
           <div class="sk-nv-toolbar-right">
             <input type="search" id="skRwNvSearchInput" class="sk-input sk-ta-search"
@@ -1637,8 +1656,7 @@
                 <th class="sk-td-num sk-sum-th-sort${rwState.staffSortKey === 'dat' ? ' is-sorted' : ''}" data-rwnv-sort="dat">ĐẠT (≥ 1.0) ${sortIco('dat')}</th>
                 <th>CHI TIẾT BẬC HỆ SỐ <span style="font-weight:600;color:#64748b;font-size:0.68rem;">(bấm dòng để mở)</span></th>
                 <th class="sk-td-num sk-sum-th-sort${rwState.staffSortKey === 'sum' ? ' is-sorted' : ''}" data-rwnv-sort="sum">TỔNG HỆ SỐ ${sortIco('sum')}</th>
-                <th class="sk-td-num sk-sum-th-sort${rwState.staffSortKey === 'avg' ? ' is-sorted' : ''}" data-rwnv-sort="avg">TB / NGÀNH ${sortIco('avg')}</th>
-                ${hasFund ? '<th class="sk-td-num">DỰ KIẾN THƯỞNG</th>' : ''}
+                <th class="sk-td-num sk-sum-th-sort${rwState.staffSortKey === 'avg' ? ' is-sorted' : ''}" data-rwnv-sort="avg" title="Thưởng = (Hệ số NV / Tổng hệ số) × Quỹ thưởng">THƯỞNG DỰ KIẾN ${sortIco('avg')}</th>
               </tr>
             </thead>
             <tbody>
@@ -1652,8 +1670,7 @@
                 <td class="sk-td-num"><strong>${stats.teamTotalTiered} lượt</strong></td>
                 <td><strong>${stats.teamTotalCapped} lượt kịch trần ${esc(fmtCoeffShort(stats.topCoeff))}</strong></td>
                 <td class="sk-td-num"><strong class="sk-rw-foot-score">${sumTeamStr}</strong> <span class="sk-rw-rec-sub">(TB ${stats.teamAvgPerStaff})</span></td>
-                <td class="sk-td-num"><strong>${fmtCoeff(stats.teamAvgPerProg)}</strong> <span class="sk-rw-rec-sub">(${fmtPct1(stats.teamAvgPerProgPct)})</span></td>
-                ${hasFund ? `<td class="sk-td-num"><strong style="color:#15803d;">${fmtMoneyMillion(stats.fundTeamMillion).tr}</strong></td>` : ''}
+                <td class="sk-td-num">${hasFund ? `<strong style="color:#15803d;">${esc(fmtVndShort(Math.round(stats.fundTeamMillion * 1000000)))}</strong>` : '<strong>100%</strong> <span class="sk-rw-rec-sub">(nhập quỹ)</span>'}</td>
               </tr>
             </tfoot>` : ''}
           </table>
@@ -1700,6 +1717,7 @@
     if (fundInp) {
       fundInp.addEventListener('input', () => {
         rwState.staffFundInput = fundInp.value || '';
+        saveStorePref(storeCode);
         const caret = fundInp.selectionStart;
         renderStaff();
         const nextInp = document.getElementById('skRwNvFundInput');
@@ -1748,7 +1766,7 @@
     const sumTeamStr = String(Math.round(stats.teamTotalSum * 100) / 100);
 
     const DPR = 2;
-    const W = hasFund ? 1140 : 1020;
+    const W = 1080;
     const padX = 20;
     const innerW = W - padX * 2;
     const bannerH = 84;
@@ -1823,11 +1841,10 @@
 
     const xRank = padX + 30;
     const xName = padX + 64;
-    const xDatRight = padX + 435;
-    const xChipsLeft = padX + 458;
-    const xSumRight = hasFund ? (padX + innerW - 255) : (padX + innerW - 140);
-    const xAvgRight = hasFund ? (padX + innerW - 140) : (padX + innerW - 18);
-    const xFundRight = padX + innerW - 18;
+    const xDatRight = padX + 430;
+    const xChipsLeft = padX + 452;
+    const xSumRight = padX + innerW - 185;
+    const xRewardRight = padX + innerW - 18;
 
     ctx.fillStyle = '#0f172a';
     ctx.font = `700 12.5px ${FONT}`;
@@ -1841,8 +1858,7 @@
     ctx.fillText('CHI TIẾT BẬC HỆ SỐ', xChipsLeft, tblY + 26);
     ctx.textAlign = 'right';
     ctx.fillText('TỔNG HỆ SỐ', xSumRight, tblY + 26);
-    ctx.fillText('TB / NGÀNH', xAvgRight, tblY + 26);
-    if (hasFund) ctx.fillText('DỰ KIẾN THƯỞNG', xFundRight, tblY + 26);
+    ctx.fillText(hasFund ? 'THƯỞNG DỰ KIẾN' : 'TỶ LỆ HỆ SỐ', xRewardRight, tblY + 26);
     ctx.textAlign = 'left';
 
     rows.forEach((r, idx) => {
@@ -1906,15 +1922,14 @@
       ctx.fillText(sumStr, xSumRight - pw / 2, y + 27);
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#0f172a';
-      ctx.font = `700 13.5px ${FONT}`;
-      ctx.fillText(`${fmtCoeff(r.avgRecognized)}`, xAvgRight, y + 27);
-
-      if (hasFund) {
-        const em = r.estRewardMillion !== null ? fmtMoneyMillion(r.estRewardMillion) : null;
+      if (hasFund && r.estRewardVnd !== null) {
         ctx.fillStyle = '#15803d';
         ctx.font = `700 13.5px ${FONT}`;
-        ctx.fillText(em ? em.tr : '0 tr', xFundRight, y + 27);
+        ctx.fillText(`${fmtVndShort(r.estRewardVnd)}`, xRewardRight, y + 27);
+      } else {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `700 13.5px ${FONT}`;
+        ctx.fillText(`${r.sharePct.toFixed(1)}%`, xRewardRight, y + 27);
       }
       ctx.textAlign = 'left';
     });
@@ -1943,13 +1958,9 @@
     ctx.fillStyle = '#1d4ed8';
     ctx.font = `700 15.5px ${FONT}`;
     ctx.fillText(sumTeamStr, xSumRight, fy + 28);
-    ctx.fillStyle = '#1e3a8a';
+    ctx.fillStyle = hasFund ? '#15803d' : '#1e3a8a';
     ctx.font = `700 14px ${FONT}`;
-    ctx.fillText(fmtCoeff(stats.teamAvgPerProg), xAvgRight, fy + 28);
-    if (hasFund) {
-      ctx.fillStyle = '#15803d';
-      ctx.fillText(fmtMoneyMillion(stats.fundTeamMillion).tr, xFundRight, fy + 28);
-    }
+    ctx.fillText(hasFund ? fmtVndShort(Math.round(stats.fundTeamMillion * 1000000)) : '100%', xRewardRight, fy + 28);
 
     ctx.restore();
     rrect(ctx, padX, tblY, innerW, tblH, 14);
