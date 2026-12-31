@@ -4252,6 +4252,9 @@
       const staffInstallmentObj = (window.SucKhoeTraGopModule && window.SucKhoeTraGopModule.getData)
         ? window.SucKhoeTraGopModule.getData()
         : null;
+      const rewardRuleConfigObj = (window.SucKhoeThuongModule && window.SucKhoeThuongModule.getRuleConfig)
+        ? window.SucKhoeThuongModule.getRuleConfig()
+        : null;
       localStorage.setItem(getStoreCacheKey(skState.storeCode), JSON.stringify({
         storeCode: skState.storeCode,
         passwordHash: skState.storePasswordHash || '',
@@ -4264,6 +4267,7 @@
         staffRoster: rosterObj || null,
         staffContest: staffContestObj || null,
         staffInstallment: staffInstallmentObj || null,
+        rewardRuleConfig: rewardRuleConfigObj || null,
         reports: skState.savedReports || [],
         pendingSyncKeys: Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : [],
         updatedAt: skState.lastUpdatedAt || Date.now()
@@ -4412,6 +4416,11 @@
         window.SucKhoeTraGopModule.setData(data.staffInstallment);
       } else if (typeof window.SucKhoeTraGopModule.clearData === 'function') {
         window.SucKhoeTraGopModule.clearData();
+      }
+    }
+    if (window.SucKhoeThuongModule && !pendingSet.has('rewardRuleConfig') && typeof window.SucKhoeThuongModule.setRuleConfig === 'function') {
+      if (data.rewardRuleConfig) {
+        window.SucKhoeThuongModule.setRuleConfig(data.rewardRuleConfig);
       }
     }
     saveStoreLocalCache();
@@ -4590,6 +4599,9 @@
     const staffInstallmentObj = (window.SucKhoeTraGopModule && window.SucKhoeTraGopModule.getData)
       ? window.SucKhoeTraGopModule.getData()
       : null;
+    const rewardRuleConfigObj = (window.SucKhoeThuongModule && window.SucKhoeThuongModule.getRuleConfig)
+      ? window.SucKhoeThuongModule.getRuleConfig()
+      : null;
 
     const nowTs = Date.now();
     skState.lastUpdatedAt = Math.max((skState.lastUpdatedAt || 0) + 1, nowTs);
@@ -4604,6 +4616,7 @@
       staffRoster: rosterObj || null,
       staffContest: staffContestObj || null,
       staffInstallment: staffInstallmentObj || null,
+      rewardRuleConfig: rewardRuleConfigObj || null,
       reports: skState.savedReports || []
     };
 
@@ -4811,6 +4824,9 @@
     if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.clearData === 'function') {
       window.SucKhoeTraGopModule.clearData();
     }
+    if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.clearRuleConfig === 'function') {
+      window.SucKhoeThuongModule.clearRuleConfig();
+    }
   }
 
   async function loginWithStoreCode(rawCode, rawPassword) {
@@ -4903,6 +4919,9 @@
         }
         if (window.SucKhoeTraGopModule && seed.staffInstallment) {
           window.SucKhoeTraGopModule.setData(seed.staffInstallment);
+        }
+        if (window.SucKhoeThuongModule && seed.rewardRuleConfig && typeof window.SucKhoeThuongModule.setRuleConfig === 'function') {
+          window.SucKhoeThuongModule.setRuleConfig(seed.rewardRuleConfig);
         }
       }
       saveStoreLocalCache();
@@ -5556,6 +5575,9 @@
       }
       if (window.SucKhoeTraGopModule && cached.staffInstallment) {
         window.SucKhoeTraGopModule.setData(cached.staffInstallment);
+      }
+      if (window.SucKhoeThuongModule && cached.rewardRuleConfig && typeof window.SucKhoeThuongModule.setRuleConfig === 'function') {
+        window.SucKhoeThuongModule.setRuleConfig(cached.rewardRuleConfig);
       }
     }
     setStorePeriod(readInitialStorePeriod(), false);

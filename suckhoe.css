@@ -6309,15 +6309,35 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   border: 1px solid #e2e8f0;
 }
 
+.sk-rw-scale-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .sk-rw-scale-title {
   font-size: 0.75rem;
   font-weight: 700;
   color: #334155;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sk-rw-custom-tag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
 }
 
 .sk-rw-scale-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--rw-scale-cols, 7), minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -6680,6 +6700,187 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   }
   .sk-td-table.sk-rw-table {
     min-width: 680px;
+  }
+}
+
+/* Modal Cấu Hình Hệ Số Rule Thưởng Thi Đua */
+.sk-rw-cfg-modal-card {
+  max-width: 620px;
+}
+
+.sk-rw-cfg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sk-rw-cfg-section:last-child {
+  margin-bottom: 0;
+}
+
+.sk-rw-cfg-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sk-rw-cfg-lbl {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.sk-rw-cfg-submode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sk-rw-cfg-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: #334155;
+  cursor: pointer;
+}
+
+.sk-rw-cfg-radio.is-active {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.sk-rw-cfg-radio small {
+  display: block;
+  color: #64748b;
+  font-size: 0.69rem;
+  margin-top: 2px;
+}
+
+.sk-rw-cfg-table-wrap {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.sk-rw-cfg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.sk-rw-cfg-table th {
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 800;
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1.5px solid #e2e8f0;
+}
+
+.sk-rw-cfg-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.sk-rw-cfg-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sk-rw-cfg-td-idx {
+  text-align: center;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.sk-rw-cfg-inp-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.sk-rw-cfg-inp {
+  width: 82px !important;
+  padding: 6px 8px !important;
+  font-size: 0.82rem !important;
+  font-weight: 800;
+  text-align: right;
+}
+
+.sk-rw-cfg-inp.is-coeff {
+  color: #1d4ed8;
+}
+
+.sk-rw-cfg-td-range {
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.sk-rw-cfg-td-del {
+  text-align: center;
+}
+
+.sk-rw-cfg-del-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sk-rw-cfg-del-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sk-rw-cfg-tip {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.sk-rw-cfg-foot {
+  justify-content: space-between !important;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sk-rw-cfg-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .sk-rw-cfg-submode {
+    grid-template-columns: 1fr;
+  }
+  .sk-rw-cfg-inp {
+    width: 66px !important;
+    padding: 5px 6px !important;
+  }
+  .sk-rw-cfg-table th,
+  .sk-rw-cfg-table td {
+    padding: 6px 6px;
+    font-size: 0.73rem;
   }
 }
 
