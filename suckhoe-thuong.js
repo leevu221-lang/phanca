@@ -1752,14 +1752,12 @@
     const padX = 20;
     const innerW = W - padX * 2;
     const bannerH = 84;
-    const kpiH = 68;
     const scaleBarH = 34;
     const tblHeadH = 42;
     const rowH = 44;
     const footH = 46;
 
-    const kpiY = 18 + bannerH + 12;
-    const scaleY = kpiY + kpiH + 10;
+    const scaleY = 18 + bannerH + 12;
     const tblY = scaleY + scaleBarH + 10;
     const tblH = tblHeadH + rows.length * rowH + footH;
     const H = tblY + tblH + 26;
@@ -1794,34 +1792,6 @@
       hasFund ? `Quỹ Tập Thể: ${fmtMoneyMillion(stats.fundTeamMillion).tr}` : ''
     ].filter(Boolean);
     ctx.fillText(subParts.join('  •  '), padX + 22, 18 + 63, innerW - 44);
-
-    // 4 KPI boxes
-    const kpiGap = 10;
-    const kpiW = (innerW - kpiGap * 3) / 4;
-    const kpis = [
-      { lbl: 'TỔNG HỆ SỐ TOÀN ĐỘI', val: sumTeamStr, sub: `TB ${stats.teamAvgPerStaff} điểm / NV`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
-      { lbl: 'TOP 1 DẪN ĐẦU', val: stats.top1 ? stats.top1.name : '—', sub: stats.top1 ? `Tổng ${Math.round(stats.top1.sumRecognized * 100) / 100} · ${stats.top1.tieredCount}/${stats.totalCols} NH` : '—', bg: '#f0fdf4', bd: '#86efac', col: '#15803d', smallVal: true },
-      { lbl: 'TB HỆ SỐ / NGÀNH', val: fmtCoeff(stats.teamAvgPerProg), sub: `Tương đương ${fmtPct2(stats.teamAvgPerProgPct)}`, bg: '#ffffff', bd: '#cbd5e1', col: '#0f172a' },
-      { lbl: 'LƯỢT ĐẠT HỆ SỐ ≥ 1.0', val: `${stats.teamTotalTiered} lượt`, sub: `${stats.teamTotalCapped} lượt kịch trần ${fmtCoeffShort(stats.topCoeff)}`, bg: '#fffbeb', bd: '#fcd34d', col: '#b45309' }
-    ];
-    kpis.forEach((k, idx) => {
-      const kx = padX + idx * (kpiW + kpiGap);
-      rrect(ctx, kx, kpiY, kpiW, kpiH, 12);
-      ctx.fillStyle = k.bg;
-      ctx.fill();
-      ctx.strokeStyle = k.bd;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = '#64748b';
-      ctx.font = `700 10.5px ${FONT}`;
-      ctx.fillText(k.lbl, kx + 12, kpiY + 19);
-      ctx.fillStyle = k.col;
-      ctx.font = k.smallVal ? `700 16px ${FONT}` : `700 20px ${FONT}`;
-      ctx.fillText(k.val, kx + 12, kpiY + 43, kpiW - 22);
-      ctx.fillStyle = '#475569';
-      ctx.font = `700 10.5px ${FONT}`;
-      ctx.fillText(k.sub, kx + 12, kpiY + 60, kpiW - 22);
-    });
 
     // Scale strip
     rrect(ctx, padX, scaleY, innerW, scaleBarH, 10);
