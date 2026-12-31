@@ -165,8 +165,8 @@
       const obj = JSON.parse(raw);
       if (obj && typeof obj === 'object') {
         if (typeof obj.selectedChannel === 'string') rwState.selectedChannel = obj.selectedChannel;
-        if (typeof obj.fundInput === 'string') rwState.fundInput = obj.fundInput;
-        if (typeof obj.staffFundInput === 'string') rwState.staffFundInput = obj.staffFundInput;
+        if (typeof obj.fundInput === 'string') rwState.fundInput = migrateLegacyMillionInput(obj.fundInput);
+        if (typeof obj.staffFundInput === 'string') rwState.staffFundInput = migrateLegacyMillionInput(obj.staffFundInput);
         if (obj.ruleConfig && Number(obj.ruleConfig.updatedAt) > 0 && (!rwState.ruleConfig || !rwState.ruleConfig.updatedAt)) {
           rwState.ruleConfig = normalizeRuleConfig(obj.ruleConfig);
         }
@@ -465,12 +465,43 @@
     return list;
   }
 
+  function formatVndLiveInput(raw) {
+    const digits = String(raw || '').replace(/\D+/g, '').replace(/^0+(?=\d)/, '');
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function caretAfterDigits(formatted, digitCount) {
+    if (digitCount <= 0) return 0;
+    let seen = 0;
+    for (let i = 0; i < formatted.length; i++) {
+      if (/\d/.test(formatted[i])) {
+        seen++;
+        if (seen >= digitCount) return i + 1;
+      }
+    }
+    return formatted.length;
+  }
+
+  function migrateLegacyMillionInput(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const cleaned = s.replace(/,/g, '.');
+    if (/^\d{1,3}(?:\.\d{1,2})?$/.test(cleaned)) {
+      const n = Number(cleaned);
+      if (Number.isFinite(n) && n > 0 && n < 1000) {
+        return formatVndLiveInput(String(Math.round(n * 1000000)));
+      }
+    }
+    return formatVndLiveInput(s);
+  }
+
   function parseFundMillion(raw) {
-    const s = String(raw || '').replace(/,/g, '.').replace(/[^\d.]/g, '');
-    if (!s) return null;
-    const n = Number(s);
-    if (!Number.isFinite(n) || n <= 0) return null;
-    return n >= 100000 ? (n / 1000000) : n;
+    const digits = String(raw || '').replace(/\D+/g, '');
+    if (!digits) return null;
+    const vnd = Number(digits);
+    if (!Number.isFinite(vnd) || vnd <= 0) return null;
+    return vnd / 1000000;
   }
 
   // ---------------- MODAL CẤU HÌNH HỆ SỐ GHI NHẬN ----------------
@@ -936,9 +967,9 @@
             <div class="sk-rw-panel-head">
               <h5>💰 1. TỈ LỆ CHIA THƯỞNG THI ĐUA (60% / 30% / 10%)</h5>
               <label class="sk-rw-fund-input-wrap">
-                <span>Quỹ thưởng dự kiến (triệu):</span>
-                <input type="text" inputmode="decimal" id="skRwFundInput" class="sk-input sk-rw-fund-input"
-                  value="${esc(rwState.fundInput)}" placeholder="VD: 30">
+                <span>Quỹ thưởng dự kiến (VNĐ):</span>
+                <input type="text" inputmode="numeric" id="skRwFundInput" class="sk-input sk-rw-fund-input"
+                  value="${esc(formatVndLiveInput(rwState.fundInput))}" placeholder="VD: 30.000.000">
               </label>
             </div>
             <div class="sk-rw-split-grid">${splitCardsHtml}</div>
@@ -993,15 +1024,19 @@
     const fundInp = document.getElementById('skRwFundInput');
     if (fundInp) {
       fundInp.addEventListener('input', () => {
-        rwState.fundInput = fundInp.value || '';
+        const rawVal = fundInp.value || '';
+        const rawCaret = fundInp.selectionStart ?? rawVal.length;
+        const digitsBefore = rawVal.slice(0, rawCaret).replace(/\D+/g, '').length;
+        const formatted = formatVndLiveInput(rawVal);
+        rwState.fundInput = formatted;
         saveStorePref(storeCode);
-        const caret = fundInp.selectionStart;
         render();
         renderStaff();
         const nextInp = document.getElementById('skRwFundInput');
         if (nextInp) {
           nextInp.focus();
-          try { nextInp.setSelectionRange(caret, caret); } catch (e) { }
+          const nextPos = caretAfterDigits(formatted, digitsBefore);
+          try { nextInp.setSelectionRange(nextPos, nextPos); } catch (e) { }
         }
       });
     }
@@ -1634,11 +1669,11 @@
 
         <!-- Thanh nhập Quỹ thưởng chia NV & tìm kiếm -->
         <div class="sk-td-toolbar sk-rwnv-toolbar">
-          <label class="sk-rw-fund-input-wrap" title="Nhập số tiền quỹ thưởng tập thể (VD: 18 triệu = 18,000,000đ) để tự tính cột Thưởng dự kiến = (Hệ số NV / Tổng hệ số) × Quỹ thưởng">
-            <span>💰 Quỹ thưởng chia NV (triệu):</span>
-            <input type="text" inputmode="decimal" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
-              value="${esc(rwState.staffFundInput)}" placeholder="${stats.fundFromTab1 ? `${Math.round(stats.fundTeamMillion * 100) / 100} (từ Tab 1)` : 'VD: 18'}">
-            ${stats.fundFromTab1 ? `<span class="sk-rw-rec-sub">(đang lấy 60% từ Tab 1: ${esc(fmtMoneyMillion(stats.fundTeamMillion).tr)})</span>` : ''}
+          <label class="sk-rw-fund-input-wrap" title="Nhập số tiền quỹ thưởng tập thể (VD: 9.000.000) để tự tính cột Thưởng dự kiến = (Hệ số NV / Tổng hệ số) × Quỹ thưởng">
+            <span>💰 Quỹ thưởng chia NV (VNĐ):</span>
+            <input type="text" inputmode="numeric" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
+              value="${esc(formatVndLiveInput(rwState.staffFundInput))}" placeholder="${stats.fundFromTab1 ? `${formatVndLiveInput(String(Math.round(stats.fundTeamMillion * 1000000)))}` : 'VD: 9.000.000'}">
+            ${stats.fundFromTab1 ? `<span class="sk-rw-rec-sub">(tự lấy 60% từ Tab 1: ${esc(fmtVndShort(Math.round(stats.fundTeamMillion * 1000000)))})</span>` : ''}
           </label>
           <div class="sk-nv-toolbar-right">
             <input type="search" id="skRwNvSearchInput" class="sk-input sk-ta-search"
@@ -1716,14 +1751,18 @@
     const fundInp = document.getElementById('skRwNvFundInput');
     if (fundInp) {
       fundInp.addEventListener('input', () => {
-        rwState.staffFundInput = fundInp.value || '';
+        const rawVal = fundInp.value || '';
+        const rawCaret = fundInp.selectionStart ?? rawVal.length;
+        const digitsBefore = rawVal.slice(0, rawCaret).replace(/\D+/g, '').length;
+        const formatted = formatVndLiveInput(rawVal);
+        rwState.staffFundInput = formatted;
         saveStorePref(storeCode);
-        const caret = fundInp.selectionStart;
         renderStaff();
         const nextInp = document.getElementById('skRwNvFundInput');
         if (nextInp) {
           nextInp.focus();
-          try { nextInp.setSelectionRange(caret, caret); } catch (e) { }
+          const nextPos = caretAfterDigits(formatted, digitsBefore);
+          try { nextInp.setSelectionRange(nextPos, nextPos); } catch (e) { }
         }
       });
     }
@@ -1807,7 +1846,7 @@
       stats.storeCode ? `MÃ ST: ${stats.storeCode}` : '',
       `${stats.totalStaff} NV × ${stats.totalCols} ngành hàng`,
       cfg.subMode === 'zero' ? 'Chỉ cộng hệ số từ 1.0 trở lên' : `Cộng cả % thực tế < ${fmtPctClean(stats.firstMinPct)}`,
-      hasFund ? `Quỹ Tập Thể: ${fmtMoneyMillion(stats.fundTeamMillion).tr}` : ''
+      hasFund ? `Quỹ Tập Thể: ${fmtVndShort(Math.round(stats.fundTeamMillion * 1000000))}` : ''
     ].filter(Boolean);
     ctx.fillText(subParts.join('  •  '), padX + 22, 18 + 63, innerW - 44);
 

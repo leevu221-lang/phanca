@@ -6532,11 +6532,12 @@ tbody tr:hover .sk-tdnv-mx-col-name {
 }
 
 .sk-rw-fund-input {
-  width: 96px !important;
-  padding: 5px 8px !important;
-  font-size: 0.78rem !important;
-  font-weight: 700;
+  width: 138px !important;
+  padding: 6px 10px !important;
+  font-size: 0.82rem !important;
+  font-weight: 800;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .sk-rw-split-grid {
