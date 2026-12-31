@@ -55,7 +55,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="flyer.css?v=20261228_portal_v18">
+  <link rel="stylesheet" href="flyer.css?v=20261231_portal_v19">
   <link rel="stylesheet" href="nttt8.css?v=20261029_vach_pk_top">
   <link rel="stylesheet" href="lottery.css?v=20261222_v8">
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
@@ -64,6 +64,7 @@
   <link rel="stylesheet" href="suckhoe.css?v=20261230_v57">
   <link rel="stylesheet" href="baocaocvst.css?v=20261228_v7">
   <link rel="stylesheet" href="baocao8nttt.css?v=20261228_v9">
+  <link rel="stylesheet" href="baocaotruyenthong.css?v=20261231_v1">
   <!-- Early Single-Tab Detection (anti-FOUC: hides other tabs before first paint when opening a direct tab link) -->
   <script>
     (function () {
@@ -74,7 +75,7 @@
         var rawPathname = (window.location && window.location.pathname) ? window.location.pathname : '/';
         // Chỉ nhận slug từ pathname nếu KHÔNG trùng với thư mục gốc /phanca/ của repo
         var pathSlugMatch = rawPathname.match(/\/phanca\/(phanca)(?:\/index\.html|\/)?$/i)
-          || rawPathname.match(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt)(?:\/index\.html|\/)?$/i);
+          || rawPathname.match(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong)(?:\/index\.html|\/)?$/i);
         var rawPathSlug = pathSlugMatch ? pathSlugMatch[1].toLowerCase() : '';
         var token = rawParam || rawHash || rawPathSlug;
         var map = {
@@ -94,7 +95,10 @@
           'baocaocvst': 'baocaocvst',
           'cvst': 'baocaocvst',
           'baocao8nttt': 'baocao8nttt',
-          'bc8nttt': 'baocao8nttt'
+          'bc8nttt': 'baocao8nttt',
+          'baocaotruyenthong': 'baocaotruyenthong',
+          'truyenthong': 'baocaotruyenthong',
+          'bctt': 'baocaotruyenthong'
         };
         var directTab = map[token] || null;
         var slugMap = {
@@ -108,14 +112,15 @@
           'trienkhai': 'trienkhai',
           'suckhoesieuthi': 'suckhoesieuthi',
           'baocaocvst': 'baocaocvst',
-          'baocao8nttt': 'baocao8nttt'
+          'baocao8nttt': 'baocao8nttt',
+          'baocaotruyenthong': 'baocaotruyenthong'
         };
         var directSlug = directTab ? (slugMap[directTab] || '') : '';
         var isHttp = !!(window.location && /^https?:$/i.test(window.location.protocol));
         var appRootPath = rawPathname
           .replace(/\/index\.html$/i, '/')
           .replace(/\/phanca\/phanca\/?$/i, '/phanca/')
-          .replace(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt)\/?$/i, '/');
+          .replace(/\/(toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong)\/?$/i, '/');
         if (appRootPath.charAt(appRootPath.length - 1) !== '/') appRootPath += '/';
         var appRootHref = isHttp ? ((window.location.origin || '') + appRootPath) : '';
         var hasRootOrigin = false;
@@ -132,7 +137,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20261230_v295';
+        window.__PHANCA_APP_VERSION = '20261231_v296';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -164,7 +169,7 @@
               nextParams.set('v', remoteV);
               var livePathStr = String(window.location.pathname || '');
               var liveSubPath = livePathStr.indexOf(appRootPath) === 0 ? livePathStr.slice(appRootPath.length) : '';
-              var livePathM = liveSubPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt)\/?$/i);
+              var livePathM = liveSubPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong)\/?$/i);
               var liveSlug = (window.__PHANCA_ACTIVE_TAB_SLUG || (livePathM ? livePathM[1].toLowerCase() : '') || directSlug || '');
               var targetHash = liveSlug ? ('#' + liveSlug) : (window.location.hash || '');
               window.location.replace(appRootPath + '?' + nextParams.toString() + targetHash);
@@ -790,6 +795,66 @@
               </div>
             </div>
           </a>
+
+          <!-- Ô 9: BÁO CÁO TRUYỀN THÔNG -->
+          <a href="baocaotruyenthong/" class="hp-card is-violet" data-portal-tab="baocaotruyenthong"
+            aria-label="Mở mục BÁO CÁO TRUYỀN THÔNG">
+            <div class="hp-illus" aria-hidden="true">
+              <svg viewBox="0 0 200 156" class="hp-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Bảng 3 khung giờ báo cáo phía sau -->
+                <rect x="20" y="24" width="114" height="96" rx="12" fill="#ffffff" stroke="#4c1d95"
+                  stroke-width="2.6" />
+                <!-- Thanh tiêu đề tím trên bảng -->
+                <rect x="30" y="34" width="66" height="15" rx="5" fill="#7c3aed" />
+                <text x="63" y="44.5" text-anchor="middle" fill="#ffffff" font-family="Arial Black, sans-serif"
+                  font-size="8.5" font-weight="900">9H · 12H · 15H</text>
+                <!-- Dấu tick hoàn tất 3/3 -->
+                <circle cx="116" cy="41.5" r="9.5" fill="#16a34a" />
+                <path d="M111.8 41.5L114.6 44.3L120.2 38.8" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round"
+                  stroke-linejoin="round" />
+                <!-- 3 ô khung giờ 9H / 12H / 15H -->
+                <rect x="30" y="57" width="28" height="36" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+                <text x="44" y="72" text-anchor="middle" fill="#1d4ed8" font-family="Arial Black, sans-serif"
+                  font-size="8.5" font-weight="900">9H</text>
+                <circle cx="44" cy="83" r="4.5" fill="#16a34a" />
+                <rect x="63" y="57" width="28" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+                <text x="77" y="72" text-anchor="middle" fill="#b45309" font-family="Arial Black, sans-serif"
+                  font-size="8.2" font-weight="900">12H</text>
+                <circle cx="77" cy="83" r="4.5" fill="#16a34a" />
+                <rect x="96" y="57" width="28" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8" />
+                <text x="110" y="72" text-anchor="middle" fill="#6d28d9" font-family="Arial Black, sans-serif"
+                  font-size="8.2" font-weight="900">15H</text>
+                <circle cx="110" cy="83" r="4.5" fill="#16a34a" />
+                <!-- Thanh tiến độ 3/3 hoàn tất -->
+                <rect x="30" y="100" width="94" height="10" rx="5" fill="#dcfce7" stroke="#4ade80" stroke-width="1.4" />
+                <rect x="32" y="102" width="68" height="6" rx="3" fill="#16a34a" />
+
+                <!-- Loa Truyền Thông (Megaphone) nổi bật góc dưới phải -->
+                <g transform="translate(108, 66)">
+                  <!-- Sóng phát sóng vàng/hồng -->
+                  <path d="M62 16C67 20 67 30 62 34" stroke="#facc15" stroke-width="3" stroke-linecap="round" />
+                  <path d="M69 10C77 17 77 33 69 40" stroke="#ec4899" stroke-width="3" stroke-linecap="round" />
+                  <!-- Tay cầm loa -->
+                  <path d="M18 35L23 56C23.8 59 27 60.5 29.8 59.5L34 58C36.6 57 37.8 54 36.8 51.3L31 35"
+                    fill="#facc15" stroke="#4c1d95" stroke-width="2.4" stroke-linejoin="round" />
+                  <!-- Thân loa -->
+                  <path d="M10 20H24L53 6C55.4 4.8 58 6.5 58 9.2V42.8C58 45.5 55.4 47.2 53 46L24 32H10C6.7 32 4 29.3 4 26C4 22.7 6.7 20 10 20Z"
+                    fill="#7c3aed" stroke="#3b0764" stroke-width="2.5" stroke-linejoin="round" />
+                  <!-- Miệng loa hồng nổi -->
+                  <ellipse cx="55.5" cy="26" rx="4.5" ry="18" fill="#ec4899" stroke="#3b0764" stroke-width="2.2" />
+                  <!-- Chi tiết sáng trên loa -->
+                  <line x1="25" y1="20" x2="25" y2="32" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" />
+                </g>
+              </svg>
+            </div>
+            <div class="hp-folder">
+              <div class="hp-folder-cap" aria-hidden="true"></div>
+              <div class="hp-folder-body">
+                <div class="hp-folder-title">TRUYỀN THÔNG</div>
+                <div class="hp-folder-desc">BÁO CÁO ẢNH TRUYỀN THÔNG 3 KHUNG GIỜ 9H · 12H · 15H (3 ẢNH = HOÀN TẤT)</div>
+              </div>
+            </div>
+          </a>
         </div>
       </section>
     </div>
@@ -1242,6 +1307,9 @@
 
   <!-- Báo Cáo Hình Ảnh 8NTTT View (/phanca/baocao8nttt/) — Báo Cáo 8NTTT Hằng Ngày NV & PG -->
   <main class="main-content baocao8nttt-main" id="sectionBaoCao8Nttt" style="display: none;"></main>
+
+  <!-- Báo Cáo Truyền Thông View (/phanca/baocaotruyenthong/) — 3 Khung Giờ 9h · 12h · 15h -->
+  <main class="main-content baocaotruyenthong-main" id="sectionBaoCaoTruyenThong" style="display: none;"></main>
 
   <!-- Main Application Wrapper (Phân Ca Hành Chính) -->
   <main class="main-content" id="sectionSchedule">
@@ -7566,9 +7634,10 @@ RẺ HƠN</textarea>
   <script src="suckhoe.js?v=20261230_v47"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
   <script src="baocao8nttt.js?v=20261228_v11"></script>
+  <script src="baocaotruyenthong.js?v=20261231_v1"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20261228_portal_v12"></script>
+  <script src="flyer.js?v=20261231_portal_v13"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>
