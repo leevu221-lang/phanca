@@ -823,9 +823,9 @@
         <!-- 4 Ô Tổng Kết Điểm Thi Đua Rule 2027 -->
         <div class="sk-td-summary-grid sk-rw-kpi-grid">
           <div class="sk-td-stat ${avgTone}">
-            <span class="sk-td-stat-lbl">Tỉ Lệ Ghi Nhận Chung (Rule 2027)</span>
-            <span class="sk-td-stat-val">${fmtPct2(stats.avgRecognizedPct)}</span>
-            <span class="sk-td-stat-sub">Tổng <strong>${stats.sumRecognized.toFixed(2)}</strong> / ${stats.total} NH (TB <strong>${fmtCoeff(stats.avgRecognized)}</strong>/NH)</span>
+            <span class="sk-td-stat-lbl">Hệ Số Ghi Nhận Chung (Rule 2027)</span>
+            <span class="sk-td-stat-val">${fmtCoeff(stats.avgRecognized)}</span>
+            <span class="sk-td-stat-sub">Tổng <strong>${stats.sumRecognized.toFixed(2)}</strong> / ${stats.total} NH (<strong>${fmtPct2(stats.avgRecognizedPct)}</strong>)</span>
           </div>
           <div class="sk-td-stat is-pass">
             <span class="sk-td-stat-lbl">Nhóm Hàng Đạt Hệ Số (≥ ${esc(fmtPctClean(stats.firstMinPct))})</span>
@@ -896,9 +896,9 @@
                 <td class="sk-td-num">TB gốc: ${fmtPct1(stats.rawAvgPct)}</td>
                 <td class="sk-td-num">Đạt ≥${esc(fmtPctClean(stats.firstMinPct))}: ${stats.tieredCount}/${stats.total}</td>
                 <td class="sk-td-num">
-                  <strong class="sk-rw-foot-score">${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtPct2(stats.avgRecognizedPct)}</strong>
+                  <strong class="sk-rw-foot-score">${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)}</strong>
                 </td>
-                <td class="sk-td-num">TB: <strong>${fmtCoeff(stats.avgRecognized)}</strong>/NH</td>
+                <td class="sk-td-num">Tỉ lệ: <strong>${fmtPct2(stats.avgRecognizedPct)}</strong></td>
               </tr>
             </tfoot>
           </table>
@@ -1059,12 +1059,14 @@
     const innerW = W - padX * 2;
     const bannerH = 84;
     const kpiH = 68;
+    const scaleBarH = 34;
     const tblHeadH = 42;
     const rowH = 42;
     const footH = 46;
 
     const kpiY = 18 + bannerH + 12;
-    const tblY = kpiY + kpiH + 12;
+    const scaleY = kpiY + kpiH + 10;
+    const tblY = scaleY + scaleBarH + 10;
     const tblH = tblHeadH + rows.length * rowH + footH;
     const H = tblY + tblH + 26;
 
@@ -1102,7 +1104,7 @@
     const kpiGap = 10;
     const kpiW = (innerW - kpiGap * 3) / 4;
     const kpis = [
-      { lbl: 'TỈ LỆ GHI NHẬN CHUNG', val: fmtPct2(stats.avgRecognizedPct), sub: `Tổng ${stats.sumRecognized.toFixed(2)} / ${stats.total} NH`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
+      { lbl: 'HỆ SỐ GHI NHẬN CHUNG', val: fmtCoeff(stats.avgRecognized), sub: `Tổng ${stats.sumRecognized.toFixed(2)} / ${stats.total} NH · ${fmtPct2(stats.avgRecognizedPct)}`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
       { lbl: `NHÓM ĐẠT HỆ SỐ (≥${fmtPctClean(stats.firstMinPct)})`, val: `${stats.tieredCount} / ${stats.total} NH`, sub: `${stats.cappedCount} kịch trần ${fmtCoeffShort(stats.topCoeff)} • ${stats.subCount} <${fmtPctClean(stats.firstMinPct)}`, bg: '#f0fdf4', bd: '#86efac', col: '#15803d' },
       { lbl: 'TB % GỐC (CHƯA TRẦN)', val: fmtPct1(stats.rawAvgPct), sub: stats.capDiffPct < 0 ? `Áp rule: ${stats.capDiffPct.toFixed(1)}%` : (stats.capDiffPct > 0 ? `Áp rule: +${stats.capDiffPct.toFixed(1)}%` : 'Bằng TB gốc'), bg: '#ffffff', bd: '#cbd5e1', col: '#0f172a' },
       { lbl: `MỤC TIÊU KÊNH ${activeChannel.label}`, val: `Top ${activeChannel.top50} ST`, sub: `50% kênh • Vùng ${REGION_TOTAL_TOP50} ST`, bg: '#fffbeb', bd: '#fcd34d', col: '#b45309' }
@@ -1125,6 +1127,26 @@
       ctx.font = `700 10.5px ${FONT}`;
       ctx.fillText(k.sub, kx + 12, kpiY + 60, kpiW - 20);
     });
+
+    // Dải tra cứu Hệ số ghi nhận đang áp dụng
+    rrect(ctx, padX, scaleY, innerW, scaleBarH, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const scaleSegs = [
+      `<${fmtPctClean(stats.firstMinPct)}: ${cfg.subMode === 'zero' ? '0' : 'Thực tế'}`
+    ];
+    cfg.tiers.forEach((t, idx) => {
+      const isTop = idx === cfg.tiers.length - 1;
+      const nxt = cfg.tiers[idx + 1];
+      const rng = isTop ? `≥${fmtPctClean(t.minPct)}` : `${fmtPctClean(t.minPct)}–${fmtPctClean(nxt.minPct)}`;
+      scaleSegs.push(`${rng}: ${fmtCoeffShort(t.coeff)}`);
+    });
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = `700 11.5px ${FONT}`;
+    ctx.fillText(`Hệ số ghi nhận:  ${scaleSegs.join('   |   ')}`, padX + 14, scaleY + 21, innerW - 28);
 
     ctx.save();
     rrect(ctx, padX, tblY, innerW, tblH, 14);
@@ -1234,7 +1256,7 @@
     ctx.fillText(`TB gốc: ${fmtPct1(stats.rawAvgPct)}`, xPctRight, fy + 28);
     ctx.fillStyle = '#1d4ed8';
     ctx.font = `700 15.5px ${FONT}`;
-    ctx.fillText(`${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtPct2(stats.avgRecognizedPct)}`, xNextRight, fy + 28);
+    ctx.fillText(`${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)} (${fmtPct2(stats.avgRecognizedPct)})`, xNextRight, fy + 28);
 
     ctx.restore();
     rrect(ctx, padX, tblY, innerW, tblH, 14);
