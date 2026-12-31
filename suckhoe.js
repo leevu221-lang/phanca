@@ -2355,6 +2355,10 @@
     if (sumMod && typeof sumMod.render === 'function') {
       sumMod.render();
     }
+    const rwMod = typeof window !== 'undefined' ? window.SucKhoeThuongModule : null;
+    if (rwMod && typeof rwMod.render === 'function') {
+      rwMod.render();
+    }
     const hasContest = Boolean(tdMod && typeof tdMod.getContest === 'function' && tdMod.getContest(skState.storePeriod));
     const hasRtStaff = Boolean(isRt && nvMod && typeof nvMod.getRealtimeData === 'function' && nvMod.getRealtimeData());
     const hasSecondary = hasContest || hasRtStaff;

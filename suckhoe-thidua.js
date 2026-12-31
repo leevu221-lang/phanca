@@ -1423,6 +1423,9 @@
     if (!tdState.contest || !tdState.contest.items.length) {
       targetHost.innerHTML = '';
       targetHost.classList.remove('is-visible');
+      if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.render === 'function') {
+        window.SucKhoeThuongModule.render();
+      }
       return;
     }
 
@@ -1658,6 +1661,9 @@
     if (btnCopy) btnCopy.addEventListener('click', copyContestZalo);
     if (btnEdit) btnEdit.addEventListener('click', openContestEditModal);
     if (btnSrc) btnSrc.addEventListener('click', openContestSourceModal);
+    if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.render === 'function') {
+      window.SucKhoeThuongModule.render();
+    }
   }
 
   // ---------------- COPY BÁO CÁO THI ĐUA ZALO ----------------

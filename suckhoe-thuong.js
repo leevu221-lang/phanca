@@ -1,0 +1,928 @@
+/* ==========================================================================
+   MODULE PHỤ TRỢ: TNB - RULE TÍNH THƯỞNG THI ĐUA 2027 (LŨY KẾ SIÊU THỊ)
+   (suckhoe-thuong.js)
+   - Hiển thị bên Tab Sức Khoẻ Siêu Thị -> chế độ LŨY KẾ (ngay dưới BC Thi đua)
+   - Tính hệ số ghi nhận từng ngành hàng theo Rule Thưởng Thi Đua 2027:
+     • < 100%: giữ nguyên tỉ lệ % thực tế (VD: 86.3% -> ghi nhận 0.863 / 86.3%)
+     • 100% – <110%: 1.0 (100%)
+     • 110% – <120%: 1.1 (110%)
+     • 120% – <130%: 1.2 (120%)
+     • 130% – <140%: 1.3 (130%)
+     • 140% – <150%: 1.4 (140%)
+     • >= 150%:      1.5 (150% — mức trần tối đa)
+   - Tổng Tỉ Lệ Hoàn Thành All Nhóm Hàng Thi Đua / Tổng Nhóm Hàng Thi Đua
+   - Hỗ trợ chuyển đổi nhanh tính theo % HT Dự kiến (mặc định) hoặc % HT Lũy kế
+   - Gợi ý các ngành hàng sát mốc lên bậc hệ số kế tiếp để ưu tiên kéo điểm
+   - Kèm bảng quy định Top 50% siêu thị có thưởng theo 5 kênh (ĐML 28, ĐMM 77,
+     ĐMS 114, TGD 78, TZ 7 • Tổng Vùng 304 ST) và khung chia thưởng 60% / 30% / 10%
+   - Xuất ảnh PNG 2x sắc nét (UTM Avo Bold) mở khung xem trước dán Zalo
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const SK_REWARD_PREF_PREFIX = 'PHANCA_SUCKHOE_REWARD2027_PREF_';
+
+  const CHANNELS_2027 = [
+    { id: 'DML', label: 'ĐML', top50: 28 },
+    { id: 'DMM', label: 'ĐMM', top50: 77 },
+    { id: 'DMS', label: 'ĐMS', top50: 114 },
+    { id: 'TGD', label: 'TGD', top50: 78 },
+    { id: 'TZ', label: 'TZ', top50: 7 }
+  ];
+  const REGION_TOTAL_TOP50 = 304;
+
+  const SPLIT_RULES = [
+    { id: 'team', label: 'Tập Thể Siêu Thị', pct: 60, icon: '🏪', tone: 'is-team' },
+    { id: 'manager', label: 'Quản Lý', pct: 30, icon: '👔', tone: 'is-mgr' },
+    { id: 'shift', label: 'All Trưởng Ca', pct: 10, icon: '⭐', tone: 'is-shift' }
+  ];
+
+  const TIER_DEFS = [
+    { id: 't15', label: '≥ 150%', rangeText: 'Từ 150% trở lên', min: 150, max: Infinity, coeff: 1.5, tone: 'is-t15' },
+    { id: 't14', label: '140–150%', rangeText: '140% → <150%', min: 140, max: 150, coeff: 1.4, tone: 'is-t14' },
+    { id: 't13', label: '130–140%', rangeText: '130% → <140%', min: 130, max: 140, coeff: 1.3, tone: 'is-t13' },
+    { id: 't12', label: '120–130%', rangeText: '120% → <130%', min: 120, max: 130, coeff: 1.2, tone: 'is-t12' },
+    { id: 't11', label: '110–120%', rangeText: '110% → <120%', min: 110, max: 120, coeff: 1.1, tone: 'is-t11' },
+    { id: 't10', label: '100–110%', rangeText: '100% → <110%', min: 100, max: 110, coeff: 1.0, tone: 'is-t10' },
+    { id: 'sub', label: '< 100%', rangeText: 'Dưới 100% (thực tế)', min: -Infinity, max: 100, coeff: null, tone: 'is-sub' }
+  ];
+
+  const rwState = {
+    mode: 'proj', // 'proj' (% HT Dự kiến) | 'cum' (% HT Lũy kế)
+    filter: 'all', // 'all' | 'cap' | 'tier' | 'sub' | 'near_up'
+    sortBy: 'default', // 'default' | 'rec_desc' | 'rec_asc' | 'near_up'
+    selectedChannel: '',
+    fundInput: '', // Quỹ thưởng dự kiến (triệu đồng)
+    collapsed: false,
+    ruleNoteOpen: false,
+    loadedPrefStore: ''
+  };
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function stripVn(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toUpperCase();
+  }
+
+  function getStoreState() {
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function') {
+      return window.SucKhoeModule.getState() || {};
+    }
+    return {};
+  }
+
+  function loadStorePref(storeCode) {
+    const code = String(storeCode || '').trim();
+    if (!code || rwState.loadedPrefStore === code) return;
+    rwState.loadedPrefStore = code;
+    try {
+      const raw = localStorage.getItem(`${SK_REWARD_PREF_PREFIX}${code}`);
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') {
+        if (typeof obj.selectedChannel === 'string') rwState.selectedChannel = obj.selectedChannel;
+        if (typeof obj.fundInput === 'string') rwState.fundInput = obj.fundInput;
+      }
+    } catch (e) { }
+  }
+
+  function saveStorePref(storeCode) {
+    const code = String(storeCode || '').trim();
+    if (!code) return;
+    try {
+      localStorage.setItem(`${SK_REWARD_PREF_PREFIX}${code}`, JSON.stringify({
+        selectedChannel: rwState.selectedChannel || '',
+        fundInput: rwState.fundInput || ''
+      }));
+    } catch (e) { }
+  }
+
+  function detectChannelFromPath(storePath) {
+    const norm = stripVn(storePath || '');
+    if (!norm) return '';
+    if (/\bDML\b|DML_/.test(norm)) return 'DML';
+    if (/\bDMM\b|DMM_/.test(norm)) return 'DMM';
+    if (/\bDMS\b|DMS_/.test(norm)) return 'DMS';
+    if (/\bTGD\b|TGD_|TGDD/.test(norm)) return 'TGD';
+    if (/\bTZ\b|TZ_|TOPZONE/.test(norm)) return 'TZ';
+    return '';
+  }
+
+  function fmtVal(val, unit) {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+    const n = Number(val);
+    if (unit === 'SL') return Math.round(n).toLocaleString('en-US');
+    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtPct1(val) {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+    const n = Math.round(Number(val) * 10) / 10;
+    return `${n.toFixed(1)}%`;
+  }
+
+  function fmtPct2(val) {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+    const n = Math.round(Number(val) * 100) / 100;
+    return `${n.toFixed(2)}%`;
+  }
+
+  function fmtCoeff(val) {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+    return Number(val).toFixed(3).replace(/0$/, '');
+  }
+
+  function fmtMoneyMillion(mVal) {
+    if (!Number.isFinite(mVal) || mVal <= 0) return '—';
+    const vnd = Math.round(mVal * 1000000);
+    const mStr = (Math.round(mVal * 100) / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+    return {
+      tr: `${mStr} tr`,
+      vnd: `${vnd.toLocaleString('vi-VN')} đ`
+    };
+  }
+
+  // ---------------- CÔNG THỨC HỆ SỐ GHI NHẬN TNB 2027 ----------------
+  // • < 100%: giữ nguyên tỉ lệ % thực tế (VD 86.3% -> 0.863)
+  // • 100% - <110%: 1.0 | 110% - <120%: 1.1 | 120% - <130%: 1.2
+  // • 130% - <140%: 1.3 | 140% - <150%: 1.4 | >= 150%: 1.5
+  function calcTierInfo(rawPct) {
+    if (rawPct === null || rawPct === undefined || !Number.isFinite(Number(rawPct))) {
+      return {
+        pct: null,
+        tierId: 'none',
+        tierLabel: 'Chưa có %',
+        tierBadge: '—',
+        tone: 'is-none',
+        recognized: 0, // hệ số dạng thập phân (VD 0.863, 1.0, 1.5)
+        recognizedPct: 0, // dạng % (VD 86.3, 100, 150)
+        isCapped: false,
+        isTiered: false,
+        nextTargetPct: 100,
+        nextCoeff: 1.0,
+        deltaPctToNext: null,
+        gainCoeffAtNext: null
+      };
+    }
+
+    const pct = Math.max(0, Number(rawPct));
+    if (pct >= 150) {
+      return {
+        pct,
+        tierId: 't15',
+        tierLabel: '≥ 150% (Tối đa)',
+        tierBadge: '1.5',
+        tone: 'is-t15',
+        recognized: 1.5,
+        recognizedPct: 150,
+        isCapped: true,
+        isTiered: true,
+        nextTargetPct: null,
+        nextCoeff: null,
+        deltaPctToNext: null,
+        gainCoeffAtNext: 0
+      };
+    }
+
+    if (pct >= 100) {
+      const step = Math.floor((pct - 100) / 10); // 0..4
+      const coeff = Math.round((1.0 + step * 0.1) * 10) / 10;
+      const tierId = `t${Math.round(coeff * 10)}`;
+      const lowB = 100 + step * 10;
+      const highB = lowB + 10;
+      const nextCoeff = Math.round((coeff + 0.1) * 10) / 10;
+      const deltaPct = Math.max(0.1, Math.round((highB - pct) * 10) / 10);
+      return {
+        pct,
+        tierId,
+        tierLabel: `${lowB}%–${highB}%`,
+        tierBadge: coeff.toFixed(1),
+        tone: `is-${tierId}`,
+        recognized: coeff,
+        recognizedPct: Math.round(coeff * 1000) / 10,
+        isCapped: false,
+        isTiered: true,
+        nextTargetPct: highB,
+        nextCoeff,
+        deltaPctToNext: deltaPct,
+        gainCoeffAtNext: 0.1
+      };
+    }
+
+    // Dưới 100%: giữ nguyên tỉ lệ thực tế (VD 86.3% -> 0.863)
+    const recognized = Math.round((pct / 100) * 10000) / 10000;
+    const deltaPct = Math.max(0.1, Math.round((100 - pct) * 10) / 10);
+    const gainCoeff = Math.round((1.0 - recognized) * 1000) / 1000;
+    return {
+      pct,
+      tierId: 'sub',
+      tierLabel: 'Thực tế (<100%)',
+      tierBadge: `${pct.toFixed(1)}%`,
+      tone: pct >= 80 ? 'is-sub-near' : 'is-sub-miss',
+      recognized,
+      recognizedPct: Math.round(pct * 10) / 10,
+      isCapped: false,
+      isTiered: false,
+      nextTargetPct: 100,
+      nextCoeff: 1.0,
+      deltaPctToNext: deltaPct,
+      gainCoeffAtNext: gainCoeff
+    };
+  }
+
+  function computeRewardRuleStats(contest, mode = 'proj') {
+    const rawItems = (contest && Array.isArray(contest.items)) ? contest.items : [];
+    const tierCounts = { t15: 0, t14: 0, t13: 0, t12: 0, t11: 0, t10: 0, sub: 0 };
+
+    const items = rawItems.map((it, idx) => {
+      const cumVal = (it.cumPct !== null && Number.isFinite(Number(it.cumPct)))
+        ? Number(it.cumPct)
+        : ((it.actual !== null && it.target !== null && Number(it.target) > 0)
+          ? Math.round(((Number(it.actual) / Number(it.target)) * 100) * 10) / 10
+          : null);
+      const projVal = (it.projPct !== null && Number.isFinite(Number(it.projPct)))
+        ? Number(it.projPct)
+        : cumVal;
+      const usedPct = mode === 'cum' ? cumVal : projVal;
+      const tier = calcTierInfo(usedPct);
+      if (tierCounts[tier.tierId] !== undefined) tierCounts[tier.tierId]++;
+
+      // Tính chênh lệch doanh thu/SL ước tính để chạm mốc kế tiếp (nếu có target & actual)
+      let needUnitToNext = null;
+      if (tier.nextTargetPct !== null && it.target !== null && Number(it.target) > 0 && usedPct !== null) {
+        if (mode === 'cum' && it.actual !== null) {
+          const targetAtNext = (Number(it.target) * tier.nextTargetPct) / 100;
+          needUnitToNext = Math.max(0, targetAtNext - Number(it.actual));
+        } else if (usedPct > 0 && it.actual !== null) {
+          // Ước tính phần thực hiện cần bổ sung thêm để % DK chạm mốc kế tiếp
+          const ratio = tier.deltaPctToNext / usedPct;
+          needUnitToNext = Math.max(0, Number(it.actual) * ratio);
+        }
+      }
+
+      return {
+        ...it,
+        origIdx: idx,
+        usedPct,
+        cumVal,
+        projVal,
+        tier,
+        needUnitToNext
+      };
+    });
+
+    const total = items.length;
+    const validPctItems = items.filter((i) => i.usedPct !== null);
+    const sumRecognized = Math.round(items.reduce((s, i) => s + (i.tier.recognized || 0), 0) * 10000) / 10000;
+    const sumRecognizedPct = Math.round(sumRecognized * 10000) / 100; // VD: 20.145 -> 2014.5%
+    const avgRecognized = total > 0 ? Math.round((sumRecognized / total) * 10000) / 10000 : 0;
+    const avgRecognizedPct = total > 0 ? Math.round((avgRecognized * 100) * 100) / 100 : 0;
+
+    const rawAvgPct = validPctItems.length > 0
+      ? Math.round((validPctItems.reduce((s, i) => s + i.usedPct, 0) / validPctItems.length) * 100) / 100
+      : 0;
+    const capDiffPct = Math.round((avgRecognizedPct - rawAvgPct) * 100) / 100;
+
+    const tieredCount = tierCounts.t10 + tierCounts.t11 + tierCounts.t12 + tierCounts.t13 + tierCounts.t14 + tierCounts.t15;
+    const cappedCount = tierCounts.t15;
+    const subCount = tierCounts.sub;
+
+    // Gợi ý kéo bậc hệ số nhanh nhất: các ngành chưa kịch trần 1.5 và chỉ còn cách mốc kế tiếp <= 12%
+    const quickWins = items
+      .filter((i) => i.tier.deltaPctToNext !== null && i.tier.deltaPctToNext > 0 && i.tier.deltaPctToNext <= 12)
+      .sort((a, b) => (a.tier.deltaPctToNext - b.tier.deltaPctToNext) || (b.tier.gainCoeffAtNext - a.tier.gainCoeffAtNext));
+
+    return {
+      mode,
+      total,
+      items,
+      tierCounts,
+      tieredCount,
+      cappedCount,
+      subCount,
+      sumRecognized,
+      sumRecognizedPct,
+      avgRecognized,
+      avgRecognizedPct,
+      rawAvgPct,
+      capDiffPct,
+      quickWins
+    };
+  }
+
+  function getFilteredRows(stats) {
+    let list = [...stats.items];
+    if (rwState.filter === 'cap') list = list.filter((i) => i.tier.tierId === 't15');
+    else if (rwState.filter === 'tier') list = list.filter((i) => i.tier.isTiered && !i.tier.isCapped);
+    else if (rwState.filter === 'sub') list = list.filter((i) => !i.tier.isTiered);
+    else if (rwState.filter === 'near_up') list = list.filter((i) => i.tier.deltaPctToNext !== null && i.tier.deltaPctToNext <= 10);
+
+    if (rwState.sortBy === 'rec_desc') {
+      list.sort((a, b) => (b.tier.recognized - a.tier.recognized) || ((b.usedPct || 0) - (a.usedPct || 0)));
+    } else if (rwState.sortBy === 'rec_asc') {
+      list.sort((a, b) => (a.tier.recognized - b.tier.recognized) || ((a.usedPct || 0) - (b.usedPct || 0)));
+    } else if (rwState.sortBy === 'near_up') {
+      list.sort((a, b) => (a.tier.deltaPctToNext ?? 9999) - (b.tier.deltaPctToNext ?? 9999));
+    }
+    return list;
+  }
+
+  function parseFundMillion(raw) {
+    const s = String(raw || '').replace(/,/g, '.').replace(/[^\d.]/g, '');
+    if (!s) return null;
+    const n = Number(s);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    // Nếu người dùng gõ nguyên số VNĐ (VD 30000000) -> tự quy về triệu đồng (30)
+    return n >= 100000 ? (n / 1000000) : n;
+  }
+
+  // ---------------- DỰNG GIAO DIỆN BẢNG RULE THƯỞNG THI ĐUA 2027 ----------------
+  function render() {
+    const host = document.getElementById('skRewardRuleHost');
+    if (!host) return;
+
+    const st = getStoreState();
+    const isRealtime = st.storePeriod === 'realtime';
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    const cumContest = (tdMod && typeof tdMod.getContest === 'function')
+      ? tdMod.getContest('cumulative')
+      : null;
+
+    if (isRealtime || !cumContest || !Array.isArray(cumContest.items) || !cumContest.items.length) {
+      host.classList.remove('is-visible');
+      host.innerHTML = '';
+      return;
+    }
+
+    const storeCode = st.storeCode || '';
+    loadStorePref(storeCode);
+    const autoChannel = detectChannelFromPath(cumContest.storePath || '');
+    const activeChannelId = rwState.selectedChannel || autoChannel || 'DML';
+    const activeChannel = CHANNELS_2027.find((c) => c.id === activeChannelId) || CHANNELS_2027[0];
+
+    host.classList.add('is-visible');
+
+    const stats = computeRewardRuleStats(cumContest, rwState.mode);
+    const rows = getFilteredRows(stats);
+    const avgTone = stats.avgRecognizedPct >= 100 ? 'is-pass' : (stats.avgRecognizedPct >= 85 ? 'is-near' : 'is-miss');
+    const fundMillion = parseFundMillion(rwState.fundInput);
+
+    // Dải tra cứu bậc hệ số 1.0 -> 1.5 + <100% kèm số lượng ngành hiện có
+    const tierScaleHtml = TIER_DEFS.map((t) => {
+      const cnt = stats.tierCounts[t.id] || 0;
+      return `
+        <div class="sk-rw-scale-chip ${t.tone}${cnt > 0 ? ' has-items' : ''}">
+          <span class="sk-rw-scale-rng">${esc(t.label)}</span>
+          <strong class="sk-rw-scale-val">${t.coeff !== null ? t.coeff.toFixed(1) : 'Thực tế'}</strong>
+          <span class="sk-rw-scale-cnt">${cnt} NH</span>
+        </div>`;
+    }).join('');
+
+    // Gợi ý kéo bậc hệ số nhanh nhất
+    const quickWinHtml = stats.quickWins.length
+      ? `<div class="sk-rw-quickwin">
+          <span class="sk-rw-qw-ico">⚡</span>
+          <div class="sk-rw-qw-body">
+            <strong>Ưu tiên kéo để tăng hệ số nhanh nhất (${stats.quickWins.length} NH sát mốc):</strong>
+            ${stats.quickWins.slice(0, 4).map((it) => {
+              const nextTag = it.tier.nextCoeff === 1.0
+                ? 'chạm <strong>1.0</strong>'
+                : `lên bậc <strong>${it.tier.nextCoeff.toFixed(1)}</strong>`;
+              const avgBoost = stats.total > 0 ? ((it.tier.gainCoeffAtNext / stats.total) * 100).toFixed(2) : '0';
+              return `<span class="sk-rw-qw-item">${it.star ? '★ ' : ''}${esc(it.name)} (<em>${fmtPct1(it.usedPct)}</em> → thiếu <strong>+${it.tier.deltaPctToNext.toFixed(1)}%</strong> để ${nextTag}, +${avgBoost}% điểm TB)</span>`;
+            }).join(' • ')}
+          </div>
+        </div>`
+      : '';
+
+    const rowsHtml = rows.map((it, idx) => {
+      const t = it.tier;
+      const pctStr = fmtPct1(it.usedPct);
+      const recScoreStr = t.isTiered ? t.recognized.toFixed(1) : t.recognized.toFixed(3);
+      const recPctStr = `${t.recognizedPct.toFixed(1)}%`;
+
+      let nextHtml = '<span class="sk-rw-next-cap">✓ Kịch trần 1.5</span>';
+      if (t.nextTargetPct !== null && t.deltaPctToNext !== null) {
+        const isHot = t.deltaPctToNext <= 8;
+        const needExtra = (it.needUnitToNext !== null && it.needUnitToNext > 0)
+          ? ` (~+${it.unit === 'SL' ? Math.ceil(it.needUnitToNext) : it.needUnitToNext.toFixed(1)} ${it.unit === 'SL' ? 'SP' : 'tr'})`
+          : '';
+        nextHtml = `<span class="sk-rw-next-chip${isHot ? ' is-hot' : ''}">+${t.deltaPctToNext.toFixed(1)}% → <strong>${t.nextCoeff.toFixed(1)}</strong>${esc(needExtra)}</span>`;
+      }
+
+      return `
+        <tr class="${t.isCapped ? 'is-rw-cap-row' : ''}">
+          <td class="sk-td-stt-col">${idx + 1}</td>
+          <td class="sk-td-col-name">
+            <div class="sk-td-prog-cell">
+              ${it.star ? '<span class="sk-td-star" title="Trọng điểm">★</span>' : `<span class="sk-td-dot ${t.isTiered ? 'is-pass' : (t.pct >= 80 ? 'is-near' : 'is-miss')}"></span>`}
+              <span class="sk-td-prog-name">${esc(it.name)}</span>
+              <span class="sk-td-unit-tag${it.unit === 'SL' ? ' is-sl' : ''}">${esc(it.unit)}</span>
+            </div>
+          </td>
+          <td class="sk-td-num sk-rw-td-th">${fmtVal(it.actual, it.unit)} / ${fmtVal(it.target, it.unit)}</td>
+          <td class="sk-td-num sk-rw-td-pct"><strong>${pctStr}</strong></td>
+          <td class="sk-td-num sk-rw-td-tier"><span class="sk-rw-tier-pill ${t.tone}">${esc(t.tierLabel)}</span></td>
+          <td class="sk-td-num sk-rw-td-rec">
+            <span class="sk-rw-rec-val ${t.tone}">${recScoreStr}</span>
+            <span class="sk-rw-rec-sub">(${recPctStr})</span>
+          </td>
+          <td class="sk-td-num sk-rw-td-next">${nextHtml}</td>
+        </tr>`;
+    }).join('');
+
+    // Khung chia thưởng 60% / 30% / 10%
+    const splitCardsHtml = SPLIT_RULES.map((sp) => {
+      const money = fundMillion !== null ? fmtMoneyMillion((fundMillion * sp.pct) / 100) : null;
+      return `
+        <div class="sk-rw-split-box ${sp.tone}">
+          <div class="sk-rw-split-top">
+            <span class="sk-rw-split-lbl">${sp.icon} ${esc(sp.label)}</span>
+            <span class="sk-rw-split-pct">${sp.pct}%</span>
+          </div>
+          <div class="sk-rw-split-amt">${money ? money.tr : `${sp.pct}% quỹ thưởng`}</div>
+          ${money ? `<div class="sk-rw-split-vnd">${money.vnd}</div>` : '<div class="sk-rw-split-vnd">Nhập quỹ thưởng dự kiến để tự tính</div>'}
+        </div>`;
+    }).join('');
+
+    // 5 kênh Top 50% siêu thị có thưởng
+    const channelsHtml = CHANNELS_2027.map((ch) => {
+      const isAct = ch.id === activeChannel.id;
+      return `
+        <button type="button" class="sk-rw-ch-chip${isAct ? ' is-active' : ''}" data-rw-channel="${ch.id}">
+          <strong>${esc(ch.label)}</strong>
+          <span>Top ${ch.top50} ST</span>
+        </button>`;
+    }).join('');
+
+    const nearUpCount = stats.items.filter((i) => i.tier.deltaPctToNext !== null && i.tier.deltaPctToNext <= 10).length;
+
+    host.innerHTML = `
+      <section class="sk-td-card sk-rw-card" id="skRewardRuleCard">
+        <div class="sk-td-header">
+          <div class="sk-td-header-left">
+            <h4 class="sk-td-title">🏅 TNB · RULE THƯỞNG THI ĐUA 2027 (LŨY KẾ)</h4>
+            <div class="sk-td-sub">
+              ${storeCode ? `<span>🏬 MÃ ST: ${esc(storeCode)}</span>` : ''}
+              <span>📐 Công thức: <strong>Tổng Tỉ Lệ Ghi Nhận / ${stats.total} Nhóm Hàng</strong></span>
+              <span>🎯 Kênh <strong>${esc(activeChannel.label)}</strong>: Top <strong>${activeChannel.top50}</strong> ST có thưởng (50% kênh • Vùng ${REGION_TOTAL_TOP50} ST)</span>
+            </div>
+          </div>
+          <div class="sk-td-header-actions sk-rw-header-actions">
+            <div class="sk-rw-mode-seg" role="group" aria-label="Chọn nguồn % tính hệ số">
+              <button type="button" class="sk-rw-mode-btn${rwState.mode === 'proj' ? ' is-active' : ''}" data-rw-mode="proj">% HT Dự kiến</button>
+              <button type="button" class="sk-rw-mode-btn${rwState.mode === 'cum' ? ' is-active' : ''}" data-rw-mode="cum">% HT Lũy kế</button>
+            </div>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skRwBtnExportPng">📸 Xuất ảnh PNG</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skRwBtnToggle">${rwState.collapsed ? '🔽 Mở bảng' : '🔼 Thu gọn'}</button>
+          </div>
+        </div>
+
+        ${rwState.collapsed ? '' : `
+        <!-- 4 Ô Tổng Kết Điểm Thi Đua Rule 2027 -->
+        <div class="sk-td-summary-grid sk-rw-kpi-grid">
+          <div class="sk-td-stat ${avgTone}">
+            <span class="sk-td-stat-lbl">Tỉ Lệ Ghi Nhận Chung (Rule 2027)</span>
+            <span class="sk-td-stat-val">${fmtPct2(stats.avgRecognizedPct)}</span>
+            <span class="sk-td-stat-sub">Tổng <strong>${stats.sumRecognized.toFixed(2)}</strong> / ${stats.total} NH (TB <strong>${fmtCoeff(stats.avgRecognized)}</strong>/NH)</span>
+          </div>
+          <div class="sk-td-stat is-pass">
+            <span class="sk-td-stat-lbl">Nhóm Hàng Đạt Hệ Số (≥ 100%)</span>
+            <span class="sk-td-stat-val">${stats.tieredCount} / ${stats.total} NH</span>
+            <span class="sk-td-stat-sub">${stats.cappedCount} NH kịch trần 1.5 • ${stats.subCount} NH &lt; 100%</span>
+          </div>
+          <div class="sk-td-stat">
+            <span class="sk-td-stat-lbl">So Với TB % Gốc (Chưa Trần 1.5)</span>
+            <span class="sk-td-stat-val" style="color:#1e3a8a;">${fmtPct1(stats.rawAvgPct)}</span>
+            <span class="sk-td-stat-sub">${stats.capDiffPct < 0 ? `Giảm ${Math.abs(stats.capDiffPct).toFixed(1)}% do áp trần hệ số 1.5` : 'Chưa bị hụt điểm do trần 1.5'}</span>
+          </div>
+          <div class="sk-td-stat is-near">
+            <span class="sk-td-stat-lbl">Mục Tiêu Nhận Thưởng (${esc(activeChannel.label)})</span>
+            <span class="sk-td-stat-val">Top ${activeChannel.top50} ST</span>
+            <span class="sk-td-stat-sub">50% ST cao nhất kênh • Tổng Vùng ${REGION_TOTAL_TOP50} ST</span>
+          </div>
+        </div>
+
+        <!-- Bảng tra cứu bậc hệ số 1.0 -> 1.5 + đếm số ngành hiện tại -->
+        <div class="sk-rw-scale-wrap">
+          <div class="sk-rw-scale-title">⚖️ Hệ Số Ghi Nhận Từng Nhóm Hàng (Rule 2027):</div>
+          <div class="sk-rw-scale-grid">${tierScaleHtml}</div>
+        </div>
+
+        ${quickWinHtml}
+
+        <!-- Bộ lọc & sắp xếp -->
+        <div class="sk-td-toolbar">
+          <div class="sk-td-pills">
+            <button type="button" class="sk-td-pill${rwState.filter === 'all' ? ' is-active' : ''}" data-rw-filter="all">Tất cả (${stats.total})</button>
+            <button type="button" class="sk-td-pill is-pass${rwState.filter === 'cap' ? ' is-active' : ''}" data-rw-filter="cap">🏆 Kịch trần 1.5 (${stats.cappedCount})</button>
+            <button type="button" class="sk-td-pill is-pass${rwState.filter === 'tier' ? ' is-active' : ''}" data-rw-filter="tier">✓ Bậc 1.0–1.4 (${stats.tieredCount - stats.cappedCount})</button>
+            <button type="button" class="sk-td-pill is-miss${rwState.filter === 'sub' ? ' is-active' : ''}" data-rw-filter="sub">✕ Dưới 100% (${stats.subCount})</button>
+            <button type="button" class="sk-td-pill is-near${rwState.filter === 'near_up' ? ' is-active' : ''}" data-rw-filter="near_up">⚡ Sát mốc lên bậc (${nearUpCount})</button>
+          </div>
+          <select id="skRwSortSelect" class="sk-td-sort" aria-label="Sắp xếp bảng rule thưởng 2027">
+            <option value="default"${rwState.sortBy === 'default' ? ' selected' : ''}>Thứ tự gốc</option>
+            <option value="rec_desc"${rwState.sortBy === 'rec_desc' ? ' selected' : ''}>Hệ số ghi nhận: Cao → Thấp</option>
+            <option value="rec_asc"${rwState.sortBy === 'rec_asc' ? ' selected' : ''}>Hệ số ghi nhận: Thấp → Cao</option>
+            <option value="near_up"${rwState.sortBy === 'near_up' ? ' selected' : ''}>Gần lên bậc kế tiếp nhất</option>
+          </select>
+        </div>
+
+        <!-- Bảng chi tiết hệ số ghi nhận từng ngành hàng -->
+        <div class="sk-td-table-scroll sk-rw-table-scroll">
+          <table class="sk-td-table sk-rw-table">
+            <thead>
+              <tr>
+                <th class="sk-ct-th-stt">STT</th>
+                <th>NGÀNH HÀNG THI ĐUA</th>
+                <th class="sk-td-num">TH / TARGET</th>
+                <th class="sk-td-num">${rwState.mode === 'cum' ? '% HT LŨY KẾ' : '% HT DỰ KIẾN'}</th>
+                <th class="sk-td-num">BẬC HỆ SỐ</th>
+                <th class="sk-td-num">HỆ SỐ GHI NHẬN</th>
+                <th class="sk-td-num">LÊN BẬC KẾ TIẾP</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:22px;color:#64748b;">Không có ngành hàng nào phù hợp bộ lọc.</td></tr>`}
+            </tbody>
+            <tfoot>
+              <tr class="sk-rw-foot-row">
+                <td class="sk-td-stt-col">Σ</td>
+                <td colspan="2"><strong>TỔNG GHI NHẬN ALL NHÓM HÀNG / ${stats.total} NHÓM HÀNG</strong></td>
+                <td class="sk-td-num">TB gốc: ${fmtPct1(stats.rawAvgPct)}</td>
+                <td class="sk-td-num">Đạt ≥100%: ${stats.tieredCount}/${stats.total}</td>
+                <td class="sk-td-num">
+                  <strong class="sk-rw-foot-score">${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtPct2(stats.avgRecognizedPct)}</strong>
+                </td>
+                <td class="sk-td-num">TB: <strong>${fmtCoeff(stats.avgRecognized)}</strong>/NH</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Phần 1 & 2 theo biểu mẫu TNB 2027: Chia Thưởng 60/30/10 & 50% Siêu Thị Có Thưởng Theo Kênh -->
+        <div class="sk-rw-bottom-grid">
+          <div class="sk-rw-panel">
+            <div class="sk-rw-panel-head">
+              <h5>💰 1. TỈ LỆ CHIA THƯỞNG THI ĐUA (60% / 30% / 10%)</h5>
+              <label class="sk-rw-fund-input-wrap">
+                <span>Quỹ thưởng dự kiến (triệu):</span>
+                <input type="text" inputmode="decimal" id="skRwFundInput" class="sk-input sk-rw-fund-input"
+                  value="${esc(rwState.fundInput)}" placeholder="VD: 30">
+              </label>
+            </div>
+            <div class="sk-rw-split-grid">${splitCardsHtml}</div>
+          </div>
+
+          <div class="sk-rw-panel">
+            <div class="sk-rw-panel-head">
+              <h5>🏬 2. TOP 50% SIÊU THỊ CÓ THƯỞNG THEO KÊNH (VÙNG: ${REGION_TOTAL_TOP50} ST)</h5>
+              <button type="button" class="sk-rw-rule-toggle" id="skRwBtnRuleNote">${rwState.ruleNoteOpen ? 'Ẩn thể lệ' : 'Xem thể lệ phân bổ quỹ'}</button>
+            </div>
+            <div class="sk-rw-ch-grid">${channelsHtml}</div>
+            ${rwState.ruleNoteOpen ? `
+            <div class="sk-rw-rule-note">
+              <p>• <strong>Quỹ thi đua chia theo 5 kênh:</strong> ĐML – ĐMM – ĐMS – TGD – TZ.</p>
+              <p>• <strong>Phân bổ quỹ mỗi kênh:</strong> 50% Tỉ trọng đóng góp Doanh thu cho Vùng + 50% Tỉ trọng Số lượng Siêu thị → Điều chỉnh theo Số lượng nhóm hàng kênh tham gia / Tổng nhóm hàng thi đua theo chuỗi → Điều chỉnh theo Hệ số kênh.</p>
+              <p>• <strong>Điều kiện nhận thưởng:</strong> Trong mỗi kênh, 50% số lượng siêu thị có <em>Tổng Tỉ Lệ Hoàn Thành All Nhóm Hàng Thi Đua / Tổng Nhóm Hàng Thi Đua</em> cao nhất được nhận thưởng.</p>
+            </div>` : ''}
+          </div>
+        </div>`}
+      </section>`;
+
+    host.querySelectorAll('[data-rw-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rwState.mode = btn.getAttribute('data-rw-mode') === 'cum' ? 'cum' : 'proj';
+        render();
+      });
+    });
+
+    host.querySelectorAll('[data-rw-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rwState.filter = btn.getAttribute('data-rw-filter') || 'all';
+        render();
+      });
+    });
+
+    const sortSel = document.getElementById('skRwSortSelect');
+    if (sortSel) {
+      sortSel.addEventListener('change', () => {
+        rwState.sortBy = sortSel.value || 'default';
+        render();
+      });
+    }
+
+    host.querySelectorAll('[data-rw-channel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rwState.selectedChannel = btn.getAttribute('data-rw-channel') || 'DML';
+        saveStorePref(storeCode);
+        render();
+      });
+    });
+
+    const fundInp = document.getElementById('skRwFundInput');
+    if (fundInp) {
+      fundInp.addEventListener('input', () => {
+        rwState.fundInput = fundInp.value || '';
+        saveStorePref(storeCode);
+        const caret = fundInp.selectionStart;
+        render();
+        const nextInp = document.getElementById('skRwFundInput');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(caret, caret); } catch (e) { }
+        }
+      });
+    }
+
+    const btnToggle = document.getElementById('skRwBtnToggle');
+    if (btnToggle) {
+      btnToggle.addEventListener('click', () => {
+        rwState.collapsed = !rwState.collapsed;
+        render();
+      });
+    }
+
+    const btnRuleNote = document.getElementById('skRwBtnRuleNote');
+    if (btnRuleNote) {
+      btnRuleNote.addEventListener('click', () => {
+        rwState.ruleNoteOpen = !rwState.ruleNoteOpen;
+        render();
+      });
+    }
+
+    const btnPng = document.getElementById('skRwBtnExportPng');
+    if (btnPng) btnPng.addEventListener('click', exportRewardRulePng);
+  }
+
+  // ---------------- XUẤT ẢNH PNG 2X SẮC NÉT (UTM AVO BOLD) ----------------
+  function rrect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function tierPngColor(tierId) {
+    if (tierId === 't15') return { bg: '#dcfce7', fg: '#15803d' };
+    if (tierId === 't14' || tierId === 't13') return { bg: '#d1fae5', fg: '#047857' };
+    if (tierId === 't12' || tierId === 't11' || tierId === 't10') return { bg: '#dbeafe', fg: '#1d4ed8' };
+    if (tierId === 'sub') return { bg: '#fee2e2', fg: '#dc2626' };
+    return { bg: '#f1f5f9', fg: '#64748b' };
+  }
+
+  async function exportRewardRulePng() {
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    const cumContest = (tdMod && typeof tdMod.getContest === 'function')
+      ? tdMod.getContest('cumulative')
+      : null;
+    if (!cumContest || !cumContest.items || !cumContest.items.length) return;
+
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
+    if (document.fonts) {
+      try {
+        const sample = 'TNB RULE THƯỞNG THI ĐUA 2027 · 96.45% · 1.5';
+        await Promise.all([
+          document.fonts.load('700 13.5px "UTM Avo"', sample),
+          document.fonts.load('700 15.5px "UTM Avo"', sample),
+          document.fonts.load('700 20px "UTM Avo"', sample),
+          document.fonts.ready
+        ]);
+      } catch (e) { }
+    }
+
+    const st = getStoreState();
+    const storeCode = st.storeCode || '';
+    const autoChannel = detectChannelFromPath(cumContest.storePath || '');
+    const activeChannel = CHANNELS_2027.find((c) => c.id === (rwState.selectedChannel || autoChannel || 'DML')) || CHANNELS_2027[0];
+    const stats = computeRewardRuleStats(cumContest, rwState.mode);
+    const rows = getFilteredRows(stats);
+
+    const DPR = 2;
+    const W = 1040;
+    const padX = 20;
+    const innerW = W - padX * 2;
+    const bannerH = 84;
+    const kpiH = 68;
+    const tblHeadH = 42;
+    const rowH = 42;
+    const footH = 46;
+
+    const kpiY = 18 + bannerH + 12;
+    const tblY = kpiY + kpiH + 12;
+    const tblH = tblHeadH + rows.length * rowH + footH;
+    const H = tblY + tblH + 26;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(DPR, DPR);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, W, H);
+
+    const grad = ctx.createLinearGradient(padX, 18, W - padX, 18 + bannerH);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.55, '#1d4ed8');
+    grad.addColorStop(1, '#0284c7');
+    rrect(ctx, padX, 18, innerW, bannerH, 16);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillText('🏅 TNB · RULE THƯỞNG THI ĐUA 2027 (LŨY KẾ)', padX + 22, 18 + 35);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = `700 13px ${FONT}`;
+    const subTxt = [
+      storeCode ? `MÃ ST: ${storeCode}` : '',
+      rwState.mode === 'cum' ? 'Nguồn: % HT Lũy kế' : 'Nguồn: % HT Dự kiến',
+      `Kênh ${activeChannel.label}: Top ${activeChannel.top50} ST có thưởng (Vùng ${REGION_TOTAL_TOP50} ST)`,
+      'Chia thưởng: 60% Tập thể • 30% QL • 10% Trưởng ca'
+    ].filter(Boolean).join('  •  ');
+    ctx.fillText(subTxt, padX + 22, 18 + 63, innerW - 44);
+
+    // 4 KPI boxes
+    const kpiGap = 10;
+    const kpiW = (innerW - kpiGap * 3) / 4;
+    const kpis = [
+      { lbl: 'TỈ LỆ GHI NHẬN CHUNG', val: fmtPct2(stats.avgRecognizedPct), sub: `Tổng ${stats.sumRecognized.toFixed(2)} / ${stats.total} NH`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
+      { lbl: 'NHÓM ĐẠT HỆ SỐ (≥100%)', val: `${stats.tieredCount} / ${stats.total} NH`, sub: `${stats.cappedCount} kịch trần 1.5 • ${stats.subCount} <100%`, bg: '#f0fdf4', bd: '#86efac', col: '#15803d' },
+      { lbl: 'TB % GỐC (CHƯA TRẦN)', val: fmtPct1(stats.rawAvgPct), sub: stats.capDiffPct < 0 ? `Áp trần 1.5: ${stats.capDiffPct.toFixed(1)}%` : 'Không bị cắt trần', bg: '#ffffff', bd: '#cbd5e1', col: '#0f172a' },
+      { lbl: `MỤC TIÊU KÊNH ${activeChannel.label}`, val: `Top ${activeChannel.top50} ST`, sub: `50% kênh • Vùng ${REGION_TOTAL_TOP50} ST`, bg: '#fffbeb', bd: '#fcd34d', col: '#b45309' }
+    ];
+    kpis.forEach((k, idx) => {
+      const kx = padX + idx * (kpiW + kpiGap);
+      rrect(ctx, kx, kpiY, kpiW, kpiH, 12);
+      ctx.fillStyle = k.bg;
+      ctx.fill();
+      ctx.strokeStyle = k.bd;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.font = `700 10.5px ${FONT}`;
+      ctx.fillText(k.lbl, kx + 12, kpiY + 19);
+      ctx.fillStyle = k.col;
+      ctx.font = `700 20px ${FONT}`;
+      ctx.fillText(k.val, kx + 12, kpiY + 44);
+      ctx.fillStyle = '#475569';
+      ctx.font = `700 10.5px ${FONT}`;
+      ctx.fillText(k.sub, kx + 12, kpiY + 60, kpiW - 20);
+    });
+
+    // Table
+    ctx.save();
+    rrect(ctx, padX, tblY, innerW, tblH, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();
+
+    ctx.fillStyle = '#eef2f7';
+    ctx.fillRect(padX, tblY, innerW, tblHeadH);
+
+    const xStt = padX + 26;
+    const xName = padX + 54;
+    const xThRight = padX + 525;
+    const xPctRight = padX + 635;
+    const xTierRight = padX + 765;
+    const xRecRight = padX + 875;
+    const xNextRight = padX + innerW - 14;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 12.5px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('STT', xStt, tblY + 26);
+    ctx.textAlign = 'left';
+    ctx.fillText('NGÀNH HÀNG THI ĐUA', xName, tblY + 26);
+    ctx.textAlign = 'right';
+    ctx.fillText('TH / TARGET', xThRight, tblY + 26);
+    ctx.fillText(rwState.mode === 'cum' ? '% HT LK' : '% HT DK', xPctRight, tblY + 26);
+    ctx.fillText('BẬC HỆ SỐ', xTierRight, tblY + 26);
+    ctx.fillText('GHI NHẬN', xRecRight, tblY + 26);
+    ctx.fillText('LÊN BẬC', xNextRight, tblY + 26);
+    ctx.textAlign = 'left';
+
+    rows.forEach((it, idx) => {
+      const y = tblY + tblHeadH + idx * rowH;
+      if (it.tier.isCapped) {
+        ctx.fillStyle = '#f0fdf4';
+        ctx.fillRect(padX, y, innerW, rowH);
+      } else if (idx % 2 === 1) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(padX, y, innerW, rowH);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(W - padX, y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = `700 13.5px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(idx + 1), xStt, y + 26);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 14px ${FONT}`;
+      const nm = `${it.star ? '★ ' : ''}${it.name} (${it.unit})`;
+      ctx.fillText(nm, xName, y + 26, 330);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#334155';
+      ctx.font = `700 13px ${FONT}`;
+      ctx.fillText(`${fmtVal(it.actual, it.unit)} / ${fmtVal(it.target, it.unit)}`, xThRight, y + 26);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 14px ${FONT}`;
+      ctx.fillText(fmtPct1(it.usedPct), xPctRight, y + 26);
+
+      const tc = tierPngColor(it.tier.tierId);
+      const pw = 112;
+      rrect(ctx, xTierRight - pw, y + 9, pw, 24, 12);
+      ctx.fillStyle = tc.bg;
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = tc.fg;
+      ctx.font = `700 12px ${FONT}`;
+      ctx.fillText(it.tier.tierLabel, xTierRight - pw / 2, y + 25);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = tc.fg;
+      ctx.font = `700 14.5px ${FONT}`;
+      ctx.fillText(it.tier.isTiered ? it.tier.recognized.toFixed(1) : it.tier.recognized.toFixed(3), xRecRight, y + 26);
+
+      ctx.fillStyle = it.tier.isCapped ? '#15803d' : (it.tier.deltaPctToNext <= 8 ? '#b45309' : '#64748b');
+      ctx.font = `700 12px ${FONT}`;
+      const nxt = it.tier.isCapped ? 'Kịch trần 1.5' : `+${it.tier.deltaPctToNext.toFixed(1)}% → ${it.tier.nextCoeff.toFixed(1)}`;
+      ctx.fillText(nxt, xNextRight, y + 26);
+      ctx.textAlign = 'left';
+    });
+
+    // Footer
+    const fy = tblY + tblHeadH + rows.length * rowH;
+    ctx.fillStyle = '#eff6ff';
+    ctx.fillRect(padX, fy, innerW, footH);
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padX, fy);
+    ctx.lineTo(W - padX, fy);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = `700 14px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('Σ', xStt, fy + 28);
+    ctx.textAlign = 'left';
+    ctx.fillText(`TỔNG GHI NHẬN / ${stats.total} NHÓM HÀNG THI ĐUA`, xName, fy + 28);
+    ctx.textAlign = 'right';
+    ctx.fillText(`TB gốc: ${fmtPct1(stats.rawAvgPct)}`, xPctRight, fy + 28);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = `700 15.5px ${FONT}`;
+    ctx.fillText(`${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtPct2(stats.avgRecognizedPct)}`, xNextRight, fy + 28);
+
+    ctx.restore();
+    rrect(ctx, padX, tblY, innerW, tblH, 14);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const dataUrl = canvas.toDataURL('image/png');
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+      window.SucKhoeModule.openPngPreview({
+        title: `Xem Trước Ảnh Rule Thưởng Thi Đua 2027${storeCode ? ` — ST ${storeCode}` : ''}`,
+        fileName: 'rule-thuong-thi-dua-2027.png',
+        dataUrl
+      });
+    }
+  }
+
+  window.SucKhoeThuongModule = {
+    CHANNELS_2027,
+    SPLIT_RULES,
+    calcTierInfo,
+    computeRewardRuleStats,
+    exportRewardRulePng,
+    render
+  };
+})();
