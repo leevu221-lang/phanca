@@ -38,7 +38,7 @@
   ];
 
   const DEFAULT_RULE_CONFIG = {
-    subMode: 'actual', // 'actual' (giữ nguyên % thực tế) | 'zero' (tính bằng 0)
+    subMode: 'zero', // 'zero' (chỉ cộng hệ số từ 1.0 trở lên, dưới 100% = 0) | 'actual' (cộng cả % thực tế dưới 100%)
     tiers: [
       { minPct: 100, coeff: 1.0 },
       { minPct: 110, coeff: 1.1 },
@@ -73,7 +73,7 @@
 
   function normalizeRuleConfig(raw) {
     if (!raw || typeof raw !== 'object') return cloneDefaultRuleConfig();
-    const subMode = raw.subMode === 'zero' ? 'zero' : 'actual';
+    const subMode = raw.subMode === 'actual' ? 'actual' : 'zero';
     const rawTiers = Array.isArray(raw.tiers) ? raw.tiers : [];
     const byMin = new Map();
     rawTiers.forEach((t) => {
@@ -152,7 +152,7 @@
       if (obj && typeof obj === 'object') {
         if (typeof obj.selectedChannel === 'string') rwState.selectedChannel = obj.selectedChannel;
         if (typeof obj.fundInput === 'string') rwState.fundInput = obj.fundInput;
-        if (obj.ruleConfig && (!rwState.ruleConfig || !rwState.ruleConfig.updatedAt)) {
+        if (obj.ruleConfig && Number(obj.ruleConfig.updatedAt) > 0 && (!rwState.ruleConfig || !rwState.ruleConfig.updatedAt)) {
           rwState.ruleConfig = normalizeRuleConfig(obj.ruleConfig);
         }
       }
@@ -386,7 +386,12 @@
 
     const total = items.length;
     const validPctItems = items.filter((i) => i.usedPct !== null);
-    const sumRecognized = Math.round(items.reduce((s, i) => s + (i.tier.recognized || 0), 0) * 10000) / 10000;
+    const eligibleSum = items.reduce((s, i) => {
+      const rec = i.tier.recognized || 0;
+      if (cfg.subMode === 'zero' && rec < 1.0) return s;
+      return s + rec;
+    }, 0);
+    const sumRecognized = Math.round(eligibleSum * 10000) / 10000;
     const sumRecognizedPct = Math.round(sumRecognized * 10000) / 100;
     const avgRecognized = total > 0 ? Math.round((sumRecognized / total) * 10000) / 10000 : 0;
     const avgRecognizedPct = total > 0 ? Math.round((avgRecognized * 100) * 100) / 100 : 0;
@@ -538,13 +543,13 @@
       <div class="sk-rw-cfg-section">
         <div class="sk-rw-cfg-lbl">1. Cách ghi nhận nhóm hàng dưới mốc thấp nhất (&lt; ${esc(fmtPctClean(firstMin))}):</div>
         <div class="sk-rw-cfg-submode">
-          <label class="sk-rw-cfg-radio${draft.subMode === 'actual' ? ' is-active' : ''}">
-            <input type="radio" name="skRwSubMode" value="actual"${draft.subMode === 'actual' ? ' checked' : ''}>
-            <span><strong>Giữ nguyên tỉ lệ % thực tế</strong> <small>(VD: 86.3% → ghi nhận 0.863)</small></span>
-          </label>
           <label class="sk-rw-cfg-radio${draft.subMode === 'zero' ? ' is-active' : ''}">
             <input type="radio" name="skRwSubMode" value="zero"${draft.subMode === 'zero' ? ' checked' : ''}>
-            <span><strong>Tính bằng 0 điểm</strong> <small>(chỉ tính các ngành đạt từ ${esc(fmtPctClean(firstMin))} trở lên)</small></span>
+            <span><strong>Chỉ cộng hệ số từ 1.0 trở lên</strong> <small>(Mặc định — ngành dưới ${esc(fmtPctClean(firstMin))} tính bằng 0)</small></span>
+          </label>
+          <label class="sk-rw-cfg-radio${draft.subMode === 'actual' ? ' is-active' : ''}">
+            <input type="radio" name="skRwSubMode" value="actual"${draft.subMode === 'actual' ? ' checked' : ''}>
+            <span><strong>Cộng cả % thực tế nhóm dưới ${esc(fmtPctClean(firstMin))}</strong> <small>(VD: 86.3% → ghi nhận 0.863)</small></span>
           </label>
         </div>
       </div>
@@ -694,7 +699,10 @@
     const isCustom = isCustomRuleConfig(cfg);
     const stats = computeRewardRuleStats(cumContest, rwState.mode, cfg);
     const rows = getFilteredRows(stats);
-    const avgTone = stats.avgRecognizedPct >= 100 ? 'is-pass' : (stats.avgRecognizedPct >= 85 ? 'is-near' : 'is-miss');
+    const avgTone = cfg.subMode === 'zero'
+      ? (stats.avgRecognizedPct >= 75 ? 'is-pass' : (stats.avgRecognizedPct >= 50 ? 'is-near' : 'is-miss'))
+      : (stats.avgRecognizedPct >= 100 ? 'is-pass' : (stats.avgRecognizedPct >= 85 ? 'is-near' : 'is-miss'));
+    const sumCleanStr = String(Math.round(stats.sumRecognized * 100) / 100);
     const fundMillion = parseFundMillion(rwState.fundInput);
 
     // Dải tra cứu bậc hệ số động (từ cao xuống thấp + bậc < mốc thấp nhất)
@@ -825,7 +833,7 @@
           <div class="sk-td-stat ${avgTone}">
             <span class="sk-td-stat-lbl">Hệ Số Ghi Nhận Chung (Rule 2027)</span>
             <span class="sk-td-stat-val">${fmtCoeff(stats.avgRecognized)}</span>
-            <span class="sk-td-stat-sub">Tổng <strong>${stats.sumRecognized.toFixed(2)}</strong> / ${stats.total} NH (<strong>${fmtPct2(stats.avgRecognizedPct)}</strong>)</span>
+            <span class="sk-td-stat-sub">Tổng <strong>${sumCleanStr}</strong> / ${stats.total} NH (${cfg.subMode === 'zero' ? `${stats.tieredCount} NH ≥ 1.0 • ` : ''}${fmtPct2(stats.avgRecognizedPct)})</span>
           </div>
           <div class="sk-td-stat is-pass">
             <span class="sk-td-stat-lbl">Nhóm Hàng Đạt Hệ Số (≥ ${esc(fmtPctClean(stats.firstMinPct))})</span>
@@ -896,7 +904,7 @@
                 <td class="sk-td-num">TB gốc: ${fmtPct1(stats.rawAvgPct)}</td>
                 <td class="sk-td-num">Đạt ≥${esc(fmtPctClean(stats.firstMinPct))}: ${stats.tieredCount}/${stats.total}</td>
                 <td class="sk-td-num">
-                  <strong class="sk-rw-foot-score">${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)}</strong>
+                  <strong class="sk-rw-foot-score">${sumCleanStr} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)}</strong>
                 </td>
                 <td class="sk-td-num">Tỉ lệ: <strong>${fmtPct2(stats.avgRecognizedPct)}</strong></td>
               </tr>
@@ -1101,10 +1109,11 @@
     ].filter(Boolean).join('  •  ');
     ctx.fillText(subTxt, padX + 22, 18 + 63, innerW - 44);
 
+    const sumCleanPng = String(Math.round(stats.sumRecognized * 100) / 100);
     const kpiGap = 10;
     const kpiW = (innerW - kpiGap * 3) / 4;
     const kpis = [
-      { lbl: 'HỆ SỐ GHI NHẬN CHUNG', val: fmtCoeff(stats.avgRecognized), sub: `Tổng ${stats.sumRecognized.toFixed(2)} / ${stats.total} NH · ${fmtPct2(stats.avgRecognizedPct)}`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
+      { lbl: 'HỆ SỐ GHI NHẬN CHUNG', val: fmtCoeff(stats.avgRecognized), sub: `Tổng ${sumCleanPng} / ${stats.total} NH · ${fmtPct2(stats.avgRecognizedPct)}`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
       { lbl: `NHÓM ĐẠT HỆ SỐ (≥${fmtPctClean(stats.firstMinPct)})`, val: `${stats.tieredCount} / ${stats.total} NH`, sub: `${stats.cappedCount} kịch trần ${fmtCoeffShort(stats.topCoeff)} • ${stats.subCount} <${fmtPctClean(stats.firstMinPct)}`, bg: '#f0fdf4', bd: '#86efac', col: '#15803d' },
       { lbl: 'TB % GỐC (CHƯA TRẦN)', val: fmtPct1(stats.rawAvgPct), sub: stats.capDiffPct < 0 ? `Áp rule: ${stats.capDiffPct.toFixed(1)}%` : (stats.capDiffPct > 0 ? `Áp rule: +${stats.capDiffPct.toFixed(1)}%` : 'Bằng TB gốc'), bg: '#ffffff', bd: '#cbd5e1', col: '#0f172a' },
       { lbl: `MỤC TIÊU KÊNH ${activeChannel.label}`, val: `Top ${activeChannel.top50} ST`, sub: `50% kênh • Vùng ${REGION_TOTAL_TOP50} ST`, bg: '#fffbeb', bd: '#fcd34d', col: '#b45309' }
@@ -1256,7 +1265,7 @@
     ctx.fillText(`TB gốc: ${fmtPct1(stats.rawAvgPct)}`, xPctRight, fy + 28);
     ctx.fillStyle = '#1d4ed8';
     ctx.font = `700 15.5px ${FONT}`;
-    ctx.fillText(`${stats.sumRecognized.toFixed(2)} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)} (${fmtPct2(stats.avgRecognizedPct)})`, xNextRight, fy + 28);
+    ctx.fillText(`${sumCleanPng} / ${stats.total} = ${fmtCoeff(stats.avgRecognized)} (${fmtPct2(stats.avgRecognizedPct)})`, xNextRight, fy + 28);
 
     ctx.restore();
     rrect(ctx, padX, tblY, innerW, tblH, 14);
@@ -1288,7 +1297,9 @@
     render,
     getRuleConfig: () => getActiveRuleConfig(),
     setRuleConfig: (raw) => {
-      rwState.ruleConfig = normalizeRuleConfig(raw);
+      rwState.ruleConfig = (raw && Number(raw.updatedAt) > 0)
+        ? normalizeRuleConfig(raw)
+        : cloneDefaultRuleConfig();
       render();
       return rwState.ruleConfig;
     },
