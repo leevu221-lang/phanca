@@ -608,25 +608,27 @@
 .bctt-member-card {
   background: #ffffff;
   border: 1.5px solid #e2e8f0;
-  border-radius: 18px;
-  padding: 14px 16px;
+  border-radius: 16px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.22);
+  gap: 11px;
+  transition: box-shadow 0.15s ease;
 }
 
 .bctt-member-card.is-done {
-  border-color: #86efac;
-  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 34%);
+  border-color: #bbf7d0;
+  background: #ffffff;
 }
 
 .bctt-member-card.is-partial {
-  border-color: #93c5fd;
+  border-color: #bfdbfe;
+  background: #ffffff;
 }
 
 .bctt-member-card.is-pending {
-  border-color: #fde68a;
+  border-color: #e2e8f0;
+  background: #ffffff;
 }
 
 .bctt-card-head {
@@ -645,27 +647,27 @@
 }
 
 .bctt-stt-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #ffffff;
-  flex: 0 0 32px;
-  background: #6d28d9;
+  flex: 0 0 28px;
+  background: #0284c7;
 }
 
-.bctt-stt-badge.is-done { background: #16a34a; }
-.bctt-stt-badge.is-partial { background: #2563eb; }
-.bctt-stt-badge.is-pending { background: #d97706; }
+.bctt-stt-badge.is-done { background: #0284c7; }
+.bctt-stt-badge.is-partial { background: #0284c7; }
+.bctt-stt-badge.is-pending { background: #0284c7; }
 
 .bctt-card-title-wrap {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -677,7 +679,7 @@
 }
 
 .bctt-card-name {
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 700;
   color: #0f172a;
 }
@@ -685,23 +687,22 @@
 .bctt-code-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
-  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .bctt-dept-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
-  border-radius: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
   background: #f1f5f9;
   color: #475569;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -713,9 +714,16 @@
 }
 
 .bctt-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
   font-size: 11.5px;
   font-weight: 700;
-  color: #64748b;
 }
 
 .bctt-card-head-right {
@@ -728,7 +736,7 @@
 .bctt-status-pill {
   display: inline-flex;
   align-items: center;
-  padding: 4px 11px;
+  padding: 5px 11px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
@@ -738,19 +746,16 @@
 .bctt-status-pill.is-done {
   background: #dcfce7;
   color: #15803d;
-  border: 1px solid #86efac;
 }
 
 .bctt-status-pill.is-partial {
   background: #dbeafe;
   color: #1d4ed8;
-  border: 1px solid #93c5fd;
 }
 
 .bctt-status-pill.is-pending {
   background: #fef3c7;
   color: #b45309;
-  border: 1px solid #fcd34d;
 }
 
 .bctt-card-actions {
@@ -759,98 +764,38 @@
   gap: 6px;
 }
 
-/* 3 Time Slot Boxes inside each Member Card */
-.bctt-slots-grid {
+/* Compact Horizontal Thumbnail Gallery (matching 8NTTT Hình 1) */
+.bctt-thumb-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.bctt-slots-grid.is-single-slot {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.bctt-slot-box {
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 13px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 102px));
   gap: 8px;
-}
-
-.bctt-slot-box.is-slot-9h.has-photo { background: #eff6ff; border-color: #93c5fd; }
-.bctt-slot-box.is-slot-12h.has-photo { background: #fffbeb; border-color: #fcd34d; }
-.bctt-slot-box.is-slot-15h.has-photo { background: #f5f3ff; border-color: #c4b5fd; }
-
-.bctt-slot-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.bctt-slot-title {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.bctt-slot-box.is-slot-9h .bctt-slot-title { color: #1d4ed8; }
-.bctt-slot-box.is-slot-12h .bctt-slot-title { color: #b45309; }
-.bctt-slot-box.is-slot-15h .bctt-slot-title { color: #6d28d9; }
-
-.bctt-slot-done-tag {
-  font-size: 11px;
-  font-weight: 700;
-  color: #15803d;
-  background: #dcfce7;
-  padding: 2px 7px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.bctt-slot-empty-tag {
-  font-size: 11px;
-  font-weight: 700;
-  color: #64748b;
-  background: #e2e8f0;
-  padding: 2px 7px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.bctt-slot-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1;
-}
-
-.bctt-slot-thumbs {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
 }
 
 .bctt-thumb-wrap {
   position: relative;
-  width: 82px;
-  height: 82px;
+  aspect-ratio: 1 / 1;
 }
 
 .bctt-thumb-btn {
+  position: relative;
   width: 100%;
   height: 100%;
+  aspect-ratio: 1 / 1;
   padding: 0;
   border: 1.5px solid #cbd5e1;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
-  background: #e2e8f0;
+  background: #f1f5f9;
   cursor: pointer;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.bctt-thumb-btn:hover {
+  transform: translateY(-1px);
+  border-color: #7c3aed;
 }
 
 .bctt-thumb-img {
@@ -859,6 +804,23 @@
   object-fit: cover;
   display: block;
 }
+
+.bctt-thumb-slot-tag {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.78);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+}
+
+.bctt-thumb-slot-tag.is-slot-9h { background: rgba(37, 99, 235, 0.92); }
+.bctt-thumb-slot-tag.is-slot-12h { background: rgba(217, 119, 6, 0.94); }
+.bctt-thumb-slot-tag.is-slot-15h { background: rgba(124, 58, 237, 0.92); }
 
 .bctt-thumb-loading {
   font-size: 18px;
@@ -870,58 +832,28 @@
 
 .bctt-thumb-del {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
   border: 1.5px solid #ffffff;
-  background: #dc2626;
+  background: rgba(220, 38, 38, 0.94);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
 }
 
-.bctt-slot-add-btn {
-  width: 100%;
-  min-height: 54px;
-  border-radius: 10px;
-  border: 1.5px dashed #94a3b8;
-  background: #ffffff;
-  color: #334155;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.bctt-slot-add-btn:hover {
-  border-color: #7c3aed;
-  background: #faf5ff;
-  color: #6d28d9;
-}
-
-.bctt-slot-add-btn.is-compact {
-  min-height: 30px;
-  padding: 4px 8px;
-  font-size: 11.5px;
-}
-
-.bctt-slot-capped-msg {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #15803d;
-  background: #f0fdf4;
-  border: 1px dashed #86efac;
-  border-radius: 9px;
-  padding: 8px;
-  text-align: center;
+.bctt-thumb-del:hover {
+  background: #b91c1c;
+  transform: scale(1.08);
 }
 
 .bctt-card-note {

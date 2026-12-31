@@ -971,7 +971,15 @@
     if (previewSrc) {
       document.querySelectorAll(`[data-bctt-photo-id="${photoId}"]`).forEach((btn) => {
         if (!btn.querySelector('img')) {
-          btn.innerHTML = `<img class="bctt-thumb-img" src="${previewSrc}" alt="Ảnh truyền thông" loading="lazy" decoding="async">`;
+          const loader = btn.querySelector('.bctt-thumb-loading');
+          const img = document.createElement('img');
+          img.className = 'bctt-thumb-img';
+          img.src = previewSrc;
+          img.alt = 'Ảnh truyền thông';
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          if (loader && loader.parentNode) loader.parentNode.replaceChild(img, loader);
+          else btn.insertBefore(img, btn.firstChild);
         }
       });
     }
@@ -2534,54 +2542,45 @@
           const statusBadge = completed
             ? `<span class="bctt-status-pill is-done">✅ Hoàn tất (${photoCount}/${BCTT_MAX_PHOTOS_PER_DAY} ảnh)</span>`
             : (stateTag === 'partial'
-              ? `<span class="bctt-status-pill is-partial">🔄 Đang báo (${photoCount}/${BCTT_MAX_PHOTOS_PER_DAY} ảnh)</span>`
-              : `<span class="bctt-status-pill is-pending">⏳ Chưa báo (0/${BCTT_MAX_PHOTOS_PER_DAY})</span>`);
+              ? `<span class="bctt-status-pill is-partial">🖼️ Đã nộp ${photoCount}/${BCTT_MAX_PHOTOS_PER_DAY} ảnh</span>`
+              : `<span class="bctt-status-pill is-pending">⏳ Chưa báo cáo</span>`);
 
           const timeBadge = record
-            ? `<span class="bctt-time-pill">🕒 Cập nhật ${formatDateTimeShort(record.updatedAt)}</span>`
+            ? `<span class="bctt-time-pill">🕒 Báo cáo lúc ${formatDateTimeShort(record.updatedAt)}</span>`
             : '';
 
           const expiredHtml = (record && record.photosExpired)
             ? `<div class="bctt-expired-note">🧹 Đã tự động dọn ${photoCount} ảnh sau ${state.retentionDays} ngày (vẫn giữ lịch sử: 9h ${record.slotCounts['9h']} ảnh • 12h ${record.slotCounts['12h']} ảnh • 15h ${record.slotCounts['15h']} ảnh).</div>`
             : '';
 
-          const slotsGridHtml = (record && record.photosExpired)
-            ? ''
-            : `<div class="bctt-slots-grid${slotsToDisplay.length === 1 ? ' is-single-slot' : ''}">
-                ${slotsToDisplay.map((slot) => {
-                  const slotPhotos = record ? (record.slots[slot.id] || []) : [];
-                  const slotTs = (record && record.slotUpdatedAt && record.slotUpdatedAt[slot.id]) || 0;
-                  const canAddToSlot = slotPhotos.length < BCTT_MAX_PHOTOS_PER_SLOT && photoCount < BCTT_MAX_PHOTOS_PER_DAY;
-                  const thumbsHtml = slotPhotos.map((p, pIdx) => {
-                    const thumbSrc = state.thumbCache.get(p.id) || p.thumbUrl || state.hdCache.get(p.id) || '';
-                    return `
-                      <div class="bctt-thumb-wrap">
-                        <button type="button" class="bctt-thumb-btn" data-bctt-photo-id="${escapeHtml(p.id)}" data-bctt-lb-member="${escapeHtml(member.id)}" data-bctt-lb-photo="${escapeHtml(p.id)}" title="Bấm xem ảnh rõ nét">
-                          ${thumbSrc
-                            ? `<img class="bctt-thumb-img" src="${thumbSrc}" alt="Ảnh ${slot.label} #${pIdx + 1}" loading="lazy" decoding="async">`
-                            : `<span class="bctt-thumb-loading">⏳</span>`}
-                        </button>
-                        ${state.isAdmin ? `<button type="button" class="bctt-thumb-del" data-bctt-del-member="${escapeHtml(member.id)}" data-bctt-del-slot="${escapeHtml(slot.id)}" data-bctt-del-photo="${escapeHtml(p.id)}" title="Admin xóa ảnh này" aria-label="Xóa ảnh">✕</button>` : ''}
-                      </div>`;
-                  }).join('');
+          // Thu thập các ảnh đã nộp (theo bộ lọc khung giờ hoặc cả 3 khung 9h · 12h · 15h) để hiển thị hàng ngang gọn như 8NTTT
+          const displayPhotos = [];
+          if (record && !record.photosExpired) {
+            slotsToDisplay.forEach((slot) => {
+              const arr = record.slots[slot.id] || [];
+              arr.forEach((p) => {
+                displayPhotos.push({ photo: p, slot });
+              });
+            });
+          }
 
+          const thumbsHtml = displayPhotos.length
+            ? `<div class="bctt-thumb-grid">
+                ${displayPhotos.map(({ photo: p, slot }, pIdx) => {
+                  const thumbSrc = state.thumbCache.get(p.id) || p.thumbUrl || state.hdCache.get(p.id) || '';
                   return `
-                    <div class="bctt-slot-box is-slot-${slot.id}${slotPhotos.length ? ' has-photo' : ''}">
-                      <div class="bctt-slot-head">
-                        <span class="bctt-slot-title">${slot.icon} ${slot.title}</span>
-                        ${slotPhotos.length
-                          ? `<span class="bctt-slot-done-tag">✓ 1/1 ảnh${slotTs ? ` • ${formatTimeHm(slotTs)}` : ''}</span>`
-                          : `<span class="bctt-slot-empty-tag">Chưa nộp</span>`}
-                      </div>
-                      <div class="bctt-slot-body">
-                        ${slotPhotos.length ? `<div class="bctt-slot-thumbs">${thumbsHtml}</div>` : ''}
-                        ${canAddToSlot
-                          ? `<button type="button" class="bctt-slot-add-btn" data-bctt-open-member="${escapeHtml(member.id)}" data-bctt-open-slot="${escapeHtml(slot.id)}">🖼️ Thêm ảnh ${slot.label}</button>`
-                          : ''}
-                      </div>
+                    <div class="bctt-thumb-wrap">
+                      <button type="button" class="bctt-thumb-btn" data-bctt-photo-id="${escapeHtml(p.id)}" data-bctt-lb-member="${escapeHtml(member.id)}" data-bctt-lb-photo="${escapeHtml(p.id)}" title="Khung ${slot.label} — Bấm xem ảnh rõ nét">
+                        ${thumbSrc
+                          ? `<img class="bctt-thumb-img" src="${thumbSrc}" alt="Ảnh ${slot.label} #${pIdx + 1}" loading="lazy" decoding="async">`
+                          : `<span class="bctt-thumb-loading">⏳</span>`}
+                        <span class="bctt-thumb-slot-tag is-slot-${slot.id}">${slot.label}</span>
+                      </button>
+                      ${state.isAdmin ? `<button type="button" class="bctt-thumb-del" data-bctt-del-member="${escapeHtml(member.id)}" data-bctt-del-slot="${escapeHtml(slot.id)}" data-bctt-del-photo="${escapeHtml(p.id)}" title="Admin xóa ảnh khung ${slot.label}" aria-label="Xóa ảnh">✕</button>` : ''}
                     </div>`;
                 }).join('')}
-              </div>`;
+              </div>`
+            : '';
 
           const noteHtml = (record && record.note)
             ? `<div class="bctt-card-note">📝 ${escapeHtml(record.note)}</div>`
@@ -2613,15 +2612,15 @@
                 <div class="bctt-card-head-right">
                   ${statusBadge}
                   <div class="bctt-card-actions">
-                    <button type="button" class="bctt-btn bctt-btn-sm${!completed ? ' bctt-btn-primary' : ''}" data-bctt-open-member="${escapeHtml(member.id)}" data-bctt-open-slot="${escapeHtml(preferredSlot)}">
-                      ${completed ? '✏️ Xem / Sửa' : `🖼️ Thêm ảnh (${photoCount}/3)`}
+                    <button type="button" class="bctt-btn bctt-btn-sm${stateTag === 'pending' ? ' bctt-btn-primary' : ''}" data-bctt-open-member="${escapeHtml(member.id)}" data-bctt-open-slot="${escapeHtml(preferredSlot)}">
+                      ${stateTag === 'pending' ? '🖼️ Thêm ảnh' : '🖼️ Thêm / Sửa'}
                     </button>
                     ${(state.isAdmin && record) ? `<button type="button" class="bctt-btn bctt-btn-sm bctt-btn-danger-outline" data-bctt-delete-report="${escapeHtml(member.id)}" title="Quản trị xóa báo cáo">🗑️</button>` : ''}
                   </div>
                 </div>
               </div>
               ${expiredHtml}
-              ${slotsGridHtml}
+              ${thumbsHtml}
               ${noteHtml}
             </article>`;
         }).join('')
