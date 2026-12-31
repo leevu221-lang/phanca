@@ -4687,11 +4687,8 @@
     };
     skState.targetOverrides.updatedAt = Math.max(Number(skState.targetOverrides.updatedAt) || 0, nowTs);
     saveTargetLocalCache();
-    const [tOk, sOk] = await Promise.all([
-      syncTargetOverridesToCloud(),
-      syncActiveStoreToCloud(['targetOverrides'])
-    ]);
-    return Boolean(tOk || sOk);
+    // Chỉ ghi vào doc riêng siêu nhẹ (<2KB) để tránh echo làm render lại toàn bộ Dashboard khi đang nhập trên mobile
+    return await syncTargetOverridesToCloud();
   }
 
   function saveStoreLocalCache() {

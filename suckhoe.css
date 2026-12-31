@@ -7080,7 +7080,13 @@ tbody tr:hover .sk-tdnv-mx-col-name {
     justify-content: space-between;
   }
   .sk-rwnv-total-input {
-    width: 150px !important;
+    width: 168px !important;
+    font-size: 16px !important;
+  }
+  .sk-rw-toppct-input,
+  .sk-rw-fund-input,
+  .sk-rwnv-toolbar .sk-ta-search {
+    font-size: 16px !important;
   }
   .sk-rwnv-split-table {
     font-size: 0.8rem;
