@@ -202,6 +202,7 @@
     if (st.storeCode) loadStorePref(st.storeCode);
     return {
       fundInput: formatVndLiveInput(rwState.fundInput || ''),
+      staffFundInput: formatVndLiveInput(rwState.staffFundInput || ''),
       staffTopPctInput: fmtTopPctClean(parseTopPct(rwState.staffTopPctInput)),
       selectedChannel: rwState.selectedChannel || '',
       updatedAt: Number(rwState.prefsUpdatedAt) || 0
@@ -220,6 +221,9 @@
     const nextFund = typeof raw.fundInput === 'string'
       ? formatVndLiveInput(migrateLegacyMillionInput(raw.fundInput))
       : rwState.fundInput;
+    const nextStaffFund = typeof raw.staffFundInput === 'string'
+      ? formatVndLiveInput(migrateLegacyMillionInput(raw.staffFundInput))
+      : '';
     const nextTop = (typeof raw.staffTopPctInput === 'string' && raw.staffTopPctInput.trim())
       ? fmtTopPctClean(parseTopPct(raw.staffTopPctInput))
       : (rwState.staffTopPctInput || '100');
@@ -228,13 +232,14 @@
       : rwState.selectedChannel;
 
     const changed = nextFund !== (rwState.fundInput || '')
+      || nextStaffFund !== (rwState.staffFundInput || '')
       || nextTop !== (rwState.staffTopPctInput || '100')
       || nextChannel !== (rwState.selectedChannel || '');
 
     rwState.fundInput = nextFund;
+    rwState.staffFundInput = nextStaffFund;
     rwState.staffTopPctInput = nextTop;
     rwState.selectedChannel = nextChannel;
-    rwState.staffFundInput = '';
     if (incTs > curTs) rwState.prefsUpdatedAt = incTs;
     saveStorePref(storeCode);
 
@@ -1513,11 +1518,12 @@
     const splitTeamVnd = splitTeamGrossVnd !== null ? (splitTeamGrossVnd - splitStoreFundVnd) : null;
     const autoStaffFundVnd = splitTeamVnd;
 
-    // Khóa cứng Quỹ thưởng chia NV luôn bằng Tập Thể Nhân Viên Siêu Thị (30% Tổng thưởng)
-    const fundTeamMillion = (autoStaffFundVnd !== null && autoStaffFundVnd > 0)
+    const manualStaffFund = parseFundMillion(rwState.staffFundInput);
+    const inheritedFund = (manualStaffFund === null && autoStaffFundVnd !== null && autoStaffFundVnd > 0)
       ? (autoStaffFundVnd / 1000000)
       : null;
-    const fundFromTotal = fundTeamMillion !== null;
+    const fundTeamMillion = manualStaffFund !== null ? manualStaffFund : inheritedFund;
+    const fundFromTotal = manualStaffFund === null && inheritedFund !== null;
 
     const staffRows = matrixRows.map((row, idx) => {
       const tierBreakdown = {}; // { tierIdx: count }
@@ -1830,10 +1836,20 @@
       if (totalInp.value !== formatted) totalInp.value = formatted;
     }
 
-    const lockedFundInp = document.getElementById('skRwNvFundInput');
-    if (lockedFundInp) {
-      const lockedVal = stats.autoStaffFundVnd !== null ? formatVndLiveInput(String(stats.autoStaffFundVnd)) : '';
-      if (lockedFundInp.value !== lockedVal) lockedFundInp.value = lockedVal;
+    const staffFundInpEl = document.getElementById('skRwNvFundInput');
+    if (staffFundInpEl && activeId !== 'skRwNvFundInput') {
+      const manualVal = formatVndLiveInput(rwState.staffFundInput);
+      if (staffFundInpEl.value !== manualVal) staffFundInpEl.value = manualVal;
+      staffFundInpEl.placeholder = stats.autoStaffFundVnd !== null
+        ? formatVndLiveInput(String(stats.autoStaffFundVnd))
+        : 'VD: 9.000.000';
+    }
+    const autoHintEl = document.getElementById('skRwNvFundAutoHint');
+    if (autoHintEl) {
+      autoHintEl.textContent = stats.fundFromTotal
+        ? `(tự lấy từ Tập Thể NV Siêu Thị: ${fmtVndShort(stats.autoStaffFundVnd)})`
+        : '';
+      if (autoHintEl.style) autoHintEl.style.display = stats.fundFromTotal ? '' : 'none';
     }
 
     const topInp = document.getElementById('skRwNvTopPctInput');
@@ -1901,8 +1917,11 @@
     if (!host) return;
 
     const activeId = getActiveElId();
-    if ((activeId === 'skRwNvTotalFundInput' || activeId === 'skRwNvTopPctInput' || activeId === 'skRwNvSearchInput')
-        && updateStaffDynamicDomInPlace({ rebuildTable: activeId !== 'skRwNvTotalFundInput', rewardsOnly: activeId === 'skRwNvTotalFundInput' })) {
+    if ((activeId === 'skRwNvTotalFundInput' || activeId === 'skRwNvFundInput' || activeId === 'skRwNvTopPctInput' || activeId === 'skRwNvSearchInput')
+        && updateStaffDynamicDomInPlace({
+          rebuildTable: activeId !== 'skRwNvTotalFundInput' && activeId !== 'skRwNvFundInput',
+          rewardsOnly: activeId === 'skRwNvTotalFundInput' || activeId === 'skRwNvFundInput'
+        })) {
       return;
     }
 
@@ -2018,15 +2037,13 @@
         <!-- Thanh nhập Quỹ thưởng chia NV, Top % chia thưởng & tìm kiếm -->
         <div class="sk-td-toolbar sk-rwnv-toolbar">
           <div class="sk-rwnv-fund-controls">
-            <label class="sk-rw-fund-input-wrap is-locked" title="Khóa cứng — tự động lấy theo Tập Thể Nhân Viên Siêu Thị (30% Tổng thưởng), không thể sửa tay">
+            <label class="sk-rw-fund-input-wrap" for="skRwNvFundInput" title="Mặc định lấy theo Tập Thể Nhân Viên Siêu Thị (30% Tổng thưởng), anh có thể gõ tay thay đổi nếu cần">
               <span>💰 Quỹ thưởng chia NV (VNĐ):</span>
-              <span class="sk-rw-locked-field">
-                <input type="text" id="skRwNvFundInput" class="sk-input sk-rw-fund-input is-locked"
-                  value="${stats.autoStaffFundVnd !== null ? esc(formatVndLiveInput(String(stats.autoStaffFundVnd))) : ''}"
-                  placeholder="Nhập Tổng thưởng" readonly disabled tabindex="-1" aria-readonly="true"
-                  aria-label="Quỹ thưởng chia nhân viên (khóa cứng theo Tập Thể Nhân Viên Siêu Thị)">
-                <span class="sk-rw-lock-ico" aria-hidden="true">🔒</span>
-              </span>
+              <input type="text" inputmode="numeric" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
+                value="${esc(formatVndLiveInput(rwState.staffFundInput))}"
+                placeholder="${stats.autoStaffFundVnd !== null ? esc(formatVndLiveInput(String(stats.autoStaffFundVnd))) : 'VD: 9.000.000'}"
+                aria-label="Quỹ thưởng chia nhân viên (VNĐ)">
+              <span id="skRwNvFundAutoHint" class="sk-rw-rec-sub"${stats.fundFromTotal ? '' : ' style="display:none;"'}>${stats.fundFromTotal ? `(tự lấy từ Tập Thể NV Siêu Thị: ${esc(fmtVndShort(stats.autoStaffFundVnd))})` : ''}</span>
             </label>
             <div class="sk-rwnv-toppct-wrap" title="Nhập % danh sách nhân viên đứng đầu được chia thưởng (VD: 50 = Top 50%, 100 = toàn bộ NV)">
               <label class="sk-rw-fund-input-wrap" for="skRwNvTopPctInput">
@@ -2118,6 +2135,34 @@
         scheduleRewardPrefsCloudSync(true);
       });
       totalFundInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          scheduleRewardPrefsCloudSync(true);
+        }
+      });
+    }
+
+    const staffFundInp = document.getElementById('skRwNvFundInput');
+    if (staffFundInp) {
+      staffFundInp.addEventListener('input', () => {
+        const rawVal = staffFundInp.value || '';
+        const rawCaret = staffFundInp.selectionStart ?? rawVal.length;
+        const digitsBefore = rawVal.slice(0, rawCaret).replace(/\D+/g, '').length;
+        const formatted = formatVndLiveInput(rawVal);
+        rwState.staffFundInput = formatted;
+        if (staffFundInp.value !== formatted) {
+          staffFundInp.value = formatted;
+          const nextPos = caretAfterDigits(formatted, digitsBefore);
+          try { staffFundInp.setSelectionRange(nextPos, nextPos); } catch (e) { }
+        }
+        if (!updateStaffDynamicDomInPlace({ rewardsOnly: true })) {
+          renderStaff();
+        }
+        scheduleRewardPrefsCloudSync(false);
+      });
+      staffFundInp.addEventListener('blur', () => {
+        scheduleRewardPrefsCloudSync(true);
+      });
+      staffFundInp.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           scheduleRewardPrefsCloudSync(true);
         }

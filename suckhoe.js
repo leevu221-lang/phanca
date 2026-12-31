@@ -4589,6 +4589,7 @@
     if (data.rewardPrefs && typeof data.rewardPrefs === 'object') {
       const incPrefs = {
         fundInput: String(data.rewardPrefs.fundInput || ''),
+        staffFundInput: String(data.rewardPrefs.staffFundInput || ''),
         staffTopPctInput: String(data.rewardPrefs.staffTopPctInput || '100'),
         selectedChannel: String(data.rewardPrefs.selectedChannel || ''),
         updatedAt: Number(data.rewardPrefs.updatedAt) || 0
@@ -4681,6 +4682,7 @@
     );
     skState.targetOverrides.rewardPrefs = {
       fundInput: String(prefsObj.fundInput || ''),
+      staffFundInput: String(prefsObj.staffFundInput || ''),
       staffTopPctInput: String(prefsObj.staffTopPctInput || '100'),
       selectedChannel: String(prefsObj.selectedChannel || ''),
       updatedAt: nowTs
