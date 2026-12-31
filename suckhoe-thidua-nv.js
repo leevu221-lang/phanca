@@ -5541,6 +5541,9 @@
       if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
         window.SucKhoeTongHopNhanVienModule.render();
       }
+      if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.renderStaff === 'function') {
+        window.SucKhoeThuongModule.renderStaff();
+      }
       return;
     }
 
@@ -5942,6 +5945,9 @@
     }
     if (window.SucKhoeTongHopNhanVienModule && typeof window.SucKhoeTongHopNhanVienModule.render === 'function') {
       window.SucKhoeTongHopNhanVienModule.render();
+    }
+    if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.renderStaff === 'function') {
+      window.SucKhoeThuongModule.renderStaff();
     }
   }
 

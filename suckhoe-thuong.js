@@ -63,7 +63,14 @@
     draftConfig: null,
     collapsed: false,
     ruleNoteOpen: false,
-    loadedPrefStore: ''
+    loadedPrefStore: '',
+    // Trạng thái bảng Hệ Số Thi Đua Nhân Viên (Tab 2)
+    staffSearch: '',
+    staffSortKey: 'sum', // 'sum' | 'avg' | 'dat' | 'cap' | 'name'
+    staffSortDir: 'desc',
+    staffCollapsed: false,
+    staffExpandedKeys: {},
+    staffFundInput: ''
   };
 
   function cloneDefaultRuleConfig() {
@@ -671,6 +678,7 @@
     saveStorePref(st.storeCode || '');
     closeConfigModal();
     render();
+    renderStaff();
     if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
       await window.SucKhoeModule.syncNow(['rewardRuleConfig']);
     }
@@ -1291,6 +1299,704 @@
     }
   }
 
+  // ==========================================================================
+  // MỤC 5 (TAB SỨC KHOẺ NHÂN VIÊN): BẢNG HỆ SỐ THI ĐUA NHÂN VIÊN (RULE 2027)
+  // ==========================================================================
+  function computeStaffRewardRuleStats(ruleConfig) {
+    const cfg = normalizeRuleConfig(ruleConfig || rwState.ruleConfig);
+    const tiers = cfg.tiers;
+    const firstTier = tiers[0];
+    const topTier = tiers[tiers.length - 1];
+
+    const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
+    const rawData = (tdnvMod && typeof tdnvMod.getData === 'function') ? tdnvMod.getData() : null;
+    if (!rawData || !Array.isArray(rawData.programs) || !rawData.programs.length || typeof tdnvMod.computeStats !== 'function') {
+      return { hasData: false, rows: [], totalCols: 0, ruleConfig: cfg };
+    }
+
+    const tdnvStats = tdnvMod.computeStats(rawData);
+    const matrix = (typeof tdnvMod.buildSummaryMatrixModel === 'function')
+      ? tdnvMod.buildSummaryMatrixModel(tdnvStats, '')
+      : null;
+
+    const matrixRows = (matrix && Array.isArray(matrix.rows) && matrix.rows.length) ? matrix.rows : [];
+    const totalCols = (matrix && matrix.totalCols > 0) ? matrix.totalCols : 0;
+    if (!matrixRows.length || !totalCols) {
+      return { hasData: false, rows: [], totalCols: 0, ruleConfig: cfg };
+    }
+
+    const st = getStoreState();
+    const storeCode = st.storeCode || '';
+    const fundTeamMillion = parseFundMillion(rwState.staffFundInput);
+
+    const staffRows = matrixRows.map((row, idx) => {
+      const tierBreakdown = {}; // { tierIdx: count }
+      let sumRecognized = 0;
+      let tieredCount = 0;
+      let cappedCount = 0;
+      const details = (row.cells || []).map((cell) => {
+        const pct = Number.isFinite(cell.projPct) ? cell.projPct : null;
+        const tier = calcTierInfo(pct, cfg);
+        const rec = tier.recognized || 0;
+        const counted = cfg.subMode === 'zero' ? (rec >= 1.0 ? rec : 0) : rec;
+        sumRecognized += counted;
+        if (tier.isTiered && (cfg.subMode !== 'zero' || rec >= 1.0)) {
+          tieredCount++;
+          tierBreakdown[tier.tierIdx] = (tierBreakdown[tier.tierIdx] || 0) + 1;
+        }
+        if (tier.isCapped) cappedCount++;
+        return {
+          progKey: cell.progKey,
+          progName: cell.progName,
+          unit: cell.unit,
+          projPct: pct,
+          tier,
+          counted
+        };
+      });
+
+      const cleanSum = Math.round(sumRecognized * 10000) / 10000;
+      const avgCoeff = totalCols > 0 ? Math.round((cleanSum / totalCols) * 10000) / 10000 : 0;
+      const avgPct = totalCols > 0 ? Math.round((avgCoeff * 100) * 100) / 100 : 0;
+
+      // Sắp chi tiết bậc từ cao xuống thấp để hiện chip gọn (VD: 3×1.5 • 2×1.1)
+      const tierChips = [];
+      for (let ti = tiers.length - 1; ti >= 0; ti--) {
+        const cnt = tierBreakdown[ti] || 0;
+        if (cnt > 0) {
+          tierChips.push({
+            tierIdx: ti,
+            coeff: tiers[ti].coeff,
+            count: cnt,
+            tone: toneForTierIndex(ti, tiers.length)
+          });
+        }
+      }
+
+      return {
+        key: row.key || row.code || row.name || `nv_${idx}`,
+        code: row.code || '',
+        name: row.name || '',
+        role: row.role || '',
+        inRoster: row.inRoster,
+        rosterOrder: row.rosterOrder ?? idx,
+        origIdx: idx,
+        totalCols,
+        tieredCount,
+        cappedCount,
+        sumRecognized: cleanSum,
+        avgRecognized: avgCoeff,
+        avgRecognizedPct: avgPct,
+        tierChips,
+        details
+      };
+    });
+
+    const teamTotalSum = Math.round(staffRows.reduce((s, r) => s + r.sumRecognized, 0) * 10000) / 10000;
+    const teamAvgPerStaff = staffRows.length ? Math.round((teamTotalSum / staffRows.length) * 100) / 100 : 0;
+    const teamAvgPerProg = staffRows.length
+      ? Math.round((staffRows.reduce((s, r) => s + r.avgRecognized, 0) / staffRows.length) * 10000) / 10000
+      : 0;
+    const teamAvgPerProgPct = Math.round((teamAvgPerProg * 100) * 100) / 100;
+    const teamTotalTiered = staffRows.reduce((s, r) => s + r.tieredCount, 0);
+    const teamTotalCapped = staffRows.reduce((s, r) => s + r.cappedCount, 0);
+
+    // Gắn ước tính thưởng theo tỉ trọng hệ số nếu có nhập quỹ tập thể
+    staffRows.forEach((r) => {
+      r.sharePct = teamTotalSum > 0 ? Math.round(((r.sumRecognized / teamTotalSum) * 100) * 10) / 10 : 0;
+      r.estRewardMillion = (fundTeamMillion !== null && teamTotalSum > 0)
+        ? (fundTeamMillion * r.sumRecognized) / teamTotalSum
+        : null;
+    });
+
+    // Xếp hạng chuẩn theo Tổng hệ số giảm dần -> TB/ngành -> Số ngành đạt
+    const byRank = [...staffRows].sort((a, b) => (
+      (b.sumRecognized - a.sumRecognized) ||
+      (b.tieredCount - a.tieredCount) ||
+      (b.cappedCount - a.cappedCount) ||
+      (a.rosterOrder - b.rosterOrder)
+    ));
+    const rankMap = new Map();
+    byRank.forEach((r, idx) => rankMap.set(r.key, idx + 1));
+    staffRows.forEach((r) => { r.rank = rankMap.get(r.key) || 1; });
+
+    // Sắp xếp hiển thị theo cột người dùng chọn
+    const sk = rwState.staffSortKey || 'sum';
+    const dir = rwState.staffSortDir === 'asc' ? 1 : -1;
+    staffRows.sort((a, b) => {
+      if (sk === 'name') return dir * stripVn(a.name).localeCompare(stripVn(b.name));
+      if (sk === 'dat') return dir * ((a.tieredCount - b.tieredCount) || (a.sumRecognized - b.sumRecognized));
+      if (sk === 'cap') return dir * ((a.cappedCount - b.cappedCount) || (a.sumRecognized - b.sumRecognized));
+      if (sk === 'avg') return dir * ((a.avgRecognized - b.avgRecognized) || (a.sumRecognized - b.sumRecognized));
+      return dir * ((a.sumRecognized - b.sumRecognized) || (a.tieredCount - b.tieredCount) || (a.cappedCount - b.cappedCount));
+    });
+
+    const top1 = byRank[0] || null;
+
+    return {
+      hasData: true,
+      storeCode,
+      ruleConfig: cfg,
+      firstMinPct: firstTier.minPct,
+      topMinPct: topTier.minPct,
+      topCoeff: topTier.coeff,
+      totalStaff: staffRows.length,
+      totalCols,
+      rows: staffRows,
+      top1,
+      teamTotalSum,
+      teamAvgPerStaff,
+      teamAvgPerProg,
+      teamAvgPerProgPct,
+      teamTotalTiered,
+      teamTotalCapped,
+      fundTeamMillion
+    };
+  }
+
+  function renderStaff() {
+    const host = document.getElementById('skStaffRewardRuleHost');
+    if (!host) return;
+
+    const st = getStoreState();
+    const storeCode = st.storeCode || '';
+    loadStorePref(storeCode);
+
+    const cfg = getActiveRuleConfig();
+    const stats = computeStaffRewardRuleStats(cfg);
+    if (!stats.hasData || !stats.rows.length) {
+      host.classList.remove('is-visible');
+      host.innerHTML = '';
+      return;
+    }
+
+    host.classList.add('is-visible');
+    const isCustom = isCustomRuleConfig(cfg);
+    const hasFund = stats.fundTeamMillion !== null && stats.fundTeamMillion > 0;
+    const sumTeamStr = String(Math.round(stats.teamTotalSum * 100) / 100);
+
+    const q = stripVn(rwState.staffSearch || '').trim();
+    const visibleRows = q
+      ? stats.rows.filter((r) => stripVn(`${r.code} ${r.name} ${r.role || ''}`).includes(q))
+      : stats.rows;
+
+    const sortIco = (k) => {
+      if ((rwState.staffSortKey || 'sum') !== k) return '<span class="sk-sum-sort-ico is-idle">⇅</span>';
+      return `<span class="sk-sum-sort-ico is-active">${rwState.staffSortDir === 'asc' ? '▲' : '▼'}</span>`;
+    };
+
+    // Dải tra cứu bậc hệ số đang áp dụng
+    const tiersDesc = cfg.tiers.map((t, idx) => ({ t, idx })).reverse();
+    const scaleItems = tiersDesc.map(({ t, idx }) => {
+      const isTop = idx === cfg.tiers.length - 1;
+      const nxt = cfg.tiers[idx + 1];
+      const lbl = isTop ? `≥ ${fmtPctClean(t.minPct)}` : `${fmtPctClean(t.minPct)}–${fmtPctClean(nxt.minPct)}`;
+      const tone = toneForTierIndex(idx, cfg.tiers.length);
+      return `
+        <div class="sk-rw-scale-chip ${tone} has-items">
+          <span class="sk-rw-scale-rng">${esc(lbl)}</span>
+          <strong class="sk-rw-scale-val">${esc(fmtCoeffShort(t.coeff))}</strong>
+        </div>`;
+    });
+    scaleItems.push(`
+      <div class="sk-rw-scale-chip is-sub has-items">
+        <span class="sk-rw-scale-rng">&lt; ${esc(fmtPctClean(stats.firstMinPct))}</span>
+        <strong class="sk-rw-scale-val">${cfg.subMode === 'zero' ? '0' : 'Thực tế'}</strong>
+      </div>`);
+
+    const colSpanTotal = hasFund ? 7 : 6;
+
+    const rowsHtml = visibleRows.map((r) => {
+      const rankCls = r.rank === 1 ? 'is-top1' : (r.rank === 2 ? 'is-top2' : (r.rank === 3 ? 'is-top3' : ''));
+      const rankTxt = r.rank === 1 ? '🥇 1' : (r.rank === 2 ? '🥈 2' : (r.rank === 3 ? '🥉 3' : `#${r.rank}`));
+      const sumStr = String(Math.round(r.sumRecognized * 100) / 100);
+      const isOpen = Boolean(rwState.staffExpandedKeys[r.key]);
+      const chipsHtml = r.tierChips.length
+        ? r.tierChips.map((ch) => `<span class="sk-rwnv-tier-chip ${ch.tone}">${ch.count}×${esc(fmtCoeffShort(ch.coeff))}</span>`).join('')
+        : '<span class="sk-sum-muted">Chưa có NH ≥ 1.0</span>';
+
+      const estMoney = (hasFund && r.estRewardMillion !== null) ? fmtMoneyMillion(r.estRewardMillion) : null;
+      const sumTone = r.sumRecognized >= stats.teamAvgPerStaff && r.sumRecognized > 0 ? 'is-pass' : (r.sumRecognized > 0 ? 'is-near' : 'is-miss');
+
+      let detailTr = '';
+      if (isOpen) {
+        const sortedDetails = [...r.details].sort((a, b) => (b.counted - a.counted) || ((b.projPct || -1) - (a.projPct || -1)));
+        const itemsHtml = sortedDetails.map((d) => {
+          const pctTxt = d.projPct !== null ? fmtPct1(d.projPct) : '—';
+          const cTxt = d.counted > 0 ? (d.tier.isTiered ? fmtCoeffShort(d.counted) : d.counted.toFixed(3)) : '0';
+          return `
+            <div class="sk-rwnv-det-item ${d.counted > 0 ? d.tier.tone : 'is-zero'}">
+              <span class="sk-rwnv-det-name">${esc(d.progName)}</span>
+              <span class="sk-rwnv-det-nums">${pctTxt} → <strong>${cTxt}</strong></span>
+            </div>`;
+        }).join('');
+        detailTr = `
+          <tr class="sk-rwnv-detail-row">
+            <td colspan="${colSpanTotal}">
+              <div class="sk-rwnv-detail-box">
+                <div class="sk-rwnv-detail-head">📋 Chi tiết hệ số từng ngành hàng của <strong>${esc(r.name)}</strong> (${r.tieredCount}/${r.totalCols} NH đạt ≥ 1.0 • Tổng <strong>${sumStr}</strong>):</div>
+                <div class="sk-rwnv-detail-grid">${itemsHtml}</div>
+              </div>
+            </td>
+          </tr>`;
+      }
+
+      return `
+        <tr class="sk-rwnv-row${isOpen ? ' is-open' : ''}" data-rwnv-toggle="${esc(r.key)}" title="Bấm để xem chi tiết hệ số từng ngành hàng">
+          <td class="sk-nv-td-rank"><span class="sk-nv-rank-badge ${rankCls}">${rankTxt}</span></td>
+          <td class="sk-td-col-name sk-sum-td-name">
+            <div class="sk-td-prog-cell">
+              <span class="sk-nv-rank-badge sk-nv-rank-mob ${rankCls}">${rankTxt}</span>
+              <span class="sk-nv-meta-pills">
+                ${r.code ? `<span class="sk-nv-code-pill">${esc(r.code)}</span>` : '<span class="sk-td-dot is-near"></span>'}
+              </span>
+              <span class="sk-td-prog-name">${esc(r.name)}</span>
+              <span class="sk-rwnv-expand-ico">${isOpen ? '▴' : '▾'}</span>
+            </div>
+          </td>
+          <td class="sk-td-num"><strong>${r.tieredCount}/${r.totalCols}</strong></td>
+          <td class="sk-rwnv-td-chips"><div class="sk-rwnv-chip-wrap">${chipsHtml}</div></td>
+          <td class="sk-td-num"><span class="sk-rwnv-sum-pill ${sumTone}">${sumStr}</span></td>
+          <td class="sk-td-num"><strong>${fmtCoeff(r.avgRecognized)}</strong> <span class="sk-rw-rec-sub">(${fmtPct1(r.avgRecognizedPct)})</span></td>
+          ${hasFund ? `<td class="sk-td-num"><strong style="color:#15803d;">${estMoney ? estMoney.tr : '0 tr'}</strong> <span class="sk-rw-rec-sub">(${r.sharePct}%)</span></td>` : ''}
+        </tr>${detailTr}`;
+    }).join('');
+
+    host.innerHTML = `
+      <section class="sk-td-card sk-nv-card sk-rw-card sk-rwnv-card" id="skStaffRewardRuleCard">
+        <div class="sk-td-header">
+          <div class="sk-td-header-left">
+            <h4 class="sk-td-title">🏅 5. HỆ SỐ THI ĐUA NHÂN VIÊN (RULE 2027)</h4>
+            <div class="sk-td-sub">
+              ${stats.storeCode ? `<span>🏬 MÃ ST: ${esc(stats.storeCode)}</span>` : ''}
+              <span>👤 ${stats.totalStaff} NV × ${stats.totalCols} ngành hàng</span>
+              <span>⚖️ ${cfg.subMode === 'zero' ? 'Chỉ cộng hệ số từ 1.0 trở lên' : `Cộng cả % thực tế < ${fmtPctClean(stats.firstMinPct)}`}</span>
+            </div>
+          </div>
+          <div class="sk-td-header-actions sk-rw-header-actions">
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skRwNvBtnConfig">⚙️ Cấu hình hệ số${isCustom ? ' •' : ''}</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skRwNvBtnExportPng">📸 Xuất ảnh PNG</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skRwNvBtnToggle">${rwState.staffCollapsed ? '🔽 Mở bảng' : '🔼 Thu gọn'}</button>
+          </div>
+        </div>
+
+        ${rwState.staffCollapsed ? '' : `
+        <!-- 4 Ô Tổng Kết Hệ Số Toàn Đội -->
+        <div class="sk-td-summary-grid sk-rw-kpi-grid">
+          <div class="sk-td-stat" style="background:#eff6ff;border-color:#93c5fd;">
+            <span class="sk-td-stat-lbl">Tổng Hệ Số Toàn Đội</span>
+            <span class="sk-td-stat-val" style="color:#1d4ed8;">${sumTeamStr}</span>
+            <span class="sk-td-stat-sub">TB <strong>${stats.teamAvgPerStaff}</strong> điểm / NV (${stats.totalStaff} NV)</span>
+          </div>
+          <div class="sk-td-stat is-pass">
+            <span class="sk-td-stat-lbl">Top 1 Dẫn Đầu Hệ Số</span>
+            <span class="sk-td-stat-val" style="font-size:1.12rem;">${stats.top1 ? esc(stats.top1.name) : '—'}</span>
+            <span class="sk-td-stat-sub">${stats.top1 ? `Tổng <strong>${Math.round(stats.top1.sumRecognized * 100) / 100}</strong> (${stats.top1.tieredCount}/${stats.totalCols} NH ≥ 1.0)` : '—'}</span>
+          </div>
+          <div class="sk-td-stat">
+            <span class="sk-td-stat-lbl">TB Hệ Số / Ngành (Toàn Đội)</span>
+            <span class="sk-td-stat-val" style="color:#1e3a8a;">${fmtCoeff(stats.teamAvgPerProg)}</span>
+            <span class="sk-td-stat-sub">Tương đương <strong>${fmtPct2(stats.teamAvgPerProgPct)}</strong> / ${stats.totalCols} NH</span>
+          </div>
+          <div class="sk-td-stat is-near">
+            <span class="sk-td-stat-lbl">Tổng Lượt Đạt Hệ Số (≥ 1.0)</span>
+            <span class="sk-td-stat-val">${stats.teamTotalTiered} lượt</span>
+            <span class="sk-td-stat-sub">Trong đó <strong>${stats.teamTotalCapped}</strong> lượt kịch trần ${esc(fmtCoeffShort(stats.topCoeff))}</span>
+          </div>
+        </div>
+
+        <!-- Dải bậc hệ số đang áp dụng chung với Tab 1 -->
+        <div class="sk-rw-scale-wrap">
+          <div class="sk-rw-scale-head">
+            <div class="sk-rw-scale-title">⚖️ Bậc Hệ Số Đang Áp Dụng (dùng chung với Sức Khoẻ Siêu Thị)${isCustom ? ' <span class="sk-rw-custom-tag">Đã tùy chỉnh</span>' : ''}:</div>
+            <button type="button" class="sk-rw-rule-toggle" id="skRwNvBtnConfigInline">⚙️ Chỉnh hệ số</button>
+          </div>
+          <div class="sk-rw-scale-grid" style="--rw-scale-cols:${Math.min(8, cfg.tiers.length + 1)};">${scaleItems.join('')}</div>
+        </div>
+
+        <!-- Thanh tìm kiếm & ô nhập Quỹ Tập Thể 60% tùy chọn -->
+        <div class="sk-td-toolbar sk-rwnv-toolbar">
+          <label class="sk-rw-fund-input-wrap">
+            <span>💰 Chia thử Quỹ Tập Thể 60% (triệu):</span>
+            <input type="text" inputmode="decimal" id="skRwNvFundInput" class="sk-input sk-rw-fund-input"
+              value="${esc(rwState.staffFundInput)}" placeholder="VD: 18">
+          </label>
+          <div class="sk-nv-toolbar-right">
+            <input type="search" id="skRwNvSearchInput" class="sk-input sk-ta-search"
+              value="${esc(rwState.staffSearch)}" placeholder="🔍 Tìm mã NV hoặc tên...">
+          </div>
+        </div>
+
+        <!-- Bảng Hệ Số Thi Đua từng Nhân Viên -->
+        <div class="sk-td-table-scroll sk-sum-table-scroll">
+          <table class="sk-td-table sk-nv-table sk-sum-table sk-rwnv-table">
+            <thead>
+              <tr>
+                <th class="sk-nv-th-rank"><span class="sk-th-desk">HẠNG</span><span class="sk-th-mob">#</span></th>
+                <th class="sk-sum-th-sort sk-sum-th-name${rwState.staffSortKey === 'name' ? ' is-sorted' : ''}" data-rwnv-sort="name">MÃ NV &amp; HỌ TÊN ${sortIco('name')}</th>
+                <th class="sk-td-num sk-sum-th-sort${rwState.staffSortKey === 'dat' ? ' is-sorted' : ''}" data-rwnv-sort="dat">ĐẠT (≥ 1.0) ${sortIco('dat')}</th>
+                <th>CHI TIẾT BẬC HỆ SỐ <span style="font-weight:600;color:#64748b;font-size:0.68rem;">(bấm dòng để mở)</span></th>
+                <th class="sk-td-num sk-sum-th-sort${rwState.staffSortKey === 'sum' ? ' is-sorted' : ''}" data-rwnv-sort="sum">TỔNG HỆ SỐ ${sortIco('sum')}</th>
+                <th class="sk-td-num sk-sum-th-sort${rwState.staffSortKey === 'avg' ? ' is-sorted' : ''}" data-rwnv-sort="avg">TB / NGÀNH ${sortIco('avg')}</th>
+                ${hasFund ? '<th class="sk-td-num">DỰ KIẾN THƯỞNG</th>' : ''}
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="${colSpanTotal}" style="text-align:center;padding:22px;color:#64748b;">Không có nhân viên nào phù hợp từ khóa tìm kiếm.</td></tr>`}
+            </tbody>
+            ${!q && visibleRows.length > 0 ? `
+            <tfoot>
+              <tr class="sk-sum-foot-row">
+                <td class="sk-nv-td-rank">Σ</td>
+                <td class="sk-td-col-name sk-sum-td-name"><strong>TỔNG / TB (${stats.totalStaff} NV)</strong></td>
+                <td class="sk-td-num"><strong>${stats.teamTotalTiered} lượt</strong></td>
+                <td><strong>${stats.teamTotalCapped} lượt kịch trần ${esc(fmtCoeffShort(stats.topCoeff))}</strong></td>
+                <td class="sk-td-num"><strong class="sk-rw-foot-score">${sumTeamStr}</strong> <span class="sk-rw-rec-sub">(TB ${stats.teamAvgPerStaff})</span></td>
+                <td class="sk-td-num"><strong>${fmtCoeff(stats.teamAvgPerProg)}</strong> <span class="sk-rw-rec-sub">(${fmtPct1(stats.teamAvgPerProgPct)})</span></td>
+                ${hasFund ? `<td class="sk-td-num"><strong style="color:#15803d;">${fmtMoneyMillion(stats.fundTeamMillion).tr}</strong></td>` : ''}
+              </tr>
+            </tfoot>` : ''}
+          </table>
+        </div>`}
+      </section>`;
+
+    host.querySelectorAll('[data-rwnv-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const nextKey = th.getAttribute('data-rwnv-sort') || 'sum';
+        if (rwState.staffSortKey === nextKey) {
+          rwState.staffSortDir = rwState.staffSortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          rwState.staffSortKey = nextKey;
+          rwState.staffSortDir = nextKey === 'name' ? 'asc' : 'desc';
+        }
+        renderStaff();
+      });
+    });
+
+    host.querySelectorAll('[data-rwnv-toggle]').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        const k = tr.getAttribute('data-rwnv-toggle');
+        if (!k) return;
+        rwState.staffExpandedKeys[k] = !rwState.staffExpandedKeys[k];
+        renderStaff();
+      });
+    });
+
+    const searchInp = document.getElementById('skRwNvSearchInput');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        rwState.staffSearch = searchInp.value || '';
+        const caret = searchInp.selectionStart;
+        renderStaff();
+        const nextInp = document.getElementById('skRwNvSearchInput');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(caret, caret); } catch (e) { }
+        }
+      });
+    }
+
+    const fundInp = document.getElementById('skRwNvFundInput');
+    if (fundInp) {
+      fundInp.addEventListener('input', () => {
+        rwState.staffFundInput = fundInp.value || '';
+        const caret = fundInp.selectionStart;
+        renderStaff();
+        const nextInp = document.getElementById('skRwNvFundInput');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(caret, caret); } catch (e) { }
+        }
+      });
+    }
+
+    const btnCfg = document.getElementById('skRwNvBtnConfig');
+    if (btnCfg) btnCfg.addEventListener('click', openConfigModal);
+    const btnCfgInline = document.getElementById('skRwNvBtnConfigInline');
+    if (btnCfgInline) btnCfgInline.addEventListener('click', openConfigModal);
+    const btnToggle = document.getElementById('skRwNvBtnToggle');
+    if (btnToggle) {
+      btnToggle.addEventListener('click', () => {
+        rwState.staffCollapsed = !rwState.staffCollapsed;
+        renderStaff();
+      });
+    }
+    const btnPng = document.getElementById('skRwNvBtnExportPng');
+    if (btnPng) btnPng.addEventListener('click', exportStaffRewardPng);
+  }
+
+  async function exportStaffRewardPng() {
+    const cfg = getActiveRuleConfig();
+    const stats = computeStaffRewardRuleStats(cfg);
+    if (!stats.hasData || !stats.rows.length) return;
+
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
+    if (document.fonts) {
+      try {
+        const sample = 'HỆ SỐ THI ĐUA NHÂN VIÊN RULE 2027 · 18.5';
+        await Promise.all([
+          document.fonts.load('700 13.5px "UTM Avo"', sample),
+          document.fonts.load('700 15.5px "UTM Avo"', sample),
+          document.fonts.load('700 20px "UTM Avo"', sample),
+          document.fonts.ready
+        ]);
+      } catch (e) { }
+    }
+
+    const rows = stats.rows;
+    const hasFund = stats.fundTeamMillion !== null && stats.fundTeamMillion > 0;
+    const sumTeamStr = String(Math.round(stats.teamTotalSum * 100) / 100);
+
+    const DPR = 2;
+    const W = hasFund ? 1140 : 1020;
+    const padX = 20;
+    const innerW = W - padX * 2;
+    const bannerH = 84;
+    const kpiH = 68;
+    const scaleBarH = 34;
+    const tblHeadH = 42;
+    const rowH = 44;
+    const footH = 46;
+
+    const kpiY = 18 + bannerH + 12;
+    const scaleY = kpiY + kpiH + 10;
+    const tblY = scaleY + scaleBarH + 10;
+    const tblH = tblHeadH + rows.length * rowH + footH;
+    const H = tblY + tblH + 26;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(DPR, DPR);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, W, H);
+
+    const grad = ctx.createLinearGradient(padX, 18, W - padX, 18 + bannerH);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.55, '#1d4ed8');
+    grad.addColorStop(1, '#0284c7');
+    rrect(ctx, padX, 18, innerW, bannerH, 16);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillText('🏅 5. HỆ SỐ THI ĐUA NHÂN VIÊN (RULE 2027)', padX + 22, 18 + 35);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = `700 13px ${FONT}`;
+    const subParts = [
+      stats.storeCode ? `MÃ ST: ${stats.storeCode}` : '',
+      `${stats.totalStaff} NV × ${stats.totalCols} ngành hàng`,
+      cfg.subMode === 'zero' ? 'Chỉ cộng hệ số từ 1.0 trở lên' : `Cộng cả % thực tế < ${fmtPctClean(stats.firstMinPct)}`,
+      hasFund ? `Quỹ Tập Thể: ${fmtMoneyMillion(stats.fundTeamMillion).tr}` : ''
+    ].filter(Boolean);
+    ctx.fillText(subParts.join('  •  '), padX + 22, 18 + 63, innerW - 44);
+
+    // 4 KPI boxes
+    const kpiGap = 10;
+    const kpiW = (innerW - kpiGap * 3) / 4;
+    const kpis = [
+      { lbl: 'TỔNG HỆ SỐ TOÀN ĐỘI', val: sumTeamStr, sub: `TB ${stats.teamAvgPerStaff} điểm / NV`, bg: '#eff6ff', bd: '#93c5fd', col: '#1d4ed8' },
+      { lbl: 'TOP 1 DẪN ĐẦU', val: stats.top1 ? stats.top1.name : '—', sub: stats.top1 ? `Tổng ${Math.round(stats.top1.sumRecognized * 100) / 100} · ${stats.top1.tieredCount}/${stats.totalCols} NH` : '—', bg: '#f0fdf4', bd: '#86efac', col: '#15803d', smallVal: true },
+      { lbl: 'TB HỆ SỐ / NGÀNH', val: fmtCoeff(stats.teamAvgPerProg), sub: `Tương đương ${fmtPct2(stats.teamAvgPerProgPct)}`, bg: '#ffffff', bd: '#cbd5e1', col: '#0f172a' },
+      { lbl: 'LƯỢT ĐẠT HỆ SỐ ≥ 1.0', val: `${stats.teamTotalTiered} lượt`, sub: `${stats.teamTotalCapped} lượt kịch trần ${fmtCoeffShort(stats.topCoeff)}`, bg: '#fffbeb', bd: '#fcd34d', col: '#b45309' }
+    ];
+    kpis.forEach((k, idx) => {
+      const kx = padX + idx * (kpiW + kpiGap);
+      rrect(ctx, kx, kpiY, kpiW, kpiH, 12);
+      ctx.fillStyle = k.bg;
+      ctx.fill();
+      ctx.strokeStyle = k.bd;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.font = `700 10.5px ${FONT}`;
+      ctx.fillText(k.lbl, kx + 12, kpiY + 19);
+      ctx.fillStyle = k.col;
+      ctx.font = k.smallVal ? `700 16px ${FONT}` : `700 20px ${FONT}`;
+      ctx.fillText(k.val, kx + 12, kpiY + 43, kpiW - 22);
+      ctx.fillStyle = '#475569';
+      ctx.font = `700 10.5px ${FONT}`;
+      ctx.fillText(k.sub, kx + 12, kpiY + 60, kpiW - 22);
+    });
+
+    // Scale strip
+    rrect(ctx, padX, scaleY, innerW, scaleBarH, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const scaleSegs = [`<${fmtPctClean(stats.firstMinPct)}: ${cfg.subMode === 'zero' ? '0' : 'Thực tế'}`];
+    cfg.tiers.forEach((t, idx) => {
+      const isTop = idx === cfg.tiers.length - 1;
+      const nxt = cfg.tiers[idx + 1];
+      const rng = isTop ? `≥${fmtPctClean(t.minPct)}` : `${fmtPctClean(t.minPct)}–${fmtPctClean(nxt.minPct)}`;
+      scaleSegs.push(`${rng}: ${fmtCoeffShort(t.coeff)}`);
+    });
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = `700 11.5px ${FONT}`;
+    ctx.fillText(`Hệ số ghi nhận:  ${scaleSegs.join('   |   ')}`, padX + 14, scaleY + 21, innerW - 28);
+
+    // Table
+    ctx.save();
+    rrect(ctx, padX, tblY, innerW, tblH, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();
+
+    ctx.fillStyle = '#eef2f7';
+    ctx.fillRect(padX, tblY, innerW, tblHeadH);
+
+    const xRank = padX + 30;
+    const xName = padX + 64;
+    const xDatRight = padX + 435;
+    const xChipsLeft = padX + 458;
+    const xSumRight = hasFund ? (padX + innerW - 255) : (padX + innerW - 140);
+    const xAvgRight = hasFund ? (padX + innerW - 140) : (padX + innerW - 18);
+    const xFundRight = padX + innerW - 18;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 12.5px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('HẠNG', xRank, tblY + 26);
+    ctx.textAlign = 'left';
+    ctx.fillText('MÃ NV & HỌ TÊN', xName, tblY + 26);
+    ctx.textAlign = 'right';
+    ctx.fillText('ĐẠT (≥1.0)', xDatRight, tblY + 26);
+    ctx.textAlign = 'left';
+    ctx.fillText('CHI TIẾT BẬC HỆ SỐ', xChipsLeft, tblY + 26);
+    ctx.textAlign = 'right';
+    ctx.fillText('TỔNG HỆ SỐ', xSumRight, tblY + 26);
+    ctx.fillText('TB / NGÀNH', xAvgRight, tblY + 26);
+    if (hasFund) ctx.fillText('DỰ KIẾN THƯỞNG', xFundRight, tblY + 26);
+    ctx.textAlign = 'left';
+
+    rows.forEach((r, idx) => {
+      const y = tblY + tblHeadH + idx * rowH;
+      if (idx % 2 === 1) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(padX, y, innerW, rowH);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(W - padX, y);
+      ctx.stroke();
+
+      ctx.fillStyle = r.rank <= 3 ? '#b45309' : '#475569';
+      ctx.font = `700 14.5px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`#${r.rank}`, xRank, y + 27);
+      ctx.textAlign = 'left';
+
+      let nx = xName;
+      if (r.code) {
+        ctx.font = `700 12.5px ${FONT}`;
+        const cw = Math.max(60, Math.ceil(ctx.measureText(r.code).width) + 12);
+        rrect(ctx, nx, y + 10, cw, 23, 6);
+        ctx.fillStyle = '#eff6ff';
+        ctx.fill();
+        ctx.fillStyle = '#1d4ed8';
+        ctx.textAlign = 'center';
+        ctx.fillText(r.code, nx + cw / 2, y + 26);
+        ctx.textAlign = 'left';
+        nx += cw + 8;
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 14.5px ${FONT}`;
+      ctx.fillText(r.name, nx, y + 27, Math.max(100, xDatRight - 80 - nx));
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 14px ${FONT}`;
+      ctx.fillText(`${r.tieredCount}/${r.totalCols}`, xDatRight, y + 27);
+
+      ctx.textAlign = 'left';
+      const chipTxt = r.tierChips.length
+        ? r.tierChips.map((ch) => `${ch.count}×${fmtCoeffShort(ch.coeff)}`).join('  •  ')
+        : '—';
+      ctx.fillStyle = r.tierChips.length ? '#334155' : '#94a3b8';
+      ctx.font = `700 12.5px ${FONT}`;
+      ctx.fillText(chipTxt, xChipsLeft, y + 27, Math.max(120, xSumRight - 96 - xChipsLeft));
+
+      const sumStr = String(Math.round(r.sumRecognized * 100) / 100);
+      const pw = 76;
+      const pillBg = r.sumRecognized >= stats.teamAvgPerStaff && r.sumRecognized > 0 ? '#dcfce7' : (r.sumRecognized > 0 ? '#dbeafe' : '#fee2e2');
+      const pillFg = r.sumRecognized >= stats.teamAvgPerStaff && r.sumRecognized > 0 ? '#15803d' : (r.sumRecognized > 0 ? '#1d4ed8' : '#dc2626');
+      rrect(ctx, xSumRight - pw, y + 9, pw, 26, 13);
+      ctx.fillStyle = pillBg;
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = pillFg;
+      ctx.font = `700 14.5px ${FONT}`;
+      ctx.fillText(sumStr, xSumRight - pw / 2, y + 27);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 13.5px ${FONT}`;
+      ctx.fillText(`${fmtCoeff(r.avgRecognized)}`, xAvgRight, y + 27);
+
+      if (hasFund) {
+        const em = r.estRewardMillion !== null ? fmtMoneyMillion(r.estRewardMillion) : null;
+        ctx.fillStyle = '#15803d';
+        ctx.font = `700 13.5px ${FONT}`;
+        ctx.fillText(em ? em.tr : '0 tr', xFundRight, y + 27);
+      }
+      ctx.textAlign = 'left';
+    });
+
+    const fy = tblY + tblHeadH + rows.length * rowH;
+    ctx.fillStyle = '#eff6ff';
+    ctx.fillRect(padX, fy, innerW, footH);
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padX, fy);
+    ctx.lineTo(W - padX, fy);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = `700 14px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('Σ', xRank, fy + 28);
+    ctx.textAlign = 'left';
+    ctx.fillText(`TỔNG / TB (${stats.totalStaff} NV)`, xName, fy + 28);
+    ctx.textAlign = 'right';
+    ctx.fillText(`${stats.teamTotalTiered} lượt`, xDatRight, fy + 28);
+    ctx.textAlign = 'left';
+    ctx.fillText(`${stats.teamTotalCapped} lượt kịch trần ${fmtCoeffShort(stats.topCoeff)}`, xChipsLeft, fy + 28);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = `700 15.5px ${FONT}`;
+    ctx.fillText(sumTeamStr, xSumRight, fy + 28);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = `700 14px ${FONT}`;
+    ctx.fillText(fmtCoeff(stats.teamAvgPerProg), xAvgRight, fy + 28);
+    if (hasFund) {
+      ctx.fillStyle = '#15803d';
+      ctx.fillText(fmtMoneyMillion(stats.fundTeamMillion).tr, xFundRight, fy + 28);
+    }
+
+    ctx.restore();
+    rrect(ctx, padX, tblY, innerW, tblH, 14);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const dataUrl = canvas.toDataURL('image/png');
+    if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
+      window.SucKhoeModule.openPngPreview({
+        title: `Xem Trước Ảnh Hệ Số Thi Đua Nhân Viên 2027${stats.storeCode ? ` — ST ${stats.storeCode}` : ''}`,
+        fileName: 'he-so-thi-dua-nhan-vien-2027.png',
+        dataUrl
+      });
+    }
+  }
+
   window.SucKhoeThuongModule = {
     CHANNELS_2027,
     SPLIT_RULES,
@@ -1299,16 +2005,20 @@
     isCustomRuleConfig,
     calcTierInfo,
     computeRewardRuleStats,
+    computeStaffRewardRuleStats,
     openConfigModal,
     closeConfigModal,
     exportRewardRulePng,
+    exportStaffRewardPng,
     render,
+    renderStaff,
     getRuleConfig: () => getActiveRuleConfig(),
     setRuleConfig: (raw) => {
       rwState.ruleConfig = (raw && Number(raw.updatedAt) > 0)
         ? normalizeRuleConfig(raw)
         : cloneDefaultRuleConfig();
       render();
+      renderStaff();
       return rwState.ruleConfig;
     },
     clearRuleConfig: () => {
@@ -1316,7 +2026,10 @@
       rwState.loadedPrefStore = '';
       rwState.selectedChannel = '';
       rwState.fundInput = '';
+      rwState.staffFundInput = '';
+      rwState.staffExpandedKeys = {};
       render();
+      renderStaff();
     }
   };
 })();

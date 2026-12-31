@@ -6884,4 +6884,132 @@ tbody tr:hover .sk-tdnv-mx-col-name {
   }
 }
 
+/* ==========================================================================
+   MỤC 5 (SỨC KHOẺ NV): BẢNG HỆ SỐ THI ĐUA NHÂN VIÊN RULE 2027 (.sk-rwnv-*)
+   ========================================================================== */
+.sk-rwnv-host {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-rwnv-host.is-visible {
+  display: flex;
+}
+
+.sk-rwnv-row {
+  cursor: pointer;
+}
+
+.sk-rwnv-row:hover td {
+  background: #f8fafc;
+}
+
+.sk-rwnv-row.is-open td {
+  background: #eff6ff;
+}
+
+.sk-rwnv-expand-ico {
+  margin-left: 5px;
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.sk-rwnv-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sk-rwnv-tier-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sk-rwnv-tier-chip.is-t15 { background: #dcfce7; color: #15803d; }
+.sk-rwnv-tier-chip.is-t13 { background: #d1fae5; color: #047857; }
+.sk-rwnv-tier-chip.is-t10 { background: #dbeafe; color: #1d4ed8; }
+
+.sk-rwnv-sum-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.sk-rwnv-sum-pill.is-pass { background: #dcfce7; color: #15803d; }
+.sk-rwnv-sum-pill.is-near { background: #dbeafe; color: #1d4ed8; }
+.sk-rwnv-sum-pill.is-miss { background: #fee2e2; color: #dc2626; }
+
+.sk-rwnv-detail-row td {
+  background: #f8fafc !important;
+  padding: 10px 14px !important;
+  white-space: normal !important;
+}
+
+.sk-rwnv-detail-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sk-rwnv-detail-head {
+  font-size: 0.76rem;
+  color: #334155;
+}
+
+.sk-rwnv-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+}
+
+.sk-rwnv-det-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 0.72rem;
+}
+
+.sk-rwnv-det-item.is-t15 { background: #f0fdf4; border-color: #86efac; color: #166534; }
+.sk-rwnv-det-item.is-t13 { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+.sk-rwnv-det-item.is-t10 { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+.sk-rwnv-det-item.is-zero { color: #94a3b8; }
+
+.sk-rwnv-det-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sk-rwnv-det-nums {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .sk-td-table.sk-nv-table.sk-sum-table.sk-rwnv-table {
+    min-width: 660px;
+  }
+  .sk-rwnv-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 
