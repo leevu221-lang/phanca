@@ -1505,7 +1505,33 @@ function setupFlyerNavTabs() {
     return '';
   }
 
+  function syncDocumentBaseHrefForTab(target) {
+    try {
+      if (typeof document === 'undefined' || !document.head) return;
+      const isHttp = typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol);
+      const appRootHref = (typeof window !== 'undefined' && typeof window.__PHANCA_APP_ROOT_HREF === 'string')
+        ? window.__PHANCA_APP_ROOT_HREF
+        : '';
+      if (!isHttp || !appRootHref) return;
+      const existing = document.getElementById('phancaAppBaseHref') || document.head.querySelector('base');
+      if (target === '8nttt') {
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+        return;
+      }
+      if (existing) {
+        if (existing.getAttribute('href') !== appRootHref) existing.setAttribute('href', appRootHref);
+        if (document.head.firstChild !== existing) document.head.insertBefore(existing, document.head.firstChild);
+      } else {
+        const baseEl = document.createElement('base');
+        baseEl.id = 'phancaAppBaseHref';
+        baseEl.href = appRootHref;
+        document.head.insertBefore(baseEl, document.head.firstChild);
+      }
+    } catch (e) { }
+  }
+
   function updatePortalBrowserUrl(target, historyMode, extraQuery = '') {
+    syncDocumentBaseHrefForTab(target);
     if (isPhancaSingleTabMode || !historyMode || historyMode === 'none') return;
     if (typeof window === 'undefined' || !window.location || !window.history) return;
     const fn = historyMode === 'push' ? window.history.pushState : window.history.replaceState;
@@ -4821,6 +4847,238 @@ function downloadFlyerImageManual() {
   }
 }
 
+const FLYER_EXPORT_INLINE_CSS = `
+  .flyer-export-stage {
+    font-family: 'Plus Jakarta Sans', 'UTM Avo', 'Be Vietnam Pro', Arial, Helvetica, sans-serif !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-sizing: border-box !important;
+  }
+  .flyer-export-stage * {
+    box-sizing: border-box !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting {
+    width: 100% !important;
+    min-width: 1000px !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    border: 1.5px solid #334155 !important;
+    background-color: #ffffff !important;
+    margin: 0 auto !important;
+    font-family: 'Plus Jakarta Sans', 'UTM Avo', 'Be Vietnam Pro', Arial, Helvetica, sans-serif !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting .no-export {
+    display: none !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting th {
+    background-color: #fde047 !important;
+    color: #b91c1c !important;
+    font-weight: 900 !important;
+    font-size: 15.5px !important;
+    letter-spacing: 0.4px !important;
+    text-transform: uppercase !important;
+    padding: 11px 14px !important;
+    border: 1px solid #334155 !important;
+    vertical-align: middle !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting th.th-group-main-title {
+    background-color: #0f172a !important;
+    background-image: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%) !important;
+    color: #ffffff !important;
+    padding: 13px 18px !important;
+    border: 1px solid #0f172a !important;
+    text-align: left !important;
+  }
+  .flyer-export-stage .flyer-table-title-container {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 12px !important;
+    flex-wrap: wrap !important;
+  }
+  .flyer-export-stage .flyer-table-title-left {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 12px !important;
+    flex-wrap: wrap !important;
+  }
+  .flyer-export-stage .flyer-table-group-pill {
+    background: #fde047 !important;
+    color: #b91c1c !important;
+    font-size: 13px !important;
+    font-weight: 900 !important;
+    padding: 4px 10px !important;
+    border-radius: 6px !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+  }
+  .flyer-export-stage .flyer-table-group-heading {
+    color: #ffffff !important;
+    font-size: 19px !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+  }
+  .flyer-export-stage .flyer-table-group-sub {
+    color: #93c5fd !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.3px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting th.th-stt {
+    text-align: center !important;
+    width: 62px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting th.th-staff {
+    text-align: left !important;
+    padding-left: 18px !important;
+    width: 290px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting th.th-datetime {
+    text-align: center !important;
+    width: 205px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting th.th-location {
+    text-align: left !important;
+    padding-left: 18px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting td {
+    border: 1px solid #334155 !important;
+    padding: 9px 14px !important;
+    font-size: 15.5px !important;
+    color: #000000 !important;
+    font-weight: 800 !important;
+    vertical-align: middle !important;
+    background-color: #ffffff !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting td.td-stt {
+    text-align: center !important;
+    font-weight: 900 !important;
+    font-size: 16.5px !important;
+    width: 62px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting td.td-staff {
+    text-align: left !important;
+    padding-left: 18px !important;
+    font-weight: 900 !important;
+    font-size: 15.5px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.25px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting .flyer-pg-highlight {
+    color: #dc2626 !important;
+    font-weight: 900 !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting td.td-datetime {
+    text-align: center !important;
+    font-weight: 900 !important;
+    font-size: 15.5px !important;
+    text-transform: uppercase !important;
+    white-space: nowrap !important;
+    letter-spacing: 0.25px !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting td.td-location {
+    text-align: left !important;
+    padding: 12px 18px !important;
+    font-weight: 800 !important;
+    font-size: 15.5px !important;
+    line-height: 1.65 !important;
+    vertical-align: middle !important;
+    white-space: pre-line !important;
+    word-break: break-word !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting td.td-location strong {
+    white-space: pre-line !important;
+    display: block !important;
+    line-height: 1.65 !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting tr.flyer-shift-divider td {
+    background-color: #86efac !important;
+    height: 20px !important;
+    min-height: 20px !important;
+    padding: 0 !important;
+    border: 1px solid #334155 !important;
+  }
+  .flyer-export-stage .flyer-sample-table.is-exporting tr.flyer-group-divider-row td {
+    background-color: #f1f5f9 !important;
+    padding: 10px 16px !important;
+    border: 1px solid #334155 !important;
+    color: #0f172a !important;
+    font-weight: 900 !important;
+  }
+`;
+
+function applyInlineStylesToFlyerExportClone(cloneTable) {
+  const FONT = "'Plus Jakarta Sans', 'UTM Avo', 'Be Vietnam Pro', Arial, Helvetica, sans-serif";
+  cloneTable.style.cssText = `width:100%;min-width:1000px;max-width:100%;border-collapse:collapse;border:1.5px solid #334155;margin:0 auto;background-color:#ffffff;font-family:${FONT};box-sizing:border-box;`;
+
+  // Cập nhật colspan 5 -> 4 sau khi đã xóa cột Thao tác (.no-export)
+  cloneTable.querySelectorAll('[colspan="5"]').forEach(el => {
+    el.setAttribute('colspan', '4');
+  });
+
+  // Tiêu đề chính xanh đậm chữ trắng
+  cloneTable.querySelectorAll('th.th-group-main-title').forEach(th => {
+    th.style.cssText = 'background-color:#0f172a;background-image:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#ffffff;padding:13px 18px;border:1px solid #0f172a;text-align:left;vertical-align:middle;';
+  });
+  cloneTable.querySelectorAll('.flyer-table-title-container').forEach(el => {
+    el.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;';
+  });
+  cloneTable.querySelectorAll('.flyer-table-title-left').forEach(el => {
+    el.style.cssText = 'display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;';
+  });
+  cloneTable.querySelectorAll('.flyer-table-group-heading').forEach(el => {
+    el.style.cssText = 'color:#ffffff;font-size:19px;font-weight:900;letter-spacing:0.5px;text-transform:uppercase;line-height:1.25;';
+  });
+  cloneTable.querySelectorAll('.flyer-table-group-sub').forEach(el => {
+    el.style.cssText = 'color:#93c5fd;font-size:13.5px;font-weight:700;letter-spacing:0.3px;line-height:1.3;';
+  });
+  cloneTable.querySelectorAll('.flyer-table-group-pill').forEach(el => {
+    if (el.style.display !== 'none') {
+      el.style.cssText = 'background:#fde047;color:#b91c1c;font-size:13px;font-weight:900;padding:4px 10px;border-radius:6px;letter-spacing:0.5px;text-transform:uppercase;';
+    }
+  });
+
+  // Tiêu đề cột vàng chữ đỏ đậm
+  cloneTable.querySelectorAll('thead th:not(.th-group-main-title)').forEach(th => {
+    let extra = '';
+    if (th.classList.contains('th-stt')) extra = 'text-align:center;width:62px;';
+    else if (th.classList.contains('th-staff')) extra = 'text-align:left;padding-left:18px;width:290px;';
+    else if (th.classList.contains('th-datetime')) extra = 'text-align:center;width:205px;';
+    else if (th.classList.contains('th-location')) extra = 'text-align:left;padding-left:18px;';
+    th.style.cssText = `background-color:#fde047;color:#b91c1c;font-weight:900;font-size:15.5px;letter-spacing:0.4px;text-transform:uppercase;padding:11px 14px;border:1px solid #334155;vertical-align:middle;${extra}`;
+  });
+
+  // Các ô dữ liệu viền sắc nét
+  cloneTable.querySelectorAll('tbody tr:not(.flyer-shift-divider):not(.flyer-group-divider-row) td').forEach(td => {
+    let extra = '';
+    if (td.classList.contains('td-stt')) {
+      extra = 'text-align:center;font-weight:900;font-size:16.5px;width:62px;';
+    } else if (td.classList.contains('td-staff')) {
+      extra = 'text-align:left;padding-left:18px;font-weight:900;font-size:15.5px;text-transform:uppercase;letter-spacing:0.25px;';
+    } else if (td.classList.contains('td-datetime')) {
+      extra = 'text-align:center;font-weight:900;font-size:15.5px;text-transform:uppercase;white-space:nowrap;letter-spacing:0.25px;';
+    } else if (td.classList.contains('td-location')) {
+      extra = 'text-align:left;padding:12px 18px;font-weight:800;font-size:15.5px;line-height:1.65;white-space:pre-line;word-break:break-word;';
+    }
+    td.style.cssText = `border:1px solid #334155;padding:9px 14px;font-size:15.5px;color:#000000;font-weight:800;vertical-align:middle;background-color:#ffffff;${extra}`;
+  });
+
+  // Dòng phân cách giữa các ca màu xanh lá mint (chống sụp chiều cao 0px trong html2canvas)
+  cloneTable.querySelectorAll('tr.flyer-shift-divider td').forEach(td => {
+    td.style.cssText = 'background-color:#86efac;height:20px;min-height:20px;padding:0;border:1px solid #334155;';
+    if (!td.innerHTML.trim()) {
+      td.innerHTML = '<div style="height:20px;line-height:20px;background-color:#86efac;">&nbsp;</div>';
+    }
+  });
+
+  // Dòng phân nhóm (nếu có)
+  cloneTable.querySelectorAll('tr.flyer-group-divider-row td').forEach(td => {
+    td.style.cssText = 'background-color:#f1f5f9;padding:10px 16px;border:1px solid #334155;font-size:15px;font-weight:900;color:#0f172a;text-transform:uppercase;';
+  });
+}
+
 async function exportFlyerScheduleImage() {
   if (typeof html2canvas === 'undefined') {
     if (typeof showToast === 'function') showToast('Không tìm thấy thư viện html2canvas!', 'error');
@@ -4834,9 +5092,14 @@ async function exportFlyerScheduleImage() {
     showToast('📸 Đang tạo ảnh chuẩn Desktop & tự động sao chép...', 'info');
   }
 
+  if (document.fonts && document.fonts.ready) {
+    try { await document.fonts.ready; } catch (e) { }
+  }
+
   // 1. Tạo container ẩn giả lập màn hình Desktop chuẩn (rộng 1050px)
   // Dù người dùng đang mở trên điện thoại hay máy tính, ảnh xuất ra luôn ở chế độ Desktop
   const desktopWrapper = document.createElement('div');
+  desktopWrapper.className = 'flyer-export-stage';
   desktopWrapper.style.position = 'fixed';
   desktopWrapper.style.left = '-9999px';
   desktopWrapper.style.top = '0';
@@ -4847,35 +5110,66 @@ async function exportFlyerScheduleImage() {
   desktopWrapper.style.padding = '24px 20px';
   desktopWrapper.style.boxSizing = 'border-box';
   desktopWrapper.style.zIndex = '-9999';
-  desktopWrapper.style.fontFamily = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  desktopWrapper.style.fontFamily = "'Plus Jakarta Sans', 'UTM Avo', 'Be Vietnam Pro', Arial, Helvetica, sans-serif";
 
-  // 2. Clone bảng sang desktopWrapper
+  // Nhúng CSS trực tiếp vào wrapper để miễn nhiễm 100% lỗi 404 stylesheet khi URL ở subpath (/phanca/toroi/)
+  const inlineStyleEl = document.createElement('style');
+  inlineStyleEl.textContent = FLYER_EXPORT_INLINE_CSS;
+  desktopWrapper.appendChild(inlineStyleEl);
+
+  // 2. Clone bảng sang desktopWrapper & khóa định dạng inline chuẩn Desktop
   const cloneTable = sourceElement.cloneNode(true);
+  cloneTable.removeAttribute('id');
   cloneTable.classList.add('is-exporting');
 
   // Loại bỏ tất cả nút sửa / xóa trong cột thao tác của clone
   cloneTable.querySelectorAll('.no-export').forEach(el => el.remove());
 
-  // Thiết lập độ rộng cột Desktop chuẩn mẫu cho cloneTable
-  cloneTable.style.width = '100%';
-  cloneTable.style.minWidth = '1000px';
-  cloneTable.style.maxWidth = '100%';
-  cloneTable.style.borderCollapse = 'collapse';
-  cloneTable.style.margin = '0 auto';
-  cloneTable.style.background = '#ffffff';
+  applyInlineStylesToFlyerExportClone(cloneTable);
 
   desktopWrapper.appendChild(cloneTable);
   document.body.appendChild(desktopWrapper);
 
   try {
     // 3. Render canvas bằng html2canvas với chuẩn kích thước Desktop (windowWidth: 1200)
+    const appRootHref = (typeof window.__PHANCA_APP_ROOT_HREF === 'string' && window.__PHANCA_APP_ROOT_HREF)
+      ? window.__PHANCA_APP_ROOT_HREF
+      : '';
     const canvas = await html2canvas(desktopWrapper, {
       scale: 2,
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
       windowWidth: 1200,
-      width: 1050
+      width: 1050,
+      onclone: (clonedDoc) => {
+        try {
+          if (appRootHref && clonedDoc && clonedDoc.head) {
+            let baseTag = clonedDoc.head.querySelector('base');
+            if (!baseTag) {
+              baseTag = clonedDoc.createElement('base');
+              clonedDoc.head.insertBefore(baseTag, clonedDoc.head.firstChild);
+            } else if (clonedDoc.head.firstChild !== baseTag) {
+              clonedDoc.head.insertBefore(baseTag, clonedDoc.head.firstChild);
+            }
+            baseTag.href = appRootHref;
+
+            clonedDoc.querySelectorAll('link[rel="stylesheet"]').forEach((lnk) => {
+              const rawHref = lnk.getAttribute('href') || '';
+              if (rawHref && !/^(?:https?:|data:|\/\/)/i.test(rawHref)) {
+                try {
+                  lnk.setAttribute('href', new URL(rawHref, appRootHref).href);
+                } catch (urlErr) { }
+              }
+            });
+          }
+          if (clonedDoc && clonedDoc.head) {
+            const st = clonedDoc.createElement('style');
+            st.textContent = FLYER_EXPORT_INLINE_CSS;
+            clonedDoc.head.appendChild(st);
+          }
+        } catch (cloneErr) { }
+      }
     });
 
     // Xóa ngay desktopWrapper khỏi DOM sau khi chụp
