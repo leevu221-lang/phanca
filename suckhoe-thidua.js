@@ -158,9 +158,54 @@
   }
 
   const CONTEST_GROUP_DEFS = [
-    { id: 'ce', label: 'CE', shortLabel: 'CE', fullLabel: 'NHÓM CE', slug: 'ce', icon: '🛒', accent: '#2563eb' },
-    { id: 'service', label: 'DỊCH VỤ', shortLabel: 'DV', fullLabel: 'NHÓM DỊCH VỤ', slug: 'dich-vu', icon: '⚙️', accent: '#059669' },
-    { id: 'ict', label: 'ICT', shortLabel: 'ICT', fullLabel: 'NHÓM ICT', slug: 'ict', icon: '📱', accent: '#d97706' }
+    {
+      id: 'ce',
+      order: 1,
+      label: 'CE',
+      shortLabel: 'CE',
+      fullLabel: 'NHÓM CE',
+      bannerTitle: '1. NHÓM CE — ĐIỆN MÁY & GIA DỤNG',
+      slug: 'ce',
+      icon: '🛒',
+      accent: '#2563eb',
+      hdrC1: '#1e40af',
+      hdrC2: '#2563eb',
+      thBg: '#eff6ff',
+      thFg: '#1e3a8a',
+      border: '#93c5fd'
+    },
+    {
+      id: 'service',
+      order: 2,
+      label: 'DỊCH VỤ',
+      shortLabel: 'DV',
+      fullLabel: 'NHÓM DỊCH VỤ',
+      bannerTitle: '2. NHÓM DỊCH VỤ',
+      slug: 'dich-vu',
+      icon: '⚙️',
+      accent: '#059669',
+      hdrC1: '#065f46',
+      hdrC2: '#059669',
+      thBg: '#ecfdf5',
+      thFg: '#064e3b',
+      border: '#6ee7b7'
+    },
+    {
+      id: 'ict',
+      order: 3,
+      label: 'ICT',
+      shortLabel: 'ICT',
+      fullLabel: 'NHÓM ICT',
+      bannerTitle: '3. NHÓM ICT',
+      slug: 'ict',
+      icon: '📱',
+      accent: '#d97706',
+      hdrC1: '#b45309',
+      hdrC2: '#d97706',
+      thBg: '#fffbeb',
+      thFg: '#78350f',
+      border: '#fcd34d'
+    }
   ];
 
   function normalizeContestGroupId(rawGrp) {
@@ -384,6 +429,28 @@
       ...contest,
       items: contest.items.filter((it) => getItemGroup(it) === def.id)
     };
+  }
+
+  function buildContestGroupSections(contest, groupFilter = tdState.groupFilter, applyFilterAndSort = true) {
+    if (!contest || !Array.isArray(contest.items)) return [];
+    const activeDef = getContestGroupDef(groupFilter);
+    const defs = activeDef ? [activeDef] : CONTEST_GROUP_DEFS;
+    const sections = [];
+    defs.forEach((def) => {
+      const allGroupItems = contest.items.filter((it) => getItemGroup(it) === def.id);
+      if (!allGroupItems.length && !activeDef) return;
+      const groupContest = { ...contest, items: allGroupItems };
+      const stats = computeContestAnalytics(groupContest);
+      const rows = applyFilterAndSort ? getFilteredSortedContestItems(groupContest) : allGroupItems.slice();
+      if (applyFilterAndSort && !activeDef && tdState.filter !== 'all' && !rows.length) return;
+      sections.push({
+        def,
+        allGroupItems,
+        stats,
+        rows
+      });
+    });
+    return sections;
   }
 
   const CANONICAL_CONTEST_PROGRAMS = [
@@ -1675,17 +1742,17 @@
     const activeGroupDef = getContestGroupDef(tdState.groupFilter);
     const scopedContest = getScopedContest(c, tdState.groupFilter);
     const stats = computeContestAnalytics(scopedContest);
-    const rows = getFilteredSortedContestItems(scopedContest);
+    const groupSections = buildContestGroupSections(c, tdState.groupFilter, true);
+    const isMultiGroupView = !activeGroupDef;
 
     const passW = stats.total ? ((stats.passCount / stats.total) * 100).toFixed(1) : '0';
     const nearW = stats.total ? ((stats.nearCount / stats.total) * 100).toFixed(1) : '0';
     const missW = stats.total ? ((stats.missCount / stats.total) * 100).toFixed(1) : '0';
 
-    const rowsHtml = rows.map((it, idx) => {
+    const buildRowsHtml = (list) => list.map((it, idx) => {
       const tone = it.status === 'pass' ? 'is-pass' : (it.status === 'near' ? 'is-near' : 'is-miss');
       const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
       const barW = Math.min(100, Math.max(4, barPctVal));
-      const gDef = getContestGroupDef(getItemGroup(it)) || CONTEST_GROUP_DEFS[0];
       let gapHtml = '<span class="sk-td-gap-muted">—</span>';
       if (it.gap !== null) {
         if (it.gap > 0) {
@@ -1702,7 +1769,6 @@
               ${it.star ? `<span class="sk-td-star" title="Chương trình trọng điểm">★</span>` : `<span class="sk-td-dot ${tone}"></span>`}
               <span class="sk-td-prog-name">${esc(it.name)}</span>
               <span class="sk-td-prog-tags">
-                <span class="sk-td-grp-tag is-${gDef.id}" title="${esc(gDef.fullLabel)}">${esc(gDef.shortLabel)}</span>
                 <span class="sk-td-unit-tag${it.unit === 'SL' ? ' is-sl' : ''}">${esc(it.unit)}</span>
               </span>
             </div>
@@ -1731,6 +1797,54 @@
           <td class="sk-td-rank">${esc(it.rank)}</td>
         </tr>`;
     }).join('');
+
+    const groupTablesHtml = groupSections.length
+      ? groupSections.map((sec) => {
+        const g = sec.def;
+        const gs = sec.stats;
+        const secRowsHtml = buildRowsHtml(sec.rows);
+        const nearTipHtml = gs.nearSorted.length
+          ? `<div class="sk-td-grp-near-tip">🔥 <strong>Ưu tiên kéo Cận đích ${esc(g.fullLabel)} (${gs.nearCount}):</strong> ${gs.nearSorted.map((i) => `<span>${esc(i.name)} (${fmtPct(i.projPct)})</span>`).join(' • ')}</div>`
+          : '';
+        return `
+          <div class="sk-td-grp-section is-${g.id}${isMultiGroupView ? ' is-split' : ' is-single'}">
+            <div class="sk-td-grp-sec-head is-${g.id}">
+              <div class="sk-td-grp-sec-title">
+                <span class="sk-td-grp-sec-ico" aria-hidden="true">${g.icon}</span>
+                <span>${esc(isMultiGroupView ? g.bannerTitle : `${g.fullLabel} (${gs.total} CT)`)}</span>
+              </div>
+              <div class="sk-td-grp-sec-right">
+                <div class="sk-td-grp-sec-pills">
+                  <span class="sk-td-gpill is-tot">${gs.total} CT</span>
+                  <span class="sk-td-gpill is-pass">Đạt ${gs.passCount} (${gs.passRate}%)</span>
+                  <span class="sk-td-gpill is-near">Cận ${gs.nearCount}</span>
+                  <span class="sk-td-gpill is-miss">Chưa đạt ${gs.missCount}</span>
+                </div>
+                ${isMultiGroupView ? `<button type="button" class="sk-td-grp-exp-btn" data-td-export-group="${g.id}" title="Xuất ảnh PNG riêng cho ${esc(g.fullLabel)}">📸 Xuất PNG ${esc(g.label)}</button>` : ''}
+              </div>
+            </div>
+            <div class="sk-td-table-scroll sk-td-grp-table-scroll">
+              <table class="sk-td-table sk-contest-table is-grp-${g.id}">
+                <thead>
+                  <tr>
+                    <th class="sk-ct-th-stt"><span class="sk-th-desk">STT</span><span class="sk-th-mob">#</span></th>
+                    <th class="sk-ct-th-name">${isMultiGroupView ? 'CHƯƠNG TRÌNH' : `CHƯƠNG TRÌNH (${esc(g.fullLabel)})`}</th>
+                    <th class="sk-td-num sk-ct-th-actual"><span class="sk-th-desk">THỰC HIỆN</span><span class="sk-th-mob">TH</span></th>
+                    <th class="sk-td-num sk-ct-th-target"><span class="sk-th-desk">${isRt ? 'TARGET NGÀY' : 'TARGET'}</span><span class="sk-th-mob">TARGET</span></th>
+                    <th class="sk-td-num sk-ct-th-gap"><span class="sk-th-desk">CÒN THIẾU / VƯỢT</span><span class="sk-th-mob">THIẾU/DƯ</span></th>
+                    <th class="sk-ct-th-prog"><span class="sk-th-desk">${isRt ? '% HT NGÀY' : '% LŨY KẾ &amp; DỰ KIẾN HT'}</span><span class="sk-th-mob">${isRt ? '% HT' : '% DK'}</span></th>
+                    <th class="sk-td-rank">HẠNG</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${secRowsHtml || `<tr><td colspan="7" style="text-align:center;padding:22px;color:#64748b;">Không có chương trình nào thuộc bộ lọc này.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+            ${nearTipHtml}
+          </div>`;
+      }).join('')
+      : `<div class="sk-td-empty-filter">Không có chương trình nào thuộc bộ lọc này.</div>`;
 
     const nearActionHtml = stats.nearSorted.length
       ? stats.nearSorted.map((i) => `<strong>${esc(i.name)}</strong> (${fmtPct(i.projPct)}, thiếu <strong>${fmtVal(i.gap, i.unit)}</strong>)`).join(' • ')
@@ -1845,24 +1959,9 @@
           </select>
         </div>
 
-        <!-- Bảng chi tiết từng chương trình -->
-        <div class="sk-td-table-scroll">
-          <table class="sk-td-table sk-contest-table">
-            <thead>
-              <tr>
-                <th class="sk-ct-th-stt"><span class="sk-th-desk">STT</span><span class="sk-th-mob">#</span></th>
-                <th class="sk-ct-th-name">CHƯƠNG TRÌNH</th>
-                <th class="sk-td-num sk-ct-th-actual"><span class="sk-th-desk">THỰC HIỆN</span><span class="sk-th-mob">TH</span></th>
-                <th class="sk-td-num sk-ct-th-target"><span class="sk-th-desk">${isRt ? 'TARGET NGÀY' : 'TARGET'}</span><span class="sk-th-mob">TARGET</span></th>
-                <th class="sk-td-num sk-ct-th-gap"><span class="sk-th-desk">CÒN THIẾU / VƯỢT</span><span class="sk-th-mob">THIẾU/DƯ</span></th>
-                <th class="sk-ct-th-prog"><span class="sk-th-desk">${isRt ? '% HT NGÀY' : '% LŨY KẾ &amp; DỰ KIẾN HT'}</span><span class="sk-th-mob">${isRt ? '% HT' : '% DK'}</span></th>
-                <th class="sk-td-rank">HẠNG</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b;">Không có chương trình nào thuộc bộ lọc này.</td></tr>`}
-            </tbody>
-          </table>
+        <!-- 3 Bảng chi tiết tách riêng theo nhóm CE / DỊCH VỤ / ICT -->
+        <div class="sk-td-groups-stack">
+          ${groupTablesHtml}
         </div>
 
         <!-- Gợi ý ưu tiên kéo thi đua (đã ẩn theo yêu cầu) -->
@@ -1928,7 +2027,13 @@
         }
       });
     }
-    if (btnPng) btnPng.addEventListener('click', exportContestPng);
+    targetHost.querySelectorAll('[data-td-export-group]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const grp = btn.getAttribute('data-td-export-group') || '';
+        if (grp) exportContestPng(grp);
+      });
+    });
+    if (btnPng) btnPng.addEventListener('click', () => exportContestPng());
     if (btnCopy) btnCopy.addEventListener('click', copyContestZalo);
     if (btnEdit) btnEdit.addEventListener('click', openContestEditModal);
     if (btnSrc) btnSrc.addEventListener('click', openContestSourceModal);
@@ -2002,14 +2107,17 @@
     ctx.closePath();
   }
 
-  async function exportContestPng() {
+  async function exportContestPng(overrideGroupId) {
     if (!tdState.contest || !tdState.contest.items.length) return;
     const c = tdState.contest;
-    const activeGroupDef = getContestGroupDef(tdState.groupFilter);
-    const scoped = getScopedContest(c, tdState.groupFilter);
+    const effectiveGroup = (typeof overrideGroupId === 'string' && overrideGroupId)
+      ? (getContestGroupDef(overrideGroupId) ? normalizeContestGroupId(overrideGroupId) : 'all')
+      : tdState.groupFilter;
+    const activeGroupDef = getContestGroupDef(effectiveGroup);
+    const scoped = getScopedContest(c, effectiveGroup);
     const s = computeContestAnalytics(scoped);
-    const exportRows = getFilteredSortedContestItems(scoped);
-    if (!exportRows.length) {
+    const sections = buildContestGroupSections(c, effectiveGroup, true).filter((sec) => sec.rows.length > 0);
+    if (!sections.length) {
       showToastMsg('Không có chương trình nào trong nhóm / bộ lọc đang chọn để xuất ảnh.', 'info');
       return;
     }
@@ -2026,7 +2134,8 @@
       try {
         const sample = 'BC THI ĐUA · THÁNG 12/2026 · NHÓM CE DỊCH VỤ ICT · STT CHƯƠNG TRÌNH 100%';
         await Promise.all([
-          document.fonts.load('700 16px "UTM Avo"', sample),
+          document.fonts.load('700 15px "UTM Avo"', sample),
+          document.fonts.load('700 19px "UTM Avo"', sample),
           document.fonts.load('700 24px "UTM Avo"', sample),
           document.fonts.load('700 30px "UTM Avo"', sample),
           document.fonts.ready
@@ -2035,51 +2144,64 @@
     }
 
     const W = 1600;
-    const rowH = 54;
-    const headerH = 276;
-    const tableHeadH = 50;
-    const footerH = 120;
-    const H = headerH + tableHeadH + exportRows.length * rowH + footerH;
+    const isRt = c.period === 'realtime';
+    const isSplitMulti = !activeGroupDef;
+    const headerH = 278;
+    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
+
+    const rowH = isSplitMulti ? 48 : 52;
+    const grpBannerH = 54;
+    const colHeadH = isSplitMulti ? 44 : 48;
+    const nearBarH = 42;
+    const cardGapY = 24;
+
+    const sectionLayouts = sections.map((sec) => {
+      const hasNearBar = isSplitMulti && sec.stats.nearSorted.length > 0;
+      const cardH = (isSplitMulti ? grpBannerH : 0) + colHeadH + sec.rows.length * rowH + (hasNearBar ? nearBarH : 0);
+      return { ...sec, hasNearBar, cardH };
+    });
+
+    const bodyH = sectionLayouts.reduce((acc, sl) => acc + sl.cardH, 0) + cardGapY * Math.max(0, sectionLayouts.length - 1);
+    const footerH = isSplitMulti ? 36 : 90;
+    const H = headerH + bodyH + footerH;
 
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
-    const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
 
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 0, W, H);
 
     // Header banner
-    const isRt = c.period === 'realtime';
-    const grad = ctx.createLinearGradient(36, 28, W - 36, 178);
+    const grad = ctx.createLinearGradient(36, 28, W - 36, 162);
     grad.addColorStop(0, '#0f172a');
     grad.addColorStop(1, isRt ? '#9a3412' : '#1e3a8a');
     rrect(ctx, 36, 28, W - 72, 134, 20);
     ctx.fillStyle = grad;
     ctx.fill();
 
-    let titleMaxW = W - 128;
-    if (activeGroupDef) {
-      const badgeTxt = `${activeGroupDef.fullLabel}  ·  ${s.total} CT`;
-      ctx.font = `700 18px ${FONT}`;
-      const badgeW = Math.ceil(ctx.measureText(badgeTxt).width) + 42;
-      const badgeH = 44;
-      const badgeX = W - 64 - badgeW;
-      const badgeY = 54;
-      rrect(ctx, badgeX, badgeY, badgeW, badgeH, 22);
-      ctx.fillStyle = activeGroupDef.accent;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.38)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.fillText(badgeTxt, badgeX + badgeW / 2, badgeY + 29);
-      ctx.textAlign = 'left';
-      titleMaxW = Math.max(420, badgeX - 84);
-    }
+    // Right-side badge pill
+    const badgeTxt = activeGroupDef
+      ? `${activeGroupDef.fullLabel}  ·  ${s.total} CT`
+      : 'CHIA 3 NHÓM: CE · DỊCH VỤ · ICT';
+    ctx.font = `700 16.5px ${FONT}`;
+    const badgeW = Math.ceil(ctx.measureText(badgeTxt).width) + 42;
+    const badgeH = 42;
+    const badgeX = W - 64 - badgeW;
+    const badgeY = 54;
+    rrect(ctx, badgeX, badgeY, badgeW, badgeH, 21);
+    ctx.fillStyle = activeGroupDef ? activeGroupDef.accent : (isRt ? '#7c2d12' : '#1d4ed8');
+    ctx.fill();
+    ctx.strokeStyle = activeGroupDef ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.fillText(badgeTxt, badgeX + badgeW / 2, badgeY + 27);
+    ctx.textAlign = 'left';
 
+    const titleMaxW = Math.max(420, badgeX - 84);
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 30px ${FONT}`;
     ctx.fillText(`🏆 ${c.title}${activeGroupDef ? ` · ${activeGroupDef.fullLabel}` : ''}`, 64, 82, titleMaxW);
@@ -2092,7 +2214,7 @@
     const statY = 178;
     const statW = (W - 72 - 54) / 4;
     const statCards = [
-      { lbl: activeGroupDef ? `TỔNG CT (${activeGroupDef.label})` : 'TỔNG CHƯƠNG TRÌNH', val: `${s.total} CT (★ ${s.starCount})`, bg: '#ffffff', fg: '#0f172a', bd: '#cbd5e1' },
+      { lbl: activeGroupDef ? `TỔNG CT (${activeGroupDef.label})` : 'TỔNG CHƯƠNG TRÌNH', val: `${s.total} CT${s.starCount > 0 ? ` (★ ${s.starCount})` : ''}`, bg: '#ffffff', fg: '#0f172a', bd: '#cbd5e1' },
       { lbl: 'ĐẠT ĐÍCH (≥ 100%)', val: `${s.passCount} CT (${s.passRate}%)`, bg: '#f0fdf4', fg: '#15803d', bd: '#86efac' },
       { lbl: 'CẬN ĐÍCH (80–99%)', val: `${s.nearCount} CT (dễ kéo)`, bg: '#fffbeb', fg: '#b45309', bd: '#fcd34d' },
       { lbl: 'CHƯA ĐẠT (< 80%)', val: `${s.missCount} CT`, bg: '#fef2f2', fg: '#dc2626', bd: '#fca5a5' }
@@ -2107,114 +2229,204 @@
       ctx.stroke();
 
       ctx.fillStyle = '#475569';
-      ctx.font = `700 14px ${FONT}`;
+      ctx.font = `700 13.5px ${FONT}`;
       ctx.fillText(st.lbl, x + 20, statY + 28);
       ctx.fillStyle = st.fg;
       ctx.font = `700 24px ${FONT}`;
       ctx.fillText(st.val, x + 20, statY + 60);
     });
 
-    // Table Container
-    const tblY = headerH;
-    const tblH = tableHeadH + exportRows.length * rowH;
-    rrect(ctx, 36, tblY, W - 72, tblH, 16);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    const drawRowsInsideTable = (list, startY, rh) => {
+      list.forEach((it, idx) => {
+        const y = startY + idx * rh;
+        if (it.star) {
+          ctx.fillStyle = '#fffdf2';
+          ctx.fillRect(36, y, W - 72, rh);
+        } else if (idx % 2 === 1) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(36, y, W - 72, rh);
+        }
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(36, y);
+        ctx.lineTo(W - 36, y);
+        ctx.stroke();
 
-    // Table Header
-    ctx.fillStyle = '#e2e8f0';
-    rrect(ctx, 36, tblY, W - 72, tableHeadH, 14);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.font = `700 16px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillText('STT', 68, tblY + 31);
-    ctx.textAlign = 'left';
-    ctx.fillText('CHƯƠNG TRÌNH', 102, tblY + 31);
-    ctx.textAlign = 'right';
-    ctx.fillText('THỰC HIỆN', 760, tblY + 31);
-    ctx.fillText(isRt ? 'TARGET NGÀY' : 'TARGET', 920, tblY + 31);
-    ctx.fillText('CÒN THIẾU / VƯỢT', 1140, tblY + 31);
-    ctx.textAlign = 'left';
-    ctx.fillText(isRt ? '% HT NGÀY' : '% DỰ KIẾN HT', 1180, tblY + 31);
-    ctx.textAlign = 'right';
-    ctx.fillText('HẠNG', 1536, tblY + 31);
-    ctx.textAlign = 'left';
+        const midTextY = y + Math.round(rh * 0.63);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#64748b';
+        ctx.font = `700 15px ${FONT}`;
+        ctx.fillText(String(idx + 1), 68, midTextY);
+        ctx.textAlign = 'left';
 
-    exportRows.forEach((it, idx) => {
-      const y = tblY + tableHeadH + idx * rowH;
-      if (idx % 2 === 1) {
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(38, y, W - 76, rowH);
+        const color = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#d97706' : '#dc2626');
+        ctx.fillStyle = it.star ? '#d97706' : color;
+        ctx.font = `700 17px ${FONT}`;
+        ctx.fillText(it.star ? '★' : '●', 100, midTextY);
+
+        ctx.fillStyle = '#000000';
+        ctx.font = `700 16.5px ${FONT}`;
+        ctx.fillText(`${it.name} [${it.unit}]`, 126, midTextY, 520);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `700 16.5px ${FONT}`;
+        ctx.fillText(fmtVal(it.actual, it.unit), 760, midTextY);
+        ctx.fillStyle = '#475569';
+        ctx.fillText(fmtVal(it.target, it.unit), 920, midTextY);
+
+        const gapStr = it.gap !== null
+          ? (it.gap > 0 ? `Thiếu ${fmtVal(it.gap, it.unit)}` : `Vượt +${fmtVal(Math.abs(it.gap), it.unit)}`)
+          : '—';
+        ctx.fillStyle = it.gap !== null ? (it.gap > 0 ? (it.status === 'near' ? '#b45309' : '#dc2626') : '#15803d') : '#94a3b8';
+        ctx.fillText(gapStr, 1140, midTextY);
+
+        // Progress bar
+        const bx = 1180;
+        const bw = 185;
+        const barY = y + Math.round((rh - 14) / 2);
+        rrect(ctx, bx, barY, bw, 14, 7);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fill();
+        const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
+        const fw = Math.min(bw, Math.max(8, Math.round((Math.min(100, barPctVal) / 100) * bw)));
+        rrect(ctx, bx, barY, fw, 14, 7);
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = color;
+        ctx.font = `700 17.5px ${FONT}`;
+        ctx.fillText(fmtPct(it.projPct), 1466, midTextY);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = `700 15.5px ${FONT}`;
+        ctx.fillText(it.rank || '—', 1536, midTextY);
+        ctx.textAlign = 'left';
+      });
+    };
+
+    // Render each Group Table Card
+    let curY = headerH;
+    sectionLayouts.forEach((sl) => {
+      const g = sl.def;
+      const gs = sl.stats;
+      const cardH = sl.cardH;
+
+      ctx.save();
+      rrect(ctx, 36, curY, W - 72, cardH, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.clip();
+
+      let innerY = curY;
+      if (isSplitMulti) {
+        // Colored gradient banner for each group (1. NHÓM CE / 2. NHÓM DỊCH VỤ / 3. NHÓM ICT)
+        const gGrad = ctx.createLinearGradient(36, innerY, W - 36, innerY + grpBannerH);
+        gGrad.addColorStop(0, g.hdrC1);
+        gGrad.addColorStop(1, g.hdrC2);
+        ctx.fillStyle = gGrad;
+        ctx.fillRect(36, innerY, W - 72, grpBannerH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 19px ${FONT}`;
+        ctx.fillText(g.bannerTitle, 60, innerY + 34);
+
+        // Crisp summary pills on the right of each group header
+        const pills = [
+          { t: `${gs.total} CT`, bg: '#ffffff', fg: g.hdrC1 },
+          { t: `Đạt ${gs.passCount} (${gs.passRate}%)`, bg: '#dcfce7', fg: '#15803d' },
+          { t: `Cận ${gs.nearCount}`, bg: '#fef3c7', fg: '#b45309' },
+          { t: `Chưa đạt ${gs.missCount}`, bg: '#fee2e2', fg: '#b91c1c' }
+        ];
+        ctx.font = `700 14px ${FONT}`;
+        let px = W - 54;
+        for (let pi = pills.length - 1; pi >= 0; pi--) {
+          const p = pills[pi];
+          const pw = Math.ceil(ctx.measureText(p.t).width) + 26;
+          px -= pw;
+          rrect(ctx, px, innerY + 12, pw, 30, 15);
+          ctx.fillStyle = p.bg;
+          ctx.fill();
+          ctx.fillStyle = p.fg;
+          ctx.textAlign = 'center';
+          ctx.fillText(p.t, px + pw / 2, innerY + 32);
+          ctx.textAlign = 'left';
+          px -= 10;
+        }
+        innerY += grpBannerH;
+
+        // Soft group-tinted column header row
+        ctx.fillStyle = g.thBg;
+        ctx.fillRect(36, innerY, W - 72, colHeadH);
+        ctx.fillStyle = g.thFg;
+      } else {
+        // Single-group export: vibrant colored column header matching approved mockup 2
+        const gGrad = ctx.createLinearGradient(36, innerY, W - 36, innerY + colHeadH);
+        gGrad.addColorStop(0, g.hdrC1);
+        gGrad.addColorStop(1, g.hdrC2);
+        ctx.fillStyle = gGrad;
+        ctx.fillRect(36, innerY, W - 72, colHeadH);
+        ctx.fillStyle = '#ffffff';
       }
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.moveTo(38, y);
-      ctx.lineTo(W - 38, y);
+
+      const thTextY = innerY + Math.round(colHeadH * 0.64);
+      ctx.font = `700 15.5px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('STT', 68, thTextY);
+      ctx.textAlign = 'left';
+      ctx.fillText(isSplitMulti ? 'CHƯƠNG TRÌNH' : `CHƯƠNG TRÌNH (${g.fullLabel})`, 102, thTextY);
+      ctx.textAlign = 'right';
+      ctx.fillText('THỰC HIỆN', 760, thTextY);
+      ctx.fillText(isRt ? 'TARGET NGÀY' : 'TARGET', 920, thTextY);
+      ctx.fillText('CÒN THIẾU / VƯỢT', 1140, thTextY);
+      ctx.textAlign = 'left';
+      ctx.fillText(isRt ? '% HT NGÀY' : '% DỰ KIẾN HT', 1180, thTextY);
+      ctx.textAlign = 'right';
+      ctx.fillText('HẠNG', 1536, thTextY);
+      ctx.textAlign = 'left';
+      innerY += colHeadH;
+
+      drawRowsInsideTable(sl.rows, innerY, rowH);
+      innerY += sl.rows.length * rowH;
+
+      if (sl.hasNearBar) {
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(36, innerY, W - 72, nearBarH);
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(36, innerY);
+        ctx.lineTo(W - 36, innerY);
+        ctx.stroke();
+        ctx.fillStyle = '#b45309';
+        ctx.font = `700 15px ${FONT}`;
+        const gNearTip = `🔥 Ưu tiên kéo Cận đích ${g.fullLabel} (${gs.nearCount}): ${gs.nearSorted.map((i) => `${i.name} (${fmtPct(i.projPct)})`).join('  •  ')}`;
+        ctx.fillText(gNearTip, 56, innerY + 27, W - 112);
+      }
+
+      ctx.restore();
+
+      // Crisp group-colored card border
+      rrect(ctx, 36, curY, W - 72, cardH, 16);
+      ctx.strokeStyle = g.border;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#64748b';
-      ctx.font = `700 15.5px ${FONT}`;
-      ctx.fillText(String(idx + 1), 68, y + 34);
-      ctx.textAlign = 'left';
-
-      const color = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#d97706' : '#dc2626');
-      ctx.fillStyle = it.star ? '#d97706' : color;
-      ctx.font = `700 18px ${FONT}`;
-      ctx.fillText(it.star ? '★' : '●', 100, y + 34);
-
-      ctx.fillStyle = '#000000';
-      ctx.font = `700 17px ${FONT}`;
-      ctx.fillText(`${it.name} [${it.unit}]`, 126, y + 34, 520);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#0f172a';
-      ctx.font = `700 17px ${FONT}`;
-      ctx.fillText(fmtVal(it.actual, it.unit), 760, y + 34);
-      ctx.fillStyle = '#475569';
-      ctx.fillText(fmtVal(it.target, it.unit), 920, y + 34);
-
-      const gapStr = it.gap !== null
-        ? (it.gap > 0 ? `Thiếu ${fmtVal(it.gap, it.unit)}` : `Vượt +${fmtVal(Math.abs(it.gap), it.unit)}`)
-        : '—';
-      ctx.fillStyle = it.gap !== null ? (it.gap > 0 ? (it.status === 'near' ? '#b45309' : '#dc2626') : '#15803d') : '#94a3b8';
-      ctx.fillText(gapStr, 1140, y + 34);
-
-      // Progress bar
-      const bx = 1180;
-      const bw = 185;
-      rrect(ctx, bx, y + 21, bw, 14, 7);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fill();
-      const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
-      const fw = Math.min(bw, Math.max(8, Math.round((Math.min(100, barPctVal) / 100) * bw)));
-      rrect(ctx, bx, y + 21, fw, 14, 7);
-      ctx.fillStyle = color;
-      ctx.fill();
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = color;
-      ctx.font = `700 18px ${FONT}`;
-      ctx.fillText(fmtPct(it.projPct), 1466, y + 34);
-
-      ctx.fillStyle = '#64748b';
-      ctx.font = `700 16px ${FONT}`;
-      ctx.fillText(it.rank || '—', 1536, y + 34);
-      ctx.textAlign = 'left';
+      curY += cardH + cardGapY;
     });
 
-    // Footer tip
-    const fy = tblY + tblH + 26;
-    ctx.fillStyle = '#334155';
-    ctx.font = `700 17px ${FONT}`;
-    const nearTip = s.nearSorted.length
-      ? `🔥 Ưu tiên kéo Cận đích (${s.nearCount}): ${s.nearSorted.map((i) => `${i.name} (${fmtPct(i.projPct)})`).join('  •  ')}`
-      : `✅ Đã tổng hợp ${s.total} chương trình thi đua${activeGroupDef ? ` ${activeGroupDef.fullLabel}` : ''} (${s.passCount} đạt đích).`;
-    ctx.fillText(nearTip, 42, fy + 26, W - 84);
+    // Single-group footer tip
+    if (!isSplitMulti) {
+      const fy = curY - cardGapY + 26;
+      ctx.fillStyle = s.nearSorted.length ? '#b45309' : '#334155';
+      ctx.font = `700 16.5px ${FONT}`;
+      const nearTip = s.nearSorted.length
+        ? `🔥 Ưu tiên kéo Cận đích ${activeGroupDef.fullLabel} (${s.nearCount}): ${s.nearSorted.map((i) => `${i.name} (${fmtPct(i.projPct)})`).join('  •  ')}`
+        : `✅ Đã tổng hợp ${s.total} chương trình thi đua ${activeGroupDef.fullLabel} (${s.passCount} đạt đích).`;
+      ctx.fillText(nearTip, 44, fy + 16, W - 88);
+    }
 
     const dataUrl = canvas.toDataURL('image/png');
     const blob = await new Promise((resolve) => {
@@ -2225,10 +2437,10 @@
       }
     });
     const baseFile = isRt ? 'bc-thi-dua-realtime' : 'bc-thi-dua-sieu-thi';
-    const fileName = activeGroupDef ? `${baseFile}-nhom-${activeGroupDef.slug}.png` : `${baseFile}.png`;
+    const fileName = activeGroupDef ? `${baseFile}-nhom-${activeGroupDef.slug}.png` : `${baseFile}-3-nhom.png`;
     if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
       window.SucKhoeModule.openPngPreview({
-        title: `Xem Trước Ảnh ${c.title || 'BC Thi Đua'}${activeGroupDef ? ` — ${activeGroupDef.fullLabel}` : ''}`,
+        title: `Xem Trước Ảnh ${c.title || 'BC Thi Đua'}${activeGroupDef ? ` — ${activeGroupDef.fullLabel}` : ' (3 Nhóm CE · DỊCH VỤ · ICT)'}`,
         fileName,
         dataUrl,
         blob
@@ -2427,6 +2639,7 @@
     CONTEST_GROUP_DEFS,
     classifyContestGroup,
     getContestGroupDef,
+    buildContestGroupSections,
     getGroupFilter: () => tdState.groupFilter,
     setGroupFilter: (groupId) => {
       tdState.groupFilter = getContestGroupDef(groupId) ? normalizeContestGroupId(groupId) : 'all';

@@ -3279,11 +3279,25 @@
     const FONT = '"UTM Avo", "Be Vietnam Pro", Arial, sans-serif';
     const headerH = 152;
     const sec1H = hasKpi ? 236 : 0;
-    const rowH = 52;
-    const tableHeadH = 48;
+    const rowH = 50;
+    const grpBannerH = 52;
+    const tableHeadH = 44;
+    const nearBarH = 40;
+    const grpGapY = 22;
     const sec5HeaderBlockH = 178; // section title + 4 stat pills + segmented bar
-    const sec5FooterH = 82;
-    const sec5H = hasContest ? (sec5HeaderBlockH + tableHeadH + contest.items.length * rowH + sec5FooterH) : 0;
+    const contestSections = (hasContest && tdMod && typeof tdMod.buildContestGroupSections === 'function')
+      ? tdMod.buildContestGroupSections(contest, activeGroupDef ? activeGroupDef.id : 'all', false).filter((sec) => sec.rows.length > 0)
+      : (hasContest ? [{ def: null, stats: cStats, rows: contest.items }] : []);
+    const isSplitSec5 = !activeGroupDef && contestSections.length > 1;
+    const sec5Layouts = contestSections.map((sec) => {
+      const hasGrpBanner = Boolean(sec.def && isSplitSec5);
+      const hasNearBar = hasGrpBanner && sec.stats && sec.stats.nearSorted && sec.stats.nearSorted.length > 0;
+      const cardH = (hasGrpBanner ? grpBannerH : 0) + tableHeadH + sec.rows.length * rowH + (hasNearBar ? nearBarH : 0);
+      return { ...sec, hasGrpBanner, hasNearBar, cardH };
+    });
+    const sec5TablesTotalH = sec5Layouts.reduce((acc, sl) => acc + sl.cardH, 0) + grpGapY * Math.max(0, sec5Layouts.length - 1);
+    const sec5FooterH = isSplitSec5 ? (cStats && cStats.starMiss && cStats.starMiss.length ? 48 : 16) : 82;
+    const sec5H = hasContest ? (sec5HeaderBlockH + sec5TablesTotalH + sec5FooterH) : 0;
     const H = 36 + headerH + (hasKpi ? 24 + sec1H : 0) + (hasContest ? 24 + sec5H : 0) + 32;
 
     const canvas = document.createElement('canvas');
@@ -3600,125 +3614,199 @@
       }
       ctx.restore();
 
-      // Table Container (clip nội dung trong khung bo tròn 16px)
-      const tblY = cursorY + sec5HeaderBlockH;
-      const tblH = tableHeadH + contest.items.length * rowH;
-      ctx.save();
-      drawRoundRect(ctx, 36, tblY, W - 72, tblH, 16);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.clip();
+      // Render các bảng nhóm (chia 3 bảng CE / DỊCH VỤ / ICT hoặc 1 bảng nhóm đang chọn)
+      let tblCursorY = cursorY + sec5HeaderBlockH;
+      sec5Layouts.forEach((sl) => {
+        const g = sl.def;
+        const gs = sl.stats;
+        const cardH = sl.cardH;
 
-      // Table Header
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(36, tblY, W - 72, tableHeadH);
-      ctx.fillStyle = '#0f172a';
-      ctx.font = `700 15.5px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText('STT', 68, tblY + 30);
-      ctx.textAlign = 'left';
-      ctx.fillText('CHƯƠNG TRÌNH', 102, tblY + 30);
-      ctx.textAlign = 'right';
-      ctx.fillText('THỰC HIỆN', 760, tblY + 30);
-      ctx.fillText(isRt ? 'TARGET NGÀY' : 'TARGET', 920, tblY + 30);
-      ctx.fillText('CÒN THIẾU / VƯỢT', 1140, tblY + 30);
-      ctx.textAlign = 'left';
-      ctx.fillText(isRt ? '% HT NGÀY' : '% LŨY KẾ & DỰ KIẾN HT', 1178, tblY + 30);
-      ctx.textAlign = 'right';
-      ctx.fillText('HẠNG', 1536, tblY + 30);
-      ctx.textAlign = 'left';
+        ctx.save();
+        drawRoundRect(ctx, 36, tblCursorY, W - 72, cardH, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.clip();
 
-      contest.items.forEach((it, idx) => {
-        const y = tblY + tableHeadH + idx * rowH;
-        if (it.star) {
-          ctx.fillStyle = '#fffdf2';
-          ctx.fillRect(36, y, W - 72, rowH);
-        } else if (idx % 2 === 1) {
-          ctx.fillStyle = '#f8fafc';
-          ctx.fillRect(36, y, W - 72, rowH);
+        let innerY = tblCursorY;
+        if (sl.hasGrpBanner && g) {
+          const gGrad = ctx.createLinearGradient(36, innerY, W - 36, innerY + grpBannerH);
+          gGrad.addColorStop(0, g.hdrC1);
+          gGrad.addColorStop(1, g.hdrC2);
+          ctx.fillStyle = gGrad;
+          ctx.fillRect(36, innerY, W - 72, grpBannerH);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `700 18.5px ${FONT}`;
+          ctx.fillText(g.bannerTitle, 60, innerY + 33);
+
+          const pills = [
+            { t: `${gs.total} CT`, bg: '#ffffff', fg: g.hdrC1 },
+            { t: `Đạt ${gs.passCount} (${gs.passRate}%)`, bg: '#dcfce7', fg: '#15803d' },
+            { t: `Cận ${gs.nearCount}`, bg: '#fef3c7', fg: '#b45309' },
+            { t: `Chưa đạt ${gs.missCount}`, bg: '#fee2e2', fg: '#b91c1c' }
+          ];
+          ctx.font = `700 13.5px ${FONT}`;
+          let px = W - 54;
+          for (let pi = pills.length - 1; pi >= 0; pi--) {
+            const p = pills[pi];
+            const pw = Math.ceil(ctx.measureText(p.t).width) + 24;
+            px -= pw;
+            drawRoundRect(ctx, px, innerY + 11, pw, 30, 15);
+            ctx.fillStyle = p.bg;
+            ctx.fill();
+            ctx.fillStyle = p.fg;
+            ctx.textAlign = 'center';
+            ctx.fillText(p.t, px + pw / 2, innerY + 31);
+            ctx.textAlign = 'left';
+            px -= 10;
+          }
+          innerY += grpBannerH;
         }
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.beginPath();
-        ctx.moveTo(36, y);
-        ctx.lineTo(W - 36, y);
+
+        // Table Header
+        if (g && !sl.hasGrpBanner) {
+          const gGrad = ctx.createLinearGradient(36, innerY, W - 36, innerY + tableHeadH);
+          gGrad.addColorStop(0, g.hdrC1);
+          gGrad.addColorStop(1, g.hdrC2);
+          ctx.fillStyle = gGrad;
+          ctx.fillRect(36, innerY, W - 72, tableHeadH);
+          ctx.fillStyle = '#ffffff';
+        } else {
+          ctx.fillStyle = g ? g.thBg : '#e2e8f0';
+          ctx.fillRect(36, innerY, W - 72, tableHeadH);
+          ctx.fillStyle = g ? g.thFg : '#0f172a';
+        }
+        ctx.font = `700 15px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('STT', 68, innerY + 28);
+        ctx.textAlign = 'left';
+        ctx.fillText((g && !sl.hasGrpBanner) ? `CHƯƠNG TRÌNH (${g.fullLabel})` : 'CHƯƠNG TRÌNH', 102, innerY + 28);
+        ctx.textAlign = 'right';
+        ctx.fillText('THỰC HIỆN', 760, innerY + 28);
+        ctx.fillText(isRt ? 'TARGET NGÀY' : 'TARGET', 920, innerY + 28);
+        ctx.fillText('CÒN THIẾU / VƯỢT', 1140, innerY + 28);
+        ctx.textAlign = 'left';
+        ctx.fillText(isRt ? '% HT NGÀY' : '% LŨY KẾ & DỰ KIẾN HT', 1178, innerY + 28);
+        ctx.textAlign = 'right';
+        ctx.fillText('HẠNG', 1536, innerY + 28);
+        ctx.textAlign = 'left';
+        innerY += tableHeadH;
+
+        sl.rows.forEach((it, idx) => {
+          const y = innerY + idx * rowH;
+          if (it.star) {
+            ctx.fillStyle = '#fffdf2';
+            ctx.fillRect(36, y, W - 72, rowH);
+          } else if (idx % 2 === 1) {
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(36, y, W - 72, rowH);
+          }
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(36, y);
+          ctx.lineTo(W - 36, y);
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#64748b';
+          ctx.font = `700 15px ${FONT}`;
+          ctx.fillText(String(idx + 1), 68, y + 32);
+          ctx.textAlign = 'left';
+
+          const color = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#d97706' : '#dc2626');
+          ctx.fillStyle = it.star ? '#eab308' : color;
+          ctx.font = `700 17.5px ${FONT}`;
+          ctx.fillText(it.star ? '★' : '●', 100, y + 32);
+
+          ctx.fillStyle = '#000000';
+          ctx.font = `700 16.5px ${FONT}`;
+          ctx.fillText(`${it.name} [${it.unit}]`, 126, y + 32, 515);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `700 16.5px ${FONT}`;
+          ctx.fillText(fmtContestValLocal(it.actual, it.unit), 760, y + 32);
+          ctx.fillStyle = '#475569';
+          ctx.fillText(fmtContestValLocal(it.target, it.unit), 920, y + 32);
+
+          const gapStr = it.gap !== null
+            ? (it.gap > 0 ? `Thiếu ${fmtContestValLocal(it.gap, it.unit)}` : `Vượt +${fmtContestValLocal(Math.abs(it.gap), it.unit)}`)
+            : '—';
+          ctx.fillStyle = it.gap !== null ? (it.gap > 0 ? (it.status === 'miss' ? '#dc2626' : '#b45309') : '#15803d') : '#94a3b8';
+          ctx.fillText(gapStr, 1140, y + 32);
+
+          // Progress bar + % Lũy kế / HT ngày
+          const bx = 1178;
+          const bw = 188;
+          const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#64748b';
+          ctx.font = `400 11.5px ${FONT}`;
+          ctx.fillText(`${isRt ? 'HT ngày' : 'Lũy kế'}: ${fmtContestPctLocal(barPctVal)}`, bx, y + 17);
+
+          drawRoundRect(ctx, bx, y + 24, bw, 12, 6);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fill();
+          const fw = Math.min(bw, Math.max(8, Math.round((Math.min(100, barPctVal) / 100) * bw)));
+          drawRoundRect(ctx, bx, y + 24, fw, 12, 6);
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = color;
+          ctx.font = `700 17.5px ${FONT}`;
+          ctx.fillText(fmtContestPctLocal(it.projPct), 1468, y + 33);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = `700 15.5px ${FONT}`;
+          ctx.fillText(it.rank || '—', 1536, y + 33);
+          ctx.textAlign = 'left';
+        });
+        innerY += sl.rows.length * rowH;
+
+        if (sl.hasNearBar && g && gs) {
+          ctx.fillStyle = '#fffbeb';
+          ctx.fillRect(36, innerY, W - 72, nearBarH);
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(36, innerY);
+          ctx.lineTo(W - 36, innerY);
+          ctx.stroke();
+          ctx.fillStyle = '#b45309';
+          ctx.font = `700 14.5px ${FONT}`;
+          const gNearTip = `🔥 Ưu tiên kéo Cận đích ${g.fullLabel} (${gs.nearCount}): ${gs.nearSorted.map((i) => `${i.name} (${fmtContestPctLocal(i.projPct)}, thiếu ${fmtContestValLocal(i.gap, i.unit)})`).join('  •  ')}`;
+          ctx.fillText(gNearTip, 56, innerY + 25, W - 112);
+        }
+
+        ctx.restore();
+
+        // Viền ngoài bảng sắc nét đè lên trên sau khi restore clip
+        drawRoundRect(ctx, 36, tblCursorY, W - 72, cardH, 16);
+        ctx.strokeStyle = g ? g.border : '#cbd5e1';
+        ctx.lineWidth = g ? 2 : 1.5;
         ctx.stroke();
 
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#64748b';
-        ctx.font = `700 15.5px ${FONT}`;
-        ctx.fillText(String(idx + 1), 68, y + 33);
-        ctx.textAlign = 'left';
-
-        const color = it.status === 'pass' ? '#15803d' : (it.status === 'near' ? '#d97706' : '#dc2626');
-        ctx.fillStyle = it.star ? '#eab308' : color;
-        ctx.font = `700 18px ${FONT}`;
-        ctx.fillText(it.star ? '★' : '●', 100, y + 33);
-
-        ctx.fillStyle = '#000000';
-        ctx.font = `700 16.5px ${FONT}`;
-        ctx.fillText(`${it.name} [${it.unit}]`, 126, y + 33, 515);
-
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#0f172a';
-        ctx.font = `700 16.5px ${FONT}`;
-        ctx.fillText(fmtContestValLocal(it.actual, it.unit), 760, y + 33);
-        ctx.fillStyle = '#475569';
-        ctx.fillText(fmtContestValLocal(it.target, it.unit), 920, y + 33);
-
-        const gapStr = it.gap !== null
-          ? (it.gap > 0 ? `Thiếu ${fmtContestValLocal(it.gap, it.unit)}` : `Vượt +${fmtContestValLocal(Math.abs(it.gap), it.unit)}`)
-          : '—';
-        ctx.fillStyle = it.gap !== null ? (it.gap > 0 ? (it.status === 'miss' ? '#dc2626' : '#b45309') : '#15803d') : '#94a3b8';
-        ctx.fillText(gapStr, 1140, y + 33);
-
-        // Progress bar + % Lũy kế
-        const bx = 1178;
-        const bw = 188;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#64748b';
-        ctx.font = `400 12px ${FONT}`;
-        ctx.fillText(`Lũy kế: ${fmtContestPctLocal(it.cumPct)}`, bx, y + 18);
-
-        drawRoundRect(ctx, bx, y + 25, bw, 12, 6);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fill();
-        const fw = Math.min(bw, Math.max(8, Math.round((Math.min(100, it.cumPct || 0) / 100) * bw)));
-        drawRoundRect(ctx, bx, y + 25, fw, 12, 6);
-        ctx.fillStyle = color;
-        ctx.fill();
-
-        ctx.textAlign = 'right';
-        ctx.fillStyle = color;
-        ctx.font = `700 18px ${FONT}`;
-        ctx.fillText(fmtContestPctLocal(it.projPct), 1468, y + 34);
-
-        ctx.fillStyle = '#64748b';
-        ctx.font = `700 16px ${FONT}`;
-        ctx.fillText(it.rank || '—', 1536, y + 34);
-        ctx.textAlign = 'left';
+        tblCursorY += cardH + grpGapY;
       });
-      ctx.restore();
-
-      // Viền ngoài bảng sắc nét đè lên trên sau khi restore clip
-      drawRoundRect(ctx, 36, tblY, W - 72, tblH, 16);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
 
       // Footer gợi ý nhanh kéo cận đích & trọng điểm
-      const fy = tblY + tblH + 22;
-      ctx.fillStyle = '#b45309';
-      ctx.font = `700 15.5px ${FONT}`;
-      const nearTip = cStats.nearSorted.length
-        ? `🔥 Ưu tiên kéo Cận đích (${cStats.nearCount}): ${cStats.nearSorted.map((i) => `${i.name} (${fmtContestPctLocal(i.projPct)}, thiếu ${fmtContestValLocal(i.gap, i.unit)})`).join('  •  ')}`
-        : `✅ Tổng hợp ${cStats.total} chương trình thi đua (${cStats.passCount} đạt đích).`;
-      ctx.fillText(nearTip, 42, fy + 16, W - 84);
+      const fy = tblCursorY - grpGapY + 22;
+      if (!isSplitSec5) {
+        ctx.fillStyle = '#b45309';
+        ctx.font = `700 15.5px ${FONT}`;
+        const nearTip = cStats.nearSorted.length
+          ? `🔥 Ưu tiên kéo Cận đích (${cStats.nearCount}): ${cStats.nearSorted.map((i) => `${i.name} (${fmtContestPctLocal(i.projPct)}, thiếu ${fmtContestValLocal(i.gap, i.unit)})`).join('  •  ')}`
+          : `✅ Tổng hợp ${cStats.total} chương trình thi đua (${cStats.passCount} đạt đích).`;
+        ctx.fillText(nearTip, 42, fy + 16, W - 84);
+      }
 
       if (cStats.starMiss.length) {
         ctx.fillStyle = '#dc2626';
         ctx.font = `700 15.5px ${FONT}`;
         const starTip = `⭐ Trọng điểm (★) cần đẩy gấp: ${cStats.starMiss.map((i) => `${i.name} (${fmtContestPctLocal(i.projPct)}, thiếu ${fmtContestValLocal(i.gap, i.unit)})`).join('  •  ')}`;
-        ctx.fillText(starTip, 42, fy + 44, W - 84);
+        ctx.fillText(starTip, 42, isSplitSec5 ? fy + 14 : fy + 44, W - 84);
       }
     }
 
