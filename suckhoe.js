@@ -3243,7 +3243,16 @@
     const activeM = getActiveMetrics(skState.storePeriod);
     const hasKpi = Boolean(activeM);
     const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
-    const contest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest(skState.storePeriod) : null;
+    const rawContest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest(skState.storePeriod) : null;
+    const activeGroupDef = (tdMod && typeof tdMod.getActiveGroupDef === 'function') ? tdMod.getActiveGroupDef() : null;
+    const scopedContest = (rawContest && tdMod && typeof tdMod.getScopedContest === 'function')
+      ? tdMod.getScopedContest(skState.storePeriod)
+      : rawContest;
+    const contest = (scopedContest && Array.isArray(scopedContest.items) && scopedContest.items.length)
+      ? scopedContest
+      : rawContest;
+    const contestGroupLabel = (activeGroupDef && contest === scopedContest) ? activeGroupDef.fullLabel : '';
+    const contestGroupSlug = (activeGroupDef && contest === scopedContest) ? activeGroupDef.slug : '';
     const hasContest = Boolean(contest && Array.isArray(contest.items) && contest.items.length);
 
     if (!hasKpi && !hasContest) {
@@ -3371,7 +3380,7 @@
     ctx.font = `400 17px ${FONT}`;
     const subParts = [];
     if (hasKpi) subParts.push('Mục 1: Tổng quan Doanh thu & Lợi nhuận');
-    if (hasContest) subParts.push(`Mục 5: ${contest.title} (${contest.items.length} chương trình)`);
+    if (hasContest) subParts.push(`Mục 5: ${contest.title}${contestGroupLabel ? ` · ${contestGroupLabel}` : ''} (${contest.items.length} chương trình)`);
     ctx.fillText(subParts.join('   •   '), textLeftX, cursorY + 129, W - textLeftX - 60);
 
     cursorY += headerH;
@@ -3538,7 +3547,7 @@
       ctx.fill();
       ctx.fillStyle = '#000000';
       ctx.font = `700 20px ${FONT}`;
-      ctx.fillText(`5. PHÂN TÍCH BẢNG THI ĐUA SIÊU THỊ — ${contest.title}`, 62, cursorY + 21, W - 120);
+      ctx.fillText(`5. PHÂN TÍCH BẢNG THI ĐUA SIÊU THỊ — ${contest.title}${contestGroupLabel ? ` · ${contestGroupLabel}` : ''}`, 62, cursorY + 21, W - 120);
 
       // 4 Stat Pills
       const statY = cursorY + 38;
@@ -3717,8 +3726,8 @@
     const safeDate = ((m && m.reportDate) || 'hom-nay').replace(/[^0-9a-zA-Z]+/g, '-');
     const blob = dataUrlToPngBlob(dataUrl);
     openPngPreviewModal({
-      title: `Xem Trước Ảnh Gộp Mục 1 & 5 — ${storeTitle}`,
-      fileName: `bao-cao-muc-1-va-5-${safeDate}.png`,
+      title: `Xem Trước Ảnh Gộp Mục 1 & 5${contestGroupLabel ? ` (${contestGroupLabel})` : ''} — ${storeTitle}`,
+      fileName: `bao-cao-muc-1-va-5${contestGroupSlug ? `-nhom-${contestGroupSlug}` : ''}-${safeDate}.png`,
       dataUrl,
       blob
     });

@@ -4741,38 +4741,60 @@
     if (!k) return '';
     // 1. NHÓM DỊCH VỤ (kiểm tra trước để "Trả chậm Điện máy & Gia dụng" hay "Bảo hiểm" không bị lọt vào CE & GD)
     if (
-      (k.includes('sim') && (k.includes('vas') || k.includes('dmx') || k.includes('so'))) ||
+      (k.includes('sim') && (k.includes('vas') || k.includes('dmx') || k.includes('so') || k.includes('st'))) ||
       c.includes('simvas') ||
+      c.includes('simst') ||
+      c.includes('simdmx') ||
       /\bsim\b/.test(k) ||
       /\bvas\b/.test(k) ||
       k.includes('bao hiem') ||
+      c.includes('baohiem') ||
       k.includes('bao hanh') ||
+      c.includes('baohanh') ||
       k.includes('gia han') ||
+      c.includes('giahan') ||
+      c.includes('1doi1') ||
+      k.includes('1 doi 1') ||
       /\bncc\b/.test(k) ||
       k.includes('nap rut') ||
+      c.includes('naprut') ||
       k.includes('vay tien') ||
+      c.includes('vaytien') ||
       k.includes('mo the') ||
+      c.includes('mothe') ||
       k.includes('the tin dung') ||
+      c.includes('thetindung') ||
+      k.includes('vpbank') ||
+      k.includes('tpbank') ||
+      k.includes('shinhan') ||
       k.includes('tra cham') ||
+      c.includes('tracham') ||
       k.includes('tra gop') ||
+      c.includes('tragop') ||
       k.includes('khong tinh hc') ||
+      c.includes('khongtinhhc') ||
       k.includes('home credit') ||
       c.includes('homecredit') ||
       k.includes('fe credit') ||
       c.includes('fecredit') ||
       k.includes('vi tra sau') ||
-      k.includes('ott') ||
+      c.includes('vitrasau') ||
+      /\bott\b/.test(k) ||
       k.includes('mango') ||
       k.includes('icallme') ||
       k.includes('dich vu') ||
+      c.includes('dichvu') ||
       k.includes('thu ho') ||
-      k.includes('tai chinh')
+      c.includes('thuho') ||
+      k.includes('tai chinh') ||
+      c.includes('taichinh')
     ) {
       return 'service';
     }
     // 2. NHÓM ICT
     if (
       k.includes('dien thoai') ||
+      c.includes('dienthoai') ||
       /\bdtdd\b/.test(k) ||
       k.includes('oppo') ||
       k.includes('vivo') ||
@@ -4780,7 +4802,9 @@
       k.includes('iphone') ||
       k.includes('apple') ||
       k.includes('xiaomi') ||
+      k.includes('redmi') ||
       k.includes('honor') ||
+      k.includes('tecno') ||
       k.includes('tablet') ||
       k.includes('ipad') ||
       k.includes('android') ||
@@ -4788,21 +4812,33 @@
       k.includes('macbook') ||
       k.includes('camera') ||
       k.includes('tai nghe') ||
+      c.includes('tainghe') ||
       k.includes('cap sac') ||
+      c.includes('capsac') ||
       k.includes('sac du phong') ||
+      c.includes('sacduphong') ||
+      c.includes('duphong') ||
       k.includes('dong ho') ||
+      c.includes('dongho') ||
+      k.includes('dong hd') ||
+      c.includes('donghd') ||
       k.includes('smartwatch') ||
       k.includes('phu kien') ||
+      c.includes('phukien') ||
       k.includes('topzone') ||
       k.includes('man hinh') ||
+      c.includes('manhinh') ||
       k.includes('chuot') ||
       k.includes('ban phim') ||
+      c.includes('banphim') ||
       k.includes('router') ||
       k.includes('wifi') ||
       k.includes('may in') ||
+      c.includes('mayin') ||
       /\bloa\b/.test(k) ||
       k.includes('nlmt') ||
       k.includes('nang luong mat') ||
+      c.includes('nangluongmat') ||
       /\bden\b/.test(k)
     ) {
       return 'ict';
@@ -4815,38 +4851,72 @@
       /\btv\b/.test(k) ||
       k.includes('tcl') ||
       k.includes('samsung') ||
+      k.includes('sanaky') ||
       k.includes('dien tu') ||
+      c.includes('dientu') ||
+      k.includes('dien lanh') ||
+      c.includes('dienlanh') ||
+      k.includes('dien may') ||
+      c.includes('dienmay') ||
       k.includes('may loc nuoc') ||
+      c.includes('maylocnuoc') ||
       k.includes('loc nuoc') ||
+      c.includes('locnuoc') ||
       k.includes('may giat') ||
+      c.includes('maygiat') ||
       k.includes('may say') ||
+      c.includes('maysay') ||
       k.includes('rua chen') ||
+      c.includes('ruachen') ||
       k.includes('tu lanh') ||
+      c.includes('tulanh') ||
       k.includes('tu dong') ||
+      c.includes('tudong') ||
       k.includes('tu mat') ||
+      c.includes('tumat') ||
       k.includes('hut bui') ||
+      c.includes('hutbui') ||
       k.includes('loc kk') ||
+      c.includes('lockk') ||
       k.includes('khong khi') ||
+      c.includes('khongkhi') ||
       k.includes('hut am') ||
+      c.includes('hutam') ||
       k.includes('tao am') ||
+      c.includes('taoam') ||
       k.includes('nuoc nong') ||
+      c.includes('nuocnong') ||
       k.includes('noi com') ||
+      c.includes('noicom') ||
       k.includes('noi chien') ||
+      c.includes('noichien') ||
       k.includes('noi ') ||
       k.includes('quat') ||
       k.includes('may lanh') ||
+      c.includes('maylanh') ||
       k.includes('dieu hoa') ||
+      c.includes('dieuhoa') ||
       k.includes('gia dung') ||
+      c.includes('giadung') ||
       k.includes('bep') ||
       k.includes('vi song') ||
+      c.includes('visong') ||
       k.includes('lo nuong') ||
+      c.includes('lonuong') ||
       k.includes('may xay') ||
+      c.includes('mayxay') ||
       k.includes('may ep') ||
+      c.includes('mayep') ||
       k.includes('ban ui') ||
+      c.includes('banui') ||
       k.includes('am dun') ||
+      c.includes('amdun') ||
       k.includes('binh dun') ||
+      c.includes('binhdun') ||
       k.includes('xe dap') ||
-      k.includes('cay nuoc')
+      c.includes('xedap') ||
+      k.includes('cay nuoc') ||
+      c.includes('caynuoc')
     ) {
       return 'cegd';
     }

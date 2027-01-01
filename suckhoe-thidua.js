@@ -53,6 +53,7 @@
     set contest(v) { this.contests[this.activePeriod] = v || null; },
     sourceImageUrl: '',
     rawOcrDump: '',
+    groupFilter: 'all', // 'all' | 'ce' | 'service' | 'ict'
     filter: 'all', // 'all' | 'star' | 'pass' | 'near' | 'miss'
     sortBy: 'default', // 'default' | 'proj_asc' | 'proj_desc' | 'gap_desc'
     editDraftItems: []
@@ -154,6 +155,235 @@
     if (p >= 100) return 'pass';
     if (p >= 80) return 'near';
     return 'miss';
+  }
+
+  const CONTEST_GROUP_DEFS = [
+    { id: 'ce', label: 'CE', shortLabel: 'CE', fullLabel: 'NHÓM CE', slug: 'ce', icon: '🛒', accent: '#2563eb' },
+    { id: 'service', label: 'DỊCH VỤ', shortLabel: 'DV', fullLabel: 'NHÓM DỊCH VỤ', slug: 'dich-vu', icon: '⚙️', accent: '#059669' },
+    { id: 'ict', label: 'ICT', shortLabel: 'ICT', fullLabel: 'NHÓM ICT', slug: 'ict', icon: '📱', accent: '#d97706' }
+  ];
+
+  function normalizeContestGroupId(rawGrp) {
+    const s = stripVn(String(rawGrp || '')).toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (s === 'ce' || s === 'cegd' || /\bce\b/.test(s) || s.includes('gia dung') || s.includes('dien may')) return 'ce';
+    if (s === 'service' || s === 'dv' || /\bdv\b/.test(s) || s.includes('dich vu')) return 'service';
+    if (s === 'ict' || /\bict\b/.test(s)) return 'ict';
+    return '';
+  }
+
+  function classifyContestGroupStrict(progName) {
+    const k = stripVn(String(progName || '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const c = k.replace(/\s+/g, '');
+    if (!k) return '';
+    // 1. NHÓM DỊCH VỤ (kiểm tra trước để "Trả chậm Điện máy" hay "Bảo hiểm 1đổi1FE" không lọt sang CE/ICT)
+    if (
+      (k.includes('sim') && (k.includes('vas') || k.includes('dmx') || k.includes('so') || k.includes('st'))) ||
+      c.includes('simvas') ||
+      c.includes('simst') ||
+      c.includes('simdmx') ||
+      /\bsim\b/.test(k) ||
+      /\bvas\b/.test(k) ||
+      k.includes('bao hiem') ||
+      c.includes('baohiem') ||
+      k.includes('bao hanh') ||
+      c.includes('baohanh') ||
+      k.includes('gia han') ||
+      c.includes('giahan') ||
+      c.includes('1doi1') ||
+      k.includes('1 doi 1') ||
+      /\bncc\b/.test(k) ||
+      k.includes('nap rut') ||
+      c.includes('naprut') ||
+      k.includes('vay tien') ||
+      c.includes('vaytien') ||
+      k.includes('mo the') ||
+      c.includes('mothe') ||
+      k.includes('the tin dung') ||
+      c.includes('thetindung') ||
+      k.includes('vpbank') ||
+      k.includes('tpbank') ||
+      k.includes('shinhan') ||
+      k.includes('tra cham') ||
+      c.includes('tracham') ||
+      k.includes('tra gop') ||
+      c.includes('tragop') ||
+      k.includes('khong tinh hc') ||
+      c.includes('khongtinhhc') ||
+      k.includes('home credit') ||
+      c.includes('homecredit') ||
+      k.includes('fe credit') ||
+      c.includes('fecredit') ||
+      k.includes('vi tra sau') ||
+      c.includes('vitrasau') ||
+      /\bott\b/.test(k) ||
+      k.includes('mango') ||
+      k.includes('icallme') ||
+      k.includes('dich vu') ||
+      c.includes('dichvu') ||
+      k.includes('thu ho') ||
+      c.includes('thuho') ||
+      k.includes('tai chinh') ||
+      c.includes('taichinh')
+    ) {
+      return 'service';
+    }
+    // 2. NHÓM ICT
+    if (
+      k.includes('dien thoai') ||
+      c.includes('dienthoai') ||
+      /\bdtdd\b/.test(k) ||
+      /\bict\b/.test(k) ||
+      k.includes('oppo') ||
+      k.includes('vivo') ||
+      k.includes('realme') ||
+      k.includes('iphone') ||
+      k.includes('apple') ||
+      k.includes('xiaomi') ||
+      k.includes('redmi') ||
+      k.includes('honor') ||
+      k.includes('tecno') ||
+      k.includes('tablet') ||
+      k.includes('ipad') ||
+      k.includes('android') ||
+      k.includes('laptop') ||
+      k.includes('macbook') ||
+      k.includes('camera') ||
+      k.includes('tai nghe') ||
+      c.includes('tainghe') ||
+      k.includes('cap sac') ||
+      c.includes('capsac') ||
+      k.includes('sac du phong') ||
+      c.includes('sacduphong') ||
+      c.includes('duphong') ||
+      k.includes('dong ho') ||
+      c.includes('dongho') ||
+      k.includes('dong hd') ||
+      c.includes('donghd') ||
+      k.includes('smartwatch') ||
+      k.includes('phu kien') ||
+      c.includes('phukien') ||
+      k.includes('topzone') ||
+      k.includes('man hinh') ||
+      c.includes('manhinh') ||
+      k.includes('chuot') ||
+      k.includes('ban phim') ||
+      c.includes('banphim') ||
+      k.includes('router') ||
+      k.includes('wifi') ||
+      k.includes('may in') ||
+      c.includes('mayin') ||
+      /\bloa\b/.test(k) ||
+      k.includes('nlmt') ||
+      k.includes('nang luong mat') ||
+      c.includes('nangluongmat') ||
+      /\bden\b/.test(k)
+    ) {
+      return 'ict';
+    }
+    // 3. NHÓM CE (Điện máy & Gia dụng)
+    if (
+      c.includes('cesamsung') ||
+      /\bce\b/.test(k) ||
+      k.includes('tivi') ||
+      /\btv\b/.test(k) ||
+      k.includes('tcl') ||
+      k.includes('samsung') ||
+      k.includes('sanaky') ||
+      k.includes('dien tu') ||
+      c.includes('dientu') ||
+      k.includes('dien lanh') ||
+      c.includes('dienlanh') ||
+      k.includes('dien may') ||
+      c.includes('dienmay') ||
+      k.includes('may loc nuoc') ||
+      c.includes('maylocnuoc') ||
+      k.includes('loc nuoc') ||
+      c.includes('locnuoc') ||
+      k.includes('may giat') ||
+      c.includes('maygiat') ||
+      k.includes('may say') ||
+      c.includes('maysay') ||
+      k.includes('rua chen') ||
+      c.includes('ruachen') ||
+      k.includes('tu lanh') ||
+      c.includes('tulanh') ||
+      k.includes('tu dong') ||
+      c.includes('tudong') ||
+      k.includes('tu mat') ||
+      c.includes('tumat') ||
+      k.includes('hut bui') ||
+      c.includes('hutbui') ||
+      k.includes('loc kk') ||
+      c.includes('lockk') ||
+      k.includes('khong khi') ||
+      c.includes('khongkhi') ||
+      k.includes('hut am') ||
+      c.includes('hutam') ||
+      k.includes('tao am') ||
+      c.includes('taoam') ||
+      k.includes('nuoc nong') ||
+      c.includes('nuocnong') ||
+      k.includes('noi com') ||
+      c.includes('noicom') ||
+      k.includes('noi chien') ||
+      c.includes('noichien') ||
+      /\bnoi\b/.test(k) ||
+      k.includes('quat') ||
+      k.includes('may lanh') ||
+      c.includes('maylanh') ||
+      k.includes('dieu hoa') ||
+      c.includes('dieuhoa') ||
+      k.includes('gia dung') ||
+      c.includes('giadung') ||
+      k.includes('bep') ||
+      k.includes('vi song') ||
+      c.includes('visong') ||
+      k.includes('lo nuong') ||
+      c.includes('lonuong') ||
+      k.includes('may xay') ||
+      c.includes('mayxay') ||
+      k.includes('may ep') ||
+      c.includes('mayep') ||
+      k.includes('ban ui') ||
+      c.includes('banui') ||
+      k.includes('am dun') ||
+      c.includes('amdun') ||
+      k.includes('binh dun') ||
+      c.includes('binhdun') ||
+      k.includes('xe dap') ||
+      c.includes('xedap') ||
+      k.includes('cay nuoc') ||
+      c.includes('caynuoc')
+    ) {
+      return 'ce';
+    }
+    return '';
+  }
+
+  function classifyContestGroup(progName) {
+    return classifyContestGroupStrict(progName) || 'ce';
+  }
+
+  function getItemGroup(item) {
+    if (!item) return 'ce';
+    return normalizeContestGroupId(item.manualGroup) || classifyContestGroup(item.name);
+  }
+
+  function getContestGroupDef(groupId) {
+    const id = normalizeContestGroupId(groupId);
+    if (!id) return null;
+    return CONTEST_GROUP_DEFS.find((g) => g.id === id) || null;
+  }
+
+  function getScopedContest(contest, groupFilter = tdState.groupFilter) {
+    if (!contest || !Array.isArray(contest.items)) return contest;
+    const def = getContestGroupDef(groupFilter);
+    if (!def) return contest;
+    return {
+      ...contest,
+      items: contest.items.filter((it) => getItemGroup(it) === def.id)
+    };
   }
 
   const CANONICAL_CONTEST_PROGRAMS = [
@@ -291,9 +521,12 @@
     const origProjRaw = (raw.origProjPct === null || raw.origProjPct === undefined || raw.origProjPct === '') ? null : Number(raw.origProjPct);
     const origProjPct = Number.isFinite(origProjRaw) ? origProjRaw : (Number.isFinite(projPct) ? projPct : null);
 
+    const group = normalizeContestGroupId(raw.manualGroup) || classifyContestGroup(name);
+
     return {
       name,
       unit,
+      group,
       star: Boolean(raw.star),
       actual: Number.isFinite(actual) ? actual : null,
       target: Number.isFinite(target) ? target : null,
@@ -1360,6 +1593,7 @@
     const targetPeriod = normPeriod(parsed.period);
     tdState.contests[targetPeriod] = parsed;
     tdState.activePeriod = targetPeriod;
+    tdState.groupFilter = 'all';
     tdState.filter = 'all';
     tdState.sortBy = 'default';
     saveContestLocal();
@@ -1432,8 +1666,16 @@
     targetHost.classList.add('is-visible');
     const c = tdState.contest;
     const isRt = c.period === 'realtime';
-    const stats = computeContestAnalytics(c);
-    const rows = getFilteredSortedContestItems(c);
+    const allItems = c.items || [];
+    const groupCounts = { ce: 0, service: 0, ict: 0 };
+    allItems.forEach((it) => {
+      const g = getItemGroup(it);
+      if (groupCounts[g] !== undefined) groupCounts[g]++;
+    });
+    const activeGroupDef = getContestGroupDef(tdState.groupFilter);
+    const scopedContest = getScopedContest(c, tdState.groupFilter);
+    const stats = computeContestAnalytics(scopedContest);
+    const rows = getFilteredSortedContestItems(scopedContest);
 
     const passW = stats.total ? ((stats.passCount / stats.total) * 100).toFixed(1) : '0';
     const nearW = stats.total ? ((stats.nearCount / stats.total) * 100).toFixed(1) : '0';
@@ -1443,6 +1685,7 @@
       const tone = it.status === 'pass' ? 'is-pass' : (it.status === 'near' ? 'is-near' : 'is-miss');
       const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
       const barW = Math.min(100, Math.max(4, barPctVal));
+      const gDef = getContestGroupDef(getItemGroup(it)) || CONTEST_GROUP_DEFS[0];
       let gapHtml = '<span class="sk-td-gap-muted">—</span>';
       if (it.gap !== null) {
         if (it.gap > 0) {
@@ -1458,7 +1701,10 @@
             <div class="sk-td-prog-cell">
               ${it.star ? `<span class="sk-td-star" title="Chương trình trọng điểm">★</span>` : `<span class="sk-td-dot ${tone}"></span>`}
               <span class="sk-td-prog-name">${esc(it.name)}</span>
-              <span class="sk-td-unit-tag${it.unit === 'SL' ? ' is-sl' : ''}">${esc(it.unit)}</span>
+              <span class="sk-td-prog-tags">
+                <span class="sk-td-grp-tag is-${gDef.id}" title="${esc(gDef.fullLabel)}">${esc(gDef.shortLabel)}</span>
+                <span class="sk-td-unit-tag${it.unit === 'SL' ? ' is-sl' : ''}">${esc(it.unit)}</span>
+              </span>
             </div>
           </td>
           <td class="sk-td-num" data-td-cell="actual" data-label="Thực hiện">${fmtVal(it.actual, it.unit)}</td>
@@ -1510,20 +1756,37 @@
       <section class="sk-td-card${isRt ? ' is-realtime' : ''}">
         <div class="sk-td-header">
           <div class="sk-td-header-left">
-            <h4 class="sk-td-title">🏆 ${esc(c.title)}<span class="sk-td-period-chip ${isRt ? 'is-realtime' : 'is-cumulative'}">${isRt ? '⚡ REALTIME' : '📊 LŨY KẾ'}</span></h4>
+            <h4 class="sk-td-title">🏆 ${esc(c.title)}<span class="sk-td-period-chip ${isRt ? 'is-realtime' : 'is-cumulative'}">${isRt ? '⚡ REALTIME' : '📊 LŨY KẾ'}</span>${activeGroupDef ? `<span class="sk-td-grp-chip is-${activeGroupDef.id}">${activeGroupDef.icon} ${esc(activeGroupDef.fullLabel)}</span>` : ''}</h4>
             <div class="sk-td-sub">
               ${c.storePath ? `<span>🏬 ${esc(c.storePath)}</span>` : ''}
               ${c.capturedAt ? `<span>🕒 Chụp lúc ${esc(c.capturedAt)}</span>` : ''}
-              <span>📊 ${stats.total} chương trình</span>
+              <span>📊 ${activeGroupDef ? `${stats.total}/${allItems.length} chương trình (${esc(activeGroupDef.fullLabel)})` : `${stats.total} chương trình`}</span>
             </div>
           </div>
           <div class="sk-td-header-actions">
             <button type="button" class="sk-btn sk-btn-sm sk-btn-primary" id="skTdBtnExportCombined" hidden style="display:none;">🖼️ Xuất Mục 1 &amp; 5</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnAdjustTarget" hidden style="display:none;">🎯 Chỉnh Target ngành hàng</button>
-            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdBtnExportPng">📸 Xuất PNG Thi đua</button>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdBtnExportPng">${activeGroupDef ? `📸 Xuất PNG · ${esc(activeGroupDef.label)}` : '📸 Xuất PNG Thi đua'}</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnCopyZalo" hidden style="display:none;">📋 Copy Zalo</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skTdBtnEdit" hidden style="display:none;">✏️ Sửa bảng</button>
             ${tdState.sourceImageUrl ? `<button type="button" class="sk-btn sk-btn-sm" id="skTdBtnSource" hidden style="display:none;">🖼️ Ảnh gốc</button>` : ''}
+          </div>
+        </div>
+
+        <!-- Bộ chọn nhóm ngành hàng: Tất cả / CE / DỊCH VỤ / ICT -->
+        <div class="sk-td-group-bar" role="tablist" aria-label="Chọn nhóm ngành hàng thi đua">
+          <span class="sk-td-group-lbl">Nhóm:</span>
+          <div class="sk-td-group-btns">
+            <button type="button" class="sk-td-grp-btn is-all${tdState.groupFilter === 'all' ? ' is-active' : ''}" data-td-group="all" role="tab" aria-selected="${tdState.groupFilter === 'all' ? 'true' : 'false'}">
+              <span class="sk-td-grp-txt">Tất cả</span>
+              <span class="sk-td-grp-cnt">${allItems.length}</span>
+            </button>
+            ${CONTEST_GROUP_DEFS.map((g) => `
+            <button type="button" class="sk-td-grp-btn is-${g.id}${tdState.groupFilter === g.id ? ' is-active' : ''}" data-td-group="${g.id}" role="tab" aria-selected="${tdState.groupFilter === g.id ? 'true' : 'false'}">
+              <span class="sk-td-grp-ico" aria-hidden="true">${g.icon}</span>
+              <span class="sk-td-grp-txt">${esc(g.label)}</span>
+              <span class="sk-td-grp-cnt">${groupCounts[g.id] || 0}</span>
+            </button>`).join('')}
           </div>
         </div>
 
@@ -1624,6 +1887,14 @@
       </section>`;
 
     // Gắn sự kiện tương tác trong bảng Thi đua
+    targetHost.querySelectorAll('[data-td-group]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextGrp = btn.getAttribute('data-td-group') || 'all';
+        if (tdState.groupFilter === nextGrp) return;
+        tdState.groupFilter = nextGrp;
+        renderContestSection(targetHost);
+      });
+    });
     targetHost.querySelectorAll('[data-td-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         tdState.filter = btn.getAttribute('data-td-filter') || 'all';
@@ -1667,11 +1938,13 @@
   }
 
   // ---------------- COPY BÁO CÁO THI ĐUA ZALO ----------------
-  function formatContestZaloText(c) {
+  function formatContestZaloText(c, groupFilter = tdState.groupFilter) {
     if (!c) return '';
-    const s = computeContestAnalytics(c);
+    const activeGroupDef = getContestGroupDef(groupFilter);
+    const scoped = getScopedContest(c, groupFilter);
+    const s = computeContestAnalytics(scoped);
     const lines = [
-      `🏆 ${c.title}${c.storePath ? ` — ${c.storePath}` : ''}`,
+      `🏆 ${c.title}${activeGroupDef ? ` · ${activeGroupDef.fullLabel}` : ''}${c.storePath ? ` — ${c.storePath}` : ''}`,
       `📊 Tổng: ${s.total} CT | ✅ Đạt: ${s.passCount} | 🟡 Cận đích: ${s.nearCount} | 🔴 Chưa đạt: ${s.missCount}`,
       ``
     ];
@@ -1700,7 +1973,7 @@
 
   function copyContestZalo() {
     if (!tdState.contest) return;
-    const txt = formatContestZaloText(tdState.contest);
+    const txt = formatContestZaloText(tdState.contest, tdState.groupFilter);
     const ok = () => showToastMsg('Đã copy báo cáo BC Thi đua để dán vào Zalo!', 'success');
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(txt).then(ok).catch(() => {
@@ -1732,10 +2005,26 @@
   async function exportContestPng() {
     if (!tdState.contest || !tdState.contest.items.length) return;
     const c = tdState.contest;
-    const s = computeContestAnalytics(c);
+    const activeGroupDef = getContestGroupDef(tdState.groupFilter);
+    const scoped = getScopedContest(c, tdState.groupFilter);
+    const s = computeContestAnalytics(scoped);
+    const exportRows = getFilteredSortedContestItems(scoped);
+    if (!exportRows.length) {
+      showToastMsg('Không có chương trình nào trong nhóm / bộ lọc đang chọn để xuất ảnh.', 'info');
+      return;
+    }
+
+    const filterLabelMap = {
+      star: 'Trọng điểm (★)',
+      pass: 'Đạt đích (≥ 100%)',
+      near: 'Cận đích (80–99%)',
+      miss: 'Chưa đạt (< 80%)'
+    };
+    const filterLabel = filterLabelMap[tdState.filter] || '';
+
     if (document.fonts) {
       try {
-        const sample = 'BC THI ĐUA · THÁNG 12/2026 · STT CHƯƠNG TRÌNH 100%';
+        const sample = 'BC THI ĐUA · THÁNG 12/2026 · NHÓM CE DỊCH VỤ ICT · STT CHƯƠNG TRÌNH 100%';
         await Promise.all([
           document.fonts.load('700 16px "UTM Avo"', sample),
           document.fonts.load('700 24px "UTM Avo"', sample),
@@ -1750,7 +2039,7 @@
     const headerH = 276;
     const tableHeadH = 50;
     const footerH = 120;
-    const H = headerH + tableHeadH + c.items.length * rowH + footerH;
+    const H = headerH + tableHeadH + exportRows.length * rowH + footerH;
 
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -1770,18 +2059,40 @@
     ctx.fillStyle = grad;
     ctx.fill();
 
+    let titleMaxW = W - 128;
+    if (activeGroupDef) {
+      const badgeTxt = `${activeGroupDef.fullLabel}  ·  ${s.total} CT`;
+      ctx.font = `700 18px ${FONT}`;
+      const badgeW = Math.ceil(ctx.measureText(badgeTxt).width) + 42;
+      const badgeH = 44;
+      const badgeX = W - 64 - badgeW;
+      const badgeY = 54;
+      rrect(ctx, badgeX, badgeY, badgeW, badgeH, 22);
+      ctx.fillStyle = activeGroupDef.accent;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.38)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeTxt, badgeX + badgeW / 2, badgeY + 29);
+      ctx.textAlign = 'left';
+      titleMaxW = Math.max(420, badgeX - 84);
+    }
+
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 30px ${FONT}`;
-    ctx.fillText(`🏆 ${c.title}`, 64, 82);
+    ctx.fillText(`🏆 ${c.title}${activeGroupDef ? ` · ${activeGroupDef.fullLabel}` : ''}`, 64, 82, titleMaxW);
     ctx.fillStyle = '#cbd5e1';
     ctx.font = `700 18px ${FONT}`;
-    ctx.fillText(`${c.storePath || 'SIÊU THỊ ĐIỆN MÁY XANH'}${c.capturedAt ? `   •   Chụp lúc ${c.capturedAt}` : ''}`, 64, 122);
+    const subTxt = `${c.storePath || 'SIÊU THỊ ĐIỆN MÁY XANH'}${c.capturedAt ? `   •   Chụp lúc ${c.capturedAt}` : ''}${filterLabel ? `   •   Lọc: ${filterLabel}` : ''}`;
+    ctx.fillText(subTxt, 64, 122, W - 128);
 
     // 4 Stat Pills
     const statY = 178;
     const statW = (W - 72 - 54) / 4;
     const statCards = [
-      { lbl: 'TỔNG CHƯƠNG TRÌNH', val: `${s.total} CT (★ ${s.starCount})`, bg: '#ffffff', fg: '#0f172a', bd: '#cbd5e1' },
+      { lbl: activeGroupDef ? `TỔNG CT (${activeGroupDef.label})` : 'TỔNG CHƯƠNG TRÌNH', val: `${s.total} CT (★ ${s.starCount})`, bg: '#ffffff', fg: '#0f172a', bd: '#cbd5e1' },
       { lbl: 'ĐẠT ĐÍCH (≥ 100%)', val: `${s.passCount} CT (${s.passRate}%)`, bg: '#f0fdf4', fg: '#15803d', bd: '#86efac' },
       { lbl: 'CẬN ĐÍCH (80–99%)', val: `${s.nearCount} CT (dễ kéo)`, bg: '#fffbeb', fg: '#b45309', bd: '#fcd34d' },
       { lbl: 'CHƯA ĐẠT (< 80%)', val: `${s.missCount} CT`, bg: '#fef2f2', fg: '#dc2626', bd: '#fca5a5' }
@@ -1805,7 +2116,7 @@
 
     // Table Container
     const tblY = headerH;
-    const tblH = tableHeadH + c.items.length * rowH;
+    const tblH = tableHeadH + exportRows.length * rowH;
     rrect(ctx, 36, tblY, W - 72, tblH, 16);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
@@ -1833,7 +2144,7 @@
     ctx.fillText('HẠNG', 1536, tblY + 31);
     ctx.textAlign = 'left';
 
-    c.items.forEach((it, idx) => {
+    exportRows.forEach((it, idx) => {
       const y = tblY + tableHeadH + idx * rowH;
       if (idx % 2 === 1) {
         ctx.fillStyle = '#f8fafc';
@@ -1879,7 +2190,8 @@
       rrect(ctx, bx, y + 21, bw, 14, 7);
       ctx.fillStyle = '#e2e8f0';
       ctx.fill();
-      const fw = Math.min(bw, Math.max(8, Math.round((Math.min(100, it.cumPct || 0) / 100) * bw)));
+      const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
+      const fw = Math.min(bw, Math.max(8, Math.round((Math.min(100, barPctVal) / 100) * bw)));
       rrect(ctx, bx, y + 21, fw, 14, 7);
       ctx.fillStyle = color;
       ctx.fill();
@@ -1901,8 +2213,8 @@
     ctx.font = `700 17px ${FONT}`;
     const nearTip = s.nearSorted.length
       ? `🔥 Ưu tiên kéo Cận đích (${s.nearCount}): ${s.nearSorted.map((i) => `${i.name} (${fmtPct(i.projPct)})`).join('  •  ')}`
-      : `✅ Đã tổng hợp ${s.total} chương trình thi đua (${s.passCount} đạt đích).`;
-    ctx.fillText(nearTip.slice(0, 125), 42, fy + 26);
+      : `✅ Đã tổng hợp ${s.total} chương trình thi đua${activeGroupDef ? ` ${activeGroupDef.fullLabel}` : ''} (${s.passCount} đạt đích).`;
+    ctx.fillText(nearTip, 42, fy + 26, W - 84);
 
     const dataUrl = canvas.toDataURL('image/png');
     const blob = await new Promise((resolve) => {
@@ -1912,10 +2224,12 @@
         resolve(null);
       }
     });
+    const baseFile = isRt ? 'bc-thi-dua-realtime' : 'bc-thi-dua-sieu-thi';
+    const fileName = activeGroupDef ? `${baseFile}-nhom-${activeGroupDef.slug}.png` : `${baseFile}.png`;
     if (window.SucKhoeModule && typeof window.SucKhoeModule.openPngPreview === 'function') {
       window.SucKhoeModule.openPngPreview({
-        title: `Xem Trước Ảnh ${c.title || 'BC Thi Đua'}`,
-        fileName: isRt ? 'bc-thi-dua-realtime.png' : 'bc-thi-dua-sieu-thi.png',
+        title: `Xem Trước Ảnh ${c.title || 'BC Thi Đua'}${activeGroupDef ? ` — ${activeGroupDef.fullLabel}` : ''}`,
+        fileName,
         dataUrl,
         blob
       });
@@ -2110,6 +2424,20 @@
 
   window.SucKhoeThiDuaModule = {
     SK_SAMPLE_CONTEST,
+    CONTEST_GROUP_DEFS,
+    classifyContestGroup,
+    getContestGroupDef,
+    getGroupFilter: () => tdState.groupFilter,
+    setGroupFilter: (groupId) => {
+      tdState.groupFilter = getContestGroupDef(groupId) ? normalizeContestGroupId(groupId) : 'all';
+      renderContestSection();
+      return tdState.groupFilter;
+    },
+    getActiveGroupDef: () => getContestGroupDef(tdState.groupFilter),
+    getScopedContest: (period) => {
+      const c = tdState.contests[period ? normPeriod(period) : tdState.activePeriod] || null;
+      return c ? getScopedContest(c, tdState.groupFilter) : null;
+    },
     parsePctCell,
     detectContestTableGeometry,
     isContestTableImage,
@@ -2144,6 +2472,7 @@
         items: baseItems
       }, p);
       tdState.activePeriod = p;
+      tdState.groupFilter = 'all';
       tdState.filter = 'all';
       tdState.sortBy = 'default';
       renderContestSection();
@@ -2151,6 +2480,7 @@
     },
     setPeriod: (period) => {
       tdState.activePeriod = normPeriod(period);
+      tdState.groupFilter = 'all';
       tdState.filter = 'all';
       tdState.sortBy = 'default';
       renderContestSection();
@@ -2159,8 +2489,10 @@
     getPeriod: () => tdState.activePeriod,
     setContest: (data, period) => {
       const p = period ? normPeriod(period) : tdState.activePeriod;
+      const hadExisting = Boolean(tdState.contests[p]);
       tdState.contests[p] = data ? normalizeContestData(data, p) : null;
       if (p === tdState.activePeriod) {
+        if (!hadExisting || !tdState.contests[p]) tdState.groupFilter = 'all';
         tdState.filter = 'all';
         tdState.sortBy = 'default';
         renderContestSection();
@@ -2177,6 +2509,7 @@
       }
       tdState.sourceImageUrl = '';
       tdState.rawOcrDump = '';
+      tdState.groupFilter = 'all';
       tdState.filter = 'all';
       tdState.sortBy = 'default';
       renderContestSection();
