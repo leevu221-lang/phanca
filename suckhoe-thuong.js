@@ -932,7 +932,7 @@
     const tierScaleHtml = scaleItems.join('');
 
     const quickWinHtml = stats.quickWins.length
-      ? `<div class="sk-rw-quickwin">
+      ? `<div class="sk-rw-quickwin" hidden style="display:none;">
           <span class="sk-rw-qw-ico">⚡</span>
           <div class="sk-rw-qw-body">
             <strong>Ưu tiên kéo để tăng hệ số nhanh nhất (${stats.quickWins.length} NH sát mốc):</strong>
@@ -1044,8 +1044,8 @@
           </div>
         </div>
 
-        <!-- Bảng tra cứu bậc hệ số động + nút Cấu hình hệ số -->
-        <div class="sk-rw-scale-wrap">
+        <!-- Bảng tra cứu bậc hệ số động + nút Cấu hình hệ số (đã ẩn theo yêu cầu) -->
+        <div class="sk-rw-scale-wrap" hidden style="display:none;">
           <div class="sk-rw-scale-head">
             <div class="sk-rw-scale-title">⚖️ Hệ Số Ghi Nhận Từng Nhóm Hàng${isCustom ? ' <span class="sk-rw-custom-tag">Đã tùy chỉnh</span>' : ' (Mặc định 2027)'}:</div>
             <button type="button" class="sk-rw-rule-toggle" id="skRwBtnConfigInline">⚙️ Chỉnh hệ số</button>
