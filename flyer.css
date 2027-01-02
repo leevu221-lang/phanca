@@ -286,7 +286,8 @@ html.single-tab-mode.single-tab-trienkhai #sectionTrienKhai,
 html.single-tab-mode.single-tab-suckhoesieuthi #sectionSucKhoeSieuThi,
 html.single-tab-mode.single-tab-baocaocvst #sectionBaoCaoCvst,
 html.single-tab-mode.single-tab-baocao8nttt #sectionBaoCao8Nttt,
-html.single-tab-mode.single-tab-baocaotruyenthong #sectionBaoCaoTruyenThong {
+html.single-tab-mode.single-tab-baocaotruyenthong #sectionBaoCaoTruyenThong,
+html.single-tab-mode.single-tab-sosanhgia #sectionSoSanhGia {
   display: block !important;
 }
 
@@ -373,7 +374,8 @@ html.single-tab-mode.single-tab-trienkhai #syncStatus,
 html.single-tab-mode.single-tab-suckhoesieuthi #syncStatus,
 html.single-tab-mode.single-tab-baocaocvst #syncStatus,
 html.single-tab-mode.single-tab-baocao8nttt #syncStatus,
-html.single-tab-mode.single-tab-baocaotruyenthong #syncStatus {
+html.single-tab-mode.single-tab-baocaotruyenthong #syncStatus,
+html.single-tab-mode.single-tab-sosanhgia #syncStatus {
   display: none !important;
 }
 
@@ -3466,6 +3468,12 @@ html.single-tab-mode.single-tab-baocaotruyenthong #syncStatus {
   --hp-main: #7c3aed;
   --hp-cap: #5b21b6;
   --hp-shadow: rgba(124, 58, 237, 0.30);
+}
+
+.hp-card.is-rose {
+  --hp-main: #e11d48;
+  --hp-cap: #9f1239;
+  --hp-shadow: rgba(225, 29, 72, 0.30);
 }
 
 .hp-card:not(.hp-card-placeholder):hover {

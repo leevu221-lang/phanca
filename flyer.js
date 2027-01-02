@@ -1218,6 +1218,13 @@ const PHANCA_TAB_META = {
     headerTitle: 'BÁO CÁO TRUYỀN THÔNG',
     pageTitle: 'BÁO CÁO TRUYỀN THÔNG — 3 Khung Giờ 9h · 12h · 15h',
     description: 'Báo cáo ảnh Truyền thông theo 3 khung giờ 9h, 12h, 15h — mỗi NV tối đa 3 ảnh, đủ 3 ảnh hoàn tất báo cáo, xuất ảnh từng khung giờ.'
+  },
+  sosanhgia: {
+    slug: 'sosanhgia',
+    label: 'SO SÁNH GIÁ',
+    headerTitle: 'SO SÁNH GIÁ ĐỐI THỦ',
+    pageTitle: 'SO SÁNH GIÁ ĐỐI THỦ — ĐMCL · Nguyễn Kim · FPT · CellphoneS · Viettel',
+    description: 'Tra cứu & so sánh giá đúng sản phẩm trên 5 đối thủ: Điện Máy Chợ Lớn, Nguyễn Kim, FPT Shop, CellphoneS, Viettel Store.'
   }
 };
 
@@ -1260,7 +1267,10 @@ function resolveDirectTabFromUrl(hashStr = '', searchStr = '') {
       bc8nttt: 'baocao8nttt',
       baocaotruyenthong: 'baocaotruyenthong',
       truyenthong: 'baocaotruyenthong',
-      bctt: 'baocaotruyenthong'
+      bctt: 'baocaotruyenthong',
+      sosanhgia: 'sosanhgia',
+      ssg: 'sosanhgia',
+      giadoithu: 'sosanhgia'
     };
     return aliasMap[token] || null;
   } catch (e) {
@@ -1281,7 +1291,7 @@ function getTabDirectLink(tabName) {
       ? window.__PHANCA_APP_ROOT_PATH
       : (window.location.pathname || '/')
           .replace(/\/index\.html$/i, '/')
-          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong)\/?$/i, '/');
+          .replace(/\/(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong|sosanhgia)\/?$/i, '/');
     const baseDir = rawRoot.endsWith('/') ? rawRoot : `${rawRoot}/`;
     if (origin && origin !== 'null') {
       return `${origin}${baseDir}${slug}/`;
@@ -1313,7 +1323,8 @@ function applySingleTabDocumentState(tabName) {
     'single-tab-suckhoesieuthi',
     'single-tab-baocaocvst',
     'single-tab-baocao8nttt',
-    'single-tab-baocaotruyenthong'
+    'single-tab-baocaotruyenthong',
+    'single-tab-sosanhgia'
   ];
   if (root && root.classList) {
     root.classList.remove('single-tab-mode', ...allTabClasses);
@@ -1409,6 +1420,7 @@ function setupFlyerNavTabs() {
   const sectionBaoCaoCvst = document.getElementById('sectionBaoCaoCvst');
   const sectionBaoCao8Nttt = document.getElementById('sectionBaoCao8Nttt');
   const sectionBaoCaoTruyenThong = document.getElementById('sectionBaoCaoTruyenThong');
+  const sectionSoSanhGia = document.getElementById('sectionSoSanhGia');
   const iframeTraCuuPmh = document.getElementById('iframeTraCuuPmh');
   const navFlyerQuickActions = document.getElementById('navFlyerQuickActions');
   const headerActions = document.querySelector('.header-actions');
@@ -1599,6 +1611,7 @@ function setupFlyerNavTabs() {
     if (sectionBaoCaoCvst) sectionBaoCaoCvst.style.display = 'none';
     if (sectionBaoCao8Nttt) sectionBaoCao8Nttt.style.display = 'none';
     if (sectionBaoCaoTruyenThong) sectionBaoCaoTruyenThong.style.display = 'none';
+    if (sectionSoSanhGia) sectionSoSanhGia.style.display = 'none';
 
     if (target === 'home') {
       if (sectionHome) sectionHome.style.display = 'block';
@@ -1701,6 +1714,12 @@ function setupFlyerNavTabs() {
       if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
       if (window.BaoCaoTruyenThongModule && typeof window.BaoCaoTruyenThongModule.onOpen === 'function') {
         window.BaoCaoTruyenThongModule.onOpen();
+      }
+    } else if (target === 'sosanhgia') {
+      if (sectionSoSanhGia) sectionSoSanhGia.style.display = 'block';
+      if (navFlyerQuickActions) navFlyerQuickActions.style.display = 'none';
+      if (window.SoSanhGiaModule && typeof window.SoSanhGiaModule.onOpen === 'function') {
+        window.SoSanhGiaModule.onOpen();
       }
     } else {
       if (tabSchedule) tabSchedule.classList.add('active');
@@ -1895,7 +1914,7 @@ function setupFlyerNavTabs() {
       const rootPath = (typeof window.__PHANCA_APP_ROOT_PATH === 'string' && window.__PHANCA_APP_ROOT_PATH) ? window.__PHANCA_APP_ROOT_PATH : '/';
       const curPath = String(window.location && window.location.pathname || '');
       const subPath = curPath.startsWith(rootPath) ? curPath.slice(rootPath.length) : '';
-      const pathMatch = subPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong)\/?$/i);
+      const pathMatch = subPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong|sosanhgia)\/?$/i);
       const fromUrl = pathMatch
         ? resolveDirectTabFromUrl('#' + pathMatch[1], '')
         : resolveDirectTabFromUrl(window.location ? window.location.hash : '', window.location ? window.location.search : '');
