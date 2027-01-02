@@ -61,6 +61,7 @@
 
   const skState = {
     storeCode: '',
+    customStoreName: '',
     storePasswordHash: '',
     sessionPassHash: '',
     sessionEpoch: 0,
@@ -1942,9 +1943,15 @@
             tdMod.setContest(withTargetOv, targetPeriod);
           }
         }
+        if (parsedContest && skState.customStoreName) {
+          parsedContest.storePath = skState.customStoreName;
+          if (tdMod && typeof tdMod.setContest === 'function') {
+            tdMod.setContest(parsedContest, targetPeriod);
+          }
+        }
         const curMetrics = getActiveMetrics(targetPeriod);
         let updatedStoreName = false;
-        if (parsedContest && parsedContest.storePath && curMetrics && (!curMetrics.storeName || curMetrics.storeName.startsWith('SIÊU THỊ '))) {
+        if (parsedContest && parsedContest.storePath && curMetrics && !skState.customStoreName && (!curMetrics.storeName || curMetrics.storeName.startsWith('SIÊU THỊ '))) {
           curMetrics.storeName = cleanStoreNameLabel(parsedContest.storePath);
           updatedStoreName = true;
         }
@@ -2050,7 +2057,7 @@
       skState.rawOcrCards = cardTexts;
       const defaultStoreTitle = skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'SIÊU THỊ ĐIỆN MÁY XANH';
       const prevAny = getActiveMetrics() || skState.current || skState.realtimeCurrent;
-      const existingStore = (prevAny && prevAny.storeName) || defaultStoreTitle;
+      const existingStore = skState.customStoreName || (prevAny && prevAny.storeName) || defaultStoreTitle;
       const parsed = parseSucKhoeCardsText(cardTexts, existingStore, lockedStorePeriod, true);
       const targetPeriod = lockedStorePeriod;
       delete parsed._detectedPeriod;
@@ -2677,7 +2684,10 @@
             ${m.reportDate ? `<span class="sk-date-pill">${isRt ? '🕒' : '📅'} ${isRt ? escapeHtml(m.reportDate) : `Chốt tới ${escapeHtml(m.reportDate)}`}</span>` : (isRt ? `<span class="sk-date-pill">🕒 Trong ngày</span>` : '')}
             ${m.sourceMode === 'sample' ? `<span class="sk-date-pill">⚡ Dữ liệu mẫu</span>` : ''}
           </div>
-          <h2 class="sk-hero-title">${escapeHtml(m.storeName)}</h2>
+          <div class="sk-hero-title-row">
+            <h2 class="sk-hero-title">${escapeHtml(m.storeName)}</h2>
+            <button type="button" class="sk-hero-edit-name-btn" id="skBtnEditStoreName" title="Đổi tên siêu thị" aria-label="Đổi tên siêu thị">✏️</button>
+          </div>
           <p class="sk-hero-summary">${escapeHtml(analysis.summaryLine)}</p>
           <div class="sk-hero-counters">
             <span class="sk-hero-chip is-pass">✓ ${analysis.passCount} chỉ tiêu tốt</span>
@@ -2891,6 +2901,7 @@
     const btnExport = document.getElementById('skBtnExportPng');
     const btnCopy = document.getElementById('skBtnCopyZalo');
     const btnEdit = document.getElementById('skBtnEditMetrics');
+    const btnEditName = document.getElementById('skBtnEditStoreName');
     const btnSrc = document.getElementById('skBtnViewSource');
     if (btnCombined) btnCombined.addEventListener('click', exportCombined1And5Png);
     if (btnAdjTarget) btnAdjTarget.addEventListener('click', () => openTargetAdjustModal('m1'));
@@ -2898,6 +2909,7 @@
     if (btnExport) btnExport.addEventListener('click', exportDashboardPng);
     if (btnCopy) btnCopy.addEventListener('click', copyZaloReport);
     if (btnEdit) btnEdit.addEventListener('click', openEditModal);
+    if (btnEditName) btnEditName.addEventListener('click', openStoreNameModal);
     if (btnSrc) btnSrc.addEventListener('click', openSourceModal);
   }
 
@@ -3994,6 +4006,111 @@
     return parseFormattedNumber(el.value);
   }
 
+  function applyCustomStoreNameInMemory(rawName, touchTimestamps = false) {
+    const trimmed = String(rawName || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    const heroName = trimmed ? cleanStoreNameLabel(trimmed) : '';
+    skState.customStoreName = trimmed;
+    if (!trimmed) return [];
+    const nowTs = Date.now();
+    const touchedKeys = ['customStoreName'];
+    if (skState.current) {
+      skState.current = {
+        ...skState.current,
+        storeName: heroName,
+        ...(touchTimestamps ? { updatedAt: nowTs } : {})
+      };
+      touchedKeys.push('current');
+    }
+    if (skState.realtimeCurrent) {
+      skState.realtimeCurrent = {
+        ...skState.realtimeCurrent,
+        storeName: heroName,
+        ...(touchTimestamps ? { updatedAt: nowTs } : {})
+      };
+      touchedKeys.push('realtimeCurrent');
+    }
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    if (tdMod && typeof tdMod.getContest === 'function' && typeof tdMod.setContest === 'function') {
+      ['cumulative', 'realtime'].forEach((p) => {
+        const curC = tdMod.getContest(p);
+        if (curC) {
+          tdMod.setContest({
+            ...curC,
+            storePath: trimmed,
+            ...(touchTimestamps ? { updatedAt: nowTs } : {})
+          }, p);
+          touchedKeys.push(p === 'realtime' ? 'realtimeContest' : 'contest');
+        }
+      });
+    }
+    if (skState.storeCode) {
+      upsertSavedStore({ code: skState.storeCode, storeName: heroName, touchTime: false });
+    }
+    return touchedKeys;
+  }
+
+  function openStoreNameModal() {
+    const modal = document.getElementById('skStoreNameModal');
+    const inp = document.getElementById('skStoreNameInput');
+    const errEl = document.getElementById('skStoreNameError');
+    if (!modal || !inp) return;
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    const curContest = tdMod && typeof tdMod.getContest === 'function'
+      ? (tdMod.getContest(skState.storePeriod) || tdMod.getContest('cumulative') || tdMod.getContest('realtime'))
+      : null;
+    const curM = getActiveMetrics() || skState.current || skState.realtimeCurrent;
+    const currentName = skState.customStoreName
+      || (curContest && curContest.storePath)
+      || (curM && curM.storeName)
+      || (skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : '');
+    inp.value = currentName;
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.remove('is-visible');
+    }
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => {
+      try {
+        inp.focus();
+        inp.select();
+      } catch (e) { }
+    }, 60);
+  }
+
+  function closeStoreNameModal() {
+    const modal = document.getElementById('skStoreNameModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  async function submitStoreNameModal() {
+    const inp = document.getElementById('skStoreNameInput');
+    const errEl = document.getElementById('skStoreNameError');
+    if (!inp) return;
+    const nextName = String(inp.value || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (!nextName || nextName.length < 2) {
+      if (errEl) {
+        errEl.textContent = 'Vui lòng nhập tên siêu thị hợp lệ (tối thiểu 2 ký tự).';
+        errEl.classList.add('is-visible');
+      }
+      inp.focus();
+      return;
+    }
+    const syncKeys = applyCustomStoreNameInMemory(nextName, true);
+    renderAuthViewState();
+    renderDashboard();
+    closeStoreNameModal();
+    const synced = await syncActiveStoreToCloud(syncKeys);
+    showSkToast(
+      synced
+        ? `✅ Đã đổi & đồng bộ tên siêu thị cho mã ST ${skState.storeCode}!`
+        : `Đã lưu tên siêu thị trên máy (chưa đồng bộ được Cloud — sẽ tự thử lại).`,
+      synced ? 'success' : 'info'
+    );
+  }
+
   function openEditModal() {
     const modal = document.getElementById('skEditModal');
     if (!modal) return;
@@ -4871,6 +4988,7 @@
         : null;
       localStorage.setItem(getStoreCacheKey(skState.storeCode), JSON.stringify({
         storeCode: skState.storeCode,
+        customStoreName: skState.customStoreName || '',
         passwordHash: skState.storePasswordHash || '',
         current: skState.current || null,
         realtimeCurrent: skState.realtimeCurrent || null,
@@ -4966,6 +5084,7 @@
   }
 
   function getActiveStoreDisplayName() {
+    if (skState.customStoreName) return cleanStoreNameLabel(skState.customStoreName);
     const cur = skState.current || skState.realtimeCurrent;
     const nm = cur && cur.storeName ? String(cur.storeName).trim() : '';
     if (nm && !/^SIÊU THỊ\s+\w+$/i.test(nm) && nm !== 'SIÊU THỊ ĐIỆN MÁY XANH') return nm;
@@ -5134,6 +5253,9 @@
     };
 
     skState.storePasswordHash = remoteHash;
+    if (!pendingSet.has('customStoreName') && typeof data.customStoreName === 'string') {
+      skState.customStoreName = data.customStoreName.trim();
+    }
     if (remoteUpdatedAt > skState.lastUpdatedAt) skState.lastUpdatedAt = remoteUpdatedAt;
 
     if (data.targetOverrides && typeof data.targetOverrides === 'object') {
@@ -5433,6 +5555,7 @@
     skState.lastUpdatedAt = Math.max((skState.lastUpdatedAt || 0) + 1, nowTs);
     const allFields = {
       passwordHash: skState.storePasswordHash || '',
+      customStoreName: skState.customStoreName || '',
       current: skState.current ? selfHealMetrics({ ...skState.current, period: 'cumulative' }) : null,
       realtimeCurrent: skState.realtimeCurrent ? selfHealMetrics({ ...skState.realtimeCurrent, period: 'realtime' }) : null,
       contest: contestObj || null,
@@ -5666,6 +5789,7 @@
   }
 
   function clearActiveStoreInMemory() {
+    skState.customStoreName = '';
     skState.current = null;
     skState.realtimeCurrent = null;
     skState.sourceImageUrl = '';
@@ -5793,7 +5917,9 @@
       upsertSavedStore({
         code,
         passHash: check.activeHash,
-        storeName: (remoteDocData && remoteDocData.current && remoteDocData.current.storeName)
+        storeName: (remoteDocData && remoteDocData.customStoreName)
+          || (remoteDocData && remoteDocData.current && remoteDocData.current.storeName)
+          || (localCached && localCached.customStoreName)
           || (localCached && localCached.current && localCached.current.storeName)
           || ''
       });
@@ -5805,6 +5931,7 @@
       if (remoteTargetData) mergeTargetOverrideDocIntoState(remoteTargetData);
 
       if (seed) {
+        skState.customStoreName = typeof seed.customStoreName === 'string' ? seed.customStoreName.trim() : '';
         skState.lastUpdatedAt = Number(seed.updatedAt) || 0;
         skState.current = seed.current ? applyTargetOverrideToMetrics({ ...seed.current, period: 'cumulative' }, 'cumulative') : null;
         skState.realtimeCurrent = seed.realtimeCurrent ? applyTargetOverrideToMetrics({ ...seed.realtimeCurrent, period: 'realtime' }, 'realtime') : null;
@@ -5968,7 +6095,9 @@
       upsertSavedStore({
         code,
         passHash: savedHash,
-        storeName: (remoteDocData && remoteDocData.current && remoteDocData.current.storeName)
+        storeName: (remoteDocData && remoteDocData.customStoreName)
+          || (remoteDocData && remoteDocData.current && remoteDocData.current.storeName)
+          || (localCached && localCached.customStoreName)
           || (localCached && localCached.current && localCached.current.storeName)
           || (saved && saved.storeName)
           || ''
@@ -5981,6 +6110,7 @@
       if (remoteTargetData) mergeTargetOverrideDocIntoState(remoteTargetData);
 
       if (seed) {
+        skState.customStoreName = typeof seed.customStoreName === 'string' ? seed.customStoreName.trim() : '';
         skState.lastUpdatedAt = Number(seed.updatedAt) || 0;
         skState.current = seed.current ? applyTargetOverrideToMetrics({ ...seed.current, period: 'cumulative' }, 'cumulative') : null;
         skState.realtimeCurrent = seed.realtimeCurrent ? applyTargetOverrideToMetrics({ ...seed.realtimeCurrent, period: 'realtime' }, 'realtime') : null;
@@ -6596,6 +6726,7 @@
       const secDisp = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(sec).display : sec.style.display;
       if (secDisp === 'none') return;
       const editModal = document.getElementById('skEditModal');
+      const storeNameModal = document.getElementById('skStoreNameModal');
       const tdEditModal = document.getElementById('skContestEditModal');
       const chgModal = document.getElementById('skChangePassModal');
       const wipeModal = document.getElementById('skWipeDataModal');
@@ -6604,6 +6735,7 @@
       const nvAllocModal = document.getElementById('skStaffTargetModal');
       const nvRosterModal = document.getElementById('skStaffRosterModal');
       if ((editModal && editModal.classList.contains('is-open')) ||
+          (storeNameModal && storeNameModal.classList.contains('is-open')) ||
           (tdEditModal && tdEditModal.classList.contains('is-open')) ||
           (chgModal && chgModal.classList.contains('is-open')) ||
           (wipeModal && wipeModal.classList.contains('is-open')) ||
@@ -6681,6 +6813,29 @@
     if (editModal) {
       editModal.addEventListener('click', (e) => {
         if (e.target === editModal) closeEditModal();
+      });
+    }
+
+    // Store Name Quick-Edit Modal controls
+    const storeNameModalEl = document.getElementById('skStoreNameModal');
+    const btnCloseStoreName = document.getElementById('skBtnCloseStoreName');
+    const btnCancelStoreName = document.getElementById('skBtnCancelStoreName');
+    const btnSaveStoreName = document.getElementById('skBtnSaveStoreName');
+    const storeNameInp = document.getElementById('skStoreNameInput');
+    if (btnCloseStoreName) btnCloseStoreName.addEventListener('click', closeStoreNameModal);
+    if (btnCancelStoreName) btnCancelStoreName.addEventListener('click', closeStoreNameModal);
+    if (btnSaveStoreName) btnSaveStoreName.addEventListener('click', submitStoreNameModal);
+    if (storeNameInp) {
+      storeNameInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitStoreNameModal();
+        }
+      });
+    }
+    if (storeNameModalEl) {
+      storeNameModalEl.addEventListener('click', (e) => {
+        if (e.target === storeNameModalEl) closeStoreNameModal();
       });
     }
 
@@ -6843,11 +6998,13 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       const chgModalEl = document.getElementById('skChangePassModal');
+      const storeNameEl = document.getElementById('skStoreNameModal');
       const taModalEl = document.getElementById('skTargetAdjustModal');
       const nvModalEl = document.getElementById('skStaffEditModal');
       const nvAllocEl = document.getElementById('skStaffTargetModal');
       const nvRosterEl = document.getElementById('skStaffRosterModal');
       if (pngModal && pngModal.classList.contains('is-open')) closePngPreviewModal();
+      else if (storeNameEl && storeNameEl.classList.contains('is-open')) closeStoreNameModal();
       else if (taModalEl && taModalEl.classList.contains('is-open')) closeTargetAdjustModal();
       else if (nvRosterEl && nvRosterEl.classList.contains('is-open') && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.closeRosterModal === 'function') window.SucKhoeNhanVienModule.closeRosterModal();
       else if (nvAllocEl && nvAllocEl.classList.contains('is-open') && window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.closeTargetAllocModal === 'function') window.SucKhoeNhanVienModule.closeTargetAllocModal();
@@ -6871,7 +7028,7 @@
     upsertSavedStore({
       code: sess.storeCode,
       passHash: sess.passHash,
-      storeName: (cached && cached.current && cached.current.storeName) || '',
+      storeName: (cached && cached.customStoreName) || (cached && cached.current && cached.current.storeName) || '',
       touchTime: false
     });
     const cachedTargets = readTargetLocalCache(sess.storeCode);
@@ -6880,6 +7037,7 @@
       skState.pendingTargetSync = Boolean(cachedTargets.pendingTargetSync);
     }
     if (cached) {
+      skState.customStoreName = typeof cached.customStoreName === 'string' ? cached.customStoreName.trim() : '';
       skState.storePasswordHash = cached.passwordHash || '';
       skState.lastUpdatedAt = Number(cached.updatedAt) || 0;
       skState.pendingSyncKeys = Array.isArray(cached.pendingSyncKeys) ? cached.pendingSyncKeys : [];
@@ -6976,6 +7134,8 @@
     isAnyScanning,
     openChangePasswordModal,
     submitChangePasswordModal,
+    openStoreNameModal,
+    submitStoreNameModal,
     openWipeDataModal,
     executeWipeStoreData,
     syncNow: syncActiveStoreToCloud,

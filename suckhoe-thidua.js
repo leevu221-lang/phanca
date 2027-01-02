@@ -2141,7 +2141,7 @@
           <div class="sk-td-header-left">
             <h4 class="sk-td-title">🏆 ${esc(c.title)}<span class="sk-td-period-chip ${isRt ? 'is-realtime' : 'is-cumulative'}">${isRt ? '⚡ REALTIME' : '📊 LŨY KẾ'}</span>${activeGroupDef ? `<span class="sk-td-grp-chip is-${activeGroupDef.id}">${activeGroupDef.icon} ${esc(activeGroupDef.fullLabel)}</span>` : ''}</h4>
             <div class="sk-td-sub">
-              ${c.storePath ? `<span>🏬 ${esc(c.storePath)}</span>` : ''}
+              ${c.storePath ? `<span>🏬 ${esc(c.storePath)}<button type="button" class="sk-td-edit-name-btn" id="skTdBtnEditStoreName" title="Đổi tên siêu thị" aria-label="Đổi tên siêu thị">✏️</button></span>` : ''}
               ${c.capturedAt ? `<span>🕒 Chụp lúc ${esc(c.capturedAt)}</span>` : ''}
               <span>📊 ${activeGroupDef ? `${stats.total}/${allItems.length} chương trình (${esc(activeGroupDef.fullLabel)})` : `${stats.total} chương trình`}</span>
             </div>
@@ -2281,7 +2281,15 @@
     const btnPng = document.getElementById('skTdBtnExportPng');
     const btnCopy = document.getElementById('skTdBtnCopyZalo');
     const btnEdit = document.getElementById('skTdBtnEdit');
+    const btnEditStoreName = document.getElementById('skTdBtnEditStoreName');
     const btnSrc = document.getElementById('skTdBtnSource');
+    if (btnEditStoreName) {
+      btnEditStoreName.addEventListener('click', () => {
+        if (window.SucKhoeModule && typeof window.SucKhoeModule.openStoreNameModal === 'function') {
+          window.SucKhoeModule.openStoreNameModal();
+        }
+      });
+    }
     if (btnCombined) {
       btnCombined.addEventListener('click', () => {
         if (window.SucKhoeModule && typeof window.SucKhoeModule.exportCombined1And5Png === 'function') {
