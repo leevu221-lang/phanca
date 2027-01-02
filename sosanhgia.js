@@ -24,9 +24,12 @@
 
   const SSG_LOCAL_PROXY_KEY = 'PHANCA_SOSANHGIA_PROXY_URL_V1';
   const SSG_LOCAL_DMCL_PROXY_KEY = 'PHANCA_SOSANHGIA_DMCL_PROXY_URL_V1';
+  const SSG_LOCAL_DMCL_CACHE_KEY = 'PHANCA_SOSANHGIA_DMCL_CACHE_V1';
   const SSG_LOCAL_HISTORY_KEY = 'PHANCA_SOSANHGIA_HISTORY_V1';
   const SSG_LOCAL_PINNED_KEY = 'PHANCA_SOSANHGIA_PINNED_V1';
   const SSG_CLOUD_DOC_ID = 'sosanhgia_config';
+  const SSG_DMCL_CLOUD_CACHE_DOC_ID = 'sosanhgia_dmcl_cache';
+  const SSG_DMCL_CLOUD_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // Giữ giá chia sẻ từ PC tối đa 7 ngày
   const LEGACY_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwWReDEObkH5b2YRNbNpkCbqNkbdlcNyneotqaEgG_4hDhLUIm8pVt8cfOYCkO6Dg_X/exec';
   const DEFAULT_PROXY_URL = 'https://sosanhgia-proxy.leevu221.workers.dev';
   const DEFAULT_DMCL_PROXY_URL = '';
@@ -144,6 +147,7 @@
     selectedVariantIdx: {}, // { [siteId]: number }
     history: [], // [{ name, dmxPrice, searchedAt }]
     pinned: [], // [{ id, name, dmxPrice, addedAt }]
+    dmclCloudCache: {}, // { [safeKey]: { query, status, match, alternatives, nearMatches, updatedAt } }
     cloudListening: false,
     proxyGuideTab: 'dmcl_vn' // 'dmcl_vn' | 'worker' | 'gas'
   };
@@ -242,6 +246,124 @@
     ssgState.history = Array.isArray(hist) ? hist.slice(0, 12) : [];
     const pin = readLocalJson(SSG_LOCAL_PINNED_KEY, []);
     ssgState.pinned = Array.isArray(pin) ? pin.slice(0, 40) : [];
+    const dmclCache = readLocalJson(SSG_LOCAL_DMCL_CACHE_KEY, {});
+    ssgState.dmclCloudCache = (dmclCache && typeof dmclCache === 'object') ? dmclCache : {};
+  }
+
+  function makeDmclCloudKey(rawQuery) {
+    return normalizeForMatch(rawQuery).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80);
+  }
+
+  function fmtShortTime(ts) {
+    const n = Number(ts) || 0;
+    if (!n) return '';
+    const d = new Date(n);
+    const now = new Date();
+    const hhmm = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return hhmm;
+    return `${hhmm} ${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}`;
+  }
+
+  function slimCacheItem(it) {
+    if (!it || !it.name) return null;
+    return {
+      name: String(it.name || '').trim(),
+      sku: String(it.sku || '').trim(),
+      price: parseVndNum(it.price),
+      originalPrice: parseVndNum(it.originalPrice),
+      url: String(it.url || '').trim(),
+      image: String(it.image || '').trim(),
+      condition: it.condition === 'used' ? 'used' : 'new',
+      inStock: it.inStock !== false
+    };
+  }
+
+  function publishDmclToCloudCache(rawQuery, matchedResult) {
+    const key = makeDmclCloudKey(rawQuery);
+    if (!key || !matchedResult) return;
+    if (!['found', 'contact', 'not_found'].includes(matchedResult.status)) return;
+
+    const entry = {
+      query: String(rawQuery || '').trim(),
+      status: matchedResult.status,
+      match: slimCacheItem(matchedResult.match),
+      alternatives: (Array.isArray(matchedResult.alternatives) ? matchedResult.alternatives : [])
+        .slice(0, 3)
+        .map(slimCacheItem)
+        .filter(Boolean),
+      nearMatches: (Array.isArray(matchedResult.nearMatches) ? matchedResult.nearMatches : [])
+        .slice(0, 3)
+        .map(slimCacheItem)
+        .filter(Boolean),
+      updatedAt: Date.now()
+    };
+
+    ssgState.dmclCloudCache[key] = entry;
+    // Giữ tối đa 120 sản phẩm gần nhất để document gọn nhẹ
+    const keys = Object.keys(ssgState.dmclCloudCache);
+    if (keys.length > 120) {
+      keys
+        .sort((a, b) => (Number(ssgState.dmclCloudCache[b]?.updatedAt) || 0) - (Number(ssgState.dmclCloudCache[a]?.updatedAt) || 0))
+        .slice(120)
+        .forEach((oldK) => { delete ssgState.dmclCloudCache[oldK]; });
+    }
+    writeLocalJson(SSG_LOCAL_DMCL_CACHE_KEY, ssgState.dmclCloudCache);
+
+    const db = getDb();
+    if (!db) return;
+    try {
+      const ref = db.collection(getFirestoreCol()).doc(SSG_DMCL_CLOUD_CACHE_DOC_ID);
+      if (keys.length > 120) {
+        ref.set({ entries: ssgState.dmclCloudCache, updatedAt: Date.now() }).catch(() => { });
+      } else {
+        ref.set({ entries: { [key]: entry }, updatedAt: Date.now() }, { merge: true }).catch(() => { });
+      }
+    } catch (e) { }
+  }
+
+  function lookupDmclCloudCache(rawQuery) {
+    const cacheMap = ssgState.dmclCloudCache || {};
+    const now = Date.now();
+    const exactKey = makeDmclCloudKey(rawQuery);
+    const exact = exactKey ? cacheMap[exactKey] : null;
+    if (exact && (now - (Number(exact.updatedAt) || 0)) <= SSG_DMCL_CLOUD_MAX_AGE_MS) {
+      return {
+        status: exact.status,
+        match: exact.match || null,
+        alternatives: Array.isArray(exact.alternatives) ? exact.alternatives : (exact.match ? [exact.match] : []),
+        nearMatches: Array.isArray(exact.nearMatches) ? exact.nearMatches : [],
+        rawCount: exact.match ? 1 : 0,
+        error: '',
+        source: 'cloud_cache',
+        cachedAt: Number(exact.updatedAt) || 0
+      };
+    }
+
+    // Không khớp nguyên chuỗi -> thử đối chiếu chặt trên kho sản phẩm ĐMCL mà PC đã đồng bộ gần đây
+    const pool = [];
+    Object.values(cacheMap).forEach((entry) => {
+      if (!entry || (now - (Number(entry.updatedAt) || 0)) > SSG_DMCL_CLOUD_MAX_AGE_MS) return;
+      const ts = Number(entry.updatedAt) || 0;
+      const list = Array.isArray(entry.alternatives) && entry.alternatives.length
+        ? entry.alternatives
+        : (entry.match ? [entry.match] : []);
+      list.forEach((it) => {
+        if (it && it.name) pool.push({ ...it, _cachedAt: ts });
+      });
+    });
+    if (!pool.length) return null;
+
+    const matched = matchStrictProduct(rawQuery, pool);
+    if (matched.status === 'found' || matched.status === 'contact') {
+      return {
+        ...matched,
+        rawCount: pool.length,
+        error: '',
+        source: 'cloud_cache',
+        cachedAt: (matched.match && matched.match._cachedAt) || 0
+      };
+    }
+    return null;
   }
 
   function getFirestoreCol() {
@@ -300,6 +422,27 @@
         }
         // Danh sách ghim SP lưu riêng từng thiết bị (localStorage) để nhiều siêu thị không ghi đè nhau
         if (changed && ssgState.initialized) renderView();
+      }, () => { });
+
+      // Lắng nghe realtime kho giá Điện Máy Chợ Lớn chia sẻ từ các máy tính có Tiện ích Chrome
+      db.collection(getFirestoreCol()).doc(SSG_DMCL_CLOUD_CACHE_DOC_ID).onSnapshot((snap) => {
+        if (!snap || !snap.exists) return;
+        const data = snap.data() || {};
+        if (!data.entries || typeof data.entries !== 'object') return;
+        ssgState.dmclCloudCache = data.entries;
+        writeLocalJson(SSG_LOCAL_DMCL_CACHE_KEY, data.entries);
+        // Nếu điện thoại đang mở màn hình chờ ĐM Chợ Lớn cho đúng SP mà PC vừa quét -> tự cập nhật tức thì!
+        if (ssgState.initialized && ssgState.query && isCloudProxyBlockedForSite('dmcl')) {
+          const curDmcl = ssgState.results.dmcl;
+          if (!curDmcl || curDmcl.status === 'manual_quick' || curDmcl.source === 'cloud_cache') {
+            const hit = lookupDmclCloudCache(ssgState.query);
+            if (hit && (!curDmcl || curDmcl.status === 'manual_quick' || (hit.cachedAt || 0) > (curDmcl.cachedAt || 0))) {
+              ssgState.results.dmcl = hit;
+              ssgState.selectedVariantIdx.dmcl = 0;
+              renderView();
+            }
+          }
+        }
       }, () => { });
     } catch (e) { }
   }
@@ -1156,6 +1299,10 @@
       };
       ssgState.selectedVariantIdx[siteId] = 0;
       ssgState.lastSearchedAt = Date.now();
+      // Khi PC lấy được giá ĐM Chợ Lớn qua Tiện ích Chrome / Proxy VN -> tự chia sẻ lên Cloud cho mọi điện thoại!
+      if (siteId === 'dmcl' && (sourceLabel === 'extension' || sourceLabel === 'proxy')) {
+        publishDmclToCloudCache(q, matched);
+      }
       renderView();
     };
 
@@ -1232,9 +1379,16 @@
           return;
         }
         const siteProxy = getEffectiveProxyForSite(c.id);
-        // Riêng Điện Máy Chợ Lớn chỉ nhận IP Việt Nam:
-        // nếu chưa cài Tiện ích Chrome và chưa gắn Proxy VN riêng -> mở sẵn chế độ xem 1 chạm (0ms, không chờ lỗi 8,5s)
+        // Riêng Điện Máy Chợ Lớn trên điện thoại (chưa có Tiện ích Chrome & chưa gắn Proxy VN riêng):
+        // kiểm tra trước Cloud Cache chia sẻ từ PC -> có thì hiện luôn ảnh + giá; chưa có mới mở chế độ xem 1 chạm!
         if (isCloudProxyBlockedForSite(c.id)) {
+          const cloudHit = lookupDmclCloudCache(q);
+          if (cloudHit) {
+            ssgState.results[c.id] = cloudHit;
+            ssgState.selectedVariantIdx[c.id] = 0;
+            renderView();
+            return;
+          }
           ssgState.results[c.id] = {
             status: 'manual_quick',
             match: null,
@@ -2025,12 +2179,13 @@
               <div class="ssg-prod-meta">
                 <div class="ssg-prod-name">${esc(m.name)}</div>
                 <div class="ssg-prod-sub">
-                  ${m.sku ? `<span class="ssg-sku-tag">Mã: ${esc(m.sku)}</span>` : ''}
+                  ${m.sku && normalizeForMatch(m.sku) !== normalizeForMatch(m.name) ? `<span class="ssg-sku-tag">Mã: ${esc(m.sku)}</span>` : ''}
                   ${m.isManual ? '<span class="ssg-sku-tag">Nhập tay</span>' : ''}
+                  ${r.source === 'cloud_cache' ? `<span class="ssg-sku-tag">☁️ Đồng bộ PC lúc ${esc(fmtShortTime(r.cachedAt) || 'gần đây')}</span>` : ''}
                   ${samePriceCount ? `<span class="ssg-sku-tag">${samePriceCount} màu đồng giá</span>` : ''}
                   ${m.inStock === false ? '<span class="ssg-sku-tag">Tạm hết online</span>' : ''}
                   <a href="${esc(m.url || searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn">Xem sản phẩm ↗</a>
-                  ${m.isManual ? `<button type="button" class="ssg-link-btn" data-ssg-manual-reset="${c.id}">✏️ Sửa / Xoá</button>` : ''}
+                  ${(m.isManual || r.source === 'cloud_cache') ? `<button type="button" class="ssg-link-btn" data-ssg-manual-reset="${c.id}">✏️ Sửa giá</button>` : ''}
                 </div>
                 ${distinctPriceAlts.length > 1 ? `
                   <div class="ssg-variant-bar">
@@ -2064,10 +2219,10 @@
           const showNear = Boolean(ssgState.expandedNear[c.id]);
           bodyHtml = `
             <div class="ssg-notfound-box">
-              <div class="ssg-notfound-msg">Không có đúng sản phẩm <strong>"${esc(ssgState.query)}"</strong> trên ${esc(c.name)}.</div>
+              <div class="ssg-notfound-msg">Không có đúng sản phẩm <strong>"${esc(ssgState.query)}"</strong> trên ${esc(c.name)}${r.source === 'cloud_cache' && r.cachedAt ? ` <span>(đồng bộ PC lúc ${esc(fmtShortTime(r.cachedAt))})</span>` : ''}.</div>
               <div class="ssg-prod-sub">
                 <a href="${esc(searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn">Tự kiểm tra trên ${esc(c.domain)} ↗</a>
-                ${r.source === 'manual' ? `<button type="button" class="ssg-link-btn" data-ssg-manual-reset="${c.id}">✏️ Nhập lại giá</button>` : ''}
+                ${(r.source === 'manual' || r.source === 'cloud_cache') ? `<button type="button" class="ssg-link-btn" data-ssg-manual-reset="${c.id}">✏️ Nhập lại giá</button>` : ''}
                 ${nearList.length ? `<button type="button" class="ssg-near-toggle" data-ssg-near="${c.id}">${showNear ? 'Ẩn SP gần giống' : `Xem ${nearList.length} SP gần giống`}</button>` : ''}
               </div>
               ${showNear && nearList.length ? `
@@ -2134,8 +2289,8 @@
               <div class="ssg-brand-info">
                 <div class="ssg-brand-name">${esc(c.name)}</div>
                 <div class="ssg-brand-domain">${esc(c.domain)}</div>
-                <span class="ssg-mode-tag ${c.directCors || (c.id === 'dmcl' && isDmclExtensionReady()) ? 'is-direct' : (isCloudProxyBlockedForSite(c.id) ? 'is-manual' : (getEffectiveProxyForSite(c.id) ? 'is-proxy-ok' : 'is-proxy-off'))}">
-                  ${c.directCors ? '⚡ Trực tiếp' : (c.id === 'dmcl' && isDmclExtensionReady() ? '🧩 Tiện ích Chrome' : (isCloudProxyBlockedForSite(c.id) ? '👆 Xem 1 chạm' : (c.id === 'dmcl' && getEffectiveProxyForSite('dmcl') ? '🇻🇳 Proxy VN' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy'))))}
+                <span class="ssg-mode-tag ${c.directCors || (c.id === 'dmcl' && isDmclExtensionReady()) ? 'is-direct' : (r.source === 'cloud_cache' ? 'is-proxy-ok' : (isCloudProxyBlockedForSite(c.id) ? 'is-manual' : (getEffectiveProxyForSite(c.id) ? 'is-proxy-ok' : 'is-proxy-off')))}">
+                  ${c.directCors ? '⚡ Trực tiếp' : (c.id === 'dmcl' && isDmclExtensionReady() ? '🧩 Tiện ích Chrome' : (r.source === 'cloud_cache' ? `☁️ Từ PC${r.cachedAt ? ' · ' + esc(fmtShortTime(r.cachedAt)) : ''}` : (isCloudProxyBlockedForSite(c.id) ? '👆 Xem 1 chạm' : (c.id === 'dmcl' && getEffectiveProxyForSite('dmcl') ? '🇻🇳 Proxy VN' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy')))))}
                 </span>
               </div>
             </div>
@@ -2473,6 +2628,8 @@
     applyManualSitePrice,
     applyManualSiteNotFound,
     resetManualSite,
+    lookupDmclCloudCache,
+    publishDmclToCloudCache,
     COMPETITORS,
     getState: () => ({
       proxyUrl: ssgState.proxyUrl,
