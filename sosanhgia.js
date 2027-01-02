@@ -33,6 +33,12 @@
     return /script\.google\.com/i.test(String(url || ''));
   }
 
+  function isCloudProxyBlockedForSite(siteId, proxyUrl) {
+    if (siteId !== 'dmcl') return false;
+    const u = String(proxyUrl || '');
+    return !u || /workers\.dev|script\.google\.com/i.test(u);
+  }
+
   function resolveEffectiveProxyUrl(raw) {
     const clean = normalizeProxyUrl(raw);
     if (!clean || clean === LEGACY_GAS_PROXY_URL) return DEFAULT_PROXY_URL;
@@ -1107,41 +1113,54 @@
     // Gọi SONG SONG TỪNG TRANG RIÊNG LẺ để mỗi trang về kết quả ngay lập tức và 1 trang chậm/bị chặn IP không kéo tụt trang khác!
     const proxyTargets = targetSites.filter((c) => !c.directCors);
     if (proxyTargets.length) {
-      if (!ssgState.proxyUrl) {
-        proxyTargets.forEach((c) => {
+      const usingGas = isAppsScriptProxy(ssgState.proxyUrl);
+      proxyTargets.forEach((c) => {
+        // Riêng Điện Máy Chợ Lớn chặn IP đám mây quốc tế (Cloudflare/GAS):
+        // mở sẵn chế độ xem nhanh 1 chạm + nhập giá tức thì (0ms, không chờ lỗi 8,5s)
+        if (isCloudProxyBlockedForSite(c.id, ssgState.proxyUrl)) {
+          ssgState.results[c.id] = {
+            status: 'manual_quick',
+            match: null,
+            alternatives: [],
+            nearMatches: [],
+            rawCount: 0,
+            error: '',
+            source: 'manual_ready'
+          };
+          renderView();
+          return;
+        }
+        if (!ssgState.proxyUrl) {
           applySiteError(c.id, 'Trang này chặn truy cập trực tiếp từ trình duyệt (CORS). Kết nối Proxy miễn phí 1 lần để lấy giá tự động.', 'need_proxy');
-        });
-      } else {
-        const usingGas = isAppsScriptProxy(ssgState.proxyUrl);
-        proxyTargets.forEach((c) => {
-          tasks.push((async () => {
-            try {
-              const url = buildProxySearchUrl(ssgState.proxyUrl, q, c.id, forceFresh);
-              const json = await fetchJsonWithTimeout(url, forceFresh ? { method: 'GET', cache: 'no-store' } : { method: 'GET' }, 11500);
-              const r = json && json.results && json.results[c.id];
-              if (r && r.ok) {
-                applySiteItems(c.id, r.items || [], 'proxy');
-              } else {
-                const rawErr = (r && r.error) || 'Không đọc được dữ liệu';
-                const isGeo = usingGas && (/403|timeout|abort/i.test(rawErr));
-                applySiteError(
-                  c.id,
-                  isGeo ? `GEO_BLOCK_GAS:${rawErr}` : rawErr,
-                  isGeo ? 'geo_blocked' : 'error'
-                );
-              }
-            } catch (err) {
-              const msg = String(err && err.message ? err.message : err);
-              const isTimeout = /abort|timeout/i.test(msg);
-              if (usingGas && (isTimeout || c.id === 'dmcl' || c.id === 'viettelstore')) {
-                applySiteError(c.id, `GEO_BLOCK_GAS:${isTimeout ? 'Timeout (chặn IP Mỹ)' : msg}`, 'geo_blocked');
-              } else {
-                applySiteError(c.id, `Lỗi Proxy: ${msg}`, 'error');
-              }
+          return;
+        }
+        tasks.push((async () => {
+          try {
+            const url = buildProxySearchUrl(ssgState.proxyUrl, q, c.id, forceFresh);
+            const json = await fetchJsonWithTimeout(url, forceFresh ? { method: 'GET', cache: 'no-store' } : { method: 'GET' }, 11500);
+            const r = json && json.results && json.results[c.id];
+            if (r && r.ok) {
+              applySiteItems(c.id, r.items || [], 'proxy');
+            } else {
+              const rawErr = (r && r.error) || 'Không đọc được dữ liệu';
+              const isGeo = usingGas && (/403|timeout|abort/i.test(rawErr));
+              applySiteError(
+                c.id,
+                isGeo ? `GEO_BLOCK_GAS:${rawErr}` : rawErr,
+                isGeo ? 'geo_blocked' : 'error'
+              );
             }
-          })());
-        });
-      }
+          } catch (err) {
+            const msg = String(err && err.message ? err.message : err);
+            const isTimeout = /abort|timeout/i.test(msg);
+            if (usingGas && (isTimeout || c.id === 'dmcl' || c.id === 'viettelstore')) {
+              applySiteError(c.id, `GEO_BLOCK_GAS:${isTimeout ? 'Timeout (chặn IP Mỹ)' : msg}`, 'geo_blocked');
+            } else {
+              applySiteError(c.id, `Lỗi Proxy: ${msg}`, 'error');
+            }
+          }
+        })());
+      });
     }
 
     await Promise.all(tasks);
@@ -1184,6 +1203,71 @@
     renderView();
   }
 
+  function applyManualSitePrice(siteId, rawPrice) {
+    const comp = COMPETITORS.find((c) => c.id === siteId);
+    const price = parseVndNum(rawPrice);
+    if (!comp || !ssgState.query) return;
+    if (!price) {
+      showMsg(`Vui lòng nhập giá hợp lệ cho ${comp.name} (VD: 39.990.000).`, 'info');
+      return;
+    }
+    const item = {
+      name: `${ssgState.query} (${comp.shortName})`,
+      sku: '',
+      price,
+      originalPrice: 0,
+      url: comp.searchUrl(ssgState.query),
+      image: '',
+      condition: 'new',
+      inStock: true,
+      isManual: true
+    };
+    ssgState.results[siteId] = {
+      status: 'found',
+      match: item,
+      alternatives: [item],
+      nearMatches: [],
+      rawCount: 1,
+      error: '',
+      source: 'manual'
+    };
+    ssgState.selectedVariantIdx[siteId] = 0;
+    renderView();
+    showMsg(`✅ Đã cập nhật giá ${comp.name}: ${fmtVnd(price)} vào bảng so sánh!`, 'success');
+  }
+
+  function applyManualSiteNotFound(siteId) {
+    const comp = COMPETITORS.find((c) => c.id === siteId);
+    if (!comp || !ssgState.query) return;
+    ssgState.results[siteId] = {
+      status: 'not_found',
+      match: null,
+      alternatives: [],
+      nearMatches: [],
+      rawCount: 0,
+      error: '',
+      source: 'manual'
+    };
+    renderView();
+    showMsg(`Đã đánh dấu ${comp.name}: Không có sản phẩm này.`, 'info');
+  }
+
+  function resetManualSite(siteId) {
+    if (!ssgState.query) return;
+    ssgState.results[siteId] = {
+      status: 'manual_quick',
+      match: null,
+      alternatives: [],
+      nearMatches: [],
+      rawCount: 0,
+      error: '',
+      source: 'manual_ready'
+    };
+    renderView();
+    const inp = document.querySelector(`[data-ssg-manual-inp="${siteId}"]`);
+    if (inp) inp.focus();
+  }
+
   // ---------------- TÍNH TOÁN TỔNG HỢP ----------------
   function getActiveMatchForSite(siteId) {
     const r = ssgState.results[siteId];
@@ -1198,10 +1282,15 @@
     let checkedCount = 0;
     let notFoundCount = 0;
     let needProxyCount = 0;
+    let manualReadyCount = 0;
 
     COMPETITORS.forEach((c) => {
       const r = ssgState.results[c.id];
       if (!r || r.status === 'loading') return;
+      if (r.status === 'manual_quick') {
+        manualReadyCount++;
+        return;
+      }
       if (r.status === 'need_proxy' || r.status === 'geo_blocked') {
         needProxyCount++;
         return;
@@ -1228,6 +1317,7 @@
       checkedCount,
       notFoundCount,
       needProxyCount,
+      manualReadyCount,
       lowest,
       highest,
       dmxDiffVsLowest
@@ -1262,6 +1352,8 @@
         lines.push(`• ${c.name}: Có SP · Liên hệ / Hết hàng`);
       } else if (r.status === 'not_found') {
         lines.push(`• ${c.name}: Không có`);
+      } else if (r.status === 'manual_quick') {
+        lines.push(`• ${c.name}: Chưa nhập giá (xem trực tiếp)`);
       } else if (r.status === 'need_proxy') {
         lines.push(`• ${c.name}: Chưa kết nối Proxy`);
       } else if (r.status === 'geo_blocked') {
@@ -1462,6 +1554,15 @@
         ctx.fillStyle = '#b45309';
         ctx.font = `700 13.5px ${FONT}`;
         ctx.fillText('Liên hệ / Hết hàng', W - padX - 18, y + 39);
+        ctx.textAlign = 'left';
+      } else if (r && r.status === 'manual_quick') {
+        ctx.fillStyle = '#64748b';
+        ctx.font = `700 13px ${FONT}`;
+        ctx.fillText(`Xem trực tiếp trên ${c.domain}`, padX + 205, y + 38);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0369a1';
+        ctx.font = `700 12.5px ${FONT}`;
+        ctx.fillText('Chưa nhập giá', W - padX - 18, y + 39);
         ctx.textAlign = 'left';
       } else if (r && (r.status === 'need_proxy' || r.status === 'geo_blocked')) {
         ctx.fillStyle = '#94a3b8';
@@ -1724,7 +1825,7 @@
           <div class="ssg-kpi">
             <span class="ssg-kpi-lbl">CÓ ĐÚNG SẢN PHẨM</span>
             <strong class="ssg-kpi-val">${sum.foundCount} / 5 <small>trang</small></strong>
-            <span class="ssg-kpi-sub">${sum.notFoundCount > 0 ? `${sum.notFoundCount} trang không có` : (sum.needProxyCount > 0 ? `${sum.needProxyCount} trang chờ nối Proxy` : 'Đang tổng hợp')}</span>
+            <span class="ssg-kpi-sub">${sum.notFoundCount > 0 ? `${sum.notFoundCount} trang không có` : (sum.manualReadyCount > 0 ? '4 trang tự động · ĐMCL xem 1 chạm' : (sum.needProxyCount > 0 ? `${sum.needProxyCount} trang chờ nối Proxy` : 'Đủ 5/5 hệ thống'))}</span>
           </div>
           <div class="ssg-kpi is-lowest">
             <span class="ssg-kpi-lbl">🏆 RẺ NHẤT ĐỐI THỦ</span>
@@ -1779,9 +1880,11 @@
                 <div class="ssg-prod-name">${esc(m.name)}</div>
                 <div class="ssg-prod-sub">
                   ${m.sku ? `<span class="ssg-sku-tag">Mã: ${esc(m.sku)}</span>` : ''}
+                  ${m.isManual ? '<span class="ssg-sku-tag">Nhập tay</span>' : ''}
                   ${samePriceCount ? `<span class="ssg-sku-tag">${samePriceCount} màu đồng giá</span>` : ''}
                   ${m.inStock === false ? '<span class="ssg-sku-tag">Tạm hết online</span>' : ''}
                   <a href="${esc(m.url || searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn">Xem sản phẩm ↗</a>
+                  ${m.isManual ? `<button type="button" class="ssg-link-btn" data-ssg-manual-reset="${c.id}">✏️ Sửa / Xoá</button>` : ''}
                 </div>
                 ${distinctPriceAlts.length > 1 ? `
                   <div class="ssg-variant-bar">
@@ -1818,6 +1921,7 @@
               <div class="ssg-notfound-msg">Không có đúng sản phẩm <strong>"${esc(ssgState.query)}"</strong> trên ${esc(c.name)}.</div>
               <div class="ssg-prod-sub">
                 <a href="${esc(searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn">Tự kiểm tra trên ${esc(c.domain)} ↗</a>
+                ${r.source === 'manual' ? `<button type="button" class="ssg-link-btn" data-ssg-manual-reset="${c.id}">✏️ Nhập lại giá</button>` : ''}
                 ${nearList.length ? `<button type="button" class="ssg-near-toggle" data-ssg-near="${c.id}">${showNear ? 'Ẩn SP gần giống' : `Xem ${nearList.length} SP gần giống`}</button>` : ''}
               </div>
               ${showNear && nearList.length ? `
@@ -1831,6 +1935,20 @@
                 </div>` : ''}
             </div>`;
           priceColHtml = `<span class="ssg-badge is-notfound">❌ Không có</span>`;
+        } else if (r.status === 'manual_quick') {
+          bodyHtml = `
+            <div class="ssg-manual-box">
+              <div class="ssg-manual-top">
+                <a href="${esc(searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn is-dmcl-open">🔍 Mở nhanh trên ${esc(c.domain)} ↗</a>
+                <span class="ssg-manual-hint">Xem giá bằng mạng VN rồi nhập nhanh để gộp bảng Zalo / PNG</span>
+              </div>
+              <form class="ssg-manual-form" data-ssg-manual-form="${c.id}" autocomplete="off">
+                <input type="text" inputmode="numeric" class="ssg-manual-inp" data-ssg-manual-inp="${c.id}" placeholder="Nhập giá ĐMCL (VD: 39.990.000)">
+                <button type="submit" class="ssg-btn ssg-btn-sm ssg-btn-blue">✓ Lưu giá</button>
+                <button type="button" class="ssg-btn ssg-btn-sm" data-ssg-manual-none="${c.id}">❌ Báo không có</button>
+              </form>
+            </div>`;
+          priceColHtml = `<span class="ssg-badge is-manual-ready">👆 Xem 1 chạm</span>`;
         } else if (r.status === 'need_proxy') {
           bodyHtml = `
             <div class="ssg-proxy-need-box">
@@ -1870,8 +1988,8 @@
               <div class="ssg-brand-info">
                 <div class="ssg-brand-name">${esc(c.name)}</div>
                 <div class="ssg-brand-domain">${esc(c.domain)}</div>
-                <span class="ssg-mode-tag ${c.directCors ? 'is-direct' : (hasProxy ? 'is-proxy-ok' : 'is-proxy-off')}">
-                  ${c.directCors ? '⚡ Trực tiếp' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy')}
+                <span class="ssg-mode-tag ${c.directCors ? 'is-direct' : (isCloudProxyBlockedForSite(c.id, ssgState.proxyUrl) ? 'is-manual' : (hasProxy ? 'is-proxy-ok' : 'is-proxy-off'))}">
+                  ${c.directCors ? '⚡ Trực tiếp' : (isCloudProxyBlockedForSite(c.id, ssgState.proxyUrl) ? '👆 Xem 1 chạm' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy'))}
                 </span>
               </div>
             </div>
@@ -1898,7 +2016,7 @@
           </div>
           <div class="ssg-topbar-actions">
             <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? (isAppsScriptProxy(ssgState.proxyUrl) ? 'is-warn' : 'is-connected') : 'is-warn'}" id="ssgBtnOpenProxy">
-              ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên 5/5 (Cloudflare VN)' : '🟢 Đủ 5/5 trang · Proxy VN')}
+              ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên Cloudflare' : '🟢 4/5 tự động · ĐMCL xem 1 chạm')}
             </button>
           </div>
         </div>
@@ -2076,6 +2194,35 @@
       btn.addEventListener('click', openProxyModal);
     });
 
+    host.querySelectorAll('[data-ssg-manual-inp]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const digits = inp.value.replace(/[^\d]/g, '');
+        const n = Number(digits) || 0;
+        inp.value = n ? n.toLocaleString('vi-VN') : '';
+      });
+    });
+
+    host.querySelectorAll('[data-ssg-manual-form]').forEach((mf) => {
+      mf.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const siteId = mf.getAttribute('data-ssg-manual-form');
+        const inp = mf.querySelector('[data-ssg-manual-inp]');
+        applyManualSitePrice(siteId, inp ? inp.value : '');
+      });
+    });
+
+    host.querySelectorAll('[data-ssg-manual-none]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyManualSiteNotFound(btn.getAttribute('data-ssg-manual-none'));
+      });
+    });
+
+    host.querySelectorAll('[data-ssg-manual-reset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        resetManualSite(btn.getAttribute('data-ssg-manual-reset'));
+      });
+    });
+
     const btnOpenProxy = document.getElementById('ssgBtnOpenProxy');
     const btnCloseProxy = document.getElementById('ssgBtnCloseProxy');
     const btnCancelProxy = document.getElementById('ssgBtnCancelProxy');
@@ -2147,6 +2294,9 @@
     scoreCandidateAgainstProfile,
     expandSuggestionQuery,
     cleanSuggestionQueryName,
+    applyManualSitePrice,
+    applyManualSiteNotFound,
+    resetManualSite,
     COMPETITORS,
     getState: () => ({
       proxyUrl: ssgState.proxyUrl,
