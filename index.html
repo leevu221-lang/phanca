@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20270101_v63">
+  <link rel="stylesheet" href="suckhoe.css?v=20270102_v64">
   <link rel="stylesheet" href="baocaocvst.css?v=20261228_v7">
   <link rel="stylesheet" href="baocao8nttt.css?v=20261228_v9">
   <link rel="stylesheet" href="baocaotruyenthong.css?v=20261231_v3">
@@ -137,7 +137,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20270102_v312';
+        window.__PHANCA_APP_VERSION = '20270102_v313';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -913,6 +913,9 @@
             <button type="submit" class="sk-btn sk-btn-primary" id="skBtnLoginSubmit"
               style="width:100%;padding:11px 16px;font-size:0.9rem;">🔓 Đăng nhập &amp; Đồng bộ</button>
           </form>
+
+          <!-- Đăng nhập nhanh các mã ST đã lưu trên thiết bị -->
+          <div class="sk-login-saved-wrap" id="skLoginSavedStores" style="display:none;"></div>
         </div>
       </section>
 
@@ -933,13 +936,35 @@
             <div>
               <h2 class="sk-head-title">SỨC KHOẺ SIÊU THỊ</h2>
               <div class="sk-store-meta-row">
-                <span class="sk-store-pill">🏬 MÃ ST: <span id="skActiveStoreCode"></span></span>
+                <button type="button" class="sk-store-pill sk-store-pill-btn" id="skStorePillBtn"
+                  aria-haspopup="true" aria-expanded="false"
+                  title="Bấm để chuyển nhanh sang mã siêu thị khác">🏬 MÃ ST: <span id="skActiveStoreCode"></span> <span class="sk-sw-caret" aria-hidden="true">▾</span></button>
                 <span class="sk-sync-pill" hidden style="display:none;"><span class="sk-sync-dot"
                     id="skSyncDot"></span><span id="skSyncStatusLabel">Đang kết nối...</span></span>
               </div>
             </div>
           </div>
           <div class="sk-topbar-actions">
+            <div class="sk-sw-wrap">
+              <button type="button" class="sk-btn sk-btn-sm sk-btn-switch-store" id="skBtnSwitchStore"
+                aria-haspopup="true" aria-expanded="false"
+                title="Chuyển nhanh giữa các mã siêu thị đã đăng nhập trên thiết bị này">
+                <span>🔄 Đổi mã ST</span>
+                <span class="sk-sw-count" style="display:none;">0</span>
+              </button>
+              <div class="sk-sw-menu" id="skStoreSwitcherMenu" role="menu" aria-label="Chuyển nhanh mã siêu thị">
+                <div class="sk-sw-menu-head">
+                  <span>🏬 CHUYỂN NHANH MÃ SIÊU THỊ</span>
+                  <span class="sk-sw-safe-tag">Tách biệt 100%</span>
+                </div>
+                <div class="sk-sw-list" id="skStoreSwitcherList"></div>
+                <div class="sk-sw-menu-foot">
+                  <button type="button" class="sk-btn sk-btn-sm sk-btn-primary sk-sw-add-btn" id="skBtnAddAnotherStore">
+                    ➕ Đăng nhập mã ST khác
+                  </button>
+                </div>
+              </div>
+            </div>
             <button type="button" class="sk-btn sk-btn-sm" id="skBtnSaveHistory"
               title="Lưu chụp một mốc lịch sử của siêu thị này">💾 Lưu lịch sử</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skBtnChangePass"
@@ -7632,13 +7657,13 @@ RẺ HƠN</textarea>
 
   <!-- Triển Khai, Sức Khoẻ Siêu Thị & Báo Cáo CVST Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
-  <script src="suckhoe-thidua.js?v=20270102_v25"></script>
+  <script src="suckhoe-thidua.js?v=20270102_v26"></script>
   <script src="suckhoe-thuong.js?v=20270101_v19"></script>
-  <script src="suckhoe-nhanvien.js?v=20270102_v39"></script>
-  <script src="suckhoe-tragop.js?v=20261230_v2"></script>
-  <script src="suckhoe-thidua-nv.js?v=20270102_v44"></script>
+  <script src="suckhoe-nhanvien.js?v=20270102_v40"></script>
+  <script src="suckhoe-tragop.js?v=20270102_v3"></script>
+  <script src="suckhoe-thidua-nv.js?v=20270102_v45"></script>
   <script src="suckhoe-tonghop-nv.js?v=20261230_v2"></script>
-  <script src="suckhoe.js?v=20270101_v53"></script>
+  <script src="suckhoe.js?v=20270102_v54"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
   <script src="baocao8nttt.js?v=20261228_v11"></script>
   <script src="baocaotruyenthong.js?v=20261231_v4"></script>

@@ -1382,6 +1382,10 @@
         sourceMode: 'ocr',
         items
       });
+      const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
+      if (opts && opts.sessionCtx && skMod && typeof skMod.isSessionCurrent === 'function' && !skMod.isSessionCurrent(opts.sessionCtx)) {
+        return null;
+      }
       nvState.realtimeData = normalized;
       nvState.rtFilter = 'all';
       nvState.rtSortBy = 'dt_desc';
@@ -1400,6 +1404,9 @@
 
   async function analyzeRealtimeStaffFile(file) {
     if (!file || nvState.scanning) return null;
+    const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
+    const sessionCtx = (skMod && typeof skMod.getSessionContext === 'function') ? skMod.getSessionContext() : null;
+    const stillSameSession = () => !sessionCtx || !sessionCtx.storeCode || !skMod || typeof skMod.isSessionCurrent !== 'function' || skMod.isSessionCurrent(sessionCtx);
     nvState.scanning = true;
     const setStoreProg = (vis, text, pct) => {
       const box = document.getElementById('skProgressBox');
@@ -1427,6 +1434,10 @@
         };
         reader.readAsDataURL(file);
       });
+      if (!stillSameSession()) {
+        setStoreProg(false, '', 0);
+        return null;
+      }
       const srcCanvas = document.createElement('canvas');
       const maxW = 1600;
       const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
@@ -1435,14 +1446,16 @@
       srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
       const parsed = await analyzeRealtimeStaffCanvas(srcCanvas, dataUrl, {
+        sessionCtx,
         onProgress: (msg, pct) => setStoreProg(true, msg, pct)
       });
       setStoreProg(false, '', 100);
-      if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-        await window.SucKhoeModule.syncNow(['realtimeStaffHealth']);
+      if (!parsed || !stillSameSession()) return null;
+      if (skMod && typeof skMod.syncNow === 'function') {
+        await skMod.syncNow(['realtimeStaffHealth'], sessionCtx ? sessionCtx.storeCode : undefined);
       }
-      if (window.SucKhoeModule && typeof window.SucKhoeModule.setStorePeriod === 'function') {
-        window.SucKhoeModule.setStorePeriod('realtime', false);
+      if (skMod && typeof skMod.setStorePeriod === 'function') {
+        skMod.setStorePeriod('realtime', false);
       }
       showToastMsg(`Phân tích xong Bảng Doanh thu NV ⚡ REALTIME (${parsed.items.length} NV) & đã đồng bộ!`, 'success');
       return parsed;
@@ -2175,6 +2188,10 @@
         fallbackStoreTarget: nvState.data ? nvState.data.fallbackStoreTarget : null,
         items: mergedItems
       });
+      const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
+      if (opts && opts.sessionCtx && skMod && typeof skMod.isSessionCurrent === 'function' && !skMod.isSessionCurrent(opts.sessionCtx)) {
+        return null;
+      }
       nvState.data = normalized;
       nvState.filter = 'all';
       nvState.sortBy = 'dt_desc';
@@ -2210,6 +2227,9 @@
 
   async function analyzeStaffImageFile(file) {
     if (!file || nvState.scanning) return;
+    const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
+    const sessionCtx = (skMod && typeof skMod.getSessionContext === 'function') ? skMod.getSessionContext() : null;
+    const stillSameSession = () => !sessionCtx || !sessionCtx.storeCode || !skMod || typeof skMod.isSessionCurrent !== 'function' || skMod.isSessionCurrent(sessionCtx);
     nvState.scanning = true;
     setNvProgress(true, 'Đang nạp ảnh bảng Doanh thu Quy đổi Nhân viên...', 8);
     try {
@@ -2225,6 +2245,10 @@
         };
         reader.readAsDataURL(file);
       });
+      if (!stillSameSession()) {
+        setNvProgress(false, '', 0);
+        return null;
+      }
 
       const srcCanvas = document.createElement('canvas');
       const maxW = 1600;
@@ -2264,11 +2288,13 @@
       }
 
       const parsed = await analyzeStaffTableCanvas(srcCanvas, dataUrl, {
+        sessionCtx,
         onProgress: (msg, pct) => setNvProgress(true, msg, pct)
       });
       setNvProgress(false, '', 100);
-      if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-        await window.SucKhoeModule.syncNow(['staffHealth']);
+      if (!parsed || !stillSameSession()) return null;
+      if (skMod && typeof skMod.syncNow === 'function') {
+        await skMod.syncNow(['staffHealth'], sessionCtx ? sessionCtx.storeCode : undefined);
       }
       showToastMsg(`Phân tích xong Doanh thu QĐ Nhân viên (${parsed.items.length} NV) & đã đồng bộ!`, 'success');
       return parsed;
@@ -4501,6 +4527,7 @@
     analyzeStaffImageFile,
     analyzeRealtimeStaffCanvas,
     analyzeRealtimeStaffFile,
+    isScanning: () => Boolean(nvState.scanning),
     normalizeStaffData,
     normalizeRealtimeStaffData,
     computeStaffAnalytics,

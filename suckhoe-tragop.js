@@ -929,6 +929,9 @@
 
   async function analyzeInstallmentImageFile(file) {
     if (!file || tgState.scanning) return null;
+    const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
+    const sessionCtx = (skMod && typeof skMod.getSessionContext === 'function') ? skMod.getSessionContext() : null;
+    const stillSameSession = () => !sessionCtx || !sessionCtx.storeCode || !skMod || typeof skMod.isSessionCurrent !== 'function' || skMod.isSessionCurrent(sessionCtx);
     tgState.scanning = true;
     try {
       const { img, dataUrl } = await new Promise((resolve, reject) => {
@@ -943,6 +946,7 @@
         };
         reader.readAsDataURL(file);
       });
+      if (!stillSameSession()) return null;
       const srcCanvas = document.createElement('canvas');
       const maxW = 1400;
       const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
@@ -951,10 +955,11 @@
       srcCanvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
       const parsed = await analyzeInstallmentTableCanvas(srcCanvas, dataUrl);
+      if (!stillSameSession()) return null;
       tgState.data = parsed;
       render();
-      if (window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
-        await window.SucKhoeModule.syncNow(['staffInstallment']);
+      if (skMod && typeof skMod.syncNow === 'function') {
+        await skMod.syncNow(['staffInstallment'], sessionCtx ? sessionCtx.storeCode : undefined);
       }
       showToastMsg(`Phân tích xong Tỷ Trọng Trả Góp (${parsed.items.length} NV) & đã đồng bộ!`, 'success');
       return parsed;
@@ -1418,6 +1423,7 @@
     isInstallmentShareTableImage,
     analyzeInstallmentTableCanvas,
     analyzeInstallmentImageFile,
+    isScanning: () => Boolean(tgState.scanning),
     normalizeInstallmentData,
     mergeInstallmentData,
     computeInstallmentAnalytics,

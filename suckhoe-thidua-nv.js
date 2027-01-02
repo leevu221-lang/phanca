@@ -4424,6 +4424,10 @@
       return null;
     }
 
+    const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
+    const sessionCtx = (skMod && typeof skMod.getSessionContext === 'function') ? skMod.getSessionContext() : null;
+    const stillSameSession = () => !sessionCtx || !sessionCtx.storeCode || !skMod || typeof skMod.isSessionCurrent !== 'function' || skMod.isSessionCurrent(sessionCtx);
+
     tdnvState.scanning = true;
     renderQueueUi();
     setTdNvProgress(true, `Đang khởi tạo bộ đọc OCR cho ${initialPending} ảnh...`, 8);
@@ -4449,6 +4453,7 @@
 
       // Vòng lặp động: tự động nhận diện loại báo cáo (DT QĐ NV, Tỷ Trọng Trả Góp hay BC Thi đua NV) & quét nối tiếp mọi ảnh mới
       while (true) {
+        if (!stillSameSession()) break;
         const qItem = tdnvState.queue.find((q) => q.status === 'pending');
         if (!qItem) break;
 
@@ -4511,6 +4516,7 @@
               ensureTesseract,
               onProgress: (msg, p) => setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal} (Tỷ Trọng Trả Góp): ${msg}`, basePct + Math.round((p / 100) * spanPct))
             });
+            if (!stillSameSession()) break;
             accInstallmentData = accInstallmentData
               ? tgMod.mergeInstallmentData(accInstallmentData, parsedTg)
               : parsedTg;
@@ -4535,8 +4541,10 @@
             }
             const parsedRev = await nvMod.analyzeStaffTableCanvas(revCanvas, qItem.dataUrl, {
               ensureTesseract,
+              sessionCtx,
               onProgress: (msg, p) => setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal} (DT QĐ NV): ${msg}`, basePct + Math.round((p / 100) * spanPct))
             });
+            if (!stillSameSession()) break;
             const revCnt = parsedRev && Array.isArray(parsedRev.items) ? parsedRev.items.length : 0;
             qItem.status = 'routed';
             qItem.detail = revCnt > 0 ? `✓ DT QĐ NV • ${revCnt} NV` : '✓ Tự nhận diện → DT QĐ NV';
@@ -4557,6 +4565,7 @@
             const pNow = basePct + Math.round((b / tot) * spanPct);
             setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal}: ${preGeom.layout === 'matrix_staff' ? `Quét ma trận ${b}/${tot}` : `Quét lô ${b}/${tot}`}...`, pNow);
           }, workers.workerRank, workers.numPool);
+          if (!stillSameSession()) break;
 
           allRawDumps.push(`=== ẢNH #${processedCount}: ${qItem.name} ===\n${scanned.rawDump}`);
           tdnvState.sourceImageUrl = qItem.dataUrl;
@@ -4631,15 +4640,20 @@
         }
       }
 
+      if (!stillSameSession()) {
+        setTdNvProgress(false, '', 0);
+        return null;
+      }
+
       if (allRawDumps.length) tdnvState.rawOcrDump = allRawDumps.join('\n\n');
 
       setTdNvProgress(false, '', 100);
-      if ((successContestImgs > 0 || routedRevenueImgs > 0 || routedInstallmentImgs > 0) && window.SucKhoeModule && typeof window.SucKhoeModule.syncNow === 'function') {
+      if ((successContestImgs > 0 || routedRevenueImgs > 0 || routedInstallmentImgs > 0) && skMod && typeof skMod.syncNow === 'function') {
         const syncKeys = [];
         if (successContestImgs > 0) syncKeys.push('staffContest');
         if (routedRevenueImgs > 0) syncKeys.push('staffHealth');
         if (routedInstallmentImgs > 0) syncKeys.push('staffInstallment');
-        await window.SucKhoeModule.syncNow(syncKeys);
+        await skMod.syncNow(syncKeys, sessionCtx ? sessionCtx.storeCode : undefined);
       }
 
       const expTotal = accData ? accData.programs.filter((p) => p.staff && p.staff.length).length : 0;
@@ -4677,8 +4691,8 @@
       await terminateWorkers(workers);
       tdnvState.scanning = false;
       renderQueueUi();
-      // Nếu người dùng vừa dán thêm ảnh đúng khoảnh khắc đồng bộ kết thúc -> tự quét tiếp ngay
-      if (tdnvState.queue.some((q) => q.status === 'pending')) {
+      // Nếu người dùng vừa dán thêm ảnh đúng khoảnh khắc đồng bộ kết thúc (và vẫn cùng mã ST) -> tự quét tiếp ngay
+      if (stillSameSession() && tdnvState.queue.some((q) => q.status === 'pending')) {
         setTimeout(() => { analyzeQueuedImages(false); }, 60);
       }
     }
@@ -7967,6 +7981,7 @@
     computeStats,
     buildSummaryMatrixModel,
     getQueueCount: () => tdnvState.queue.length,
+    isScanning: () => Boolean(tdnvState.scanning),
     closePasteCatcher: () => {
       if (tdnvPasteCtrl) tdnvPasteCtrl.closeCatcher();
       else if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.closePasteCatcher === 'function') {

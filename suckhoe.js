@@ -17,6 +17,7 @@
   const SK_TARGET_DOC_PREFIX = 'suckhoe_targets_';
   const SK_TARGET_CACHE_PREFIX = 'PHANCA_SUCKHOE_TARGETS_';
   const SK_AUTH_SESSION_KEY = 'PHANCA_SUCKHOE_AUTH_SESSION_V1';
+  const SK_SAVED_STORES_KEY = 'PHANCA_SUCKHOE_SAVED_STORES_V1';
   const SK_TESSERACT_URLS = [
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
     'https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'
@@ -62,6 +63,7 @@
     storeCode: '',
     storePasswordHash: '',
     sessionPassHash: '',
+    sessionEpoch: 0,
     activeSubTab: 'store', // 'store' | 'staff'
     storePeriod: 'cumulative', // 'cumulative' | 'realtime'
     syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'offline'
@@ -1789,6 +1791,31 @@
     return loadViaDataUrl();
   }
 
+  function getSessionContext() {
+    return {
+      storeCode: skState.storeCode || '',
+      epoch: skState.sessionEpoch || 0
+    };
+  }
+
+  function isSessionCurrent(ctx) {
+    if (!ctx || !ctx.storeCode) return false;
+    return skState.storeCode === ctx.storeCode && skState.sessionEpoch === ctx.epoch;
+  }
+
+  function isAnyScanning() {
+    if (skState.scanning) return true;
+    try {
+      const nvMod = typeof window !== 'undefined' ? window.SucKhoeNhanVienModule : null;
+      if (nvMod && typeof nvMod.isScanning === 'function' && nvMod.isScanning()) return true;
+      const tdnvMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaNhanVienModule : null;
+      if (tdnvMod && typeof tdnvMod.isScanning === 'function' && tdnvMod.isScanning()) return true;
+      const tgMod = typeof window !== 'undefined' ? window.SucKhoeTraGopModule : null;
+      if (tgMod && typeof tgMod.isScanning === 'function' && tgMod.isScanning()) return true;
+    } catch (e) { }
+    return false;
+  }
+
   async function analyzeUploadedImageFile(file, forcedMode = 'auto') {
     if (!file) return;
     if (skState.scanning) {
@@ -1796,12 +1823,14 @@
       return;
     }
     const lockedStorePeriod = normStorePeriod(skState.storePeriod);
+    const sessionCtx = getSessionContext();
     skState.scanning = true;
     setProgressUI(true, 'Đang nạp ảnh & nhận diện loại báo cáo...', 8);
 
     let revokeObjUrl = null;
     try {
       const loaded = await fileToImageElement(file);
+      if (sessionCtx.storeCode && !isSessionCurrent(sessionCtx)) return;
       const img = loaded.img;
       revokeObjUrl = loaded.revoke;
 
@@ -1870,10 +1899,15 @@
         if (isStaffRevRt) {
           const parsedRtStaff = await nvMod.analyzeRealtimeStaffCanvas(srcCanvas, dataUrl, {
             ensureTesseract: ensureTesseractLoaded,
+            sessionCtx,
             onProgress: (msg, pct) => setProgressUI(true, msg, pct)
           });
+          if (sessionCtx.storeCode && !isSessionCurrent(sessionCtx)) {
+            setProgressUI(false, '', 0);
+            return;
+          }
           renderDashboard();
-          const synced = await syncActiveStoreToCloud(['realtimeStaffHealth']);
+          const synced = await syncActiveStoreToCloud(['realtimeStaffHealth'], sessionCtx.storeCode);
           setProgressUI(false, '', 100);
           const cnt = parsedRtStaff && parsedRtStaff.items ? parsedRtStaff.items.length : 0;
           showSkToast(
@@ -1891,8 +1925,13 @@
           ensureTesseract: ensureTesseractLoaded,
           preferredPeriod: lockedStorePeriod,
           lockPeriod: true,
+          sessionCtx,
           onProgress: (msg, pct) => setProgressUI(true, msg, pct)
         });
+        if (sessionCtx.storeCode && !isSessionCurrent(sessionCtx)) {
+          setProgressUI(false, '', 0);
+          return;
+        }
         const targetPeriod = lockedStorePeriod;
         if (tdMod && typeof tdMod.setPeriod === 'function' && tdMod.getPeriod && tdMod.getPeriod() !== targetPeriod) {
           tdMod.setPeriod(targetPeriod);
@@ -1913,7 +1952,7 @@
         const syncKeys = [contestKey];
         if (updatedStoreName) syncKeys.push(targetPeriod === 'realtime' ? 'realtimeCurrent' : 'current');
         renderDashboard();
-        const synced = await syncActiveStoreToCloud(syncKeys);
+        const synced = await syncActiveStoreToCloud(syncKeys, sessionCtx.storeCode);
         setProgressUI(false, '', 100);
         const cnt = parsedContest && parsedContest.items ? parsedContest.items.length : 0;
         const pTag = targetPeriod === 'realtime' ? '⚡ REALTIME' : '📊 LŨY KẾ';
@@ -2003,6 +2042,10 @@
         }
       }
 
+      if (sessionCtx.storeCode && !isSessionCurrent(sessionCtx)) {
+        setProgressUI(false, '', 0);
+        return;
+      }
       setProgressUI(true, 'Đang kiểm tra chéo & dựng Dashboard phân tích...', 97);
       skState.rawOcrCards = cardTexts;
       const defaultStoreTitle = skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'SIÊU THỊ ĐIỆN MÁY XANH';
@@ -2016,7 +2059,7 @@
       skState.activeSavedId = null;
       renderDashboard();
       const kpiSyncKey = targetPeriod === 'realtime' ? 'realtimeCurrent' : 'current';
-      const synced = await syncActiveStoreToCloud([kpiSyncKey]);
+      const synced = await syncActiveStoreToCloud([kpiSyncKey], sessionCtx.storeCode);
       setProgressUI(false, '', 100);
 
       // Đếm số chỉ tiêu đọc được để thông báo rõ ràng
@@ -2524,6 +2567,7 @@
       else if (skState.syncState === 'offline') syncLabel.textContent = 'Đang lưu tạm trên máy (ngoại tuyến)';
       else syncLabel.textContent = skState.syncText || 'Đang kết nối...';
     }
+    renderStoreSwitcherUi();
   }
 
   function renderDashboard() {
@@ -4722,20 +4766,22 @@
     }
   }
 
-  async function syncTargetOverridesToCloud() {
+  async function syncTargetOverridesToCloud(expectedStoreCode) {
     if (!skState.storeCode) return false;
+    if (expectedStoreCode && normalizeStoreCode(expectedStoreCode) !== skState.storeCode) return false;
+    const syncCtx = getSessionContext();
     skState.pendingTargetSync = true;
     saveTargetLocalCache();
     const db = getSkDb();
     if (!db) return false;
     const payload = sanitizeForFirestore({
-      storeCode: skState.storeCode,
+      storeCode: syncCtx.storeCode,
       updatedAt: Number(skState.targetOverrides.updatedAt) || Date.now(),
       realtime: skState.targetOverrides.realtime || null,
       cumulative: skState.targetOverrides.cumulative || null,
       rewardPrefs: skState.targetOverrides.rewardPrefs || null
     });
-    const docRef = db.collection(getFirestoreCol()).doc(getTargetDocId(skState.storeCode));
+    const docRef = db.collection(getFirestoreCol()).doc(getTargetDocId(syncCtx.storeCode));
     const attemptWrite = async () => {
       const writePromise = docRef.set(payload, { merge: false });
       let timerId = null;
@@ -4747,11 +4793,13 @@
       });
       if (timedOut) {
         writePromise.then(() => {
+          if (!isSessionCurrent(syncCtx)) return;
           skState.pendingTargetSync = false;
           saveTargetLocalCache();
         }).catch(() => { });
         return false;
       }
+      if (!isSessionCurrent(syncCtx)) return true;
       skState.pendingTargetSync = false;
       saveTargetLocalCache();
       return true;
@@ -4850,6 +4898,148 @@
     }
   }
 
+  function readSavedStores() {
+    try {
+      const raw = localStorage.getItem(SK_SAVED_STORES_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const seen = new Set();
+      const out = [];
+      arr.forEach((it) => {
+        if (!it || typeof it !== 'object') return;
+        const code = normalizeStoreCode(it.code);
+        if (!code || seen.has(code)) return;
+        seen.add(code);
+        out.push({
+          code,
+          passHash: String(it.passHash || ''),
+          storeName: String(it.storeName || '').trim(),
+          lastUsedAt: Number(it.lastUsedAt) || 0
+        });
+      });
+      return out.sort((a, b) => (b.lastUsedAt - a.lastUsedAt) || a.code.localeCompare(b.code));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeSavedStores(list) {
+    try {
+      const clean = (Array.isArray(list) ? list : []).slice(0, 12);
+      localStorage.setItem(SK_SAVED_STORES_KEY, JSON.stringify(clean));
+    } catch (e) { }
+  }
+
+  function upsertSavedStore(entry) {
+    if (!entry || !entry.code) return;
+    const code = normalizeStoreCode(entry.code);
+    if (!code) return;
+    const list = readSavedStores();
+    const idx = list.findIndex((it) => it.code === code);
+    const prev = idx !== -1 ? list[idx] : null;
+    const nextName = String(entry.storeName || '').trim();
+    const isGenericName = !nextName || /^SIÊU THỊ\s+\w+$/i.test(nextName) || nextName === 'SIÊU THỊ ĐIỆN MÁY XANH';
+    const finalName = !isGenericName ? nextName : ((prev && prev.storeName) || nextName);
+    const nextObj = {
+      code,
+      passHash: entry.passHash !== undefined ? String(entry.passHash || '') : ((prev && prev.passHash) || ''),
+      storeName: finalName,
+      lastUsedAt: entry.touchTime === false && prev ? (prev.lastUsedAt || Date.now()) : Date.now()
+    };
+    if (idx !== -1) list[idx] = nextObj;
+    else list.push(nextObj);
+    list.sort((a, b) => (b.lastUsedAt - a.lastUsedAt) || a.code.localeCompare(b.code));
+    writeSavedStores(list);
+  }
+
+  function removeSavedStore(rawCode) {
+    const code = normalizeStoreCode(rawCode);
+    if (!code) return;
+    const list = readSavedStores().filter((it) => it.code !== code);
+    writeSavedStores(list);
+    renderStoreSwitcherUi();
+  }
+
+  function getActiveStoreDisplayName() {
+    const cur = skState.current || skState.realtimeCurrent;
+    const nm = cur && cur.storeName ? String(cur.storeName).trim() : '';
+    if (nm && !/^SIÊU THỊ\s+\w+$/i.test(nm) && nm !== 'SIÊU THỊ ĐIỆN MÁY XANH') return nm;
+    return '';
+  }
+
+  function closeStoreSwitcherMenu() {
+    const menu = document.getElementById('skStoreSwitcherMenu');
+    const btn = document.getElementById('skBtnSwitchStore');
+    const pillBtn = document.getElementById('skStorePillBtn');
+    if (menu) menu.classList.remove('is-open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (pillBtn) pillBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderStoreSwitcherUi() {
+    const saved = readSavedStores();
+    const activeCode = skState.storeCode || '';
+
+    // 1. Nút chuyển nhanh trên Topbar (hiện badge số ST đã lưu nếu >= 2)
+    const switchBtn = document.getElementById('skBtnSwitchStore');
+    if (switchBtn) {
+      const cntBadge = switchBtn.querySelector('.sk-sw-count');
+      if (cntBadge) {
+        if (saved.length >= 2) {
+          cntBadge.textContent = String(saved.length);
+          cntBadge.style.display = 'inline-flex';
+        } else {
+          cntBadge.style.display = 'none';
+        }
+      }
+    }
+
+    // 2. Menu thả xuống danh sách mã ST trên thiết bị
+    const listHost = document.getElementById('skStoreSwitcherList');
+    if (listHost) {
+      const itemsToShow = saved.length
+        ? saved
+        : (activeCode ? [{ code: activeCode, storeName: getActiveStoreDisplayName(), lastUsedAt: Date.now() }] : []);
+      listHost.innerHTML = itemsToShow.map((st) => {
+        const isCur = st.code === activeCode;
+        const subName = st.storeName ? esc(st.storeName) : (isCur ? 'Siêu thị đang mở' : 'Bấm để chuyển nhanh');
+        return `
+          <div class="sk-sw-item${isCur ? ' is-current' : ''}">
+            <button type="button" class="sk-sw-item-btn" data-sk-switch-code="${esc(st.code)}"${isCur ? ' disabled' : ''}>
+              <span class="sk-sw-code">🏬 ${esc(st.code)}</span>
+              <span class="sk-sw-name">${subName}</span>
+              ${isCur ? '<span class="sk-sw-active-tag">Đang mở</span>' : '<span class="sk-sw-go">Chuyển →</span>'}
+            </button>
+            ${!isCur ? `<button type="button" class="sk-sw-remove" data-sk-remove-code="${esc(st.code)}" title="Gỡ mã ST ${esc(st.code)} khỏi danh sách chuyển nhanh trên máy này" aria-label="Gỡ mã ST ${esc(st.code)}">✕</button>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    // 3. Khối đăng nhập nhanh trên màn hình Login (chỉ hiện khi đã từng đăng nhập ít nhất 1 mã ST trên máy)
+    const loginHost = document.getElementById('skLoginSavedStores');
+    if (loginHost) {
+      if (!saved.length) {
+        loginHost.style.display = 'none';
+        loginHost.innerHTML = '';
+      } else {
+        loginHost.style.display = 'block';
+        loginHost.innerHTML = `
+          <div class="sk-login-saved-head">⚡ Mã siêu thị đã lưu trên máy (bấm để vào nhanh)</div>
+          <div class="sk-login-saved-chips">
+            ${saved.map((st) => `
+              <span class="sk-login-saved-chip">
+                <button type="button" class="sk-login-saved-go" data-sk-switch-code="${esc(st.code)}" title="${esc(st.storeName || ('Vào nhanh mã ST ' + st.code))}">
+                  <strong>🏬 ${esc(st.code)}</strong>${st.storeName ? `<span class="sk-login-saved-sub">${esc(st.storeName)}</span>` : ''}
+                </button>
+                <button type="button" class="sk-login-saved-rm" data-sk-remove-code="${esc(st.code)}" title="Gỡ khỏi máy này" aria-label="Gỡ ${esc(st.code)}">✕</button>
+              </span>
+            `).join('')}
+          </div>`;
+      }
+    }
+  }
+
   function saveAuthSession(storeCode, passHash) {
     try {
       if (!storeCode) {
@@ -4906,7 +5096,10 @@
     // Nếu thiết bị khác vừa đổi mật khẩu -> tự động yêu cầu thiết bị này đăng nhập lại bằng mật khẩu mới
     if (skState.sessionPassHash && expectedHash !== skState.sessionPassHash) {
       const expiredCode = skState.storeCode;
+      upsertSavedStore({ code: expiredCode, passHash: '', touchTime: false });
       logoutStore(true);
+      const codeInp = document.getElementById('skLoginCode');
+      if (codeInp) codeInp.value = expiredCode;
       setLoginError(`Mật khẩu của mã siêu thị ${expiredCode} vừa được đổi trên thiết bị khác. Vui lòng đăng nhập lại bằng mật khẩu mới.`);
       return;
     }
@@ -5012,6 +5205,10 @@
       window.SucKhoeThuongModule.setRewardPrefs(skState.targetOverrides.rewardPrefs, { silent: true });
     }
     saveStoreLocalCache();
+    const curStoreName = getActiveStoreDisplayName();
+    if (skState.storeCode && curStoreName) {
+      upsertSavedStore({ code: skState.storeCode, storeName: curStoreName, touchTime: false });
+    }
     renderAuthViewState();
     renderDashboard();
   }
@@ -5275,8 +5472,10 @@
     }));
   }
 
-  async function syncActiveStoreToCloud(onlyKeys) {
+  async function syncActiveStoreToCloud(onlyKeys, expectedStoreCode) {
     if (!skState.storeCode) return false;
+    if (expectedStoreCode && normalizeStoreCode(expectedStoreCode) !== skState.storeCode) return false;
+    const syncCtx = getSessionContext();
     const { payload, keys } = buildStoreSyncPayload(onlyKeys);
     const pendingSet = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
     keys.forEach((k) => {
@@ -5295,8 +5494,9 @@
     skState.syncState = 'syncing';
     renderAuthViewState();
 
-    const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(skState.storeCode));
+    const docRef = db.collection(getFirestoreCol()).doc(getStoreDocId(syncCtx.storeCode));
     const clearSyncedKeys = () => {
+      if (!isSessionCurrent(syncCtx)) return;
       const rem = new Set(Array.isArray(skState.pendingSyncKeys) ? skState.pendingSyncKeys : []);
       keys.forEach((k) => rem.delete(k));
       skState.pendingSyncKeys = Array.from(rem);
@@ -5333,18 +5533,23 @@
       if (timedOut) {
         // Không treo khóa quét/dán ảnh nếu mạng di động chậm — Firestore vẫn tiếp tục đồng bộ nền
         writePromise.then(() => {
+          if (!isSessionCurrent(syncCtx)) return;
           clearSyncedKeys();
           skState.syncState = 'live';
           renderAuthViewState();
         }).catch((bgErr) => {
           console.error('Background Firestore sync failed:', bgErr);
+          if (!isSessionCurrent(syncCtx)) return;
           skState.syncState = 'offline';
           renderAuthViewState();
         });
-        skState.syncState = 'offline';
-        renderAuthViewState();
+        if (isSessionCurrent(syncCtx)) {
+          skState.syncState = 'offline';
+          renderAuthViewState();
+        }
         return false;
       }
+      if (!isSessionCurrent(syncCtx)) return true;
       clearSyncedKeys();
       skState.syncState = 'live';
       renderAuthViewState();
@@ -5495,6 +5700,10 @@
 
   async function loginWithStoreCode(rawCode, rawPassword) {
     if (skState.loggingIn) return false;
+    if (isAnyScanning()) {
+      showSkToast(`⏳ Đang quét ảnh OCR cho mã ST ${skState.storeCode || ''}. Vui lòng chờ quét xong rồi mới chuyển mã ST!`, 'info');
+      return false;
+    }
     const code = normalizeStoreCode(rawCode);
     const pass = String(rawPassword || '').trim();
     if (!code || code.length < 2) {
@@ -5569,12 +5778,21 @@
       }
 
       // Xác thực thành công -> làm sạch dữ liệu siêu thị cũ & nạp đúng dữ liệu siêu thị này
+      closeStoreSwitcherMenu();
       stopStoreRealtimeSync();
+      skState.sessionEpoch++;
       clearActiveStoreInMemory();
       skState.storeCode = code;
       skState.storePasswordHash = storedHash;
       skState.sessionPassHash = check.activeHash;
       saveAuthSession(code, check.activeHash);
+      upsertSavedStore({
+        code,
+        passHash: check.activeHash,
+        storeName: (remoteDocData && remoteDocData.current && remoteDocData.current.storeName)
+          || (localCached && localCached.current && localCached.current.storeName)
+          || ''
+      });
 
       const seed = remoteDocData || localCached;
       const localTargetSeed = readTargetLocalCache(code);
@@ -5633,6 +5851,10 @@
       const passInp = document.getElementById('skLoginPass');
       if (passInp) passInp.value = '';
 
+      if (skState.storeCode) {
+        const loadedStoreName = getActiveStoreDisplayName();
+        if (loadedStoreName) upsertSavedStore({ code: skState.storeCode, storeName: loadedStoreName, touchTime: false });
+      }
       renderAuthViewState();
       renderDashboard();
       startStoreRealtimeSync(code);
@@ -5647,9 +5869,185 @@
     }
   }
 
+  async function switchToSavedStore(rawCode) {
+    if (skState.loggingIn) return false;
+    const code = normalizeStoreCode(rawCode);
+    if (!code) return false;
+    if (skState.storeCode === code) {
+      closeStoreSwitcherMenu();
+      return true;
+    }
+    if (isAnyScanning()) {
+      showSkToast(`⏳ Đang quét ảnh OCR cho mã ST ${skState.storeCode || ''}. Vui lòng chờ quét xong rồi mới chuyển mã ST để tránh nhầm dữ liệu!`, 'info');
+      return false;
+    }
+
+    const saved = readSavedStores().find((it) => it.code === code);
+    const savedHash = saved && saved.passHash ? String(saved.passHash) : '';
+    if (!savedHash) {
+      closeStoreSwitcherMenu();
+      if (skState.storeCode) logoutStore(true);
+      const codeInp = document.getElementById('skLoginCode');
+      const passInp = document.getElementById('skLoginPass');
+      if (codeInp) codeInp.value = code;
+      setLoginError(`Vui lòng nhập mật khẩu để đăng nhập mã ST ${code}.`);
+      if (passInp) setTimeout(() => passInp.focus(), 60);
+      return false;
+    }
+
+    closeStoreSwitcherMenu();
+    skState.loggingIn = true;
+    try {
+      let storedHash = '';
+      let remoteDocData = null;
+      let remoteTargetData = null;
+      const db = getSkDb();
+      if (db) {
+        try {
+          const col = db.collection(getFirestoreCol());
+          const docRef = col.doc(getStoreDocId(code));
+          const targetRef = col.doc(getTargetDocId(code));
+          let snap = null;
+          let targetSnap = null;
+          try {
+            let swTimer = null;
+            [snap, targetSnap] = await Promise.race([
+              Promise.all([
+                docRef.get({ source: 'server' }),
+                targetRef.get({ source: 'server' }).catch(() => null)
+              ]),
+              new Promise((_, reject) => { swTimer = setTimeout(() => reject(new Error('switch_server_timeout')), 5500); })
+            ]).finally(() => {
+              if (swTimer) clearTimeout(swTimer);
+            });
+          } catch (srvErr) {
+            [snap, targetSnap] = await Promise.all([
+              docRef.get(),
+              targetRef.get().catch(() => null)
+            ]);
+          }
+          if (snap && snap.exists) {
+            remoteDocData = snap.data() || {};
+            storedHash = typeof remoteDocData.passwordHash === 'string' ? remoteDocData.passwordHash : '';
+          }
+          if (targetSnap && targetSnap.exists) {
+            remoteTargetData = targetSnap.data() || {};
+          }
+        } catch (e) { }
+      }
+
+      const localCached = readStoreLocalCache(code);
+      if (!remoteDocData && localCached && typeof localCached.passwordHash === 'string') {
+        storedHash = localCached.passwordHash;
+      }
+
+      const expectedHash = storedHash || hashStorePassword(code, code);
+      if (savedHash !== expectedHash) {
+        upsertSavedStore({ code, passHash: '', touchTime: false });
+        if (skState.storeCode) logoutStore(true);
+        const codeInp = document.getElementById('skLoginCode');
+        const passInp = document.getElementById('skLoginPass');
+        if (codeInp) codeInp.value = code;
+        setLoginError(`Mật khẩu mã ST ${code} đã thay đổi. Vui lòng nhập mật khẩu mới.`);
+        if (passInp) setTimeout(() => passInp.focus(), 60);
+        return false;
+      }
+
+      // Chuyển mã ST sạch tuyệt đối: ngắt listener cũ, tăng epoch, xóa sạch RAM mọi module rồi nạp đúng ST đích
+      stopStoreRealtimeSync();
+      skState.sessionEpoch++;
+      clearActiveStoreInMemory();
+      skState.storeCode = code;
+      skState.storePasswordHash = storedHash;
+      skState.sessionPassHash = savedHash;
+      saveAuthSession(code, savedHash);
+      upsertSavedStore({
+        code,
+        passHash: savedHash,
+        storeName: (remoteDocData && remoteDocData.current && remoteDocData.current.storeName)
+          || (localCached && localCached.current && localCached.current.storeName)
+          || (saved && saved.storeName)
+          || ''
+      });
+
+      const seed = remoteDocData || localCached;
+      const localTargetSeed = readTargetLocalCache(code);
+      if (localTargetSeed) mergeTargetOverrideDocIntoState(localTargetSeed);
+      if (seed && seed.targetOverrides) mergeTargetOverrideDocIntoState(seed.targetOverrides);
+      if (remoteTargetData) mergeTargetOverrideDocIntoState(remoteTargetData);
+
+      if (seed) {
+        skState.lastUpdatedAt = Number(seed.updatedAt) || 0;
+        skState.current = seed.current ? applyTargetOverrideToMetrics({ ...seed.current, period: 'cumulative' }, 'cumulative') : null;
+        skState.realtimeCurrent = seed.realtimeCurrent ? applyTargetOverrideToMetrics({ ...seed.realtimeCurrent, period: 'realtime' }, 'realtime') : null;
+        skState.savedReports = Array.isArray(seed.reports) ? seed.reports : [];
+        if (window.SucKhoeThiDuaModule) {
+          if (seed.contest) window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(seed.contest, 'cumulative'), 'cumulative');
+          if (seed.realtimeContest) window.SucKhoeThiDuaModule.setContest(applyTargetOverrideToContest(seed.realtimeContest, 'realtime'), 'realtime');
+        }
+        if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
+          window.SucKhoeNhanVienModule.setRoster(seed.staffRoster || null);
+        }
+        if (window.SucKhoeNhanVienModule && seed.staffHealth) {
+          window.SucKhoeNhanVienModule.setData(seed.staffHealth);
+        }
+        if (window.SucKhoeNhanVienModule && seed.realtimeStaffHealth && typeof window.SucKhoeNhanVienModule.setRealtimeData === 'function') {
+          window.SucKhoeNhanVienModule.setRealtimeData(seed.realtimeStaffHealth);
+        }
+        if (window.SucKhoeThiDuaNhanVienModule && seed.staffContest) {
+          window.SucKhoeThiDuaNhanVienModule.setData(seed.staffContest);
+        }
+        if (window.SucKhoeTraGopModule && seed.staffInstallment) {
+          window.SucKhoeTraGopModule.setData(seed.staffInstallment);
+        }
+        if (window.SucKhoeThuongModule && seed.rewardRuleConfig && typeof window.SucKhoeThuongModule.setRuleConfig === 'function') {
+          window.SucKhoeThuongModule.setRuleConfig(seed.rewardRuleConfig);
+        }
+      }
+      if (window.SucKhoeThuongModule && typeof window.SucKhoeThuongModule.setRewardPrefs === 'function' && skState.targetOverrides && skState.targetOverrides.rewardPrefs) {
+        window.SucKhoeThuongModule.setRewardPrefs(skState.targetOverrides.rewardPrefs, { silent: true });
+      }
+      saveTargetLocalCache();
+      saveStoreLocalCache();
+
+      const loadedStoreName = getActiveStoreDisplayName();
+      if (loadedStoreName) upsertSavedStore({ code, storeName: loadedStoreName, touchTime: false });
+
+      renderAuthViewState();
+      renderDashboard();
+      startStoreRealtimeSync(code);
+      showSkToast(`🔄 Đã chuyển sang mã siêu thị ${code} — dữ liệu tách biệt & đồng bộ realtime!`, 'success');
+      return true;
+    } finally {
+      skState.loggingIn = false;
+    }
+  }
+
+  function openAddAnotherStoreLogin() {
+    if (isAnyScanning()) {
+      showSkToast(`⏳ Đang quét ảnh OCR cho mã ST ${skState.storeCode || ''}. Vui lòng chờ quét xong rồi mới thêm mã ST khác!`, 'info');
+      return false;
+    }
+    closeStoreSwitcherMenu();
+    logoutStore(true);
+    setLoginError('');
+    const codeInp = document.getElementById('skLoginCode');
+    const passInp = document.getElementById('skLoginPass');
+    if (codeInp) codeInp.value = '';
+    if (passInp) passInp.value = '';
+    if (codeInp) setTimeout(() => codeInp.focus(), 60);
+    return true;
+  }
+
   function logoutStore(silent = false) {
+    if (!silent && isAnyScanning()) {
+      showSkToast(`⏳ Đang quét ảnh OCR cho mã ST ${skState.storeCode || ''}. Vui lòng chờ quét xong rồi mới đăng xuất để tránh nhầm dữ liệu!`, 'info');
+      return false;
+    }
     const oldCode = skState.storeCode;
+    closeStoreSwitcherMenu();
     stopStoreRealtimeSync();
+    skState.sessionEpoch++;
     clearActiveStoreInMemory();
     skState.storeCode = '';
     skState.sessionPassHash = '';
@@ -5662,6 +6060,7 @@
     }
     const codeInp = document.getElementById('skLoginCode');
     if (codeInp) setTimeout(() => codeInp.focus(), 60);
+    return true;
   }
 
   function openChangePasswordModal() {
@@ -5722,6 +6121,7 @@
     skState.storePasswordHash = newHash;
     skState.sessionPassHash = newHash;
     saveAuthSession(skState.storeCode, newHash);
+    upsertSavedStore({ code: skState.storeCode, passHash: newHash, storeName: getActiveStoreDisplayName() });
     const ok = await syncActiveStoreToCloud(['passwordHash']);
     closeChangePasswordModal();
     showSkToast(
@@ -5937,6 +6337,65 @@
     if (btnSaveHistory) btnSaveHistory.addEventListener('click', saveSnapshotToHistory);
     if (btnChangePass) btnChangePass.addEventListener('click', openChangePasswordModal);
     if (btnLogout) btnLogout.addEventListener('click', () => logoutStore(false));
+
+    // Quick Multi-Store Switcher events (Topbar dropdown + Login saved chips)
+    const switchMenu = document.getElementById('skStoreSwitcherMenu');
+    const switchBtn = document.getElementById('skBtnSwitchStore');
+    const storePillBtn = document.getElementById('skStorePillBtn');
+    const btnAddAnotherStore = document.getElementById('skBtnAddAnotherStore');
+    const loginSavedHost = document.getElementById('skLoginSavedStores');
+
+    const toggleSwitcherMenu = (e) => {
+      if (e) e.stopPropagation();
+      if (!switchMenu) return;
+      const willOpen = !switchMenu.classList.contains('is-open');
+      if (willOpen) {
+        renderStoreSwitcherUi();
+        switchMenu.classList.add('is-open');
+      } else {
+        switchMenu.classList.remove('is-open');
+      }
+      if (switchBtn) switchBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (storePillBtn) storePillBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    };
+    if (switchBtn) switchBtn.addEventListener('click', toggleSwitcherMenu);
+    if (storePillBtn) storePillBtn.addEventListener('click', toggleSwitcherMenu);
+    if (btnAddAnotherStore) {
+      btnAddAnotherStore.addEventListener('click', () => openAddAnotherStoreLogin());
+    }
+
+    const handleSwitcherDelegatedClick = (e) => {
+      const rmBtn = e.target && e.target.closest ? e.target.closest('[data-sk-remove-code]') : null;
+      if (rmBtn) {
+        e.stopPropagation();
+        const code = rmBtn.getAttribute('data-sk-remove-code') || '';
+        if (code) {
+          removeSavedStore(code);
+          showSkToast(`Đã gỡ mã ST ${code} khỏi danh sách chuyển nhanh trên thiết bị này.`, 'info');
+        }
+        return;
+      }
+      const goBtn = e.target && e.target.closest ? e.target.closest('[data-sk-switch-code]') : null;
+      if (goBtn) {
+        e.stopPropagation();
+        const code = goBtn.getAttribute('data-sk-switch-code') || '';
+        if (code) switchToSavedStore(code);
+      }
+    };
+    if (switchMenu) switchMenu.addEventListener('click', handleSwitcherDelegatedClick);
+    if (loginSavedHost) loginSavedHost.addEventListener('click', handleSwitcherDelegatedClick);
+
+    document.addEventListener('click', (e) => {
+      if (!switchMenu || !switchMenu.classList.contains('is-open')) return;
+      const t = e.target;
+      if (switchMenu.contains(t) || (switchBtn && switchBtn.contains(t)) || (storePillBtn && storePillBtn.contains(t))) return;
+      closeStoreSwitcherMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && switchMenu && switchMenu.classList.contains('is-open')) {
+        closeStoreSwitcherMenu();
+      }
+    });
 
     // Change Password modal events
     const chgModal = document.getElementById('skChangePassModal');
@@ -6259,9 +6718,16 @@
       renderAuthViewState();
       return;
     }
+    skState.sessionEpoch++;
     skState.storeCode = sess.storeCode;
     skState.sessionPassHash = sess.passHash;
     const cached = readStoreLocalCache(sess.storeCode);
+    upsertSavedStore({
+      code: sess.storeCode,
+      passHash: sess.passHash,
+      storeName: (cached && cached.current && cached.current.storeName) || '',
+      touchTime: false
+    });
     const cachedTargets = readTargetLocalCache(sess.storeCode);
     if (cachedTargets) {
       mergeTargetOverrideDocIntoState(cachedTargets);
@@ -6355,7 +6821,13 @@
     getStorePeriod: () => skState.storePeriod,
     ensureTesseractLoaded,
     loginWithStoreCode,
+    switchToSavedStore,
     logoutStore,
+    getSavedStores: readSavedStores,
+    removeSavedStore,
+    getSessionContext,
+    isSessionCurrent,
+    isAnyScanning,
     openChangePasswordModal,
     submitChangePasswordModal,
     syncNow: syncActiveStoreToCloud,

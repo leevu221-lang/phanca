@@ -1708,12 +1708,15 @@
     }
 
     const targetPeriod = normPeriod(parsed.period);
+    const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
+    if (opts && opts.sessionCtx && skMod && typeof skMod.isSessionCurrent === 'function' && !skMod.isSessionCurrent(opts.sessionCtx)) {
+      return parsed;
+    }
     tdState.contests[targetPeriod] = parsed;
     tdState.activePeriod = targetPeriod;
     tdState.groupFilter = 'all';
     tdState.filter = 'all';
     tdState.sortBy = 'default';
-    saveContestLocal();
     return parsed;
   }
 
@@ -2630,10 +2633,7 @@
   }
 
   function saveContestLocal() {
-    try {
-      if (!tdState.contest) return;
-      localStorage.setItem(SK_CONTEST_LOCAL_KEY, JSON.stringify(tdState.contest));
-    } catch (e) { }
+    // Dữ liệu BC Thi đua đã được lưu tách biệt theo từng mã ST qua PHANCA_SUCKHOE_STORE_CACHE_<MÃ_ST> trong suckhoe.js
   }
 
   function readContestLocal() {
