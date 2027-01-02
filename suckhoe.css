@@ -4798,11 +4798,12 @@
 .sk-tdnv-st-rank.is-top2 { background: #e2e8f0; color: #1e293b; }
 .sk-tdnv-st-rank.is-top3 { background: #fed7aa; color: #9a3412; }
 
-/* Chế độ xem Tổng hợp theo từng nhân viên */
+/* Chế độ xem Tổng hợp theo từng nhân viên & theo chương trình */
 .sk-tdnv-staff-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  align-items: start;
 }
 
 .sk-tdnv-staff-card {
@@ -4813,6 +4814,55 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.sk-tdnv-staff-card.is-collapsed {
+  padding: 9px 12px;
+  gap: 0;
+}
+
+.sk-tdnv-staff-card.is-collapsed .sk-tdnv-staff-card-head {
+  padding-bottom: 0;
+  border-bottom: none;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sk-tdnv-staff-card.is-collapsed .sk-tdnv-staff-ident {
+  flex: 1 1 0%;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  gap: 5px;
+}
+
+.sk-tdnv-staff-card.is-collapsed .sk-tdnv-staff-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.sk-tdnv-staff-card.is-collapsed .sk-tdnv-staff-head-right {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  width: auto;
+  gap: 5px;
+}
+
+.sk-tdnv-staff-card.is-expandable .sk-tdnv-staff-card-head {
+  cursor: pointer;
+}
+
+.sk-tdnv-staff-card.is-collapsed.is-expandable:hover {
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.1);
 }
 
 .sk-tdnv-staff-card.is-pass { border-color: #bbf7d0; }
@@ -5050,14 +5100,6 @@
 }
 
 @media (max-width: 520px) {
-  .sk-tdnv-prog-card .sk-tdnv-staff-card-head {
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
-  .sk-tdnv-prog-card .sk-tdnv-staff-head-right {
-    width: 100%;
-    justify-content: flex-end;
-  }
   .sk-tdnv-entry-row {
     flex-wrap: wrap;
     row-gap: 3px;
@@ -9361,6 +9403,47 @@ tbody tr:hover .sk-tdnv-mx-col-name {
     content: " • ← Vuốt ngang xem thêm cột →";
     color: #0284c7;
     font-weight: 700;
+  }
+
+  /* Mục 3 (Theo chương trình / Theo nhân viên): Thẻ thu gọn 1 dòng gọn gàng vừa khít 100% mobile */
+  .sk-tdnv-staff-grid {
+    gap: 7px;
+  }
+  .sk-tdnv-staff-card.is-collapsed {
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .sk-tdnv-staff-card .sk-tdnv-staff-name {
+    font-size: 0.77rem;
+  }
+  .sk-tdnv-staff-card .sk-tdnv-staff-ident .sk-nv-code-pill {
+    font-size: 0.62rem;
+    padding: 2px 5px;
+    flex: 0 0 auto;
+  }
+  .sk-tdnv-staff-card .sk-tdnv-staff-ident .sk-td-unit-tag {
+    font-size: 0.56rem;
+    padding: 1px 4px;
+    flex: 0 0 auto;
+  }
+  .sk-tdnv-staff-card.is-collapsed .sk-tdnv-nv-cnt {
+    display: none;
+  }
+  .sk-tdnv-staff-card .sk-tdnv-staff-head-right .sk-nv-ht-pill {
+    font-size: 0.67rem;
+    padding: 3px 7px;
+    white-space: nowrap;
+  }
+  .sk-tdnv-staff-card .sk-tdnv-staff-png-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+  .sk-tdnv-staff-card .sk-tdnv-card-toggle-btn {
+    width: 24px;
+    height: 26px;
+    border-radius: 7px;
+    font-size: 0.72rem;
   }
 }
 

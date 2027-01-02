@@ -29,6 +29,7 @@
     search: '',
     showZeroStaff: true,
     expandedKeys: {}, // { normName: boolean }
+    expandedStaffKeys: {}, // { staffKey: boolean }
     lastExpandedKey: '',
     pendingOrphans: [], // Các nhóm dòng NV mồ côi chờ ghép khi ảnh đến ngược thứ tự
     sourceImageUrl: '',
@@ -7429,12 +7430,14 @@
 
     const visibleProgs = getFilteredPrograms(stats);
     const q = stripVn(tdnvState.search || '').trim();
-    const anyExpanded = visibleProgs.some((p) => (p.isExpanded || (p.staff && p.staff.length)) && tdnvState.expandedKeys[p.key]);
     const filteredStaff = stats.staffMatrix.filter((rec) => {
       if (!q) return true;
       return stripVn(`${rec.code} ${rec.name} ${rec.role}`).includes(q)
         || rec.entries.some((e) => stripVn(e.progName).includes(q));
     });
+    const anyExpanded = tdnvState.viewMode === 'staff'
+      ? filteredStaff.some((rec) => rec.entries && rec.entries.length && tdnvState.expandedStaffKeys[rec.key])
+      : visibleProgs.some((p) => (p.isExpanded || (p.staff && p.staff.length)) && tdnvState.expandedKeys[p.key]);
     const exportTargetStaff = (tdnvState.viewMode === 'staff' && q) ? filteredStaff : stats.staffMatrix;
 
     let bodyHtml = '';
@@ -7446,25 +7449,11 @@
               const cardTone = rec.passCount === rec.entries.length
                 ? 'is-pass'
                 : (rec.passCount > 0 || rec.nearCount > 0 ? 'is-near' : 'is-miss');
-              return `
-                <article class="sk-tdnv-staff-card ${cardTone}">
-                  <div class="sk-tdnv-staff-card-head">
-                    <div class="sk-tdnv-staff-ident">
-                      ${rec.code ? `<span class="sk-nv-code-pill">${esc(rec.code)}</span>` : ''}
-                      <strong class="sk-tdnv-staff-name">${esc(rec.name)}</strong>
-                      ${(stats.hasRoster && !rec.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : ''}
-                    </div>
-                    <div class="sk-tdnv-staff-head-right">
-                      <span class="sk-nv-ht-pill ${cardTone}">Đạt ${rec.passCount}/${rec.entries.length} CT</span>
-                      <button type="button" class="sk-tdnv-staff-png-btn" data-tdnv-export-staff="${esc(rec.key)}" title="Chụp ảnh riêng ${esc(rec.name)}" aria-label="Chụp ảnh riêng ${esc(rec.name)}">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                          <circle cx="12" cy="13" r="4"></circle>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                  <div class="sk-tdnv-staff-entries">
+              const hasEntries = Boolean(rec.entries && rec.entries.length > 0);
+              const progSearchMatch = Boolean(q && !stripVn(`${rec.code} ${rec.name} ${rec.role}`).includes(q));
+              const isOpen = hasEntries && (Boolean(tdnvState.expandedStaffKeys[rec.key]) || progSearchMatch);
+              const entriesHtml = isOpen
+                ? `<div class="sk-tdnv-staff-entries">
                     ${rec.entries.map((e, eIdx) => {
                       const eTone = e.status === 'pass' ? 'is-pass' : (e.status === 'near' ? 'is-near' : 'is-miss');
                       const remTxt = formatRemainingCell(e.actual, e.target, e.unit);
@@ -7484,7 +7473,28 @@
                           </div>
                         </div>`;
                     }).join('')}
+                  </div>`
+                : '';
+              return `
+                <article class="sk-tdnv-staff-card ${cardTone}${hasEntries ? ' is-expandable' : ''}${!isOpen ? ' is-collapsed' : ''}" data-tdnv-staff="${esc(rec.key)}">
+                  <div class="sk-tdnv-staff-card-head" title="${hasEntries ? (isOpen ? 'Bấm để thu gọn' : 'Bấm để xem chi tiết') : ''}">
+                    <div class="sk-tdnv-staff-ident">
+                      ${rec.code ? `<span class="sk-nv-code-pill">${esc(rec.code)}</span>` : ''}
+                      <strong class="sk-tdnv-staff-name">${esc(rec.name)}</strong>
+                      ${(stats.hasRoster && !rec.inRoster) ? '<span class="sk-nv-role-chip is-outside">Ngoài DS</span>' : ''}
+                    </div>
+                    <div class="sk-tdnv-staff-head-right">
+                      <span class="sk-nv-ht-pill ${cardTone}">Đạt ${rec.passCount}/${rec.entries.length} CT</span>
+                      <button type="button" class="sk-tdnv-staff-png-btn" data-tdnv-export-staff="${esc(rec.key)}" title="Chụp ảnh riêng ${esc(rec.name)}" aria-label="Chụp ảnh riêng ${esc(rec.name)}">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                          <circle cx="12" cy="13" r="4"></circle>
+                        </svg>
+                      </button>
+                      ${hasEntries ? `<button type="button" class="sk-tdnv-card-toggle-btn" data-tdnv-toggle-staff="${esc(rec.key)}" title="${isOpen ? 'Thu gọn' : 'Mở rộng'}" aria-label="${isOpen ? 'Thu gọn' : 'Mở rộng'} ${esc(rec.name)}">${isOpen ? '▴' : '▾'}</button>` : ''}
+                    </div>
                   </div>
+                  ${entriesHtml}
                 </article>`;
             }).join('')}
           </div>`
@@ -7502,14 +7512,11 @@
         );
 
         let entriesHtml = '';
-        if (!hasStaff) {
-          entriesHtml = `<div class="sk-tdnv-prog-no-staff">Chưa có chi tiết nhân viên — dán ảnh đã mở rộng ngành hàng này để hiển thị từng NV.</div>`;
-        } else if (!isOpen) {
-          entriesHtml = `<button type="button" class="sk-tdnv-card-collapsed-bar" data-tdnv-toggle="${esc(p.key)}">🔽 Xem chi tiết ${allStaffForProg.length} nhân viên</button>`;
-        } else if (!visibleStaff.length) {
-          entriesHtml = `<div class="sk-tdnv-prog-no-staff">Không có nhân viên nào phù hợp từ khóa tìm kiếm.</div>`;
-        } else {
-          entriesHtml = `<div class="sk-tdnv-staff-entries">
+        if (isOpen) {
+          if (!visibleStaff.length) {
+            entriesHtml = `<div class="sk-tdnv-prog-no-staff">Không có nhân viên nào phù hợp từ khóa tìm kiếm.</div>`;
+          } else {
+            entriesHtml = `<div class="sk-tdnv-staff-entries">
             ${visibleStaff.map((st, sIdx) => {
               const stTone = st.status === 'pass' ? 'is-pass' : (st.status === 'near' ? 'is-near' : 'is-miss');
               const remTxt = formatRemainingCell(st.actual, st.target, p.unit);
@@ -7530,11 +7537,12 @@
                 </div>`;
             }).join('')}
           </div>`;
+          }
         }
 
         return `
-          <article class="sk-tdnv-staff-card sk-tdnv-prog-card ${tone}${p.star ? ' is-star-card' : ''}${hasStaff ? ' is-expandable' : ''}" data-tdnv-prog="${esc(p.key)}">
-            <div class="sk-tdnv-staff-card-head">
+          <article class="sk-tdnv-staff-card sk-tdnv-prog-card ${tone}${p.star ? ' is-star-card' : ''}${hasStaff ? ' is-expandable' : ''}${!isOpen ? ' is-collapsed' : ''}" data-tdnv-prog="${esc(p.key)}">
+            <div class="sk-tdnv-staff-card-head" title="${hasStaff ? (isOpen ? 'Bấm để thu gọn' : `Bấm để xem chi tiết ${allStaffForProg.length} nhân viên`) : ''}">
               <div class="sk-tdnv-staff-ident">
                 ${p.star ? '<span class="sk-td-star" title="Trọng điểm">★</span>' : `<span class="sk-td-dot ${tone}"></span>`}
                 <strong class="sk-tdnv-staff-name">${esc(p.name)}</strong>
@@ -7616,7 +7624,7 @@
           </div>
           <div class="sk-td-header-actions sk-tdnv-header-actions">
             <button type="button" class="sk-btn sk-btn-sm sk-btn-blue" id="skTdNvBtnExportPng">📸 Xuất ảnh Chi tiết</button>
-            <button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnToggleAll">${anyExpanded ? '🔼 Thu gọn hết' : '🔽 Mở rộng NV'}</button>
+            <button type="button" class="sk-btn sk-btn-sm" id="skTdNvBtnToggleAll">${anyExpanded ? '🔼 Thu gọn hết' : '🔽 Mở rộng hết'}</button>
             ${stats.totalZeroCells > 0 ? `<button type="button" class="sk-btn sk-btn-sm${tdnvState.showZeroStaff ? ' sk-btn-paste is-active' : ''}" id="skTdNvBtnToggleZero">${tdnvState.showZeroStaff ? '🙈 Ẩn NV 0 số' : `👁️ Hiện NV 0 số (${stats.totalZeroCells})`}</button>` : ''}
           </div>
         </div>
@@ -7705,6 +7713,15 @@
         render();
       });
     });
+    host.querySelectorAll('[data-tdnv-toggle-staff]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const k = btn.getAttribute('data-tdnv-toggle-staff');
+        if (!k) return;
+        tdnvState.expandedStaffKeys[k] = !tdnvState.expandedStaffKeys[k];
+        render();
+      });
+    });
     host.querySelectorAll('.sk-tdnv-prog-card.is-expandable .sk-tdnv-staff-card-head').forEach((head) => {
       head.addEventListener('click', (e) => {
         if (e.target && e.target.closest('button')) return;
@@ -7712,6 +7729,16 @@
         const k = card ? card.getAttribute('data-tdnv-prog') : '';
         if (!k) return;
         tdnvState.expandedKeys[k] = !tdnvState.expandedKeys[k];
+        render();
+      });
+    });
+    host.querySelectorAll('.sk-tdnv-staff-card[data-tdnv-staff].is-expandable .sk-tdnv-staff-card-head').forEach((head) => {
+      head.addEventListener('click', (e) => {
+        if (e.target && e.target.closest('button')) return;
+        const card = head.closest('[data-tdnv-staff]');
+        const k = card ? card.getAttribute('data-tdnv-staff') : '';
+        if (!k) return;
+        tdnvState.expandedStaffKeys[k] = !tdnvState.expandedStaffKeys[k];
         render();
       });
     });
@@ -7771,9 +7798,15 @@
     if (btnToggleAll) {
       btnToggleAll.addEventListener('click', () => {
         const nextOpen = !anyExpanded;
-        stats.programs.forEach((p) => {
-          if (p.isExpanded || (p.staff && p.staff.length)) tdnvState.expandedKeys[p.key] = nextOpen;
-        });
+        if (tdnvState.viewMode === 'staff') {
+          stats.staffMatrix.forEach((rec) => {
+            if (rec && rec.entries && rec.entries.length) tdnvState.expandedStaffKeys[rec.key] = nextOpen;
+          });
+        } else {
+          stats.programs.forEach((p) => {
+            if (p.isExpanded || (p.staff && p.staff.length)) tdnvState.expandedKeys[p.key] = nextOpen;
+          });
+        }
         render();
       });
     }
@@ -7804,6 +7837,7 @@
         tdnvState.data = null;
         tdnvState.queue = [];
         tdnvState.expandedKeys = {};
+        tdnvState.expandedStaffKeys = {};
         tdnvState.lastExpandedKey = '';
         tdnvState.pendingOrphans = [];
         tdnvState.sourceImageUrl = '';
@@ -9339,6 +9373,7 @@
         // nếu người dùng đã chủ động bấm mở rộng trên cùng bộ dữ liệu trước đó.
         if (!prevData) {
           tdnvState.expandedKeys = {};
+          tdnvState.expandedStaffKeys = {};
         } else {
           const validKeys = new Set(next.programs.map((p) => p.key));
           Object.keys(tdnvState.expandedKeys).forEach((k) => {
@@ -9348,6 +9383,7 @@
         tdnvState.filter = next.programs.some((p) => p.staff && p.staff.length) ? 'expanded' : 'all';
       } else {
         tdnvState.expandedKeys = {};
+        tdnvState.expandedStaffKeys = {};
       }
       render();
       return tdnvState.data;
@@ -9356,6 +9392,7 @@
       tdnvState.data = null;
       tdnvState.queue = [];
       tdnvState.expandedKeys = {};
+      tdnvState.expandedStaffKeys = {};
       tdnvState.lastExpandedKey = '';
       tdnvState.pendingOrphans = [];
       tdnvState.sourceImageUrl = '';
@@ -9365,6 +9402,7 @@
       const next = normalizeData({ ...SK_SAMPLE_STAFF_CONTEST, updatedAt: Date.now() });
       tdnvState.data = next;
       tdnvState.expandedKeys = {};
+      tdnvState.expandedStaffKeys = {};
       tdnvState.filter = 'expanded';
       tdnvState.viewMode = 'program';
       tdnvState.search = '';
