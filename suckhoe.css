@@ -8964,7 +8964,406 @@ tbody tr:hover .sk-tdnv-mx-col-name {
     font-weight: 700;
     cursor: pointer;
   }
+
+  /* ========================================================================
+     MOBILE RESPONSIVE TABLES (<= 768PX, DESKTOP GIỮ NGUYÊN 100%)
+     - Nhóm A (bảng gọn 3–6 cột): Vừa khít 100% màn hình, không cuộn ngang
+       (BC Thi đua Mục 5, DT QĐ NV, Realtime NV, Tỷ Trọng Trả Góp, Phân bổ Target,
+       Chia tỷ lệ thưởng, Cấu hình bậc hệ số)
+     - Nhóm B (bảng dài nhiều cột): Cố định cột Tên bên trái (position: sticky;
+       left: 0; border-collapse: separate) + đổ bóng chia cột + kéo ngang mượt
+       (Ma trận 33 cột NV, Bảng Tổng hợp NV, Hệ số Thưởng 2027 ST/NV, Chỉnh Target Mục 5)
+     ======================================================================== */
+
+  .sk-th-desk {
+    display: none !important;
+  }
+  .sk-th-mob {
+    display: inline !important;
+  }
+
+  /* --- NHÓM A: CÁC BẢNG VỪA KHÍT 100% MÀN HÌNH MOBILE (KHÔNG KÉO NGANG) --- */
+  .sk-td-table-scroll:not(.sk-sum-table-scroll):not(.sk-rw-table-scroll) {
+    overflow-x: hidden !important;
+    max-width: 100%;
+  }
+
+  .sk-td-table.sk-contest-table,
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table),
+  .sk-td-table.sk-rt-staff-table,
+  .sk-td-table.sk-tg-table,
+  .sk-rwnv-split-table,
+  .sk-rw-cfg-table,
+  .sk-ta-table.sk-nv-alloc-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+  }
+
+  /* 1. Bảng BC Thi Đua Siêu Thị (Mục 5 — 6 cột vừa khít 360px–768px) */
+  .sk-contest-table .sk-td-rank {
+    display: none !important;
+  }
+  .sk-contest-table thead th {
+    padding: 8px 3px;
+    font-size: 0.62rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .sk-contest-table tbody td {
+    padding: 7px 3px;
+    font-size: 0.7rem;
+    vertical-align: middle;
+  }
+  .sk-contest-table .sk-ct-th-stt { width: 7%; text-align: center !important; }
+  .sk-contest-table .sk-ct-th-name { width: 30%; padding-left: 4px !important; }
+  .sk-contest-table .sk-ct-th-actual { width: 15%; }
+  .sk-contest-table .sk-ct-th-target { width: 15%; }
+  .sk-contest-table .sk-ct-th-gap { width: 16.5%; }
+  .sk-contest-table .sk-ct-th-prog { width: 16.5%; text-align: right !important; padding-right: 5px !important; }
+  .sk-contest-table .sk-td-prog-wrap {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 3px;
+  }
+  .sk-contest-table .sk-td-bar-box {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .sk-contest-table .sk-td-bar-top {
+    display: none;
+  }
+  .sk-contest-table .sk-td-col-prog {
+    min-width: 0 !important;
+  }
+  .sk-contest-table .sk-td-proj-val {
+    min-width: 0;
+    font-size: 0.71rem;
+  }
+
+  /* 2. Bảng DT Quy Đổi NV (6 cột vừa khít 360px–768px) */
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) thead th,
+  .sk-td-table.sk-rt-staff-table thead th,
+  .sk-td-table.sk-tg-table thead th {
+    padding: 8px 3px;
+    font-size: 0.62rem;
+    white-space: nowrap;
+  }
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) tbody td,
+  .sk-td-table.sk-rt-staff-table tbody td,
+  .sk-td-table.sk-tg-table tbody td {
+    padding: 7px 3px;
+    font-size: 0.71rem;
+    vertical-align: middle;
+  }
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) .sk-nv-th-rank { width: 8.5%; text-align: center !important; }
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) .sk-nv-th-name { width: 32.5%; }
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) .sk-nv-th-target { width: 13%; }
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) .sk-nv-th-dt { width: 13.5%; }
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) .sk-nv-th-ht { width: 17.5%; }
+  .sk-td-table.sk-nv-table:not(.sk-sum-table):not(.sk-rwnv-table):not(.sk-tg-table):not(.sk-rt-staff-table) .sk-nv-th-rem { width: 15%; padding-right: 5px !important; }
+
+  /* 3. Bảng DT QĐ NV Realtime (5 cột) */
+  .sk-rt-staff-table .sk-nv-th-rank { width: 10%; text-align: center !important; }
+  .sk-rt-staff-table .sk-nv-th-name { width: 40%; }
+  .sk-rt-staff-table .sk-nv-th-target { width: 15%; }
+  .sk-rt-staff-table .sk-nv-th-dt { width: 16%; }
+  .sk-rt-staff-table .sk-nv-th-ht { width: 19%; padding-right: 5px !important; }
+
+  /* 4. Bảng Tỷ Trọng Trả Góp NV (3 cột vừa khít 100%) */
+  .sk-tg-table .sk-nv-th-rank { width: 12%; text-align: center !important; }
+  .sk-tg-table .sk-nv-th-name { width: 52%; }
+  .sk-tg-table .sk-tg-th-pct { width: 36%; min-width: 0 !important; padding-right: 6px !important; }
+  .sk-tg-table .sk-tg-pct-cell {
+    gap: 5px;
+    justify-content: flex-end;
+  }
+  .sk-tg-table .sk-tg-bar-track {
+    width: 44px;
+    flex: 0 0 44px;
+  }
+
+  /* 5. Bảng Modal Phân bổ Target NV & Cấu hình bậc hệ số vừa khít 100% */
+  .sk-ta-table-scroll.sk-nv-alloc-scroll {
+    overflow-x: hidden !important;
+  }
+  .sk-rw-cfg-table-wrap {
+    overflow-x: hidden;
+  }
+  .sk-rw-cfg-table th,
+  .sk-rw-cfg-table td {
+    padding: 6px 4px;
+    font-size: 0.7rem;
+  }
+  .sk-rw-cfg-inp {
+    width: 100%;
+    max-width: 66px;
+    padding: 5px 4px;
+    font-size: 0.74rem;
+  }
+
+  /* --- NHÓM B: CÁC BẢNG DÀI NHIỀU CỘT — CỐ ĐỊNH CỘT TRÁI + KÉO NGANG MƯỢT --- */
+  .sk-tdnv-mx-scroll,
+  .sk-sum-table-scroll,
+  .sk-rw-table-scroll,
+  .sk-ta-table-scroll:not(.sk-nv-alloc-scroll) {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    position: relative;
+    scrollbar-width: thin;
+  }
+
+  /* 1. Bảng Ma Trận Tổng Hợp Thi Đua NV (tới 38 cột) — thu gọn cột & cố định cột NHÂN VIÊN */
+  .sk-tdnv-mx-table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    font-size: 0.72rem;
+  }
+  .sk-tdnv-mx-table th,
+  .sk-tdnv-mx-table td {
+    padding: 6px 5px;
+  }
+  .sk-tdnv-mx-col-stt {
+    width: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+  }
+  .sk-tdnv-mx-col-code {
+    width: 54px !important;
+    min-width: 54px !important;
+    max-width: 54px !important;
+    font-size: 0.66rem;
+  }
+  .sk-tdnv-mx-col-code .sk-nv-code-pill {
+    font-size: 0.6rem;
+    padding: 1px 4px;
+  }
+  .sk-tdnv-mx-col-name {
+    width: 120px !important;
+    min-width: 120px !important;
+    max-width: 120px !important;
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 4 !important;
+    white-space: normal !important;
+    line-height: 1.22;
+    font-size: 0.71rem;
+    border-right: 1.5px solid #cbd5e1 !important;
+  }
+  .sk-tdnv-mx-table thead .sk-tdnv-mx-col-name {
+    background: #0f172a !important;
+    color: #ffffff !important;
+    z-index: 6 !important;
+    border-right-color: rgba(255, 255, 255, 0.25) !important;
+    box-shadow: 4px 0 10px -3px rgba(15, 23, 42, 0.35);
+  }
+  .sk-tdnv-mx-table tbody .sk-tdnv-mx-col-name {
+    background: #ffffff !important;
+    box-shadow: 4px 0 10px -3px rgba(15, 23, 42, 0.24);
+  }
+  .sk-tdnv-mx-table tbody tr:nth-child(even) .sk-tdnv-mx-col-name {
+    background: #f8fafc !important;
+  }
+  .sk-tdnv-mx-col-dat {
+    width: 58px !important;
+    min-width: 58px !important;
+    max-width: 58px !important;
+    font-size: 0.7rem;
+  }
+  .sk-tdnv-mx-col-rate {
+    width: 62px !important;
+    min-width: 62px !important;
+    max-width: 62px !important;
+  }
+  .sk-tdnv-mx-rate-pill {
+    font-size: 0.65rem;
+    padding: 2px 5px;
+  }
+  .sk-tdnv-mx-col-prog,
+  .sk-tdnv-mx-th-prog,
+  .sk-tdnv-mx-cell {
+    width: 64px !important;
+    min-width: 64px !important;
+    max-width: 64px !important;
+    box-sizing: border-box;
+  }
+  .sk-tdnv-mx-th-prog {
+    font-size: 0.62rem !important;
+    line-height: 1.2 !important;
+    padding: 6px 3px !important;
+  }
+  .sk-tdnv-mx-cell {
+    font-size: 0.69rem !important;
+    padding: 6px 3px !important;
+  }
+  .sk-tdnv-mx-th-fixed {
+    font-size: 0.65rem !important;
+  }
+  .sk-tdnv-mx-th-sub {
+    font-size: 0.56rem !important;
+  }
+
+  /* 2. Bảng Tổng Hợp Sức Khoẻ NV (7 cột) & Hệ Số Thi Đua NV 2027 (6 cột rộng) — cố định cột NHÂN VIÊN */
+  .sk-td-table.sk-nv-table.sk-sum-table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    table-layout: auto !important;
+    min-width: 530px !important;
+    width: 100%;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table.sk-rwnv-table {
+    min-width: 610px !important;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table thead th,
+  .sk-td-table.sk-nv-table.sk-sum-table tbody td,
+  .sk-td-table.sk-nv-table.sk-sum-table tfoot td {
+    padding: 7px 7px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-sum-th-name,
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-sum-td-name {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 4 !important;
+    min-width: 124px !important;
+    max-width: 144px !important;
+    white-space: normal !important;
+    background: #ffffff !important;
+    border-right: 1.5px solid #cbd5e1 !important;
+    box-shadow: 4px 0 10px -3px rgba(15, 23, 42, 0.22);
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table thead .sk-sum-th-name {
+    background: #f1f5f9 !important;
+    z-index: 6 !important;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table thead .sk-sum-th-name.is-sorted {
+    background: #dbeafe !important;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table tbody tr:nth-child(even) .sk-sum-td-name {
+    background: #f8fafc !important;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table tbody tr.is-open .sk-sum-td-name {
+    background: #eff6ff !important;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table tbody tr.is-rwnv-excluded .sk-sum-td-name {
+    background: #f8fafc !important;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table tfoot tr.sk-sum-foot-row .sk-sum-td-name {
+    background: #eff6ff !important;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-td-prog-cell {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-td-prog-name {
+    white-space: normal !important;
+    max-width: 132px;
+    font-size: 0.72rem;
+    line-height: 1.22;
+    word-break: break-word;
+  }
+  .sk-td-table.sk-nv-table.sk-sum-table .sk-nv-code-pill {
+    font-size: 0.59rem;
+    padding: 1px 5px;
+  }
+
+  /* 3. Bảng Hệ Số Thưởng Thi Đua 2027 Siêu Thị (Mục 6 — 7 cột rộng) — cố định cột NGÀNH HÀNG THI ĐUA */
+  .sk-td-table.sk-rw-table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    table-layout: auto !important;
+    min-width: 610px !important;
+    width: 100%;
+  }
+  .sk-td-table.sk-rw-table thead th,
+  .sk-td-table.sk-rw-table tbody td,
+  .sk-td-table.sk-rw-table tfoot td {
+    padding: 7px 7px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .sk-td-table.sk-rw-table thead th:nth-child(2),
+  .sk-td-table.sk-rw-table tbody td.sk-td-col-name,
+  .sk-td-table.sk-rw-table tfoot td:nth-child(2) {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 4 !important;
+    min-width: 130px !important;
+    max-width: 150px !important;
+    white-space: normal !important;
+    background: #ffffff !important;
+    border-right: 1.5px solid #cbd5e1 !important;
+    box-shadow: 4px 0 10px -3px rgba(15, 23, 42, 0.22);
+  }
+  .sk-td-table.sk-rw-table thead th:nth-child(2) {
+    background: #f1f5f9 !important;
+    z-index: 6 !important;
+  }
+  .sk-td-table.sk-rw-table tbody tr:nth-child(even) td.sk-td-col-name {
+    background: #f8fafc !important;
+  }
+  .sk-td-table.sk-rw-table tbody tr.is-rw-cap-row td.sk-td-col-name {
+    background: #f0fdf4 !important;
+  }
+  .sk-td-table.sk-rw-table tfoot tr.sk-rw-foot-row td:nth-child(2) {
+    background: #eff6ff !important;
+  }
+  .sk-td-table.sk-rw-table tbody td.sk-td-col-name .sk-td-prog-name {
+    font-size: 0.72rem;
+    line-height: 1.24;
+    word-break: break-word;
+  }
+
+  /* 4. Bảng Modal Điều Chỉnh Target Mục 5 (6 cột rộng) — cố định cột NGÀNH HÀNG bên trái */
+  .sk-ta-table:not(.sk-nv-alloc-table) {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    min-width: 540px !important;
+    width: 100%;
+  }
+  .sk-ta-table:not(.sk-nv-alloc-table) thead th,
+  .sk-ta-table:not(.sk-nv-alloc-table) tbody td {
+    padding: 7px 6px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .sk-ta-table:not(.sk-nv-alloc-table) thead th:first-child,
+  .sk-ta-table:not(.sk-nv-alloc-table) tbody td:first-child {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 4 !important;
+    min-width: 124px !important;
+    max-width: 144px !important;
+    white-space: normal !important;
+    background: #ffffff !important;
+    border-right: 1.5px solid #cbd5e1 !important;
+    box-shadow: 4px 0 10px -3px rgba(15, 23, 42, 0.22);
+  }
+  .sk-ta-table:not(.sk-nv-alloc-table) thead th:first-child {
+    background: #f1f5f9 !important;
+    z-index: 6 !important;
+  }
+  .sk-ta-table:not(.sk-nv-alloc-table) tbody tr:nth-child(even) td:first-child {
+    background: #f8fafc !important;
+  }
+
+  /* Thanh gợi ý kéo ngang nhẹ nhàng dưới tiêu đề các bảng nhiều cột */
+  .sk-tdnv-mx-card .sk-tdnv-mx-sub::after,
+  .sk-rw-card .sk-td-sub::after,
+  .sk-sum-card .sk-td-sub::after,
+  .sk-rwnv-card .sk-td-sub::after {
+    content: " • ← Vuốt ngang xem thêm cột →";
+    color: #0284c7;
+    font-weight: 700;
+  }
 }
+
 
 
 
