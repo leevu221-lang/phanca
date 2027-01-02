@@ -26,6 +26,11 @@
   const SSG_LOCAL_HISTORY_KEY = 'PHANCA_SOSANHGIA_HISTORY_V1';
   const SSG_LOCAL_PINNED_KEY = 'PHANCA_SOSANHGIA_PINNED_V1';
   const SSG_CLOUD_DOC_ID = 'sosanhgia_config';
+  const DEFAULT_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwWReDEObkH5b2YRNbNpkCbqNkbdlcNyneotqaEgG_4hDhLUIm8pVt8cfOYCkO6Dg_X/exec';
+
+  function isAppsScriptProxy(url) {
+    return /script\.google\.com/i.test(String(url || ''));
+  }
 
   const COMPETITORS = [
     {
@@ -188,9 +193,10 @@
 
   function loadLocalState() {
     try {
-      ssgState.proxyUrl = normalizeProxyUrl(localStorage.getItem(SSG_LOCAL_PROXY_KEY) || '');
+      const saved = normalizeProxyUrl(localStorage.getItem(SSG_LOCAL_PROXY_KEY) || '');
+      ssgState.proxyUrl = saved || DEFAULT_PROXY_URL;
     } catch (e) {
-      ssgState.proxyUrl = '';
+      ssgState.proxyUrl = DEFAULT_PROXY_URL;
     }
     const hist = readLocalJson(SSG_LOCAL_HISTORY_KEY, []);
     ssgState.history = Array.isArray(hist) ? hist.slice(0, 12) : [];
@@ -228,11 +234,11 @@
         const data = snap.data() || {};
         let changed = false;
         if (typeof data.proxyUrl === 'string') {
-          const clean = normalizeProxyUrl(data.proxyUrl);
+          const clean = normalizeProxyUrl(data.proxyUrl) || DEFAULT_PROXY_URL;
           if (clean !== ssgState.proxyUrl) {
             ssgState.proxyUrl = clean;
             try {
-              if (clean) localStorage.setItem(SSG_LOCAL_PROXY_KEY, clean);
+              if (data.proxyUrl.trim()) localStorage.setItem(SSG_LOCAL_PROXY_KEY, clean);
               else localStorage.removeItem(SSG_LOCAL_PROXY_KEY);
             } catch (e) { }
             changed = true;
@@ -867,7 +873,8 @@
       })());
     });
 
-    // 2. Các trang chặn CORS (Điện Máy Chợ Lớn, CellphoneS, Viettel Store) -> gọi song song qua Proxy 1 lượt!
+    // 2. Các trang chặn CORS (Điện Máy Chợ Lớn, CellphoneS, Viettel Store)
+    // Gọi SONG SONG TỪNG TRANG RIÊNG LẺ để mỗi trang về kết quả ngay lập tức và 1 trang chậm/bị chặn IP không kéo tụt trang khác!
     const proxyTargets = targetSites.filter((c) => !c.directCors);
     if (proxyTargets.length) {
       if (!ssgState.proxyUrl) {
@@ -875,24 +882,35 @@
           applySiteError(c.id, 'Trang này chặn truy cập trực tiếp từ trình duyệt (CORS). Kết nối Proxy miễn phí 1 lần để lấy giá tự động.', 'need_proxy');
         });
       } else {
-        tasks.push((async () => {
-          try {
-            const siteCsv = proxyTargets.map((c) => c.id).join(',');
-            const pr = await fetchViaProxy(ssgState.proxyUrl, q, siteCsv);
-            proxyTargets.forEach((c) => {
-              const r = pr && pr[c.id];
+        const usingGas = isAppsScriptProxy(ssgState.proxyUrl);
+        proxyTargets.forEach((c) => {
+          tasks.push((async () => {
+            try {
+              const url = buildProxySearchUrl(ssgState.proxyUrl, q, c.id);
+              const json = await fetchJsonWithTimeout(url, { method: 'GET' }, 11500);
+              const r = json && json.results && json.results[c.id];
               if (r && r.ok) {
                 applySiteItems(c.id, r.items || [], 'proxy');
               } else {
-                applySiteError(c.id, (r && r.error) || 'Không đọc được dữ liệu từ trang này', 'error');
+                const rawErr = (r && r.error) || 'Không đọc được dữ liệu';
+                const isGeo = usingGas && (/403|timeout|abort/i.test(rawErr));
+                applySiteError(
+                  c.id,
+                  isGeo ? `GEO_BLOCK_GAS:${rawErr}` : rawErr,
+                  isGeo ? 'geo_blocked' : 'error'
+                );
               }
-            });
-          } catch (err) {
-            proxyTargets.forEach((c) => {
-              applySiteError(c.id, `Lỗi Proxy: ${err && err.message ? err.message : err}`, 'error');
-            });
-          }
-        })());
+            } catch (err) {
+              const msg = String(err && err.message ? err.message : err);
+              const isTimeout = /abort|timeout/i.test(msg);
+              if (usingGas && (isTimeout || c.id === 'dmcl' || c.id === 'viettelstore')) {
+                applySiteError(c.id, `GEO_BLOCK_GAS:${isTimeout ? 'Timeout (chặn IP Mỹ)' : msg}`, 'geo_blocked');
+              } else {
+                applySiteError(c.id, `Lỗi Proxy: ${msg}`, 'error');
+              }
+            }
+          })());
+        });
       }
     }
 
@@ -956,7 +974,7 @@
     COMPETITORS.forEach((c) => {
       const r = ssgState.results[c.id];
       if (!r || r.status === 'loading') return;
-      if (r.status === 'need_proxy') {
+      if (r.status === 'need_proxy' || r.status === 'geo_blocked') {
         needProxyCount++;
         return;
       }
@@ -1018,6 +1036,8 @@
         lines.push(`• ${c.name}: Không có`);
       } else if (r.status === 'need_proxy') {
         lines.push(`• ${c.name}: Chưa kết nối Proxy`);
+      } else if (r.status === 'geo_blocked') {
+        lines.push(`• ${c.name}: Cần Cloudflare Worker VN (bị chặn IP Mỹ)`);
       } else {
         lines.push(`• ${c.name}: Lỗi kết nối`);
       }
@@ -1215,14 +1235,14 @@
         ctx.font = `700 13.5px ${FONT}`;
         ctx.fillText('Liên hệ / Hết hàng', W - padX - 18, y + 39);
         ctx.textAlign = 'left';
-      } else if (r && r.status === 'need_proxy') {
+      } else if (r && (r.status === 'need_proxy' || r.status === 'geo_blocked')) {
         ctx.fillStyle = '#94a3b8';
         ctx.font = `700 13px ${FONT}`;
-        ctx.fillText('Chưa nối Proxy lấy giá tự động', padX + 205, y + 38);
+        ctx.fillText(r.status === 'geo_blocked' ? 'Cần Proxy Cloudflare VN (chặn IP Mỹ)' : 'Chưa nối Proxy lấy giá tự động', padX + 205, y + 38);
         ctx.textAlign = 'right';
         ctx.fillStyle = '#64748b';
         ctx.font = `700 12.5px ${FONT}`;
-        ctx.fillText('Chưa kết nối', W - padX - 18, y + 39);
+        ctx.fillText(r.status === 'geo_blocked' ? 'Cần Proxy VN' : 'Chưa kết nối', W - padX - 18, y + 39);
         ctx.textAlign = 'left';
       } else {
         ctx.fillStyle = '#94a3b8';
@@ -1515,6 +1535,15 @@
         } else if (r.status === 'found' && m) {
           const discPct = m.originalPrice > m.price ? Math.round(((m.originalPrice - m.price) / m.originalPrice) * 100) : 0;
           const diff = ssgState.dmxPrice > 0 ? (m.price - ssgState.dmxPrice) : null;
+          const distinctPriceAlts = [];
+          const seenPrices = new Set();
+          alts.forEach((a, idx) => {
+            if (!seenPrices.has(a.price)) {
+              seenPrices.add(a.price);
+              distinctPriceAlts.push({ item: a, idx });
+            }
+          });
+          const samePriceCount = (alts.length > 1 && distinctPriceAlts.length <= 1) ? alts.length : 0;
           bodyHtml = `
             <div class="ssg-prod-box">
               ${m.image ? `<img class="ssg-prod-thumb" src="${esc(m.image)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
@@ -1522,13 +1551,14 @@
                 <div class="ssg-prod-name">${esc(m.name)}</div>
                 <div class="ssg-prod-sub">
                   ${m.sku ? `<span class="ssg-sku-tag">Mã: ${esc(m.sku)}</span>` : ''}
+                  ${samePriceCount ? `<span class="ssg-sku-tag">${samePriceCount} màu đồng giá</span>` : ''}
                   ${m.inStock === false ? '<span class="ssg-sku-tag">Tạm hết online</span>' : ''}
                   <a href="${esc(m.url || searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn">Xem sản phẩm ↗</a>
                 </div>
-                ${alts.length > 1 ? `
+                ${distinctPriceAlts.length > 1 ? `
                   <div class="ssg-variant-bar">
-                    <span>Phiên bản khớp:</span>
-                    ${alts.map((a, idx) => `
+                    <span>Phiên bản giá khác:</span>
+                    ${distinctPriceAlts.map(({ item: a, idx }) => `
                       <button type="button" class="ssg-var-pill${idx === activeAltIdx ? ' is-active' : ''}" data-ssg-var-site="${c.id}" data-ssg-var-idx="${idx}" title="${esc(a.name)}">
                         ${fmtVnd(a.price)}
                       </button>
@@ -1583,6 +1613,16 @@
               </div>
             </div>`;
           priceColHtml = `<span class="ssg-badge is-proxy">🔌 Chưa nối Proxy</span>`;
+        } else if (r.status === 'geo_blocked') {
+          bodyHtml = `
+            <div class="ssg-proxy-need-box">
+              <div class="ssg-notfound-msg">${esc(c.name)} chặn IP máy chủ Mỹ của Google Apps Script. Đổi sang Proxy <strong>Cloudflare Worker (chạy tại Việt Nam)</strong> để lấy giá tự động đủ 5/5 trang.</div>
+              <div class="ssg-prod-sub">
+                <a href="${esc(searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn">Xem nhanh trên ${esc(c.domain)} ↗</a>
+                <button type="button" class="ssg-link-btn is-primary" data-ssg-open-proxy="1">⚡ Đổi sang Cloudflare Worker (VN)</button>
+              </div>
+            </div>`;
+          priceColHtml = `<span class="ssg-badge is-proxy">🌏 Chặn IP Mỹ (GAS)</span>`;
         } else {
           bodyHtml = `
             <div class="ssg-notfound-box">
@@ -1629,8 +1669,8 @@
             </div>
           </div>
           <div class="ssg-topbar-actions">
-            <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? 'is-connected' : 'is-warn'}" id="ssgBtnOpenProxy">
-              ${hasProxy ? '🟢 Đủ 5/5 trang · Cài Proxy' : '🟡 2/5 trực tiếp · Kết nối đủ 5 trang'}
+            <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? (isAppsScriptProxy(ssgState.proxyUrl) ? 'is-warn' : 'is-connected') : 'is-warn'}" id="ssgBtnOpenProxy">
+              ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên 5/5 (Cloudflare VN)' : '🟢 Đủ 5/5 trang · Proxy VN')}
             </button>
           </div>
         </div>
@@ -1640,7 +1680,7 @@
             <div class="ssg-field-main">
               <label class="ssg-label" for="ssgQueryInput">TÊN SẢN PHẨM HOẶC MÃ MODEL CẦN SO SÁNH</label>
               <input type="search" id="ssgQueryInput" class="ssg-input" value="${esc(ssgState.query)}"
-                placeholder="VD: iPhone 17 Pro Max 256GB, Tivi Samsung UA55M77H, Daikin FTKB25YVMV..." required>
+                placeholder="VD: iPhone 18 Pro Max 256GB, Tivi Samsung UA55M77H, Daikin ATKF25ZVMV..." required>
             </div>
             <div class="ssg-field-price">
               <label class="ssg-label" for="ssgDmxPriceInput">GIÁ SIÊU THỊ MÌNH (TÙY CHỌN)</label>
