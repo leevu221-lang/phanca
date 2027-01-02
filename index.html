@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20270102_v66">
+  <link rel="stylesheet" href="suckhoe.css?v=20270102_v67">
   <link rel="stylesheet" href="baocaocvst.css?v=20261228_v7">
   <link rel="stylesheet" href="baocao8nttt.css?v=20261228_v9">
   <link rel="stylesheet" href="baocaotruyenthong.css?v=20261231_v3">
@@ -142,7 +142,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20270102_v330';
+        window.__PHANCA_APP_VERSION = '20270102_v331';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -1309,6 +1309,299 @@
             <div class="sk-rwnv-host" id="skStaffRewardRuleHost"></div>
           </div>
         </div>
+
+        <!-- ========== MOBILE APP SHELL (CHỈ HIỆN TRÊN MOBILE <= 768PX, DESKTOP GIỮ NGUYÊN 100%) ========== -->
+        <!-- Mobile Top App Bar -->
+        <header class="sk-mob-topbar" id="skMobileTopbar" aria-label="Thanh điều hướng di động Sức Khoẻ Siêu Thị">
+          <button type="button" class="sk-mob-icon-btn sk-mob-hamburger-btn" id="skMobMenuBtnTop" aria-label="Mở menu danh mục" aria-controls="skMobileDrawer" aria-expanded="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+
+          <div class="sk-mob-top-brand" id="skMobTopBrand">
+            <div class="sk-mob-top-row1">
+              <span class="sk-mob-top-title" id="skMobTopTitle">SỨC KHOẺ SIÊU THỊ</span>
+              <span class="sk-mob-active-pill is-cumulative" id="skMobActivePill">Lũy kế</span>
+            </div>
+            <div class="sk-mob-top-sub">
+              <span class="sk-mob-sync-dot" id="skMobSyncDot" aria-hidden="true"></span>
+              <span id="skMobTopSubText">MÃ ST: —</span>
+            </div>
+          </div>
+
+          <div class="sk-mob-top-actions">
+            <button type="button" class="sk-mob-icon-btn sk-mob-upload-btn" id="skMobQuickUploadBtn" title="Chọn ảnh báo cáo" aria-label="Chọn ảnh báo cáo">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </button>
+            <button type="button" class="sk-mob-store-pill" id="skMobStorePillBtn" aria-haspopup="true" aria-expanded="false" title="Đổi mã siêu thị">
+              <span class="sk-mob-store-avatar" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  <polyline points="9 22 9 12 15 12 15 22" />
+                </svg>
+              </span>
+              <span class="sk-mob-store-code" id="skMobStoreCode">—</span>
+              <span class="sk-mob-store-caret" aria-hidden="true">▾</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Mobile Quick Store Switcher Popover -->
+        <div class="sk-sw-menu sk-mob-sw-popover" id="skMobStoreMenu" role="menu" aria-label="Chuyển nhanh mã siêu thị trên di động">
+          <div class="sk-sw-menu-head">
+            <span>🏬 CHUYỂN NHANH MÃ SIÊU THỊ</span>
+            <span class="sk-sw-safe-tag">Tách biệt 100%</span>
+          </div>
+          <div class="sk-sw-list" id="skMobStoreList"></div>
+          <div class="sk-sw-menu-foot">
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-primary sk-sw-add-btn" id="skMobBtnAddStore">
+              ➕ Đăng nhập mã ST khác
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Fixed Bottom Navigation Bar (4 Tab Chính + Menu) -->
+        <nav class="sk-mob-bottom-nav" id="skMobileBottomNav" aria-label="Thanh điều hướng chính di động">
+          <button type="button" class="sk-mob-nav-btn is-active" data-sk-mob-nav="cumulative" aria-label="Lũy kế">
+            <span class="sk-mob-nav-ico-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+            </span>
+            <span class="sk-mob-nav-lbl">Lũy kế</span>
+          </button>
+
+          <button type="button" class="sk-mob-nav-btn is-rt-tab" data-sk-mob-nav="realtime" aria-label="Realtime">
+            <span class="sk-mob-nav-ico-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+              <span class="sk-mob-live-dot" id="skMobRtLiveDot" style="display:none;"></span>
+            </span>
+            <span class="sk-mob-nav-lbl">Realtime</span>
+          </button>
+
+          <button type="button" class="sk-mob-nav-btn" data-sk-mob-nav="contest" aria-label="Thi đua">
+            <span class="sk-mob-nav-ico-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                <path d="M4 22h16" />
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+              </svg>
+            </span>
+            <span class="sk-mob-nav-lbl">Thi đua</span>
+          </button>
+
+          <button type="button" class="sk-mob-nav-btn is-staff-tab" data-sk-mob-nav="staff" aria-label="Nhân viên">
+            <span class="sk-mob-nav-ico-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              <span class="sk-mob-nav-badge" id="skMobBottomStaffBadge" style="display:none;">0</span>
+            </span>
+            <span class="sk-mob-nav-lbl">Nhân viên</span>
+          </button>
+
+          <button type="button" class="sk-mob-nav-btn" data-sk-mob-nav="menu" aria-label="Menu danh mục">
+            <span class="sk-mob-nav-ico-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="18" x2="20" y2="18" />
+              </svg>
+            </span>
+            <span class="sk-mob-nav-lbl">Menu</span>
+          </button>
+        </nav>
+
+        <!-- Mobile Left Slide-Out Navigation Drawer -->
+        <div class="sk-mob-drawer-backdrop" id="skMobileDrawerBackdrop" aria-hidden="true"></div>
+        <aside class="sk-mob-drawer" id="skMobileDrawer" role="dialog" aria-modal="true" aria-label="Danh mục Sức Khoẻ Siêu Thị" aria-hidden="true">
+          <div class="sk-mob-drawer-head">
+            <button type="button" class="sk-mob-drawer-close" id="skMobDrawerClose" aria-label="Đóng menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+            <div class="sk-mob-drawer-emblem" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 21s-7-4.5-9-9.5C1.5 7.7 4.2 4.5 7.5 4.5c2 0 3.5 1.1 4.5 2.6 1-1.5 2.5-2.6 4.5-2.6 3.3 0 6 3.2 4.5 7C19 16.5 12 21 12 21Z" />
+                <path d="M6.5 12H9.5L11 9L13 15L14.5 12H17.5" />
+              </svg>
+            </div>
+            <div class="sk-mob-drawer-title" id="skMobDrawerStoreName">SỨC KHOẺ SIÊU THỊ</div>
+            <div class="sk-mob-drawer-sub">HỆ THỐNG BÁO CÁO &amp; PHÂN TÍCH</div>
+            <div class="sk-mob-drawer-pill" id="skMobDrawerStorePill">🏬 MÃ ST: —</div>
+          </div>
+
+          <div class="sk-mob-drawer-body">
+            <div class="sk-mob-drawer-sec-label">DANH MỤC NGHIỆP VỤ</div>
+            <div class="sk-mob-drawer-list">
+              <button type="button" class="sk-mob-drawer-item is-active" data-sk-drawer-nav="cumulative">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Tổng quan Lũy kế</span>
+                <span class="sk-mob-drw-badge" id="skDrwBadgeCum">Trống</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="realtime">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Báo cáo Realtime</span>
+                <span class="sk-mob-drw-badge" id="skDrwBadgeRt">Trống</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="contest">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">BC Thi đua Siêu thị</span>
+                <span class="sk-mob-drw-badge" id="skDrwBadgeContest" style="display:none;">0 CT</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="store-reward">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.2 1.8 3 2 3 .9 3 2.1-1.3 2.1-3 2.1c-1.5 0-2.6-.6-3.1-1.6" /><line x1="12" y1="6.5" x2="12" y2="17.5" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Hệ số Thưởng 2027 (ST)</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="staff">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Sức Khoẻ Nhân Viên</span>
+                <span class="sk-mob-drw-badge" id="skDrwBadgeStaff" style="display:none;">0 NV</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="staff-dtqd">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">DT Quy đổi Nhân viên</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="staff-thidua">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z" /><path d="M3 9h18" /><path d="M9 21V9" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">BC Thi đua &amp; Ma trận NV</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="staff-tragop">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Tỷ Trọng Trả Góp NV</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-nav="staff-reward">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Hệ số Thi đua NV (2027)</span>
+              </button>
+            </div>
+
+            <div class="sk-mob-drawer-sec-label">TIỆN ÍCH &amp; QUẢN LÝ</div>
+            <div class="sk-mob-drawer-list">
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="export-combined">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Xuất ảnh Tổng quan</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="adjust-target">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Điều chỉnh Target</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="open-roster">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Cấu hình DS Nhân viên</span>
+                <span class="sk-mob-drw-badge" id="skDrwBadgeRoster" style="display:none;">0 NV</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="rename-store">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Đổi tên siêu thị</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="toggle-stores" aria-expanded="false">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Đổi mã Siêu thị</span>
+                <span class="sk-mob-drw-badge" id="skDrwBadgeStores" style="display:none;">0</span>
+              </button>
+              <div class="sk-mob-drw-stores-box" id="skDrwStoresBox" hidden>
+                <div class="sk-mob-drw-stores-list" id="skDrwStoreList"></div>
+                <button type="button" class="sk-mob-drw-add-store-btn" id="skDrwBtnAddStore">➕ Đăng nhập mã ST khác</button>
+              </div>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="save-history">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Lưu mốc lịch sử</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="wipe-data">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Xoá dữ liệu cũ</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item" data-sk-drawer-act="change-pass">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Đổi mật khẩu</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item sk-mob-drw-home-btn" data-sk-drawer-act="go-home">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Về Trang Chủ Portal</span>
+              </button>
+
+              <button type="button" class="sk-mob-drawer-item is-danger" data-sk-drawer-act="logout">
+                <span class="sk-mob-drw-ico">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                </span>
+                <span class="sk-mob-drw-txt">Đăng xuất</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+        <!-- ========== /MOBILE APP SHELL ========== -->
       </div>
     </div>
   </main>
@@ -7803,14 +8096,14 @@ RẺ HƠN</textarea>
   <script src="suckhoe-tragop.js?v=20270102_v3"></script>
   <script src="suckhoe-thidua-nv.js?v=20270102_v49"></script>
   <script src="suckhoe-tonghop-nv.js?v=20261230_v2"></script>
-  <script src="suckhoe.js?v=20270102_v60"></script>
+  <script src="suckhoe.js?v=20270102_v61"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
   <script src="baocao8nttt.js?v=20261228_v11"></script>
   <script src="baocaotruyenthong.js?v=20261231_v4"></script>
   <script src="sosanhgia.js?v=20270102_v9"></script>
 
   <!-- Flyer Module Script -->
-  <script src="flyer.js?v=20270102_portal_v15"></script>
+  <script src="flyer.js?v=20270102_portal_v16"></script>
 
   <!-- 8NTTT Floorplan Module Script -->
   <script src="nttt8.js?v=20261029_fb_opt"></script>

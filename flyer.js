@@ -1590,6 +1590,7 @@ function setupFlyerNavTabs() {
       root.classList.toggle('is-home-portal', target === 'home' && !isPhancaSingleTabMode);
       root.classList.toggle('is-active-tab-popup', target === 'popup');
       root.classList.toggle('is-active-tab-tracuuphieumuahang', target === 'tracuuphieumuahang');
+      root.classList.toggle('is-active-tab-suckhoesieuthi', target === 'suckhoesieuthi');
     }
 
     if (tabSchedule) tabSchedule.classList.remove('active');

@@ -67,6 +67,7 @@
     sessionEpoch: 0,
     activeSubTab: 'store', // 'store' | 'staff'
     storePeriod: 'cumulative', // 'cumulative' | 'realtime'
+    activeMobileKey: 'cumulative', // 'cumulative' | 'realtime' | 'contest' | 'store-reward' | 'staff' | 'staff-dtqd' | 'staff-thidua' | 'staff-tragop' | 'staff-reward'
     syncState: 'idle', // 'idle' | 'syncing' | 'live' | 'offline'
     syncText: '',
     lastUpdatedAt: 0,
@@ -2325,6 +2326,7 @@
     } else if (upTitleDt) {
       upTitleDt.textContent = 'NHẬP DỮ LIỆU ẢNH · SỨC KHOẺ & THI ĐUA NHÂN VIÊN';
     }
+    syncMobileNavUi();
   }
 
   function setStaffSection(secName, shouldScroll = false) {
@@ -2458,17 +2460,22 @@
         ? 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> chụp màn hình <strong>REALTIME</strong> để theo dõi tiến độ trong ngày.'
         : 'Hãy bấm <strong>"Chọn ảnh KPI / Thi đua"</strong> để hệ thống tự động phân tích KPI &amp; BC Thi đua thành Dashboard Lũy kế và đồng bộ ngay tới tất cả thiết bị.';
     }
+    syncMobileNavUi();
   }
 
   function setStorePeriod(period, updateUrl = true) {
     const next = normStorePeriod(period);
     skState.storePeriod = next;
+    if (skState.activeSubTab === 'store' && skState.activeMobileKey !== 'contest' && skState.activeMobileKey !== 'store-reward') {
+      skState.activeMobileKey = next === 'realtime' ? 'realtime' : 'cumulative';
+    }
     const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
     if (tdMod && typeof tdMod.setPeriod === 'function') {
       tdMod.setPeriod(next);
     }
     if (updateUrl) syncStorePeriodToUrl(next);
     renderDashboard();
+    syncMobileNavUi();
     if (updateUrl && skState.storeCode) {
       ensureStoreCloudFresh(false);
     }
@@ -2509,6 +2516,11 @@
   function setSubTab(tabName, updateUrl = true) {
     const next = (tabName === 'staff' || tabName === 'nhanvien') ? 'staff' : 'store';
     skState.activeSubTab = next;
+    if (next === 'staff') {
+      if (!String(skState.activeMobileKey || '').startsWith('staff')) skState.activeMobileKey = 'staff';
+    } else if (String(skState.activeMobileKey || '').startsWith('staff')) {
+      skState.activeMobileKey = skState.storePeriod === 'realtime' ? 'realtime' : 'cumulative';
+    }
 
     const btnStore = document.getElementById('skTabBtnStore');
     const btnStaff = document.getElementById('skTabBtnStaff');
@@ -2548,6 +2560,266 @@
       syncSubTabToUrl(next);
       if (skState.storeCode) ensureStoreCloudFresh(false);
     }
+    syncMobileNavUi();
+  }
+
+  // ---------------- ĐIỀU HƯỚNG MOBILE (BỐ CỤC TAB DƯỚI + MENU TRƯỢT BÊN TRÁI) ----------------
+  function closeMobileStoreMenu() {
+    const pop = document.getElementById('skMobStoreMenu');
+    const pill = document.getElementById('skMobStorePillBtn');
+    if (pop) pop.classList.remove('is-open');
+    if (pill) pill.setAttribute('aria-expanded', 'false');
+  }
+
+  function openMobileDrawer() {
+    closeMobileStoreMenu();
+    syncMobileNavUi();
+    const drawer = document.getElementById('skMobileDrawer');
+    const backdrop = document.getElementById('skMobileDrawerBackdrop');
+    const topBtn = document.getElementById('skMobMenuBtnTop');
+    if (drawer) {
+      drawer.classList.add('is-open');
+      drawer.setAttribute('aria-hidden', 'false');
+    }
+    if (backdrop) {
+      backdrop.classList.add('is-open');
+      backdrop.setAttribute('aria-hidden', 'false');
+    }
+    if (topBtn) topBtn.setAttribute('aria-expanded', 'true');
+    if (document.body) document.body.classList.add('sk-mob-drawer-open');
+  }
+
+  function closeMobileDrawer() {
+    const drawer = document.getElementById('skMobileDrawer');
+    const backdrop = document.getElementById('skMobileDrawerBackdrop');
+    const topBtn = document.getElementById('skMobMenuBtnTop');
+    if (drawer) {
+      drawer.classList.remove('is-open');
+      drawer.setAttribute('aria-hidden', 'true');
+    }
+    if (backdrop) {
+      backdrop.classList.remove('is-open');
+      backdrop.setAttribute('aria-hidden', 'true');
+    }
+    if (topBtn) topBtn.setAttribute('aria-expanded', 'false');
+    if (document.body) document.body.classList.remove('sk-mob-drawer-open');
+  }
+
+  function scrollMobileToTarget(el) {
+    if (!el) {
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+      return;
+    }
+    const topbarH = 64;
+    const rect = el.getBoundingClientRect();
+    const targetY = Math.max(0, Math.round((window.scrollY || window.pageYOffset || 0) + rect.top - topbarH));
+    try { window.scrollTo({ top: targetY, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, targetY); }
+  }
+
+  function navigateMobileSection(key) {
+    const k = String(key || 'cumulative');
+    closeMobileDrawer();
+    closeMobileStoreMenu();
+
+    if (k === 'menu') {
+      openMobileDrawer();
+      return;
+    }
+
+    skState.activeMobileKey = k;
+    if (k === 'cumulative') {
+      setSubTab('store', true);
+      setStorePeriod('cumulative', true);
+      scrollMobileToTarget(null);
+    } else if (k === 'realtime') {
+      setSubTab('store', true);
+      setStorePeriod('realtime', true);
+      scrollMobileToTarget(null);
+    } else if (k === 'contest') {
+      if (skState.activeSubTab !== 'store') setSubTab('store', true);
+      syncMobileNavUi();
+      setTimeout(() => {
+        const host = document.getElementById('skContestHost');
+        if (host && host.innerHTML.trim()) {
+          scrollMobileToTarget(host);
+        } else {
+          scrollMobileToTarget(document.getElementById('skUploadCard'));
+          showSkToast('Chưa có bảng BC Thi đua — hãy chọn ảnh BC Thi đua để phân tích.', 'info');
+        }
+      }, 60);
+    } else if (k === 'store-reward') {
+      setSubTab('store', true);
+      if (skState.storePeriod !== 'cumulative') setStorePeriod('cumulative', true);
+      syncMobileNavUi();
+      setTimeout(() => {
+        const host = document.getElementById('skRewardRuleHost');
+        if (host && host.innerHTML.trim()) {
+          scrollMobileToTarget(host);
+        } else {
+          scrollMobileToTarget(document.getElementById('skUploadCard'));
+          showSkToast('Hãy nạp bảng BC Thi đua (Lũy kế) để xem Hệ số Thưởng 2027.', 'info');
+        }
+      }, 80);
+    } else if (k === 'staff' || k === 'staff-dtqd' || k === 'staff-thidua' || k === 'staff-tragop' || k === 'staff-reward') {
+      setSubTab('staff', true);
+      syncMobileNavUi();
+      setTimeout(() => {
+        if (k === 'staff') {
+          scrollMobileToTarget(null);
+        } else if (k === 'staff-dtqd') {
+          const el = document.getElementById('skNvDashboardHost');
+          scrollMobileToTarget((el && el.innerHTML.trim()) ? el : document.getElementById('skNvEmptyState'));
+        } else if (k === 'staff-thidua') {
+          const el = document.getElementById('skTdNvDashboardHost');
+          if (el && el.innerHTML.trim()) scrollMobileToTarget(el);
+          else {
+            scrollMobileToTarget(document.getElementById('skNvUploadCard'));
+            showSkToast('Chưa có dữ liệu BC Thi đua Nhân viên — chọn ảnh Ma trận để phân tích.', 'info');
+          }
+        } else if (k === 'staff-tragop') {
+          const el = document.getElementById('skTgDashboardHost');
+          if (el && el.innerHTML.trim()) scrollMobileToTarget(el);
+          else {
+            scrollMobileToTarget(document.getElementById('skNvUploadCard'));
+            showSkToast('Chưa có dữ liệu Tỷ Trọng Trả Góp NV.', 'info');
+          }
+        } else if (k === 'staff-reward') {
+          const el = document.getElementById('skStaffRewardRuleHost');
+          if (el && el.innerHTML.trim()) scrollMobileToTarget(el);
+          else {
+            scrollMobileToTarget(document.getElementById('skNvUploadCard'));
+            showSkToast('Chưa có dữ liệu Hệ số Thi đua Nhân viên (Rule 2027).', 'info');
+          }
+        }
+      }, 70);
+    }
+    syncMobileNavUi();
+  }
+
+  function syncMobileNavUi() {
+    const loggedIn = Boolean(skState.storeCode);
+    if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.toggle('sk-is-logged-in', loggedIn);
+    }
+    if (!loggedIn) {
+      closeMobileDrawer();
+      closeMobileStoreMenu();
+      return;
+    }
+
+    const activeKey = skState.activeMobileKey || (skState.activeSubTab === 'staff' ? 'staff' : (skState.storePeriod === 'realtime' ? 'realtime' : 'cumulative'));
+    const bottomActiveKey = activeKey.startsWith('staff')
+      ? 'staff'
+      : (activeKey === 'contest' ? 'contest' : (skState.storePeriod === 'realtime' ? 'realtime' : 'cumulative'));
+
+    const pillLabels = {
+      cumulative: { text: 'Lũy kế', cls: 'is-cumulative' },
+      realtime: { text: 'Realtime', cls: 'is-realtime' },
+      contest: { text: 'Thi đua', cls: 'is-contest' },
+      'store-reward': { text: 'Thưởng ST', cls: 'is-contest' },
+      staff: { text: 'Nhân viên', cls: 'is-staff' },
+      'staff-dtqd': { text: 'DT QĐ NV', cls: 'is-staff' },
+      'staff-thidua': { text: 'Thi đua NV', cls: 'is-staff' },
+      'staff-tragop': { text: 'Trả góp', cls: 'is-staff' },
+      'staff-reward': { text: 'Thưởng NV', cls: 'is-staff' }
+    };
+    const pMeta = pillLabels[activeKey] || pillLabels.cumulative;
+
+    const dispName = getActiveStoreDisplayName() || (skState.storeCode ? `SIÊU THỊ ${skState.storeCode}` : 'SỨC KHOẺ SIÊU THỊ');
+    const topTitle = document.getElementById('skMobTopTitle');
+    const topPill = document.getElementById('skMobActivePill');
+    const topSub = document.getElementById('skMobTopSubText');
+    const topDot = document.getElementById('skMobSyncDot');
+    const topStoreCode = document.getElementById('skMobStoreCode');
+    const drwName = document.getElementById('skMobDrawerStoreName');
+    const drwPill = document.getElementById('skMobDrawerStorePill');
+
+    if (topTitle) topTitle.textContent = dispName;
+    if (topPill) {
+      topPill.textContent = pMeta.text;
+      topPill.className = `sk-mob-active-pill ${pMeta.cls}`;
+    }
+    if (topSub) topSub.textContent = `MÃ ST: ${skState.storeCode}`;
+    if (topStoreCode) topStoreCode.textContent = skState.storeCode;
+    if (topDot) {
+      topDot.classList.remove('is-live', 'is-syncing', 'is-offline');
+      if (skState.syncState === 'live') topDot.classList.add('is-live');
+      else if (skState.syncState === 'syncing') topDot.classList.add('is-syncing');
+      else if (skState.syncState === 'offline') topDot.classList.add('is-offline');
+    }
+    if (drwName) drwName.textContent = dispName;
+    if (drwPill) drwPill.textContent = `🏬 MÃ ST: ${skState.storeCode}`;
+
+    // Đồng bộ trạng thái active trên thanh tab dưới cùng
+    document.querySelectorAll('[data-sk-mob-nav]').forEach((btn) => {
+      const k = btn.getAttribute('data-sk-mob-nav');
+      btn.classList.toggle('is-active', k === bottomActiveKey);
+    });
+
+    // Đồng bộ trạng thái active trên menu trượt bên trái
+    document.querySelectorAll('[data-sk-drawer-nav]').forEach((btn) => {
+      const k = btn.getAttribute('data-sk-drawer-nav');
+      btn.classList.toggle('is-active', k === activeKey);
+    });
+
+    // Đồng bộ các huy hiệu số lượng (Realtime live dot, Lũy kế, Thi đua, NV, DS NV)
+    const badgeCum = document.getElementById('skPeriodBadgeCumulative');
+    const badgeRt = document.getElementById('skPeriodBadgeRealtime');
+    const cumTxt = badgeCum ? badgeCum.textContent.trim() : 'Trống';
+    const rtTxt = badgeRt ? badgeRt.textContent.trim() : 'Trống';
+
+    const drwCum = document.getElementById('skDrwBadgeCum');
+    const drwRt = document.getElementById('skDrwBadgeRt');
+    const rtDot = document.getElementById('skMobRtLiveDot');
+    if (drwCum) drwCum.textContent = cumTxt;
+    if (drwRt) drwRt.textContent = rtTxt;
+    if (rtDot) rtDot.style.display = (rtTxt && rtTxt !== 'Trống') ? 'block' : 'none';
+
+    const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
+    const activeContest = (tdMod && typeof tdMod.getContest === 'function') ? tdMod.getContest(skState.storePeriod) : null;
+    const contestCnt = (activeContest && Array.isArray(activeContest.items)) ? activeContest.items.length : 0;
+    const drwContest = document.getElementById('skDrwBadgeContest');
+    if (drwContest) {
+      if (contestCnt > 0) {
+        drwContest.textContent = `${contestCnt} CT`;
+        drwContest.style.display = 'inline-flex';
+      } else {
+        drwContest.style.display = 'none';
+      }
+    }
+
+    const desktopStaffBadge = document.getElementById('skTabStaffCount');
+    const staffCntNum = desktopStaffBadge ? parseInt(desktopStaffBadge.textContent || '0', 10) : 0;
+    const mobStaffBadge = document.getElementById('skMobBottomStaffBadge');
+    const drwStaffBadge = document.getElementById('skDrwBadgeStaff');
+    if (mobStaffBadge) {
+      if (staffCntNum > 0) {
+        mobStaffBadge.textContent = String(staffCntNum);
+        mobStaffBadge.style.display = 'inline-flex';
+      } else {
+        mobStaffBadge.style.display = 'none';
+      }
+    }
+    if (drwStaffBadge) {
+      if (staffCntNum > 0) {
+        drwStaffBadge.textContent = `${staffCntNum} NV`;
+        drwStaffBadge.style.display = 'inline-flex';
+      } else {
+        drwStaffBadge.style.display = 'none';
+      }
+    }
+
+    const rosBadge = document.getElementById('skNvRosterBtnBadge');
+    const rosCnt = rosBadge ? parseInt(rosBadge.textContent || '0', 10) : 0;
+    const drwRos = document.getElementById('skDrwBadgeRoster');
+    if (drwRos) {
+      if (rosCnt > 0) {
+        drwRos.textContent = `${rosCnt} NV`;
+        drwRos.style.display = 'inline-flex';
+      } else {
+        drwRos.style.display = 'none';
+      }
+    }
   }
 
   function renderAuthViewState() {
@@ -2579,6 +2851,7 @@
       else syncLabel.textContent = `${skState.syncText || 'Đang kết nối...'}${vSuffix}`;
     }
     renderStoreSwitcherUi();
+    syncMobileNavUi();
   }
 
   function renderDashboard() {
@@ -5081,6 +5354,7 @@
     const list = readSavedStores().filter((it) => it.code !== code);
     writeSavedStores(list);
     renderStoreSwitcherUi();
+    syncMobileNavUi();
   }
 
   function getActiveStoreDisplayName() {
@@ -5118,16 +5392,26 @@
       }
     }
 
-    // 2. Menu thả xuống danh sách mã ST trên thiết bị
+    // 2. Menu thả xuống danh sách mã ST trên thiết bị (Desktop + Mobile Popover + Drawer)
     const listHost = document.getElementById('skStoreSwitcherList');
-    if (listHost) {
-      const itemsToShow = saved.length
-        ? saved
-        : (activeCode ? [{ code: activeCode, storeName: getActiveStoreDisplayName(), lastUsedAt: Date.now() }] : []);
-      listHost.innerHTML = itemsToShow.map((st) => {
-        const isCur = st.code === activeCode;
-        const subName = st.storeName ? escapeHtml(st.storeName) : (isCur ? 'Siêu thị đang mở' : 'Bấm để chuyển nhanh');
-        return `
+    const mobListHost = document.getElementById('skMobStoreList');
+    const drwListHost = document.getElementById('skDrwStoreList');
+    const drwStoresBadge = document.getElementById('skDrwBadgeStores');
+    if (drwStoresBadge) {
+      if (saved.length >= 2) {
+        drwStoresBadge.textContent = `${saved.length} ST`;
+        drwStoresBadge.style.display = 'inline-flex';
+      } else {
+        drwStoresBadge.style.display = 'none';
+      }
+    }
+    const itemsToShow = saved.length
+      ? saved
+      : (activeCode ? [{ code: activeCode, storeName: getActiveStoreDisplayName(), lastUsedAt: Date.now() }] : []);
+    const switcherHtml = itemsToShow.map((st) => {
+      const isCur = st.code === activeCode;
+      const subName = st.storeName ? escapeHtml(st.storeName) : (isCur ? 'Siêu thị đang mở' : 'Bấm để chuyển nhanh');
+      return `
           <div class="sk-sw-item${isCur ? ' is-current' : ''}">
             <button type="button" class="sk-sw-item-btn" data-sk-switch-code="${escapeHtml(st.code)}"${isCur ? ' disabled' : ''}>
               <span class="sk-sw-code">🏬 ${escapeHtml(st.code)}</span>
@@ -5135,6 +5419,21 @@
               ${isCur ? '<span class="sk-sw-active-tag">Đang mở</span>' : '<span class="sk-sw-go">Chuyển →</span>'}
             </button>
             ${!isCur ? `<button type="button" class="sk-sw-remove" data-sk-remove-code="${escapeHtml(st.code)}" title="Gỡ mã ST ${escapeHtml(st.code)} khỏi danh sách chuyển nhanh trên máy này" aria-label="Gỡ mã ST ${escapeHtml(st.code)}">✕</button>` : ''}
+          </div>`;
+    }).join('');
+    if (listHost) listHost.innerHTML = switcherHtml;
+    if (mobListHost) mobListHost.innerHTML = switcherHtml;
+    if (drwListHost) {
+      drwListHost.innerHTML = itemsToShow.map((st) => {
+        const isCur = st.code === activeCode;
+        const subName = st.storeName ? escapeHtml(st.storeName) : (isCur ? 'Đang mở' : 'Chuyển nhanh');
+        return `
+          <div class="sk-mob-drw-st-row${isCur ? ' is-current' : ''}">
+            <button type="button" class="sk-mob-drw-st-go" data-sk-switch-code="${escapeHtml(st.code)}"${isCur ? ' disabled' : ''}>
+              <strong>🏬 ${escapeHtml(st.code)}</strong>
+              <span>${subName}</span>
+            </button>
+            ${!isCur ? `<button type="button" class="sk-mob-drw-st-rm" data-sk-remove-code="${escapeHtml(st.code)}" aria-label="Gỡ mã ST ${escapeHtml(st.code)}">✕</button>` : '<span class="sk-mob-drw-st-cur">✓</span>'}
           </div>`;
       }).join('');
     }
@@ -6631,21 +6930,142 @@
       if (goBtn) {
         e.stopPropagation();
         const code = goBtn.getAttribute('data-sk-switch-code') || '';
-        if (code) switchToSavedStore(code);
+        if (code) {
+          closeMobileDrawer();
+          closeMobileStoreMenu();
+          switchToSavedStore(code);
+        }
       }
     };
     if (switchMenu) switchMenu.addEventListener('click', handleSwitcherDelegatedClick);
     if (loginSavedHost) loginSavedHost.addEventListener('click', handleSwitcherDelegatedClick);
 
+    // Mobile Spa-style Navigation Bar + Left Slide-Out Drawer events
+    const mobMenuBtnTop = document.getElementById('skMobMenuBtnTop');
+    const mobDrawerClose = document.getElementById('skMobDrawerClose');
+    const mobDrawerBackdrop = document.getElementById('skMobileDrawerBackdrop');
+    const mobDrawer = document.getElementById('skMobileDrawer');
+    const mobQuickUploadBtn = document.getElementById('skMobQuickUploadBtn');
+    const mobStorePillBtn = document.getElementById('skMobStorePillBtn');
+    const mobStoreMenu = document.getElementById('skMobStoreMenu');
+    const mobBtnAddStore = document.getElementById('skMobBtnAddStore');
+    const drwStoresBox = document.getElementById('skDrwStoresBox');
+    const drwBtnAddStore = document.getElementById('skDrwBtnAddStore');
+
+    if (mobMenuBtnTop) mobMenuBtnTop.addEventListener('click', openMobileDrawer);
+    const mobTopBrand = document.getElementById('skMobTopBrand');
+    if (mobTopBrand) mobTopBrand.addEventListener('click', () => scrollMobileToTarget(null));
+    if (mobDrawerClose) mobDrawerClose.addEventListener('click', closeMobileDrawer);
+    if (mobDrawerBackdrop) mobDrawerBackdrop.addEventListener('click', closeMobileDrawer);
+    if (mobStoreMenu) mobStoreMenu.addEventListener('click', handleSwitcherDelegatedClick);
+    if (drwStoresBox) drwStoresBox.addEventListener('click', handleSwitcherDelegatedClick);
+    if (mobBtnAddStore) {
+      mobBtnAddStore.addEventListener('click', () => {
+        closeMobileStoreMenu();
+        openAddAnotherStoreLogin();
+      });
+    }
+    if (drwBtnAddStore) {
+      drwBtnAddStore.addEventListener('click', () => {
+        closeMobileDrawer();
+        openAddAnotherStoreLogin();
+      });
+    }
+    if (mobQuickUploadBtn) {
+      mobQuickUploadBtn.addEventListener('click', () => {
+        closeMobileStoreMenu();
+        const inp = skState.activeSubTab === 'staff'
+          ? document.getElementById('skNvInputFile')
+          : document.getElementById('skInputFile');
+        if (inp) inp.click();
+      });
+    }
+    if (mobStorePillBtn && mobStoreMenu) {
+      mobStorePillBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !mobStoreMenu.classList.contains('is-open');
+        if (willOpen) {
+          renderStoreSwitcherUi();
+          mobStoreMenu.classList.add('is-open');
+        } else {
+          mobStoreMenu.classList.remove('is-open');
+        }
+        mobStorePillBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+    }
+
+    document.querySelectorAll('[data-sk-mob-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navigateMobileSection(btn.getAttribute('data-sk-mob-nav') || 'cumulative');
+      });
+    });
+    document.querySelectorAll('[data-sk-drawer-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navigateMobileSection(btn.getAttribute('data-sk-drawer-nav') || 'cumulative');
+      });
+    });
+    document.querySelectorAll('[data-sk-drawer-act]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.getAttribute('data-sk-drawer-act') || '';
+        if (act === 'toggle-stores') {
+          if (drwStoresBox) {
+            const willShow = drwStoresBox.hidden;
+            if (willShow) renderStoreSwitcherUi();
+            drwStoresBox.hidden = !willShow;
+            btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+          }
+          return;
+        }
+        closeMobileDrawer();
+        if (act === 'export-combined') exportCombined1And5Png();
+        else if (act === 'adjust-target') openTargetAdjustModal('m1');
+        else if (act === 'open-roster') {
+          const rBtn = document.getElementById('skNvBtnOpenRoster');
+          if (rBtn) rBtn.click();
+        } else if (act === 'rename-store') openStoreNameModal();
+        else if (act === 'save-history') saveSnapshotToHistory();
+        else if (act === 'wipe-data') openWipeDataModal();
+        else if (act === 'change-pass') openChangePasswordModal();
+        else if (act === 'go-home') {
+          const homeBtn = document.getElementById('tabNavHome');
+          if (homeBtn) homeBtn.click();
+        } else if (act === 'logout') logoutStore(false);
+      });
+    });
+
+    // Vuốt sang trái trên ngăn kéo để đóng tự nhiên trên mobile
+    if (mobDrawer) {
+      let touchStartX = 0;
+      let touchStartY = 0;
+      mobDrawer.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches.length) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+      mobDrawer.addEventListener('touchend', (e) => {
+        if (!e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+        if (dx < -55 && dy < 70) closeMobileDrawer();
+      }, { passive: true });
+    }
+
     document.addEventListener('click', (e) => {
-      if (!switchMenu || !switchMenu.classList.contains('is-open')) return;
       const t = e.target;
+      if (mobStoreMenu && mobStoreMenu.classList.contains('is-open')) {
+        if (!mobStoreMenu.contains(t) && !(mobStorePillBtn && mobStorePillBtn.contains(t))) {
+          closeMobileStoreMenu();
+        }
+      }
+      if (!switchMenu || !switchMenu.classList.contains('is-open')) return;
       if (switchMenu.contains(t) || (switchBtn && switchBtn.contains(t)) || (storePillBtn && storePillBtn.contains(t))) return;
       closeStoreSwitcherMenu();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && switchMenu && switchMenu.classList.contains('is-open')) {
-        closeStoreSwitcherMenu();
+      if (e.key === 'Escape') {
+        if (switchMenu && switchMenu.classList.contains('is-open')) closeStoreSwitcherMenu();
+        if (mobStoreMenu && mobStoreMenu.classList.contains('is-open')) closeMobileStoreMenu();
+        if (mobDrawer && mobDrawer.classList.contains('is-open')) closeMobileDrawer();
       }
       if (e.key === 'Escape') {
         const wModal = document.getElementById('skWipeDataModal');
@@ -7132,6 +7552,10 @@
     updateStaffSectionBar,
     setStorePeriod,
     getStorePeriod: () => skState.storePeriod,
+    syncMobileNavUi,
+    openMobileDrawer,
+    closeMobileDrawer,
+    navigateMobileSection,
     ensureTesseractLoaded,
     loginWithStoreCode,
     switchToSavedStore,
