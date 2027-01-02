@@ -2187,12 +2187,38 @@
         };
       });
 
+      let finalItems = mergedItems;
+      if (opts && opts.mergeWithExisting && nvState.data && Array.isArray(nvState.data.items) && nvState.data.items.length) {
+        const byStaffK = new Map();
+        const combinedList = [];
+        const addItem = (item) => {
+          if (!item) return;
+          const ck = item.code ? `c:${normalizeCodeKey(item.code)}` : '';
+          const nk = item.name ? `n:${stripVn(item.name)}` : '';
+          const hitIdx = (ck && byStaffK.has(ck)) ? byStaffK.get(ck) : ((nk && byStaffK.has(nk)) ? byStaffK.get(nk) : -1);
+          if (hitIdx !== -1) {
+            combinedList[hitIdx] = { ...combinedList[hitIdx], ...item };
+            if (ck) byStaffK.set(ck, hitIdx);
+            if (nk) byStaffK.set(nk, hitIdx);
+          } else {
+            const idx = combinedList.length;
+            combinedList.push(item);
+            if (ck) byStaffK.set(ck, idx);
+            if (nk) byStaffK.set(nk, idx);
+          }
+        };
+        nvState.data.items.forEach(addItem);
+        mergedItems.forEach(addItem);
+        finalItems = combinedList;
+      }
+
       const normalized = normalizeStaffData({
         ...meta,
+        subtitle: `Tổng hợp ${finalItems.length} nhân viên`,
         updatedAt: Date.now(),
         sourceMode: 'ocr',
         fallbackStoreTarget: nvState.data ? nvState.data.fallbackStoreTarget : null,
-        items: mergedItems
+        items: finalItems
       });
       const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
       if (opts && opts.sessionCtx && skMod && typeof skMod.isSessionCurrent === 'function' && !skMod.isSessionCurrent(opts.sessionCtx)) {
@@ -2276,7 +2302,7 @@
       const tdnvGeom = (tdnvMod && typeof tdnvMod.detectStaffContestGeometry === 'function')
         ? tdnvMod.detectStaffContestGeometry(srcCanvas)
         : null;
-      const isBorderedContest = Boolean(tdnvGeom && (tdnvGeom.layout === 'bordered_6col' || tdnvGeom.layout === 'bordered_5col' || tdnvGeom.layout === 'matrix_staff'));
+      const isBorderedContest = Boolean(tdnvGeom && (tdnvGeom.layout === 'bordered_6col' || tdnvGeom.layout === 'bordered_5col' || tdnvGeom.layout === 'matrix_staff' || tdnvGeom.layout === 'matrix_pct_staff'));
       const isContestImg = Boolean(
         tdnvMod && (
           (typeof tdnvMod.isStaffContestImage === 'function' && tdnvMod.isStaffContestImage(srcCanvas)) ||

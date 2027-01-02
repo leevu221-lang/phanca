@@ -92,6 +92,12 @@
       s = s.replace(/,/g, '');
     } else if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(s)) {
       s = s.replace(/\./g, '');
+    } else if (/^[+-]?\d{1,3}([.,]\d{3})+[.,]\d{1,2}$/.test(s)) {
+      // Sửa lỗi OCR đọc dấu phẩy hàng nghìn thành dấu chấm (VD: "1.234.8" -> "1234.8", "30.467.2" -> "30467.2")
+      const lastSep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+      const intPart = s.slice(0, lastSep).replace(/[.,]/g, '');
+      const decPart = s.slice(lastSep + 1);
+      s = `${intPart}.${decPart}`;
     } else if (/^[+-]?\d+,\d{1,2}$/.test(s)) {
       s = s.replace(',', '.');
     } else {
@@ -105,14 +111,20 @@
     if (raw === null || raw === undefined) return null;
     const s = String(raw).trim();
     if (!s) return null;
-    // Nếu 1 ô dính nhiều phần trăm (VD: "93.1% 104.5%") -> luôn lấy con số cuối cùng bên phải (% Dự kiến)!
-    const pctTokens = s.match(/[+-]?\d+(?:[.,]\d+)?(?=\s*%)/g);
+    // Hỗ trợ đầy đủ số có dấu phẩy/chấm hàng nghìn như "1,234.8%", "1.234.8%", "30,467.2%", "1,111%"
+    const pctTokens = s.match(/[+-]?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?(?=\s*%)|[+-]?\d+(?:[.,]\d+)?(?=\s*%)/g);
     if (pctTokens && pctTokens.length >= 2) {
       return parseNum(pctTokens[pctTokens.length - 1]);
     }
-    const numTokens = s.match(/[+-]?\d+(?:[.,]\d+)?/g);
+    if (pctTokens && pctTokens.length === 1) {
+      return parseNum(pctTokens[0]);
+    }
+    const numTokens = s.match(/[+-]?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|[+-]?\d+(?:[.,]\d+)?/g);
     if (numTokens && numTokens.length >= 2) {
       return parseNum(numTokens[numTokens.length - 1]);
+    }
+    if (numTokens && numTokens.length === 1) {
+      return parseNum(numTokens[0]);
     }
     return parseNum(s);
   }
@@ -164,8 +176,8 @@
     { name: 'Điện thoại Vivo & Realme', unit: 'DT', match: (k, c) => (k.includes('vivo') || /\bv[i1l]vo\b/.test(k)) && (k.includes('realme') || /\brea[l1i]m[ec]\b/.test(k)) },
     { name: 'Điện thoại realme', unit: 'DT', match: (k, c) => (k.includes('realme') || /\brea[l1i]m[ec]\b/.test(k)) && !(k.includes('vivo') || /\bv[i1l]vo\b/.test(k)) },
     { name: 'Điện thoại vivo', unit: 'DT', match: (k, c) => (k.includes('vivo') || /\bv[i1l]vo\b/.test(k)) && !(k.includes('realme') || /\brea[l1i]m[ec]\b/.test(k)) },
-    { name: 'Trả chậm Home Credit', unit: 'DT', match: (k, c) => k.includes('home') && k.includes('credit') },
-    { name: 'Trả chậm FE, Shinhan, MC, TPBank', unit: 'DT', match: (k, c) => (k.includes('shinhan') || (k.includes('tpbank') && (k.includes('fe') || k.includes('mc') || k.includes('tra') || k.includes('cham')))) },
+    { name: 'Trả chậm Home Credit', unit: 'DT', match: (k, c) => k.includes('home') && (k.includes('credit') || k.includes('cred')) },
+    { name: 'Trả chậm FE, Shinhan, MC, TPBank', unit: 'DT', match: (k, c) => (k.includes('shinhan') || k.includes('shinan') || (!k.includes('vpbank') && !k.includes('mo the') && k.includes('tpbank') && (k.includes('fe') || k.includes('mc') || k.includes('tra') || k.includes('cham')))) },
     { name: 'Trả chậm (Không tính HC) & Ví trả sau', unit: 'DT', match: (k, c) => (k.includes('tra cham') && (k.includes('khong') || k.includes('hc') || k.includes('vi') || c.includes('vitra'))) || c.includes('khongtinhhc') },
     { name: 'Ví trả sau', unit: 'DT', match: (k, c) => c === 'vitrasau' || (k.includes('vi') && k.includes('tra') && k.includes('sau')) },
     { name: 'Mở thẻ tín dụng VPBank, TPBank', unit: 'SL', match: (k, c) => (k.includes('vpbank') || (k.includes('the') && (k.includes('tin') || k.includes('dung')) && k.includes('tpbank'))) },
@@ -173,8 +185,8 @@
     { name: 'Vay tiền mặt', unit: 'DT', match: (k, c) => k.includes('vay') && k.includes('tien mat') && !k.includes('mo the') },
     { name: 'Nạp rút tiền', unit: 'SL', match: (k, c) => c.includes('napruttien') || c.includes('naprat') || (k.includes('nap') && (k.includes('rut') || /r[au]t\s*t/.test(k))) },
     { name: 'Sim + VAS', unit: 'DT', match: (k, c) => (k.includes('sim') && (k.includes('vas') || k.includes('va5') || k.includes('va8') || k.includes('vs'))) || c.includes('simvas') },
-    { name: 'SIM', unit: 'SL', match: (k, c) => /^sim(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || c === 'sim' || c === 'simst' || c === 'sim8t' },
-    { name: 'VAS', unit: 'SL', match: (k, c) => /^vas(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || c === 'vas' },
+    { name: 'SIM', unit: 'SL', match: (k, c) => /^s[i1l]m(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || /^5[i1l]m$/.test(c) || c === 'sim' || c === 'simst' || c === 'sim8t' },
+    { name: 'VAS', unit: 'SL', match: (k, c) => /^v[ao]s(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || c === 'vas' },
     { name: 'Tủ lạnh đặc quyền', unit: 'DT', match: (k, c) => (k.includes('tu lanh') || c.includes('tulanh')) && (k.includes('dac quyen') || c.includes('dacquyen')) },
     { name: 'Tủ đông, Tủ mát Sanaky', unit: 'DT', match: (k, c) => k.includes('sanaky') || ((k.includes('tu dong') || c.includes('tudong')) && (k.includes('tu mat') || c.includes('tumat')) && !k.includes('tu lanh')) },
     { name: 'Tủ lạnh, Tủ đông, Tủ mát', unit: 'DT', match: (k, c) => k.includes('tu lanh') && (k.includes('tu dong') || k.includes('tu mat')) },
@@ -185,8 +197,8 @@
     { name: 'Nồi cơm, Nồi chiên', unit: 'DT', match: (k, c) => (k.includes('noi com') || c.includes('noicom')) && (k.includes('chien') || k.includes('noi')) },
     { name: 'Gia dụng chung', unit: 'DT', match: (k, c) => (k.includes('gia dung') || c.includes('giadung')) && k.includes('chung') },
     { name: 'Phụ kiện - Đồng hồ', unit: 'DT', match: (k, c) => (k.includes('phu kien') || c.includes('phukien')) && (k.includes('dong') || k.includes('pong') || k.includes('hd') || k.includes('ho')) },
-    { name: 'Đồng hồ & Smartwatch', unit: 'DT', match: (k, c) => k.includes('smartwatch') || (k.includes('dong') && k.includes('watch')) },
-    { name: 'Tablet & Điện thoại Android', unit: 'DT', match: (k, c) => k.includes('tablet') && k.includes('android') },
+    { name: 'Đồng hồ & Smartwatch', unit: 'DT', match: (k, c) => !k.includes('phu kien') && (k.includes('smartwatch') || c.includes('smartwat') || ((k.includes('dong') || k.includes('ho')) && (k.includes('smart') || k.includes('watch')))) },
+    { name: 'Tablet & Điện thoại Android', unit: 'DT', match: (k, c) => (k.includes('tablet') && k.includes('android')) || (k.includes('android') && (k.includes('dien thoai') || k.includes('tab'))) },
     { name: 'Tai nghe', unit: 'DT', match: (k, c) => c === 'tainghe' || /^tai\s*nghe$/.test(k) },
     { name: 'Camera', unit: 'DT', match: (k, c) => c === 'camera' || /^camera$/.test(k) },
     { name: 'Sạc dự phòng', unit: 'DT', match: (k, c) => c.includes('sacduphong') || (k.includes('sac') && k.includes('du') && k.includes('phong')) },
@@ -389,6 +401,8 @@
 
     const npBase = stripMonthPrefixKey(np.name);
     if (!npBase) return exactKey;
+    const npClean = cleanProgramNameAndUnit(np.name, np.unit || '');
+    const npGid = normalizeGroupId(np.groupId || np.group || '');
 
     let bestKey = null;
     let bestScore = 0;
@@ -396,13 +410,19 @@
       const epBase = stripMonthPrefixKey(ep.name);
       if (!epBase) continue;
       if (epBase === npBase) return ek;
+      // Không bao giờ gộp nhầm 2 chương trình chuẩn khác nhau (VD: Điện thoại realme vs Điện thoại vivo, Bảo hiểm NCC vs Bảo hiểm tổng)
+      const epClean = cleanProgramNameAndUnit(ep.name, ep.unit || '');
+      if (npClean.isCanonical && epClean.isCanonical) continue;
+      const epGid = normalizeGroupId(ep.groupId || ep.group || '');
+      if (npGid && epGid && npGid !== epGid) continue;
+
       const sim = diceSimilarity(npBase, epBase);
       const sameUnit = !ep.unit || !np.unit || ep.unit === np.unit;
       const tgtCompat = (
         !Number.isFinite(ep.target) || !Number.isFinite(np.target) || ep.target <= 0 || np.target <= 0 ||
         Math.abs(ep.target - np.target) <= Math.max(0.5, Math.max(ep.target, np.target) * 0.05)
       );
-      if (sameUnit && tgtCompat && sim >= 0.80 && sim > bestScore) {
+      if (sameUnit && tgtCompat && sim >= 0.88 && sim > bestScore) {
         bestScore = sim;
         bestKey = ek;
       }
@@ -781,11 +801,12 @@
 
     const sanitizedRawStaff = sanitizeProgramStaffRows(Array.isArray(raw.staff) ? raw.staff : [], unit, actual, target);
     const { staff } = dedupeAndSortStaff(sanitizedRawStaff, unit);
-    // Loại bỏ chương trình hoàn toàn rỗng (không có Thực hiện, không có Target, không có NV nào — tránh tạo hàng ma làm sai mẫu số N ngành)
-    if (actual === null && target === null && staff.length === 0) return null;
+    // Loại bỏ chương trình hoàn toàn rỗng (không có Thực hiện, không có Target, không có % trực tiếp và không có NV nào)
+    if (actual === null && target === null && !Number.isFinite(projPct) && staff.length === 0) return null;
     const hasAnyRealMetric = (Number.isFinite(actual) && actual > 0) ||
       (Number.isFinite(target) && target > 0) ||
-      staff.some((st) => (Number.isFinite(st.actual) && st.actual > 0) || (Number.isFinite(st.target) && st.target > 0));
+      Number.isFinite(projPct) ||
+      staff.some((st) => (Number.isFinite(st.actual) && st.actual > 0) || (Number.isFinite(st.target) && st.target > 0) || Number.isFinite(st.projPct));
     if (!hasAnyRealMetric && !classifyContestGroupStrict(name)) return null;
     const rawStoreRank = String(raw.storeRank || raw.rank || '').trim();
     const storeRank = /^\d{1,4}(?:\/\d{1,4})?$/.test(rawStoreRank) ? rawStoreRank : '—';
@@ -1067,8 +1088,8 @@
       const unit = p.unit === 'SL' ? 'SL' : 'DT';
       const factor = unit === 'SL' ? info.slFactor : info.dtFactor;
 
-      let pCum = null;
-      let pProj = null;
+      let pCum = Number.isFinite(p.cumPct) ? p.cumPct : null;
+      let pProj = Number.isFinite(p.projPct) ? p.projPct : null;
       if (Number.isFinite(p.actual) && Number.isFinite(p.target) && p.target > 0) {
         const exact = (p.actual / p.target) * 100;
         pCum = Math.round(exact * 10) / 10;
@@ -1077,8 +1098,8 @@
 
       const nextStaff = (p.staff || []).map((st) => {
         if (!st) return null;
-        let sCum = null;
-        let sProj = null;
+        let sCum = Number.isFinite(st.cumPct) ? st.cumPct : null;
+        let sProj = Number.isFinite(st.projPct) ? st.projPct : null;
         if (Number.isFinite(st.actual) && Number.isFinite(st.target) && st.target > 0) {
           const exact = (st.actual / st.target) * 100;
           sCum = Math.round(exact * 10) / 10;
@@ -1123,7 +1144,7 @@
       : [];
     if (!mappedPrograms.length) return null;
 
-    // Gộp trùng tên chương trình sau khi chuẩn hóa chính tả OCR (VD: "Điện tử opr" 0 NV gộp vào "Điện tử")
+    // Gộp trùng tên chương trình sau khi chuẩn hóa chính tả OCR (HỢP NHẤT danh sách NV thay vì bỏ sót 1 trong 2 bản!)
     const dedupMap = new Map();
     const rawPrograms = [];
     mappedPrograms.forEach((p) => {
@@ -1131,9 +1152,26 @@
       if (dedupMap.has(baseK)) {
         const idx = dedupMap.get(baseK);
         const prev = rawPrograms[idx];
-        const prevScore = (prev.staff ? prev.staff.length * 10 : 0) + (Number.isFinite(prev.target) ? 2 : 0) + (Number.isFinite(prev.actual) ? 1 : 0);
-        const nextScore = (p.staff ? p.staff.length * 10 : 0) + (Number.isFinite(p.target) ? 2 : 0) + (Number.isFinite(p.actual) ? 1 : 0);
-        if (nextScore > prevScore) rawPrograms[idx] = p;
+        const prevScore = (prev.staff ? prev.staff.length * 10 : 0) + (Number.isFinite(prev.target) ? 2 : 0) + (Number.isFinite(prev.actual) ? 1 : 0) + (Number.isFinite(prev.projPct) ? 2 : 0);
+        const nextScore = (p.staff ? p.staff.length * 10 : 0) + (Number.isFinite(p.target) ? 2 : 0) + (Number.isFinite(p.actual) ? 1 : 0) + (Number.isFinite(p.projPct) ? 2 : 0);
+        const winner = nextScore >= prevScore ? p : prev;
+        const loser = winner === p ? prev : p;
+        const bestUnit = (prev.unit === 'SL' || p.unit === 'SL') ? 'SL' : (winner.unit || loser.unit || 'DT');
+        const { staff: mergedStaff } = dedupeAndSortStaff([...(loser.staff || []), ...(winner.staff || [])], bestUnit);
+        const combined = normalizeProgram({
+          ...loser,
+          ...winner,
+          name: (/^T\d{1,2}\s*-/i.test(prev.name) && !/^T\d{1,2}\s*-/i.test(p.name)) ? prev.name : winner.name,
+          unit: bestUnit,
+          groupId: winner.groupId || loser.groupId || '',
+          star: Boolean(prev.star || p.star),
+          actual: Number.isFinite(winner.actual) ? winner.actual : loser.actual,
+          target: Number.isFinite(winner.target) ? winner.target : loser.target,
+          cumPct: Number.isFinite(winner.cumPct) ? winner.cumPct : loser.cumPct,
+          projPct: Number.isFinite(winner.projPct) ? winner.projPct : loser.projPct,
+          staff: mergedStaff
+        });
+        if (combined) rawPrograms[idx] = combined;
       } else {
         dedupMap.set(baseK, rawPrograms.length);
         rawPrograms.push(p);
@@ -1141,7 +1179,8 @@
     });
 
     const sourceMode = String(raw.sourceMode || 'ocr');
-    const isMatrixSource = sourceMode === 'matrix' || Boolean(raw.projCalculated);
+    const isPctMatrixSource = sourceMode === 'matrix_pct';
+    const isMatrixSource = sourceMode === 'matrix' || isPctMatrixSource || Boolean(raw.projCalculated);
     // Luôn tự động tính ngày lũy kế chuẩn theo ngày chụp / Tab 1 (tránh kẹt mốc chọn tay cũ khi đã ẩn bộ chọn ngày)
     const projDaysOverride = null;
 
@@ -1157,9 +1196,28 @@
 
     let projInfo = null;
     let workingPrograms = rawPrograms;
+    const rawMatrixStaff = Array.isArray(raw.matrixStaff) ? raw.matrixStaff : [];
+    const matrixStaffMap = new Map();
+    rawMatrixStaff.forEach((st) => {
+      if (!st || typeof st !== 'object') return;
+      const sp = splitCodeAndName(st.code ? `${st.code} - ${st.name || ''}` : (st.name || ''));
+      const code = String(st.code || sp.code || '').trim();
+      const name = String(sp.name || st.name || '').trim();
+      if (!code && (!name || name.split(/\s+/).length < 2)) return;
+      const matched = matchRosterStaff({ code, name });
+      const cleanRec = {
+        code: (matched && matched.code) ? matched.code : code,
+        name: (matched && matched.name) ? matched.name : (name || `NV ${code}`),
+        role: (matched && matched.role) ? matched.role : String(st.role || '')
+      };
+      const k = staffUniqueKey(cleanRec);
+      if (!matrixStaffMap.has(k)) matrixStaffMap.set(k, cleanRec);
+    });
+    const matrixStaff = Array.from(matrixStaffMap.values());
 
     // Đối soát tự động với Tab 1 BC Thi đua cùng tháng để loại bỏ chương trình tháng cũ còn tồn và sửa lệch Tổng thực hiện
-    try {
+    // (Bỏ qua bước đối soát actual/target với ma trận % trực tiếp `matrix_pct` vì ma trận % đọc thẳng %HT dự kiến từ BI)
+    if (!isPctMatrixSource) try {
       const tdMod = typeof window !== 'undefined' ? window.SucKhoeThiDuaModule : null;
       const tdData = (tdMod && typeof tdMod.getContest === 'function')
         ? tdMod.getContest('cumulative')
@@ -1253,7 +1311,21 @@
     } catch (e) { }
 
     let programs = null;
-    if (isMatrixSource) {
+    if (isPctMatrixSource) {
+      const baseProj = resolveContestProjectionInfo({
+        title: raw.title,
+        capturedAt: cleanCapturedAt,
+        projDaysOverride
+      }, workingPrograms);
+      projInfo = {
+        ...baseProj,
+        source: 'matrix_pct_direct',
+        shortLabel: 'Đọc % trực tiếp từ BI',
+        factorTxt: 'Ma trận %',
+        label: 'Đọc thẳng %HT dự kiến từ Ma trận BI theo Nhân viên'
+      };
+      programs = workingPrograms;
+    } else if (isMatrixSource) {
       projInfo = resolveContestProjectionInfo({
         title: raw.title,
         capturedAt: cleanCapturedAt,
@@ -1280,6 +1352,7 @@
       projCalculated: isMatrixSource,
       projDaysOverride,
       projInfo,
+      matrixStaff: matrixStaff.length ? matrixStaff : undefined,
       analysisMeta: meta,
       programs
     };
@@ -1379,17 +1452,26 @@
   // 2) Nhận diện chương trình trùng tên giữa các ảnh (kể cả khi ảnh 1 ghi "T12 - Tivi TCL", ảnh 2 ghi "Tivi TCL" hoặc lệch 1–2 ký tự OCR)
   // 3) Tự nối các dòng NV bị cắt ngang đầu ảnh theo cụm liên tiếp; nếu ảnh đến ngược thứ tự thì giữ vào pendingOrphans để ghép khi ảnh chủ xuất hiện
   // 4) Tự hợp nhất + lọc trùng nhân viên khi 2 ảnh chụp cuộn chồng lấn
-  function mergeContestDataSmart(existing, incoming, orphanStaff = [], lastExpandedProgKey = '', pendingOrphansIn = []) {
+  function mergeContestDataSmart(existing, incoming, orphanStaff = [], lastExpandedProgKey = '', pendingOrphansIn = [], opts = {}) {
     const next = normalizeData(incoming);
     let hasExisting = Boolean(existing && Array.isArray(existing.programs) && existing.programs.length);
+    const sameBatch = Boolean(opts && opts.sameBatch);
 
-    // Chặn trộn lẫn dữ liệu giữa 2 tháng hoặc 2 ngày báo cáo khác nhau (VD: T12/2026 vs T01/2027)
+    // Chặn trộn lẫn dữ liệu giữa 2 tháng khác nhau (VD: T12/2026 vs T01/2027),
+    // hoặc 2 ngày khác nhau giữa 2 đợt nạp riêng biệt (KHÔNG xóa ảnh trước trong cùng 1 đợt nạp nhiều ảnh chỉ vì OCR lệch 1 chữ số ngày!).
     if (hasExisting && next) {
       const exMY = extractMonthYearKey(existing);
       const nxMY = extractMonthYearKey(next);
       const exDay = extractCaptureDateKey(existing.capturedAt);
       const nxDay = extractCaptureDateKey(next.capturedAt);
-      if ((exMY && nxMY && exMY !== nxMY) || (exDay && nxDay && exDay !== nxDay)) {
+      const monthDiff = Boolean(exMY && nxMY && exMY !== nxMY);
+      const dayDiffAcrossSessions = Boolean(!sameBatch && exDay && nxDay && exDay !== nxDay);
+      const modeConflictAcrossSessions = Boolean(
+        !sameBatch &&
+        ((existing.sourceMode === 'matrix_pct') !== (next.sourceMode === 'matrix_pct')) &&
+        next.programs.length >= 10
+      );
+      if (monthDiff || dayDiffAcrossSessions || modeConflictAcrossSessions) {
         existing = null;
         hasExisting = false;
         lastExpandedProgKey = '';
@@ -1471,7 +1553,8 @@
             Number.isFinite(prev.actual) && Number.isFinite(np.actual) && prev.actual > 0 &&
             np.actual < prev.actual * 0.85
           );
-          const shouldReplaceStaff = targetChanged || actualDropped;
+          const isIncomingPctMatrixAcrossSessions = Boolean(next && next.sourceMode === 'matrix_pct' && !sameBatch);
+          const shouldReplaceStaff = targetChanged || actualDropped || isIncomingPctMatrixAcrossSessions;
           const combinedStaff = shouldReplaceStaff
             ? [...(np.staff || [])]
             : [...(prev.staff || []), ...(np.staff || [])];
@@ -1548,11 +1631,13 @@
       byKey.set(k, normalizeProgram({ ...p, staff: cleanStaff }));
     });
 
-    const nextSourceMode = ((next && next.sourceMode === 'matrix') || (existing && existing.sourceMode === 'matrix'))
-      ? 'matrix'
-      : ((next && next.sourceMode) || (existing && existing.sourceMode) || 'ocr');
+    const nextSourceMode = ((next && next.sourceMode === 'matrix_pct') || (existing && existing.sourceMode === 'matrix_pct'))
+      ? 'matrix_pct'
+      : (((next && next.sourceMode === 'matrix') || (existing && existing.sourceMode === 'matrix'))
+        ? 'matrix'
+        : ((next && next.sourceMode) || (existing && existing.sourceMode) || 'ocr'));
     const rawOrderedProgs = orderedKeys.map((k) => byKey.get(k)).filter(Boolean);
-    const finalProgs = nextSourceMode === 'matrix' ? rawOrderedProgs : reconcileTreeProjections(rawOrderedProgs);
+    const finalProgs = (nextSourceMode === 'matrix' || nextSourceMode === 'matrix_pct') ? rawOrderedProgs : reconcileTreeProjections(rawOrderedProgs);
     const mergedTitle = (next && next.title) || (existing && existing.title) || 'BC THI ĐUA NHÂN VIÊN · LŨY KẾ';
     let mergedCapturedAt = (next && next.capturedAt) || (existing && existing.capturedAt) || '';
     const mergedTitleMY = parseMonthYearFromTitle(mergedTitle);
@@ -1562,14 +1647,19 @@
         ((mergedCapDMY.year || mergedTitleMY.year) === mergedTitleMY.year && mergedCapDMY.month < mergedTitleMY.month))) {
       mergedCapturedAt = '';
     }
+    const mergedMatrixStaff = [
+      ...((hasExisting && Array.isArray(existing.matrixStaff)) ? existing.matrixStaff : []),
+      ...((next && Array.isArray(next.matrixStaff)) ? next.matrixStaff : [])
+    ];
     const mergedData = normalizeData({
       title: mergedTitle,
       storePath: (next && next.storePath) || (existing && existing.storePath) || '',
       capturedAt: mergedCapturedAt,
       updatedAt: Date.now(),
       sourceMode: nextSourceMode,
-      projCalculated: nextSourceMode === 'matrix',
+      projCalculated: nextSourceMode === 'matrix' || nextSourceMode === 'matrix_pct',
       projDaysOverride: (next && next.projDaysOverride) || (existing && existing.projDaysOverride) || null,
+      matrixStaff: mergedMatrixStaff.length ? mergedMatrixStaff : undefined,
       analysisMeta: {
         imageCount: ((existing && existing.analysisMeta && existing.analysisMeta.imageCount) || (hasExisting ? 1 : 0)) + 1,
         stitchedCount: ((existing && existing.analysisMeta && existing.analysisMeta.stitchedCount) || 0) + stitchedCount,
@@ -2020,6 +2110,360 @@
     };
   }
 
+  // ---------------- PHÁT HIỆN HÌNH HỌC MA TRẬN % NHÂN VIÊN GỌN (MẪU MỚI: 1–3 NHÓM CE/DV/ICT · 1 CỘT %/CT) ----------------
+  function detectCompactPctMatrixGeometry(canvas, d, w, h, pxAt) {
+    if (!canvas || w < 640 || h < 180) return null;
+
+    // 0. Loại trừ bảng Doanh thu QĐ NV (tên NV chữ xanh dương)
+    let blueNameRows = 0;
+    const bScanX0 = Math.round(w * 0.02);
+    const bScanX1 = Math.round(w * 0.22);
+    let inBlue = false;
+    let blueH = 0;
+    for (let y = Math.round(h * 0.14); y < Math.round(h * 0.94); y += 2) {
+      let bc = 0;
+      for (let x = bScanX0; x < bScanX1; x += 3) {
+        const p = pxAt(x, y);
+        if ((p.b - p.r) >= 24 && p.lum < 215) bc++;
+      }
+      if (bc >= 4) {
+        if (!inBlue) { inBlue = true; blueH = 1; } else blueH++;
+      } else if (inBlue) {
+        if (blueH >= 3) blueNameRows++;
+        inBlue = false;
+      }
+    }
+    if (inBlue && blueH >= 3) blueNameRows++;
+    if (blueNameRows >= 2) return null;
+
+    // 1. Tìm khối tiêu đề bảng nền xám trung tính 2 tầng (Tầng 1 Nhóm CE/DV/ICT | Tầng 2 Tên CT (DT/SL))
+    const xStartH = Math.round(w * 0.10);
+    const xEndH = Math.round(w * 0.95);
+    const xStepH = Math.max(4, Math.floor((xEndH - xStartH) / 140));
+    const maxHdrScanY = Math.min(h - 40, Math.round(h * 0.50));
+    const hdrYs = [];
+    const sampleLums = [];
+    for (let y = 0; y < maxHdrScanY; y++) {
+      sampleLums.length = 0;
+      let neutralCnt = 0;
+      for (let x = xStartH; x < xEndH; x += xStepH) {
+        const p = pxAt(x, y);
+        sampleLums.push(p.lum);
+        if (p.sat <= 12) neutralCnt++;
+      }
+      if (!sampleLums.length || (neutralCnt / sampleLums.length) < 0.80) continue;
+      sampleLums.sort((a, b) => a - b);
+      const p75 = sampleLums[Math.floor(sampleLums.length * 0.75)];
+      if (p75 >= 175 && p75 <= 241) hdrYs.push(y);
+    }
+    const gBands = [];
+    hdrYs.forEach((y) => {
+      if (!gBands.length || y - gBands[gBands.length - 1][gBands[gBands.length - 1].length - 1] > 3) gBands.push([y]);
+      else gBands[gBands.length - 1].push(y);
+    });
+    const minHdrH = Math.max(36, Math.round(h * 0.08));
+    const maxHdrH = Math.round(h * 0.42);
+    let headerBand = null;
+    gBands.forEach((b) => {
+      const bh = b[b.length - 1] - b[0] + 1;
+      if (bh >= minHdrH && bh <= maxHdrH) {
+        if (!headerBand || bh > (headerBand[1] - headerBand[0] + 1)) headerBand = [b[0], b[b.length - 1]];
+      }
+    });
+    if (!headerBand) return null;
+    const hy0 = headerBand[0];
+    const hy1 = headerBand[1];
+
+    // 2. Tìm các đường kẻ dọc ĐẬM ngăn cách NHÂN VIÊN | Nhóm CE | Nhóm DV | Nhóm ICT
+    const bodyY0 = Math.min(h - 12, hy1 + 8);
+    const bodyY1 = Math.max(bodyY0 + 16, h - 10);
+    const yStep = Math.max(2, Math.floor((bodyY1 - bodyY0) / 140));
+    const ys = [];
+    for (let y = bodyY0; y < bodyY1; y += yStep) ys.push(y);
+    if (ys.length < 10) return null;
+
+    const colMean = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      let sLum = 0;
+      for (let i = 0; i < ys.length; i++) sLum += pxAt(x, ys[i]).lum;
+      colMean[x] = sLum / ys.length;
+    }
+
+    const nbr = Math.max(4, Math.round(w * 0.0025));
+    const strong = [];
+    for (let x = Math.max(nbr + 2, Math.round(w * 0.05)); x <= Math.min(w - nbr - 2, Math.round(w * 0.96)); x++) {
+      const bg = (colMean[x - nbr] + colMean[x + nbr]) / 2;
+      if (colMean[x] < 215 && (bg - colMean[x]) > 20) {
+        strong.push({ x, lum: colMean[x] });
+      }
+    }
+    const vGap = Math.max(6, Math.round(w * 0.004));
+    const vGrps = [];
+    strong.forEach((it) => {
+      if (!vGrps.length || it.x - vGrps[vGrps.length - 1][vGrps[vGrps.length - 1].length - 1].x > vGap) vGrps.push([it]);
+      else vGrps[vGrps.length - 1].push(it);
+    });
+    const groupDivs = vGrps.map((g) => g.reduce((best, cur) => (cur.lum < best.lum ? cur : best), g[0]).x);
+    if (!groupDivs.length || groupDivs.length > 5) return null;
+
+    const nvRight = groupDivs[0];
+    if (nvRight < w * 0.045 || nvRight > w * 0.28) return null;
+
+    // Tìm mép phải bảng (đường viền xám đậm nhất nằm ngay trước vùng nền trắng bên trong bảng, bỏ qua lề xám nhạt ngoài trang)
+    let rightEdge = w - 4;
+    let seenOuterBorder = false;
+    let bestRightLum = 255;
+    for (let x = w - 3; x >= Math.round(w * 0.86); x--) {
+      const m = colMean[x];
+      if (!seenOuterBorder) {
+        if (m < bestRightLum) {
+          bestRightLum = m;
+          rightEdge = x;
+        }
+        if (m >= 249 && bestRightLum <= 244) {
+          seenOuterBorder = true;
+          break;
+        }
+      }
+    }
+    if (!seenOuterBorder && bestRightLum > 244) {
+      rightEdge = w - 4;
+    }
+    if (rightEdge - nvRight < w * 0.50) return null;
+
+    // Tìm đường kẻ dọc phân cách STT | NHÂN VIÊN
+    let sttRight = Math.round(nvRight * 0.23);
+    let bestSttFrac = 0;
+    for (let sx = Math.max(8, Math.round(w * 0.01)); sx <= Math.round(nvRight * 0.42); sx++) {
+      let c = 0;
+      for (let i = 0; i < ys.length; i++) {
+        const p = pxAt(sx, ys[i]);
+        if (p.lum >= 185 && p.lum <= 248 && p.sat <= 22) c++;
+      }
+      const f = c / ys.length;
+      if (f > bestSttFrac && f >= 0.50) {
+        bestSttFrac = f;
+        sttRight = sx;
+      }
+    }
+
+    // 3. Dò đường kẻ dọc nhạt giữa các cột chương trình để xác định bước rộng cột đơn baseColW
+    const faintRaw = [];
+    for (let x = nvRight; x <= rightEdge + 1; x++) {
+      let c = 0;
+      for (let i = 0; i < ys.length; i++) {
+        const p = pxAt(x, ys[i]);
+        if (p.lum >= 170 && p.lum <= 248 && p.sat <= 25) c++;
+      }
+      if (c / ys.length >= 0.52) faintRaw.push(x);
+    }
+    const faintGrps = [];
+    faintRaw.forEach((x) => {
+      if (!faintGrps.length || x - faintGrps[faintGrps.length - 1][faintGrps[faintGrps.length - 1].length - 1] > 4) faintGrps.push([x]);
+      else faintGrps[faintGrps.length - 1].push(x);
+    });
+    const faintCenters = faintGrps.map((g) => Math.round(g.reduce((a, b) => a + b, 0) / g.length));
+
+    const faintGaps = [];
+    for (let i = 0; i < faintCenters.length - 1; i++) {
+      const g = faintCenters[i + 1] - faintCenters[i];
+      if (g >= 24 && g <= Math.round(w * 0.14)) faintGaps.push(g);
+    }
+    if (!faintGaps.length) return null;
+    faintGaps.sort((a, b) => a - b);
+    const minG = faintGaps[0];
+    const baseCluster = faintGaps.filter((g) => g <= minG * 1.24);
+    const baseColW = baseCluster[Math.floor(baseCluster.length / 2)];
+    if (!Number.isFinite(baseColW) || baseColW < 24 || baseColW > Math.round(w * 0.14)) return null;
+
+    // Dựng danh sách nhóm (VD: CE | DV | ICT) & chia đều chính xác số cột trong mỗi nhóm theo baseColW
+    const groupEdges = [...groupDivs];
+    if (rightEdge - groupEdges[groupEdges.length - 1] >= baseColW * 0.75) {
+      groupEdges.push(rightEdge);
+    }
+    if (groupEdges.length < 2) return null;
+
+    // Tìm đường kẻ ngang chia Tầng 1 (Nhóm CE/DV/ICT) và Tầng 2 (Tên chương trình) bên trong khối header
+    const hdrH = hy1 - hy0 + 1;
+    let b1End = Math.round(hy0 + hdrH * 0.30);
+    let bestHScore = 255;
+    const hScanX0 = nvRight + 8;
+    const hScanX1 = rightEdge - 8;
+    const hScanStep = Math.max(4, Math.floor((hScanX1 - hScanX0) / 180));
+    const hRowLums = [];
+    for (let y = hy0 + Math.max(10, Math.round(hdrH * 0.18)); y <= hy0 + Math.round(hdrH * 0.45); y++) {
+      hRowLums.length = 0;
+      for (let x = hScanX0; x < hScanX1; x += hScanStep) hRowLums.push(pxAt(x, y).lum);
+      if (hRowLums.length < 10) continue;
+      hRowLums.sort((a, b) => a - b);
+      const p50 = hRowLums[Math.floor(hRowLums.length * 0.50)];
+      const p10 = hRowLums[Math.floor(hRowLums.length * 0.10)];
+      if (p50 < bestHScore && p10 > 180 && p50 < 232) {
+        bestHScore = p50;
+        b1End = y;
+      }
+    }
+    const band1 = { y0: hy0 + 1, y1: Math.max(hy0 + 8, b1End - 1) };
+    const band2 = { y0: b1End + 1, y1: Math.max(b1End + 12, hy1 - 1) };
+
+    const groupSpans = [];
+    const progCols = [];
+    for (let gi = 0; gi < groupEdges.length - 1; gi++) {
+      const gx0 = groupEdges[gi];
+      const gx1 = groupEdges[gi + 1];
+      const spanW = gx1 - gx0;
+      const nCols = Math.max(1, Math.round(spanW / baseColW));
+      const actualCW = spanW / nCols;
+      if (Math.abs(actualCW - baseColW) > Math.max(6, baseColW * 0.16)) return null;
+      const colStart = progCols.length;
+      for (let k = 0; k < nCols; k++) {
+        const cx0 = Math.round(gx0 + k * actualCW);
+        const cx1 = Math.round(gx0 + (k + 1) * actualCW);
+        progCols.push({
+          index: progCols.length,
+          groupIdx: gi,
+          x0: cx0,
+          x1: cx1,
+          headerRect: { x0: cx0 + 2, x1: cx1 - 2, y0: band2.y0, y1: band2.y1 }
+        });
+      }
+      groupSpans.push({
+        groupIdx: gi,
+        x0: gx0,
+        x1: gx1,
+        colStart,
+        colEnd: progCols.length - 1,
+        headerRect: { x0: gx0 + 4, x1: gx1 - 4, y0: band1.y0, y1: band1.y1 }
+      });
+    }
+    if (progCols.length < 4) return null;
+
+    // 4. Dò toàn bộ các dòng dữ liệu (dòng TỔNG + 1..N dòng nhân viên) qua dải chữ cột NHÂN VIÊN
+    const nvX0 = sttRight + 2;
+    const nvX1 = nvRight - 2;
+    const sttX0 = Math.max(2, Math.round(sttRight * 0.15));
+    const sttX1 = Math.max(sttX0 + 4, sttRight - 2);
+
+    const inkYs = [];
+    for (let y = hy1 + 1; y < h - 2; y++) {
+      let dc = 0;
+      for (let x = nvX0; x < nvX1; x++) {
+        if (pxAt(x, y).lum < 165) dc++;
+      }
+      if (dc >= 4) inkYs.push(y);
+    }
+    const rBands = [];
+    inkYs.forEach((y) => {
+      if (!rBands.length || y - rBands[rBands.length - 1][rBands[rBands.length - 1].length - 1] > 3) rBands.push([y]);
+      else rBands[rBands.length - 1].push(y);
+    });
+    const validBands = rBands.filter((b) => (b[b.length - 1] - b[0] + 1) >= 4);
+    if (validBands.length < 2) return null;
+
+    const cys = validBands.map((b) => (b[0] + b[b.length - 1]) / 2);
+    const rDiffs = [];
+    for (let i = 0; i < cys.length - 1; i++) rDiffs.push(cys[i + 1] - cys[i]);
+    rDiffs.sort((a, b) => a - b);
+    const rowStep = rDiffs.length ? rDiffs[Math.floor(rDiffs.length / 2)] : 21;
+
+    const rows = validBands.map((b, idx) => {
+      const cy = cys[idx];
+      const cellY0 = idx === 0 ? (hy1 + 1) : (Math.round((cys[idx - 1] + cy) / 2) + 1);
+      const cellY1 = idx === validBands.length - 1
+        ? Math.min(h - 2, Math.round(cy + rowStep / 2))
+        : (Math.round((cy + cys[idx + 1]) / 2) - 1);
+      let sttDark = 0;
+      for (let y = Math.max(cellY0, b[0] - 1); y <= Math.min(cellY1, b[b.length - 1] + 1); y++) {
+        for (let x = sttX0; x < sttX1; x++) {
+          if (pxAt(x, y).lum < 165) sttDark++;
+        }
+      }
+      return {
+        y0: b[0],
+        y1: b[b.length - 1],
+        cellY0,
+        cellY1,
+        cy: Math.round(cy),
+        hasSttInk: sttDark >= 3,
+        leftPct: (nvX0 / Math.max(1, w)) * 100,
+        star: false,
+        barColor: 'none',
+        indentLevel: idx === 0 && sttDark < 3 ? 'program' : 'staff'
+      };
+    });
+
+    // 5. Cổng xác thực: dòng TỔNG (Row 0) phải có >= 50% số cột chứa chữ % có màu (đỏ / xanh lá) tách rõ khỏi nền ô & watermark!
+    let coloredTongCols = 0;
+    const r0 = rows[0];
+    const rsTmp = [];
+    const gsTmp = [];
+    const bsTmp = [];
+    for (let ci = 0; ci < progCols.length; ci++) {
+      const pc = progCols[ci];
+      const cx0 = pc.x0 + 2;
+      const cx1 = pc.x1 - 2;
+      const cy0 = r0.cellY0 + 1;
+      const cy1 = r0.cellY1 - 1;
+      if (cx1 - cx0 < 8 || cy1 - cy0 < 6) continue;
+      rsTmp.length = 0;
+      gsTmp.length = 0;
+      bsTmp.length = 0;
+      for (let y = cy0; y <= cy1; y++) {
+        for (let x = cx0; x <= cx1; x++) {
+          const p = pxAt(x, y);
+          rsTmp.push(p.r);
+          gsTmp.push(p.g);
+          bsTmp.push(p.b);
+        }
+      }
+      rsTmp.sort((a, b) => a - b);
+      gsTmp.sort((a, b) => a - b);
+      bsTmp.sort((a, b) => a - b);
+      const n = rsTmp.length;
+      if (!n) continue;
+      const bgR = rsTmp[Math.floor(n * 0.75)];
+      const bgG = gsTmp[Math.floor(n * 0.75)];
+      const bgB = bsTmp[Math.floor(n * 0.75)];
+      let colorTextPx = 0;
+      for (let y = cy0; y <= cy1; y++) {
+        for (let x = cx0; x <= cx1; x++) {
+          const p = pxAt(x, y);
+          const dr = bgR - p.r;
+          const dg = bgG - p.g;
+          const db = bgB - p.b;
+          const dist = Math.max(dr, dg, db);
+          const cdrop = dist - Math.min(dr, dg, db);
+          if (cdrop >= 22 && dist >= 28) colorTextPx++;
+        }
+      }
+      if (colorTextPx >= 6) coloredTongCols++;
+    }
+    if (coloredTongCols < Math.max(4, Math.floor(progCols.length * 0.50))) return null;
+
+    return {
+      layout: 'matrix_pct_staff',
+      width: w,
+      height: h,
+      hasHeaderBand: true,
+      headerTopY: hy0,
+      headerBottomY: hy1,
+      band1,
+      band2,
+      sttRight,
+      nvRight,
+      rightEdge,
+      groupSpans,
+      progCols,
+      rows,
+      coloredBarRows: coloredTongCols,
+      staffIndentRows: Math.max(0, rows.length - 1),
+      programIndentRows: progCols.length,
+      colMap: {
+        name: { x0: nvX0, x1: nvX1 }
+      }
+    };
+  }
+
   // ---------------- PHÁT HIỆN HÌNH HỌC BẢNG THI ĐUA NHÂN VIÊN (HỖ TRỢ MA TRẬN MỚI, LƯỚI KẺ Ô 5–6 CỘT & CÂY THANH TIẾN ĐỘ) ----------------
   function detectStaffContestGeometry(canvas) {
     const w = canvas.width;
@@ -2035,7 +2479,11 @@
       return { r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b, sat: Math.max(r, g, b) - Math.min(r, g, b) };
     }
 
-    // -1. Ưu tiên kiểm tra cấu trúc Ma trận theo Nhân viên mới (Nhóm DV / CE / ICT • mỗi CT có 2 cột THỰC HIỆN | TARGET)
+    // -1a. Ưu tiên kiểm tra Ma trận % gọn mới (1–3 nhóm CE/DV/ICT · mỗi CT 1 cột % màu trực tiếp)
+    const compactPctMatrix = detectCompactPctMatrixGeometry(canvas, d, w, h, pxAt);
+    if (compactPctMatrix) return compactPctMatrix;
+
+    // -1b. Kiểm tra Ma trận theo Nhân viên mẫu 2 cột con (THỰC HIỆN | TARGET)
     const matrixGeom = detectStaffMatrixGeometry(canvas, d, w, h, pxAt);
     if (matrixGeom) return matrixGeom;
 
@@ -2589,7 +3037,7 @@
   function isStaffContestImage(canvas) {
     if (!canvas) return false;
     const geom = detectStaffContestGeometry(canvas);
-    if (geom.layout === 'matrix_staff') return true;
+    if (geom.layout === 'matrix_staff' || geom.layout === 'matrix_pct_staff') return true;
     if (geom.rows.length < 3 || geom.coloredBarRows < 2 || geom.staffIndentRows < 2) return false;
     // Phân biệt cây Thi đua Nhân viên (có nhiều cấp thụt lề thật: Chương trình / Siêu thị -> Nhân viên)
     // với bảng BC Thi đua Siêu thị phẳng (tất cả dòng chương trình đều thẳng hàng cùng 1 lề trái, kể cả khi ảnh cắt rộng lề >= 6.4%)
@@ -4271,10 +4719,506 @@
     return { data, orphanStaff: [], geom, rawDump: rawDumpLines.join('\n') };
   }
 
+  // Tách sạch chữ % màu đỏ/xanh lá khỏi cả nền hồng/xanh nhạt lẫn watermark xám (43751 Linh Võ Vũ)
+  function prepareCompactPctMatrixCell(srcCanvas, rect, opts = {}) {
+    const highContrast = Boolean(opts && opts.highContrast);
+    const sw = Math.max(4, Math.round(rect.x1 - rect.x0));
+    const sh = Math.max(4, Math.round(rect.y1 - rect.y0));
+    const rawC = document.createElement('canvas');
+    rawC.width = sw;
+    rawC.height = sh;
+    const rawCtx = rawC.getContext('2d', { willReadFrequently: true });
+    rawCtx.fillStyle = '#ffffff';
+    rawCtx.fillRect(0, 0, sw, sh);
+    rawCtx.drawImage(srcCanvas, rect.x0, rect.y0, sw, sh, 0, 0, sw, sh);
+
+    const img = rawCtx.getImageData(0, 0, sw, sh);
+    const d = img.data;
+    const nPx = sw * sh;
+    const rs = new Uint8Array(nPx);
+    const gs = new Uint8Array(nPx);
+    const bs = new Uint8Array(nPx);
+    for (let i = 0, j = 0; i < nPx; i++, j += 4) {
+      rs[i] = d[j];
+      gs[i] = d[j + 1];
+      bs[i] = d[j + 2];
+    }
+    rs.sort();
+    gs.sort();
+    bs.sort();
+    const bgIdx = Math.min(nPx - 1, Math.floor(nPx * 0.75));
+    const bgR = rs[bgIdx];
+    const bgG = gs[bgIdx];
+    const bgB = bs[bgIdx];
+
+    let minX = sw;
+    let maxX = -1;
+    let minY = sh;
+    let maxY = -1;
+    let inkPx = 0;
+    let greenScore = 0;
+    let redScore = 0;
+
+    const minColorDrop = highContrast ? 16 : 20;
+    const minDist = highContrast ? 22 : 26;
+
+    // Bước 1: Cổng lọc chặt tách ô có chữ màu thật (đỏ / xanh lá) khỏi ô trắng, viền màu ô kế bên & watermark xám
+    let p1MinX = sw;
+    let p1MaxX = -1;
+    let p1MinY = sh;
+    let p1MaxY = -1;
+    for (let y = 1; y < sh - 1; y++) {
+      for (let x = 2; x < sw - 2; x++) {
+        const i = (y * sw + x) * 4;
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        const dr = bgR - r;
+        const dg = bgG - g;
+        const db = bgB - b;
+        const dist = Math.max(dr, dg, db);
+        const minCh = Math.min(dr, dg, db);
+        const cdrop = dist - minCh;
+        if (cdrop >= minColorDrop && dist >= minDist) {
+          inkPx++;
+          if (x < p1MinX) p1MinX = x;
+          if (x > p1MaxX) p1MaxX = x;
+          if (y < p1MinY) p1MinY = y;
+          if (y > p1MaxY) p1MaxY = y;
+          const relGreen = (g - bgG) - (r - bgR);
+          const relRed = (r - bgR) - (g - bgG);
+          if (relGreen > 14) greenScore += relGreen;
+          else if (relRed > 14) redScore += relRed;
+        }
+      }
+    }
+
+    if (inkPx < 6 || p1MaxX < p1MinX || p1MaxY < p1MinY || (p1MaxX - p1MinX + 1) < 4 || (p1MaxY - p1MinY + 1) < 4) {
+      return { canvas: null, hasInk: false, textColor: 'none' };
+    }
+    const textColor = greenScore > redScore * 1.2 ? 'green' : (redScore > greenScore * 1.2 ? 'red' : 'unknown');
+
+    // Bước 2: Dùng tín hiệu màu có hướng làm mặt nạ chặn watermark xám, NHƯNG trích độ đậm nét từ LUMINANCE 1:1 (tránh nhòe khối màu 4:2:0 JPEG & giữ sắc nét 100% dấu chấm "." và dấu phẩy ","!)
+    const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+    const sigMask = highContrast ? 4.0 : 5.5;
+    const minLumDrop = highContrast ? 8 : 11;
+    const lumGain = highContrast ? 3.2 : 2.6;
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const i = (y * sw + x) * 4;
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        const dr = bgR - r;
+        const dg = bgG - g;
+        const db = bgB - b;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const lumDrop = bgLum - lum;
+        const dist = Math.max(dr, dg, db);
+        const cdrop = dist - Math.min(dr, dg, db);
+
+        let sig = 0;
+        if (textColor === 'green') {
+          sig = (dr + db) * 0.5 - dg;
+        } else if (textColor === 'red') {
+          sig = (dg + db) * 0.5 - dr;
+        } else {
+          sig = cdrop;
+        }
+
+        let v = 255;
+        if (sig >= sigMask && lumDrop >= minLumDrop) {
+          // Nhân nhẹ trọng số theo độ sắc màu để mép JPEG chroma mờ xung quanh chữ không bị đậm lây
+          const chromaW = Math.min(1, Math.max(0.45, (sig - (sigMask - 1.5)) / 14));
+          v = Math.max(0, Math.min(255, Math.round(255 - (lumDrop - 5) * lumGain * chromaW)));
+          if (v < 235) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+    }
+
+    if (maxX < minX || maxY < minY) {
+      return { canvas: null, hasInk: false, textColor: 'none' };
+    }
+    const inkW = maxX - minX + 1;
+    const inkH = maxY - minY + 1;
+    if (inkH < 4 || inkW < 4) {
+      return { canvas: null, hasInk: false, textColor: 'none' };
+    }
+
+    rawCtx.putImageData(img, 0, 0);
+
+    const cropX0 = Math.max(0, minX - 2);
+    const cropY0 = Math.max(0, minY - 2);
+    const cropX1 = Math.min(sw, maxX + 3);
+    const cropY1 = Math.min(sh, maxY + 3);
+    const cw = Math.max(4, cropX1 - cropX0);
+    const ch = Math.max(4, cropY1 - cropY0);
+
+    const targetH = highContrast ? 64 : 56;
+    const scale = Math.max(3.5, Math.min(6.5, targetH / ch));
+    const pad = 22;
+    const outW = Math.round(cw * scale) + pad * 2;
+    const outH = Math.round(ch * scale) + pad * 2;
+
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const octx = out.getContext('2d', { willReadFrequently: true });
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, outW, outH);
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(rawC, cropX0, cropY0, cw, ch, pad, pad, Math.round(cw * scale), Math.round(ch * scale));
+
+    return { canvas: out, hasInk: true, inkW, inkH, textColor };
+  }
+
+  function buildCompactNameStrip(srcCanvas, rows, colRect, opts = {}) {
+    const scale = opts.scale || 3.4;
+    const padX = 20;
+    const padY = 18;
+    const sw = Math.max(10, Math.round(colRect.x1 - colRect.x0));
+    const maxSrcH = rows.reduce((acc, rm) => {
+      const y0 = rm.cellY0 !== undefined ? rm.cellY0 : Math.max(0, rm.y0 - 2);
+      const y1 = rm.cellY1 !== undefined ? rm.cellY1 : Math.min(srcCanvas.height, rm.y1 + 2);
+      return Math.max(acc, Math.max(8, y1 - y0));
+    }, 18);
+    const slotH = Math.max(68, Math.round(maxSrcH * scale) + 14);
+    const outW = Math.round(sw * scale) + padX * 2;
+    const outH = rows.length * slotH + padY * 2;
+
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const octx = out.getContext('2d', { willReadFrequently: true });
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, outW, outH);
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+
+    const lumThresh = opts.lumThresh || 198;
+    rows.forEach((rm, idx) => {
+      const srcY0 = rm.cellY0 !== undefined ? rm.cellY0 : Math.max(0, rm.y0 - 2);
+      const srcY1 = rm.cellY1 !== undefined ? rm.cellY1 : Math.min(srcCanvas.height, rm.y1 + 2);
+      const sh = Math.max(8, srcY1 - srcY0);
+
+      // Tăng tương phản chữ mảnh ở ĐỘ PHÂN GIẢI GỐC trước khi phóng to 3.4× để nét mảnh không bị tẩy trắng!
+      const rawC = document.createElement('canvas');
+      rawC.width = sw;
+      rawC.height = sh;
+      const rctx = rawC.getContext('2d', { willReadFrequently: true });
+      rctx.fillStyle = '#ffffff';
+      rctx.fillRect(0, 0, sw, sh);
+      rctx.drawImage(srcCanvas, colRect.x0, srcY0, sw, sh, 0, 0, sw, sh);
+      const img = rctx.getImageData(0, 0, sw, sh);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        let v = 255;
+        if (lum <= lumThresh) {
+          v = Math.max(0, Math.min(255, Math.round((lum - 52) * 1.72)));
+        }
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+      rctx.putImageData(img, 0, 0);
+
+      const drawH = Math.min(slotH - 10, Math.round(sh * scale));
+      const drawW = Math.min(outW - padX * 2, Math.round(sw * (drawH / sh)));
+      const dy = padY + idx * slotH + Math.floor((slotH - drawH) / 2);
+      octx.drawImage(rawC, 0, 0, sw, sh, padX, dy, drawW, drawH);
+    });
+
+    return { canvas: out, slotH, padY };
+  }
+
+  async function scanCompactPctMatrixWithWorkers(srcCanvas, geom, workerVie, numPool, onStep) {
+    const workers = (Array.isArray(numPool) ? numPool : [numPool]).filter(Boolean);
+    const emitStep = (stepIdx, totalSteps) => {
+      if (typeof onStep === 'function') onStep(stepIdx, totalSteps, geom.rows.length);
+    };
+
+    // 1. Đọc tiêu đề phía trên (trái: tên báo cáo + mã ST, phải: Chụp lúc HH:MM DD/MM/YYYY)
+    emitStep(1, 10);
+    let headerText = '';
+    if (geom.headerTopY > 20) {
+      const topLeft = renderMatrixTextCellCanvas(srcCanvas, {
+        x0: 4,
+        x1: Math.round(geom.width * 0.72),
+        y0: 2,
+        y1: geom.headerTopY - 2
+      }, { lumThresh: 175, scale: 3.0 });
+      const topRight = renderMatrixTextCellCanvas(srcCanvas, {
+        x0: Math.round(geom.width * 0.76),
+        x1: geom.width - 4,
+        y0: 2,
+        y1: geom.headerTopY - 2
+      }, { lumThresh: 182, scale: 3.2 });
+      const parts = [];
+      if (topLeft.hasInk && topLeft.canvas) {
+        const rL = await workerVie.recognize(topLeft.canvas);
+        if (rL && rL.data && rL.data.text) parts.push(rL.data.text.trim());
+      }
+      if (topRight.hasInk && topRight.canvas) {
+        const rR = await workerVie.recognize(topRight.canvas);
+        if (rR && rR.data && rR.data.text) parts.push(rR.data.text.trim());
+      }
+      headerText = parts.join('\n');
+    }
+    const head = parseContestHeader(headerText);
+
+    // 2. Đọc tên từng nhóm (Nhóm CE / Nhóm DV / Nhóm ICT) từ tầng tiêu đề 1
+    const groupIdBySpan = [];
+    const groupTextBySpan = [];
+    for (let gi = 0; gi < geom.groupSpans.length; gi++) {
+      const gs = geom.groupSpans[gi];
+      const gCell = renderMatrixTextCellCanvas(srcCanvas, gs.headerRect, { lumThresh: 170, scale: 3.2 });
+      let gTxt = '';
+      if (gCell.hasInk && gCell.canvas) {
+        const rG = await workerVie.recognize(gCell.canvas);
+        gTxt = (rG && rG.data && rG.data.text) ? rG.data.text.replace(/\s+/g, ' ').trim() : '';
+      }
+      groupTextBySpan.push(gTxt);
+      groupIdBySpan.push(normalizeGroupId(gTxt));
+    }
+
+    // 3. Đọc tầng tiêu đề 2: Tên toàn bộ N chương trình (phóng to 4.0× để chữ 8px cực kỳ sắc nét)
+    emitStep(2, 10);
+    const progMeta = [];
+    for (let ci = 0; ci < geom.progCols.length; ci++) {
+      const pc = geom.progCols[ci];
+      const starProbe = detectBand2LeadingStar(srcCanvas, pc.headerRect);
+      const hdrCell = renderMatrixTextCellCanvas(srcCanvas, pc.headerRect, {
+        lumThresh: 172,
+        scale: 4.0,
+        eraseBox: starProbe.eraseBox
+      });
+      let rawHdr = '';
+      if (hdrCell.hasInk && hdrCell.canvas) {
+        const rH = await workerVie.recognize(hdrCell.canvas);
+        rawHdr = (rH && rH.data && rH.data.text)
+          ? rH.data.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(' ')
+          : '';
+      }
+      const hasStarTxt = /[★☆⭐*]/.test(rawHdr);
+      const cleaned = cleanProgramNameAndUnit(rawHdr);
+      const finalName = cleaned.name || rawHdr || `Chương trình ${ci + 1}`;
+      const spanGid = groupIdBySpan[pc.groupIdx] || '';
+      const strictGid = spanGid || classifyContestGroupStrict(finalName) || classifyContestGroup(finalName);
+      progMeta.push({
+        colIndex: ci,
+        rawHeader: rawHdr,
+        name: finalName,
+        unit: cleaned.unit || 'DT',
+        star: Boolean(starProbe.hasStar || hasStarTxt),
+        groupId: strictGid
+      });
+    }
+
+    // Bổ sung bầu chọn nhóm cho span nào lỡ đọc thiếu tầng 1
+    geom.groupSpans.forEach((gs, gi) => {
+      if (groupIdBySpan[gi]) return;
+      const cnts = { ict: 0, service: 0, cegd: 0 };
+      for (let ci = gs.colStart; ci <= gs.colEnd; ci++) {
+        const g = progMeta[ci] && progMeta[ci].groupId;
+        if (g && cnts[g] !== undefined) cnts[g]++;
+      }
+      const ranked = Object.entries(cnts).sort((a, b) => b[1] - a[1]);
+      if (ranked[0][1] > 0) {
+        for (let ci = gs.colStart; ci <= gs.colEnd; ci++) {
+          if (progMeta[ci]) progMeta[ci].groupId = ranked[0][0];
+        }
+      }
+    });
+
+    // 4. Đọc cột NHÂN VIÊN (dòng TỔNG + toàn bộ nhân viên: tăng tương phản ở độ phân giải gốc trước khi phóng 3.4× để chữ nhỏ 8px đen nét tuyệt đối)
+    emitStep(3, 10);
+    const rowCount = geom.rows.length;
+    const staffNamesRaw = new Array(rowCount).fill('');
+    const nameStrip = buildCompactNameStrip(srcCanvas, geom.rows, geom.colMap.name, { scale: 3.4 });
+    const rNames = await workerVie.recognize(nameStrip.canvas);
+    const mappedNames = mapOcrLinesToSlots(rNames && rNames.data && rNames.data.lines, rowCount, nameStrip.slotH, nameStrip.padY);
+
+    let summaryRowIdx = -1;
+    for (let r = 0; r < rowCount; r++) {
+      let txt = String(mappedNames[r] || '').trim();
+      const isLikelyTong = r === 0 && !geom.rows[r].hasSttInk;
+      const sp = splitCodeAndName(txt);
+      const needFallback = !txt || txt.length < 3 || (!isLikelyTong && (!sp.code || sp.code.length < 4));
+      if (needFallback) {
+        const rm = geom.rows[r];
+        const singleCell = renderMatrixTextCellCanvas(srcCanvas, {
+          x0: geom.colMap.name.x0,
+          x1: geom.colMap.name.x1,
+          y0: Math.max(0, rm.cellY0 - 1),
+          y1: Math.min(geom.height, rm.cellY1 + 1)
+        }, { lumThresh: 196, scale: 4.0 });
+        if (singleCell.hasInk && singleCell.canvas) {
+          const rSingle = await workerVie.recognize(singleCell.canvas);
+          const singleTxt = (rSingle && rSingle.data && rSingle.data.text)
+            ? rSingle.data.text.replace(/\s+/g, ' ').trim()
+            : '';
+          if (singleTxt && (singleTxt.length >= txt.length || splitCodeAndName(singleTxt).code.length > sp.code.length)) {
+            txt = singleTxt;
+          }
+        }
+      }
+      staffNamesRaw[r] = txt;
+      const normTxt = stripVn(txt).replace(/[^a-z0-9]/g, '');
+      if (summaryRowIdx === -1 && (isLikelyTong || /^t[o0]ng$/.test(normTxt))) {
+        summaryRowIdx = r;
+      }
+    }
+
+    // 5. Quét song song CHỈ các ô có chữ % màu (bỏ qua ~85% ô trống cực nhanh & không dính watermark!)
+    const numProgs = progMeta.length;
+    const pctGrid = Array.from({ length: numProgs }, () => new Array(rowCount).fill(null));
+    const pctRawGrid = Array.from({ length: numProgs }, () => new Array(rowCount).fill(''));
+    const ocrTasks = [];
+
+    for (let ci = 0; ci < numProgs; ci++) {
+      const pc = geom.progCols[ci];
+      for (let r = 0; r < rowCount; r++) {
+        const rm = geom.rows[r];
+        const cellRect = { x0: pc.x0 + 2, x1: pc.x1 - 2, y0: rm.cellY0 + 1, y1: rm.cellY1 - 1 };
+        const prep = prepareCompactPctMatrixCell(srcCanvas, cellRect, { highContrast: false });
+        if (!prep.hasInk || !prep.canvas) continue;
+
+        ocrTasks.push(async (wNum) => {
+          const readOnce = async (pObj) => {
+            const res = await wNum.recognize(pObj.canvas);
+            const txt = (res && res.data && res.data.text) ? res.data.text.replace(/\s+/g, ' ').trim() : '';
+            const val = parsePercentNum(txt);
+            return { txt, val };
+          };
+          let { txt, val } = await readOnce(prep);
+          const colorMismatch = (val === null) ||
+            (prep.textColor === 'red' && val >= 100) ||
+            (prep.textColor === 'green' && val > 0 && val < 100);
+          if (colorMismatch) {
+            const p2 = prepareCompactPctMatrixCell(srcCanvas, cellRect, { highContrast: true });
+            if (p2.hasInk && p2.canvas) {
+              const r2 = await readOnce(p2);
+              const r2Better = r2.val !== null && (
+                val === null ||
+                (prep.textColor === 'red' && r2.val < 100) ||
+                (prep.textColor === 'green' && r2.val >= 100)
+              );
+              if (r2Better) {
+                txt = r2.txt;
+                val = r2.val;
+              }
+            }
+          }
+          // Tự sửa lỗi OCR rớt dấu chấm thập phân bằng màu chữ thật (Đỏ luôn < 100%, Xanh lá luôn >= 100%)
+          if (val !== null) {
+            if (prep.textColor === 'red' && val >= 100 && val < 1000) {
+              val = Math.round((val / 10) * 10) / 10;
+            } else if (prep.textColor === 'green' && val > 0 && val < 100) {
+              const x10 = Math.round((val * 10) * 10) / 10;
+              if (x10 >= 100) val = x10;
+            }
+          }
+          pctRawGrid[ci][r] = txt;
+          pctGrid[ci][r] = val;
+        });
+      }
+    }
+
+    await runParallelPool(ocrTasks, workers, (done, total) => {
+      const stepNow = 3 + Math.round((done / Math.max(1, total)) * 6);
+      emitStep(Math.min(9, stepNow), 10);
+    });
+
+    // 6. Đóng gói dữ liệu chuẩn với sourceMode: 'matrix_pct' (giữ nguyên 100% %HT dự kiến đọc trực tiếp từ BI)
+    emitStep(10, 10);
+    const parsedStaffMeta = staffNamesRaw.map((raw, r) => {
+      if (r === summaryRowIdx) return { isSummary: true, code: '', name: 'TỔNG' };
+      const sp = splitCodeAndName(raw);
+      return { isSummary: false, code: sp.code, name: sp.name || raw };
+    });
+
+    const programs = progMeta.map((pm, ci) => {
+      const tongPct = summaryRowIdx !== -1 && Number.isFinite(pctGrid[ci][summaryRowIdx]) ? pctGrid[ci][summaryRowIdx] : 0;
+      const staff = [];
+      for (let r = 0; r < rowCount; r++) {
+        if (r === summaryRowIdx) continue;
+        const sm = parsedStaffMeta[r];
+        if (!sm || (!sm.code && !sm.name)) continue;
+        const pVal = pctGrid[ci][r];
+        if (!Number.isFinite(pVal)) continue;
+        staff.push({
+          code: sm.code,
+          name: sm.name,
+          actual: null,
+          target: null,
+          cumPct: null,
+          projPct: pVal,
+          rank: '—'
+        });
+      }
+      return {
+        name: pm.name,
+        unit: pm.unit,
+        groupId: pm.groupId,
+        star: pm.star,
+        actual: null,
+        target: null,
+        cumPct: null,
+        projPct: tongPct,
+        storeRank: '—',
+        staff
+      };
+    });
+
+    const matrixStaff = parsedStaffMeta
+      .filter((sm) => sm && !sm.isSummary && (sm.code || (sm.name && sm.name.split(/\s+/).length >= 2)))
+      .map((sm) => ({ code: sm.code || '', name: sm.name || '' }));
+
+    const data = programs.length
+      ? normalizeData({
+        title: head.title || 'BC THI ĐUA NHÂN VIÊN · LŨY KẾ',
+        storePath: head.storePath,
+        capturedAt: head.capturedAt,
+        updatedAt: Date.now(),
+        sourceMode: 'matrix_pct',
+        projCalculated: true,
+        matrixStaff,
+        programs
+      })
+      : null;
+
+    const rawDumpLines = [
+      `[MATRIX_PCT] Groups=${groupTextBySpan.join(' | ')} | Captured="${head.capturedAt}" | Programs=${progMeta.length} | Rows=${rowCount} | CellsOCR=${ocrTasks.length}`,
+      ...progMeta.map((pm, ci) =>
+        `  CT #${ci + 1}: ${pm.star ? '★ ' : ''}${pm.name} [${pm.unit}] (${pm.groupId}) | TỔNG=${summaryRowIdx !== -1 && pctGrid[ci][summaryRowIdx] !== null ? `${pctGrid[ci][summaryRowIdx]}%` : '—'}`
+      ),
+      ...parsedStaffMeta.map((sm, r) => {
+        if (sm.isSummary) return `  [TỔNG] ${progMeta.map((_, ci) => `${pctGrid[ci][r] ?? '—'}%`).join(' | ')}`;
+        const vals = progMeta.map((pm, ci) => pctGrid[ci][r] !== null ? `${pm.name}:${pctGrid[ci][r]}%` : null).filter(Boolean);
+        return `  [${r}] ${sm.code ? `${sm.code} - ` : ''}${sm.name}: ${vals.join(' • ') || '(0 số)'}`;
+      })
+    ];
+
+    return { data, orphanStaff: [], geom, rawDump: rawDumpLines.join('\n') };
+  }
+
   async function scanSingleCanvasWithWorkers(srcCanvas, workerVie, workerNum, onStep, workerRank = null, numPool = null) {
     const geom = detectStaffContestGeometry(srcCanvas);
     if (!geom.rows.length) {
       throw new Error('Không phát hiện được dòng dữ liệu trong ảnh.');
+    }
+
+    if (geom.layout === 'matrix_pct_staff') {
+      const pool = (Array.isArray(numPool) && numPool.length) ? numPool : [workerNum];
+      return await scanCompactPctMatrixWithWorkers(srcCanvas, geom, workerVie, pool, onStep);
     }
 
     if (geom.layout === 'matrix_staff') {
@@ -4635,7 +5579,13 @@
         if (existingItem) {
           // Nếu ảnh trước đó bị lỗi hoặc dữ liệu tương ứng đã bị xóa -> cho phép dán/chọn lại để quét lại ngay!
           const nvMod = window.SucKhoeNhanVienModule;
-          const hasRoutedData = existingItem.status === 'routed' && Boolean(nvMod && typeof nvMod.getData === 'function' && nvMod.getData());
+          const tgMod = window.SucKhoeTraGopModule;
+          const isTgRouted = existingItem.status === 'routed' && /Trả Góp/i.test(existingItem.detail || '');
+          const hasRoutedData = existingItem.status === 'routed' && (
+            isTgRouted
+              ? Boolean(tgMod && typeof tgMod.getData === 'function' && tgMod.getData())
+              : Boolean(nvMod && typeof nvMod.getData === 'function' && nvMod.getData())
+          );
           const hasContestData = existingItem.status === 'done' && Boolean(tdnvState.data && tdnvState.data.programs && tdnvState.data.programs.length);
           if (existingItem.status === 'error' || (!hasRoutedData && !hasContestData)) {
             existingItem.status = 'pending';
@@ -4757,9 +5707,13 @@
     let workers = null;
     const allRawDumps = [];
     const hadPriorCompletedQueue = tdnvState.queue.some((q) => q.status === 'done');
-    let checkedFreshSessionReset = reanalyzeAll || hadPriorCompletedQueue;
     let accData = reanalyzeAll ? null : tdnvState.data;
-    let accInstallmentData = null;
+    const hadPreBatchData = Boolean(accData && Array.isArray(accData.programs) && accData.programs.length);
+    let checkedFreshSessionReset = !hadPreBatchData || reanalyzeAll || hadPriorCompletedQueue;
+    const existingTgMod = window.SucKhoeTraGopModule;
+    let accInstallmentData = (!reanalyzeAll && existingTgMod && typeof existingTgMod.getData === 'function')
+      ? (existingTgMod.getData() || null)
+      : null;
     let lastExpandedKey = reanalyzeAll ? '' : (tdnvState.lastExpandedKey || '');
     let pendingOrphans = reanalyzeAll ? [] : [...(tdnvState.pendingOrphans || [])];
     let totalStitched = 0;
@@ -4800,7 +5754,7 @@
           });
 
           const srcCanvas = document.createElement('canvas');
-          const maxW = 2400;
+          const maxW = 3200;
           const scale = im.naturalWidth > maxW ? (maxW / im.naturalWidth) : 1;
           srcCanvas.width = Math.round(im.naturalWidth * scale);
           srcCanvas.height = Math.round(im.naturalHeight * scale);
@@ -4810,7 +5764,8 @@
           const nvMod = window.SucKhoeNhanVienModule;
           const tgMod = window.SucKhoeTraGopModule;
           const preGeom = detectStaffContestGeometry(srcCanvas);
-          if (preGeom.layout !== 'matrix_staff' && window.SucKhoeModule && typeof window.SucKhoeModule.detectKpiCardBoxes === 'function') {
+          const isMatrixLayout = preGeom.layout === 'matrix_staff' || preGeom.layout === 'matrix_pct_staff';
+          if (!isMatrixLayout && window.SucKhoeModule && typeof window.SucKhoeModule.detectKpiCardBoxes === 'function') {
             try {
               const kpiBoxes = window.SucKhoeModule.detectKpiCardBoxes(srcCanvas);
               const kpiCols = new Set(kpiBoxes.map((b) => b.col)).size;
@@ -4821,7 +5776,6 @@
               if (kpiChkErr && /KPI Sức Khoẻ Siêu Thị/.test(String(kpiChkErr.message || ''))) throw kpiChkErr;
             }
           }
-          const isMatrixLayout = preGeom.layout === 'matrix_staff';
           const isRevLayout = Boolean(!isMatrixLayout && nvMod && typeof nvMod.isStaffRevenueTableImage === 'function' && nvMod.isStaffRevenueTableImage(srcCanvas));
           const isContestLayout = !isRevLayout && (isMatrixLayout || preGeom.layout === 'bordered_6col' || preGeom.layout === 'bordered_5col' || isStaffContestImage(srcCanvas));
           if (tgMod && typeof tgMod.isInstallmentShareTableImage === 'function' && !isContestLayout && !isRevLayout && tgMod.isInstallmentShareTableImage(srcCanvas)) {
@@ -4865,6 +5819,7 @@
             const parsedRev = await nvMod.analyzeStaffTableCanvas(revCanvas, qItem.dataUrl, {
               ensureTesseract,
               sessionCtx,
+              mergeWithExisting: routedRevenueImgs > 0,
               onProgress: (msg, p) => setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal} (DT QĐ NV): ${msg}`, basePct + Math.round((p / 100) * spanPct))
             });
             if (!stillSameSession()) break;
@@ -4886,7 +5841,7 @@
 
           const scanned = await scanSingleCanvasWithWorkers(srcCanvas, workers.workerVie, workers.workerNum, (b, tot) => {
             const pNow = basePct + Math.round((b / tot) * spanPct);
-            setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal}: ${preGeom.layout === 'matrix_staff' ? `Quét ma trận ${b}/${tot}` : `Quét lô ${b}/${tot}`}...`, pNow);
+            setTdNvProgress(true, `Ảnh ${processedCount}/${liveTotal}: ${isMatrixLayout ? `Quét ma trận ${b}/${tot}` : `Quét lô ${b}/${tot}`}...`, pNow);
           }, workers.workerRank, workers.numPool);
           if (!stillSameSession()) break;
 
@@ -4928,7 +5883,24 @@
             }
           }
 
-          const mergedRes = mergeContestDataSmart(accData, scanned.data, scanned.orphanStaff, lastExpandedKey, pendingOrphans);
+          // Nếu là ảnh ma trận tổng hợp đủ nhiều nhóm (>= 2 nhóm & >= 15 CT) nạp đè đợt cũ -> thay mới sạch để không trộn data cũ
+          const isFullMultiGroupMatrix = Boolean(
+            preGeom.layout === 'matrix_pct_staff' &&
+            scanned.data &&
+            Array.isArray(scanned.data.programs) &&
+            scanned.data.programs.length >= 15 &&
+            new Set(scanned.data.programs.map((p) => p && p.groupId).filter(Boolean)).size >= 2
+          );
+          if (isFullMultiGroupMatrix && successContestImgs === 0 && accData && (!hadPriorCompletedQueue || accData.sourceMode !== 'matrix_pct')) {
+            accData = null;
+            lastExpandedKey = '';
+            pendingOrphans = [];
+            checkedFreshSessionReset = true;
+          }
+
+          const mergedRes = mergeContestDataSmart(accData, scanned.data, scanned.orphanStaff, lastExpandedKey, pendingOrphans, {
+            sameBatch: successContestImgs > 0
+          });
           accData = mergedRes.data;
           lastExpandedKey = mergedRes.lastExpandedKey;
           pendingOrphans = mergedRes.pendingOrphans || [];
@@ -4941,11 +5913,17 @@
           const newExpCnt = scanned.data ? scanned.data.programs.filter((p) => p.staff && p.staff.length).length : 0;
           const newProgCnt = scanned.data ? scanned.data.programs.length : 0;
           const newStaffCnt = (scanned.data ? scanned.data.programs.reduce((a, p) => a + (p.staff ? p.staff.length : 0), 0) : 0) + scanned.orphanStaff.length;
+          const isPctMxDone = preGeom.layout === 'matrix_pct_staff';
+          const mxStaffCount = (isPctMxDone && scanned.data && Array.isArray(scanned.data.matrixStaff)) ? scanned.data.matrixStaff.length : 0;
           qItem.status = 'done';
-          const ctLabel = newExpCnt > 0 ? `${newExpCnt} CT` : (newProgCnt > 0 ? `${newProgCnt} CT` : (scanned.orphanStaff.length ? 'Nối CT' : '0 CT'));
-          qItem.detail = mergedRes.stitchedCount > 0
-            ? `✓ ${ctLabel} • ${newStaffCnt} NV (+nối ${mergedRes.stitchedCount})`
-            : `✓ ${ctLabel} • ${newStaffCnt} NV`;
+          const ctLabel = isPctMxDone
+            ? `${newProgCnt} CT`
+            : (newExpCnt > 0 ? `${newExpCnt} CT` : (newProgCnt > 0 ? `${newProgCnt} CT` : (scanned.orphanStaff.length ? 'Nối CT' : '0 CT')));
+          qItem.detail = isPctMxDone
+            ? `✓ Ma trận % • ${ctLabel} • ${mxStaffCount || newStaffCnt} NV`
+            : (mergedRes.stitchedCount > 0
+              ? `✓ ${ctLabel} • ${newStaffCnt} NV (+nối ${mergedRes.stitchedCount})`
+              : `✓ ${ctLabel} • ${newStaffCnt} NV`);
 
           // Hiển thị kết quả tăng dần ngay sau mỗi ảnh xong để người dùng xem tức thì
           if (accData) {
@@ -4980,7 +5958,7 @@
       }
 
       const expTotal = accData ? accData.programs.filter((p) => p.staff && p.staff.length).length : 0;
-      const pendingOrphanStaff = pendingOrphans.reduce((sum, g) => sum + ((g && g.staff) ? g.staff.length : 0), 0);
+      const pendingOrphanStaff = pendingOrphans.reduce((sum, g) => sum + (Array.isArray(g) ? g.length : ((g && g.staff) ? g.staff.length : 0)), 0);
       const parts = [];
       if (successContestImgs > 0) parts.push(`${successContestImgs} ảnh Thi đua NV (${expTotal} CT có chi tiết NV)`);
       if (routedRevenueImgs > 0) parts.push(`${routedRevenueImgs} ảnh tự nhận diện → DT QĐ NV`);
@@ -5121,13 +6099,32 @@
     const onlyListed = Boolean(hasRoster && roster.onlyListed !== false);
     let activeTeam = getActiveStoreTeam();
 
-    // Khi chưa cấu hình DS NV và đang đọc bảng Ma trận: suy ra đội bán hàng có giao Target (>0) để tự phát hiện NV 0 số
+    // Khi chưa cấu hình DS NV và đang đọc bảng Ma trận: suy ra đội bán hàng có giao Target (>0) hoặc từ danh sách dòng NV của Ma trận % để tự phát hiện NV 0 số
     if (!activeTeam.length && rawPrograms.length) {
       const targetTeamMap = new Map();
       let seq = 0;
+      if (data && Array.isArray(data.matrixStaff) && data.matrixStaff.length) {
+        data.matrixStaff.forEach((st) => {
+          if (!st || (!st.code && !st.name)) return;
+          const k = staffUniqueKey(st);
+          if (!targetTeamMap.has(k)) {
+            targetTeamMap.set(k, {
+              code: st.code || '',
+              name: st.name || '',
+              role: st.role || '',
+              targetEnabled: true,
+              inRoster: true,
+              rosterOrder: seq++
+            });
+          }
+        });
+      }
       rawPrograms.forEach((p) => {
         (p && p.staff ? p.staff : []).forEach((st) => {
-          if (!st || !Number.isFinite(st.target) || st.target <= 0) return;
+          if (!st) return;
+          const hasValidMetric = (Number.isFinite(st.target) && st.target > 0) ||
+            (Boolean(data && data.sourceMode === 'matrix_pct') && Number.isFinite(st.projPct));
+          if (!hasValidMetric) return;
           const k = staffUniqueKey(st);
           if (!targetTeamMap.has(k)) {
             targetTeamMap.set(k, {
@@ -5150,13 +6147,17 @@
     });
 
     // Đồng bộ trực tiếp danh sách nhân viên trong từng chương trình khớp với Cấu hình DS NV
-    const isMatrixData = Boolean(data && (data.sourceMode === 'matrix' || data.projCalculated));
+    const isPctMatrixData = Boolean(data && data.sourceMode === 'matrix_pct');
+    const isMatrixData = Boolean(data && (data.sourceMode === 'matrix' || isPctMatrixData || data.projCalculated));
     let hiddenOutsideKeys = new Set();
     const programs = rawPrograms.map((p) => {
       const hasRawStaff = Boolean(p.staff && p.staff.length > 0);
       if (!hasRawStaff) {
-        // Với ảnh Ma trận: cột đã quét có Target > 0 và Thực hiện = 0 (chưa có ai phát sinh số) vẫn phải tính là ngành đã quét (0% cho mọi NV)
-        const isZeroMatrixCol = Boolean(isMatrixData && Number.isFinite(p.target) && p.target > 0 && p.actual === 0);
+        // Với ảnh Ma trận: cột đã quét (Target > 0 & Thực hiện = 0, hoặc ma trận % có cột 0%) vẫn tính là ngành đã quét (0% cho mọi NV)
+        const isZeroMatrixCol = Boolean(
+          (isPctMatrixData && Number.isFinite(p.projPct)) ||
+          (isMatrixData && Number.isFinite(p.target) && p.target > 0 && p.actual === 0)
+        );
         return { ...p, isExpanded: isZeroMatrixCol, staff: [] };
       }
       const res = syncProgramStaffWithRoster(p.staff, p.unit, roster, rosterOrderByKey);
@@ -5195,9 +6196,9 @@
           role: m.role,
           inRoster: true,
           rosterOrder: m.rosterOrder ?? 9999,
-          actual: 0,
-          target: perTarget,
-          cumPct: 0,
+          actual: isPctMatrixData ? null : 0,
+          target: isPctMatrixData ? null : perTarget,
+          cumPct: isPctMatrixData ? null : 0,
           projPct: 0,
           status: 'miss',
           rank: '0 số',
@@ -5283,7 +6284,10 @@
             });
           } else {
             rec.missCount++;
-            if (st.isZeroMissing || (st.actual || 0) <= 0) rec.zeroCount++;
+            const isZeroPerf = Boolean(st.isZeroMissing) || (
+              Number.isFinite(st.actual) ? st.actual <= 0 : (!Number.isFinite(st.projPct) || st.projPct <= 0)
+            );
+            if (isZeroPerf) rec.zeroCount++;
             if (!Number.isFinite(st.projPct) || st.projPct < 60) {
               rec.weakProgs.push(`${p.name} (${fmtPct(st.projPct)})`);
             }
@@ -5853,8 +6857,11 @@
       const rankCls = idx === 0 ? ' is-r1' : (idx === 1 ? ' is-r2' : (idx === 2 ? ' is-r3' : ''));
       const rateTone = row.rate >= 80 ? 'is-pass' : (row.rate >= 40 ? 'is-near' : 'is-miss');
       const cellsHtml = row.cells.map((cell) => {
+        const hasActTgt = cell.actual !== null || cell.target !== null;
         const tip = cell.entry
-          ? `${row.name} • ${cell.progName}: TH ${fmtVal(cell.actual, cell.unit)} / Target ${fmtVal(cell.target, cell.unit)} • DK ${cell.text}`
+          ? (hasActTgt
+            ? `${row.name} • ${cell.progName}: TH ${fmtVal(cell.actual, cell.unit)} / Target ${fmtVal(cell.target, cell.unit)} • DK ${cell.text}`
+            : `${row.name} • ${cell.progName}: Dự kiến ${cell.text}`)
           : `${row.name} • ${cell.progName}: Chưa có dữ liệu`;
         return `<td class="sk-tdnv-mx-cell is-${cell.tone}" title="${esc(tip)}">${esc(cell.text)}</td>`;
       }).join('');
@@ -6396,7 +7403,8 @@
     host.classList.add('is-visible');
 
     // Tự đồng bộ lại hệ số dự kiến BI nếu Tab 1 (Sức Khoẻ Siêu Thị / BC Thi đua) vừa tải hoặc cập nhật sau
-    if (tdnvState.data && (tdnvState.data.sourceMode === 'matrix' || tdnvState.data.projCalculated)) {
+    // (Không tính lại với ma trận % trực tiếp `matrix_pct` vì %HT dự kiến đã đọc thẳng từ BI)
+    if (tdnvState.data && tdnvState.data.sourceMode !== 'matrix_pct' && (tdnvState.data.sourceMode === 'matrix' || tdnvState.data.projCalculated)) {
       const curProj = tdnvState.data.projInfo;
       const freshProj = resolveContestProjectionInfo(tdnvState.data, tdnvState.data.programs);
       const projChanged = !curProj ||
@@ -6470,7 +7478,7 @@
                             ${e.isZeroMissing ? '<span class="sk-tdnv-zero-badge">0 số</span>' : ''}
                           </div>
                           <div class="sk-tdnv-entry-nums">
-                            <span class="sk-tdnv-entry-val">${fmtVal(e.actual, e.unit)} / ${fmtVal(e.target, e.unit)}</span>
+                            ${(e.actual !== null || e.target !== null) ? `<span class="sk-tdnv-entry-val">${fmtVal(e.actual, e.unit)} / ${fmtVal(e.target, e.unit)}</span>` : ''}
                             <span class="sk-nv-ht-pill ${eTone}">${fmtPct(e.projPct)}</span>
                             <span class="sk-tdnv-rem-chip${remTxt ? ' is-neg' : ''}" title="${remTxt ? `Còn lại: ${remTxt}` : ''}">${esc(remTxt)}</span>
                           </div>
@@ -6515,7 +7523,7 @@
                     ${st.isZeroMissing ? '<span class="sk-tdnv-zero-badge">0 số</span>' : ''}
                   </div>
                   <div class="sk-tdnv-entry-nums">
-                    <span class="sk-tdnv-entry-val">${fmtVal(st.actual, p.unit)} / ${fmtVal(st.target, p.unit)}</span>
+                    ${(st.actual !== null || st.target !== null) ? `<span class="sk-tdnv-entry-val">${fmtVal(st.actual, p.unit)} / ${fmtVal(st.target, p.unit)}</span>` : ''}
                     <span class="sk-nv-ht-pill ${stTone}">${fmtPct(st.projPct)}</span>
                     <span class="sk-tdnv-rem-chip${remTxt ? ' is-neg' : ''}" title="${remTxt ? `Còn lại: ${remTxt}` : ''}">${esc(remTxt)}</span>
                   </div>
@@ -6534,7 +7542,7 @@
                 ${hasStaff ? `<span class="sk-tdnv-nv-cnt">${p.staff.length} NV${zeroList.length ? ` • ${zeroList.length} 0s` : ''}</span>` : ''}
               </div>
               <div class="sk-tdnv-staff-head-right">
-                <span class="sk-tdnv-entry-val">${fmtVal(p.actual, p.unit)} / ${fmtVal(p.target, p.unit)}</span>
+                ${(p.actual !== null || p.target !== null) ? `<span class="sk-tdnv-entry-val">${fmtVal(p.actual, p.unit)} / ${fmtVal(p.target, p.unit)}</span>` : ''}
                 <span class="sk-nv-ht-pill ${tone}">${fmtPct(p.projPct)}</span>
                 ${hasStaff ? `<button type="button" class="sk-tdnv-staff-png-btn" data-tdnv-export-one="${esc(p.key)}" title="Chụp ảnh riêng ngành hàng ${esc(p.name)}" aria-label="Chụp ảnh riêng ${esc(p.name)}">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -6554,7 +7562,7 @@
         : `<div class="sk-tdnv-empty-note">Không có ngành hàng hoặc nhân viên nào phù hợp bộ lọc.</div>`;
     }
 
-    const projInfo = d.projInfo || null;
+    const projInfo = (d.sourceMode === 'matrix_pct') ? null : (d.projInfo || null);
     const projControlHtml = projInfo ? (() => {
       const daysOpts = [`<option value="auto"${!d.projDaysOverride ? ' selected' : ''}>Tự động (${projInfo.elapsedDays}/${projInfo.daysInMonth} ngày)</option>`];
       for (let dayOpt = 1; dayOpt <= projInfo.daysInMonth; dayOpt++) {
@@ -6843,10 +7851,12 @@
     targets.forEach((p) => {
       const ico = p.status === 'pass' ? '✅' : (p.status === 'near' ? '🟡' : '🔴');
       const zeros = stats.zeroByProgKey.get(p.key) || [];
-      lines.push(`${ico} ${p.star ? '★ ' : ''}${p.name} [${p.unit}]: ${fmtVal(p.actual, p.unit)}/${fmtVal(p.target, p.unit)} → ${fmtPct(p.projPct)} DK`);
+      const pMetric = (p.actual !== null || p.target !== null) ? `${fmtVal(p.actual, p.unit)}/${fmtVal(p.target, p.unit)} → ${fmtPct(p.projPct)} DK` : `${fmtPct(p.projPct)} DK`;
+      lines.push(`${ico} ${p.star ? '★ ' : ''}${p.name} [${p.unit}]: ${pMetric}`);
       (p.staff || []).forEach((st) => {
         const sIco = st.status === 'pass' ? '✓' : (st.status === 'near' ? '•' : '✕');
-        lines.push(`   ${sIco} ${st.code ? `${st.code} - ` : ''}${st.name}: ${fmtVal(st.actual, p.unit)}/${fmtVal(st.target, p.unit)} (${fmtPct(st.projPct)}) — ${st.rank}`);
+        const sMetric = (st.actual !== null || st.target !== null) ? `${fmtVal(st.actual, p.unit)}/${fmtVal(st.target, p.unit)} (${fmtPct(st.projPct)})` : `${fmtPct(st.projPct)}`;
+        lines.push(`   ${sIco} ${st.code ? `${st.code} - ` : ''}${st.name}: ${sMetric} — ${st.rank}`);
       });
       if (zeros.length) {
         lines.push(`   ⚠️ Chưa có số (0): ${zeros.map((z) => z.name).join(', ')}`);
@@ -7078,7 +8088,7 @@
       d.capturedAt ? `Chụp lúc ${d.capturedAt}` : '',
       d.projInfo ? `${d.projInfo.shortLabel} (${d.projInfo.factorTxt})` : '',
       singleProg
-        ? `TH: ${fmtVal(singleProg.actual, singleProg.unit)} / Target: ${fmtVal(singleProg.target, singleProg.unit)} • DK ${fmtPct(singleProg.projPct)} • ${singleProgShownCount} NV${(tdnvState.showZeroStaff && singleProgZeros.length) ? ` (${singleProgZeros.length} 0s)` : ''}`
+        ? `${(singleProg.actual !== null || singleProg.target !== null) ? `TH: ${fmtVal(singleProg.actual, singleProg.unit)} / Target: ${fmtVal(singleProg.target, singleProg.unit)} • ` : ''}DK ${fmtPct(singleProg.projPct)} • ${singleProgShownCount} NV${(tdnvState.showZeroStaff && singleProgZeros.length) ? ` (${singleProgZeros.length} 0s)` : ''}`
         : `${progsToDraw.length} chương trình • Đạt ${fmtPct(stats.cellPassRate)} lượt NV`
     ].filter(Boolean).join('  •  ');
     ctx.fillStyle = '#cbd5e1';
@@ -7204,7 +8214,8 @@
       rrect(ctx, bx, by, barW, bh, 4);
       ctx.fillStyle = '#e2e8f0';
       ctx.fill();
-      const fillRatio = Math.min(1, Math.max(item.isZeroMissing ? 0 : 0.03, ((item.cumPct || 0) / 100)));
+      const barPctVal = Number.isFinite(item.cumPct) ? item.cumPct : (Number.isFinite(item.projPct) ? item.projPct : 0);
+      const fillRatio = Math.min(1, Math.max(item.isZeroMissing || barPctVal <= 0 ? 0 : 0.03, barPctVal / 100));
       if (fillRatio > 0) {
         rrect(ctx, bx, by, Math.round(barW * fillRatio), bh, 4);
         ctx.fillStyle = toneColor;
@@ -7505,7 +8516,7 @@
     };
 
     const nearList = entries.filter((e) => e.status === 'near');
-    const zeroList = entries.filter((e) => e.isZeroMissing || (e.actual || 0) <= 0);
+    const zeroList = entries.filter((e) => e.isZeroMissing || (Number.isFinite(e.actual) ? e.actual <= 0 : (!Number.isFinite(e.projPct) || e.projPct <= 0)));
     const footNotes = [];
     if (rec.passCount === entries.length) {
       footNotes.push({ color: '#15803d', text: `🎉 Xuất sắc! Hoàn thành dự kiến 100% toàn bộ ${entries.length} chương trình thi đua.` });
@@ -7760,7 +8771,8 @@
       rrect(ctx, pbx, pby, barW, pbh, 4);
       ctx.fillStyle = '#e2e8f0';
       ctx.fill();
-      const fillRatio = Math.min(1, Math.max(e.isZeroMissing ? 0 : 0.03, ((e.cumPct || 0) / 100)));
+      const barPctVal = Number.isFinite(e.cumPct) ? e.cumPct : (Number.isFinite(e.projPct) ? e.projPct : 0);
+      const fillRatio = Math.min(1, Math.max(e.isZeroMissing || barPctVal <= 0 ? 0 : 0.03, barPctVal / 100));
       if (fillRatio > 0) {
         rrect(ctx, pbx, pby, Math.round(barW * fillRatio), pbh, 4);
         ctx.fillStyle = toneColor;

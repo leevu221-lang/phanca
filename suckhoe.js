@@ -5289,18 +5289,21 @@
         }
       }
     }
+    const scanningNow = isAnyScanning();
     if (window.SucKhoeNhanVienModule) {
       if (!pendingSet.has('staffRoster') && typeof window.SucKhoeNhanVienModule.setRoster === 'function') {
         window.SucKhoeNhanVienModule.setRoster(data.staffRoster || null);
       }
-      if (!pendingSet.has('staffHealth')) {
+      const localNvData = typeof window.SucKhoeNhanVienModule.getData === 'function' ? window.SucKhoeNhanVienModule.getData() : null;
+      if (!scanningNow && shouldAcceptRemoteField('staffHealth', localNvData, data.staffHealth)) {
         if (data.staffHealth) {
           window.SucKhoeNhanVienModule.setData(data.staffHealth);
         } else if (typeof window.SucKhoeNhanVienModule.clearData === 'function') {
           window.SucKhoeNhanVienModule.clearData();
         }
       }
-      if (!pendingSet.has('realtimeStaffHealth')) {
+      const localRtNvData = typeof window.SucKhoeNhanVienModule.getRealtimeData === 'function' ? window.SucKhoeNhanVienModule.getRealtimeData() : null;
+      if (!scanningNow && shouldAcceptRemoteField('realtimeStaffHealth', localRtNvData, data.realtimeStaffHealth)) {
         if (data.realtimeStaffHealth && typeof window.SucKhoeNhanVienModule.setRealtimeData === 'function') {
           window.SucKhoeNhanVienModule.setRealtimeData(data.realtimeStaffHealth);
         } else if (typeof window.SucKhoeNhanVienModule.clearRealtimeData === 'function') {
@@ -5308,18 +5311,24 @@
         }
       }
     }
-    if (window.SucKhoeThiDuaNhanVienModule && !pendingSet.has('staffContest')) {
-      if (data.staffContest) {
-        window.SucKhoeThiDuaNhanVienModule.setData(data.staffContest);
-      } else if (typeof window.SucKhoeThiDuaNhanVienModule.clearData === 'function') {
-        window.SucKhoeThiDuaNhanVienModule.clearData();
+    if (window.SucKhoeThiDuaNhanVienModule) {
+      const localTdNv = typeof window.SucKhoeThiDuaNhanVienModule.getData === 'function' ? window.SucKhoeThiDuaNhanVienModule.getData() : null;
+      if (!scanningNow && shouldAcceptRemoteField('staffContest', localTdNv, data.staffContest)) {
+        if (data.staffContest) {
+          window.SucKhoeThiDuaNhanVienModule.setData(data.staffContest);
+        } else if (typeof window.SucKhoeThiDuaNhanVienModule.clearData === 'function') {
+          window.SucKhoeThiDuaNhanVienModule.clearData();
+        }
       }
     }
-    if (window.SucKhoeTraGopModule && !pendingSet.has('staffInstallment')) {
-      if (data.staffInstallment) {
-        window.SucKhoeTraGopModule.setData(data.staffInstallment);
-      } else if (typeof window.SucKhoeTraGopModule.clearData === 'function') {
-        window.SucKhoeTraGopModule.clearData();
+    if (window.SucKhoeTraGopModule) {
+      const localTg = typeof window.SucKhoeTraGopModule.getData === 'function' ? window.SucKhoeTraGopModule.getData() : null;
+      if (!scanningNow && shouldAcceptRemoteField('staffInstallment', localTg, data.staffInstallment)) {
+        if (data.staffInstallment) {
+          window.SucKhoeTraGopModule.setData(data.staffInstallment);
+        } else if (typeof window.SucKhoeTraGopModule.clearData === 'function') {
+          window.SucKhoeTraGopModule.clearData();
+        }
       }
     }
     if (window.SucKhoeThuongModule && !pendingSet.has('rewardRuleConfig') && typeof window.SucKhoeThuongModule.setRuleConfig === 'function') {
@@ -5424,7 +5433,7 @@
   }
 
   function ensureStoreCloudFresh(force = false) {
-    if (!skState.storeCode || skState.scanning) return;
+    if (!skState.storeCode || isAnyScanning()) return;
     if (skState.pendingTargetSync) {
       syncTargetOverridesToCloud();
     }
