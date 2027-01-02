@@ -2562,10 +2562,14 @@
       else if (skState.syncState === 'offline') syncDot.classList.add('is-offline');
     }
     if (syncLabel) {
-      if (skState.syncState === 'live') syncLabel.textContent = 'Đồng bộ trực tiếp mọi thiết bị';
-      else if (skState.syncState === 'syncing') syncLabel.textContent = 'Đang đồng bộ...';
-      else if (skState.syncState === 'offline') syncLabel.textContent = 'Đang lưu tạm trên máy (ngoại tuyến)';
-      else syncLabel.textContent = skState.syncText || 'Đang kết nối...';
+      const appV = (typeof window !== 'undefined' && window.__PHANCA_APP_VERSION)
+        ? String(window.__PHANCA_APP_VERSION).replace(/^.*_(v\d+)$/i, '$1')
+        : '';
+      const vSuffix = appV ? ` · ${appV}` : '';
+      if (skState.syncState === 'live') syncLabel.textContent = `Đồng bộ trực tiếp mọi thiết bị${vSuffix}`;
+      else if (skState.syncState === 'syncing') syncLabel.textContent = `Đang đồng bộ...${vSuffix}`;
+      else if (skState.syncState === 'offline') syncLabel.textContent = `Đang lưu tạm trên máy (ngoại tuyến)${vSuffix}`;
+      else syncLabel.textContent = `${skState.syncText || 'Đang kết nối...'}${vSuffix}`;
     }
     renderStoreSwitcherUi();
   }

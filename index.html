@@ -142,7 +142,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20270102_v326';
+        window.__PHANCA_APP_VERSION = '20270102_v327';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -172,13 +172,14 @@
             .then(function (data) {
               var remoteV = data && data.v ? String(data.v) : '';
               if (!remoteV || remoteV === window.__PHANCA_APP_VERSION) return;
-              var key = 'phanca_auto_reloaded_v';
-              var already = '';
-              try { already = sessionStorage.getItem(key) || ''; } catch (err) { }
-              if (already === remoteV) return;
-              try { sessionStorage.setItem(key, remoteV); } catch (err) { }
+              var key = 'phanca_auto_reloaded_v_' + remoteV;
+              var tries = 0;
+              try { tries = parseInt(sessionStorage.getItem(key) || '0', 10) || 0; } catch (err) { }
+              if (tries >= 2) return;
+              try { sessionStorage.setItem(key, String(tries + 1)); } catch (err) { }
               var nextParams = new URLSearchParams(window.location.search || '');
               nextParams.set('v', remoteV);
+              if (tries >= 1) nextParams.set('_r', String(Date.now()).slice(-6));
               var livePathStr = String(window.location.pathname || '');
               var liveSubPath = livePathStr.indexOf(appRootPath) === 0 ? livePathStr.slice(appRootPath.length) : '';
               var livePathM = liveSubPath.match(/^(phanca|toroi|8nttt|phieuboctham|popup|sticker|tracuuphieumuahang|trienkhai|suckhoesieuthi|baocaocvst|baocao8nttt|baocaotruyenthong|sosanhgia)\/?$/i);
@@ -7770,13 +7771,13 @@ RẺ HƠN</textarea>
 
   <!-- Triển Khai, Sức Khoẻ Siêu Thị & Báo Cáo CVST Module Scripts (nạp trước flyer.js) -->
   <script src="trienkhai.js?v=20261227_v10"></script>
-  <script src="suckhoe-thidua.js?v=20270102_v29"></script>
+  <script src="suckhoe-thidua.js?v=20270102_v30"></script>
   <script src="suckhoe-thuong.js?v=20270102_v20"></script>
   <script src="suckhoe-nhanvien.js?v=20270102_v41"></script>
   <script src="suckhoe-tragop.js?v=20270102_v3"></script>
-  <script src="suckhoe-thidua-nv.js?v=20270102_v47"></script>
+  <script src="suckhoe-thidua-nv.js?v=20270102_v48"></script>
   <script src="suckhoe-tonghop-nv.js?v=20261230_v2"></script>
-  <script src="suckhoe.js?v=20270102_v56"></script>
+  <script src="suckhoe.js?v=20270102_v57"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
   <script src="baocao8nttt.js?v=20261228_v11"></script>
   <script src="baocaotruyenthong.js?v=20261231_v4"></script>
