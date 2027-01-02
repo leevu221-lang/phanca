@@ -45,8 +45,20 @@
     return ssgState.proxyUrl || '';
   }
 
+  function isDmclExtensionReady() {
+    try {
+      return Boolean(
+        ssgState.dmclExtReady ||
+        (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.ssgDmclExt)
+      );
+    } catch (e) {
+      return Boolean(ssgState.dmclExtReady);
+    }
+  }
+
   function isCloudProxyBlockedForSite(siteId) {
-    return siteId === 'dmcl' && !getEffectiveProxyForSite('dmcl');
+    if (siteId !== 'dmcl') return false;
+    return !isDmclExtensionReady() && !getEffectiveProxyForSite('dmcl');
   }
 
   function resolveEffectiveProxyUrl(raw) {
@@ -121,6 +133,7 @@
     initialized: false,
     proxyUrl: '',
     dmclProxyUrl: '',
+    dmclExtReady: false,
     query: '',
     dmxPrice: 0,
     searching: false,
@@ -1041,6 +1054,61 @@
     }, 220);
   }
 
+  // ---------------- CẦU NỐI TIỆN ÍCH CHROME (LẤY GIÁ ĐM CHỢ LỚN TRỰC TIẾP) ----------------
+  const dmclExtPending = new Map();
+  let dmclExtSeq = 0;
+
+  function fetchDmclViaExtension(query, forceFresh = false) {
+    return new Promise((resolve, reject) => {
+      const reqId = `ssg_dmcl_${Date.now()}_${++dmclExtSeq}`;
+      const timer = setTimeout(() => {
+        dmclExtPending.delete(reqId);
+        reject(new Error('Tiện ích Chrome quá thời gian chờ'));
+      }, 10500);
+      dmclExtPending.set(reqId, { resolve, reject, timer });
+      try {
+        window.postMessage({
+          type: 'SSG_DMCL_EXT_REQ',
+          reqId,
+          query: String(query || ''),
+          forceFresh: Boolean(forceFresh)
+        }, '*');
+      } catch (err) {
+        clearTimeout(timer);
+        dmclExtPending.delete(reqId);
+        reject(err);
+      }
+    });
+  }
+
+  function initDmclExtensionBridge() {
+    if (typeof window === 'undefined') return;
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.ssgDmclExt) {
+      ssgState.dmclExtReady = true;
+    }
+    window.addEventListener('message', (ev) => {
+      if (!ev || ev.source !== window || !ev.data) return;
+      const d = ev.data;
+      if (d.type === 'SSG_DMCL_EXT_READY') {
+        if (!ssgState.dmclExtReady) {
+          ssgState.dmclExtReady = true;
+          if (ssgState.initialized) renderView();
+        }
+        return;
+      }
+      if (d.type === 'SSG_DMCL_EXT_RES' && d.reqId && dmclExtPending.has(d.reqId)) {
+        const entry = dmclExtPending.get(d.reqId);
+        dmclExtPending.delete(d.reqId);
+        clearTimeout(entry.timer);
+        if (d.ok) entry.resolve(Array.isArray(d.items) ? d.items : []);
+        else entry.reject(new Error(d.error || 'Lỗi tiện ích ĐM Chợ Lớn'));
+      }
+    });
+    try {
+      window.postMessage({ type: 'SSG_DMCL_EXT_PING' }, '*');
+    } catch (e) { }
+  }
+
   function recordSearchHistory(name, dmxPrice) {
     const clean = String(name || '').trim();
     if (!clean) return;
@@ -1139,9 +1207,33 @@
     const proxyTargets = targetSites.filter((c) => !c.directCors);
     if (proxyTargets.length) {
       proxyTargets.forEach((c) => {
+        // Ưu tiên 1 cho Điện Máy Chợ Lớn: Tiện ích Chrome (0đ, 0 server, chạy thẳng bằng IP VN máy tính!)
+        if (c.id === 'dmcl' && isDmclExtensionReady()) {
+          tasks.push((async () => {
+            try {
+              const items = await fetchDmclViaExtension(q, forceFresh);
+              applySiteItems(c.id, items, 'extension');
+            } catch (err) {
+              // Nếu tiện ích lỗi và có Proxy VN dự phòng thì gọi dự phòng
+              const fallbackVn = getEffectiveProxyForSite('dmcl');
+              if (fallbackVn) {
+                try {
+                  const pr = await fetchViaProxy(fallbackVn, q, 'dmcl', forceFresh);
+                  const r = pr && pr.dmcl;
+                  if (r && r.ok) {
+                    applySiteItems(c.id, r.items || [], 'proxy');
+                    return;
+                  }
+                } catch (e2) { }
+              }
+              applySiteError(c.id, String(err && err.message ? err.message : err), 'error');
+            }
+          })());
+          return;
+        }
         const siteProxy = getEffectiveProxyForSite(c.id);
         // Riêng Điện Máy Chợ Lớn chỉ nhận IP Việt Nam:
-        // nếu chưa gắn Proxy VN riêng (dmcl-proxy.php / dmcl-vn-proxy.js) -> mở sẵn chế độ xem 1 chạm (0ms, không chờ lỗi 8,5s)
+        // nếu chưa cài Tiện ích Chrome và chưa gắn Proxy VN riêng -> mở sẵn chế độ xem 1 chạm (0ms, không chờ lỗi 8,5s)
         if (isCloudProxyBlockedForSite(c.id)) {
           ssgState.results[c.id] = {
             status: 'manual_quick',
@@ -1994,7 +2086,7 @@
             <div class="ssg-manual-box">
               <div class="ssg-manual-top">
                 <a href="${esc(searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn is-dmcl-open">🔍 Mở nhanh trên ${esc(c.domain)} ↗</a>
-                <button type="button" class="ssg-link-btn is-primary" data-ssg-open-dmcl-proxy="1">🇻🇳 Gắn Proxy IP VN (tự động)</button>
+                <button type="button" class="ssg-link-btn is-primary" data-ssg-open-dmcl-proxy="1">🧩 Cài tiện ích Chrome / Proxy VN (tự động)</button>
               </div>
               <form class="ssg-manual-form" data-ssg-manual-form="${c.id}" autocomplete="off">
                 <input type="text" inputmode="numeric" class="ssg-manual-inp" data-ssg-manual-inp="${c.id}" placeholder="Nhập giá ĐMCL (VD: 39.990.000)">
@@ -2042,8 +2134,8 @@
               <div class="ssg-brand-info">
                 <div class="ssg-brand-name">${esc(c.name)}</div>
                 <div class="ssg-brand-domain">${esc(c.domain)}</div>
-                <span class="ssg-mode-tag ${c.directCors ? 'is-direct' : (isCloudProxyBlockedForSite(c.id) ? 'is-manual' : (getEffectiveProxyForSite(c.id) ? 'is-proxy-ok' : 'is-proxy-off'))}">
-                  ${c.directCors ? '⚡ Trực tiếp' : (isCloudProxyBlockedForSite(c.id) ? '👆 Xem 1 chạm' : (c.id === 'dmcl' && getEffectiveProxyForSite('dmcl') ? '🇻🇳 Proxy VN' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy')))}
+                <span class="ssg-mode-tag ${c.directCors || (c.id === 'dmcl' && isDmclExtensionReady()) ? 'is-direct' : (isCloudProxyBlockedForSite(c.id) ? 'is-manual' : (getEffectiveProxyForSite(c.id) ? 'is-proxy-ok' : 'is-proxy-off'))}">
+                  ${c.directCors ? '⚡ Trực tiếp' : (c.id === 'dmcl' && isDmclExtensionReady() ? '🧩 Tiện ích Chrome' : (isCloudProxyBlockedForSite(c.id) ? '👆 Xem 1 chạm' : (c.id === 'dmcl' && getEffectiveProxyForSite('dmcl') ? '🇻🇳 Proxy VN' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy'))))}
                 </span>
               </div>
             </div>
@@ -2069,8 +2161,8 @@
             </div>
           </div>
           <div class="ssg-topbar-actions">
-            <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? (getEffectiveProxyForSite('dmcl') ? 'is-connected' : (isAppsScriptProxy(ssgState.proxyUrl) ? 'is-warn' : 'is-connected')) : 'is-warn'}" id="ssgBtnOpenProxy">
-              ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (getEffectiveProxyForSite('dmcl') ? '🟢 Đủ 5/5 trang tự động (có Proxy VN)' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên Cloudflare' : '🟢 4/5 tự động · Gắn Proxy VN (ĐMCL)'))}
+            <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? ((isDmclExtensionReady() || getEffectiveProxyForSite('dmcl')) ? 'is-connected' : (isAppsScriptProxy(ssgState.proxyUrl) ? 'is-warn' : 'is-connected')) : 'is-warn'}" id="ssgBtnOpenProxy">
+              ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (isDmclExtensionReady() ? '🟢 Đủ 5/5 trang tự động (Tiện ích Chrome)' : (getEffectiveProxyForSite('dmcl') ? '🟢 Đủ 5/5 trang tự động (có Proxy VN)' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên Cloudflare' : '🟢 4/5 tự động · Mở khóa ĐM Chợ Lớn')))}
             </button>
           </div>
         </div>
@@ -2139,12 +2231,13 @@
 
             <div id="ssgGuidePanelDmclVn" class="ssg-guide-panel">
               <ol class="ssg-guide-steps">
-                <li><b>Hosting PHP Việt Nam (dễ nhất, ~15k–30k/tháng ở AZDIGI / Vietnix / TinoHost / HostVN):</b> Copy file <code>dmcl-proxy.php</code> → vào cPanel/DirectAdmin → <code>public_html</code> → tạo file <code>dmcl-proxy.php</code> và dán code vào → dán link <code>https://ten-mien.vn/dmcl-proxy.php</code> lên ô đầu tiên rồi bấm <b>Kiểm tra &amp; Lưu</b>.</li>
-                <li><b>Hoặc VPS Việt Nam (Node.js &ge; 18):</b> Chạy <code>pm2 start dmcl-vn-proxy.js --name dmcl-proxy</code> (cổng 8787), trỏ HTTPS qua Nginx hoặc <code>cloudflared tunnel --url http://127.0.0.1:8787</code> rồi dán link lên ô đầu tiên.</li>
+                <li><b>Miễn phí 100% trên Chrome / Edge máy tính (Tiện ích Chrome):</b> Bấm nút tải gói <code>dmcl-chrome-extension.zip</code> bên dưới → giải nén → mở <code>chrome://extensions</code> → bật <b>Chế độ nhà phát triển (Developer mode)</b> → bấm <b>Tải tiện ích đã giải nén (Load unpacked)</b> chọn thư mục vừa giải nén → tải lại trang là <b>ĐM Chợ Lớn tự động hiện giá đủ 5/5</b>!</li>
+                <li><b>Chạy 24/7 cho cả iPhone &amp; máy tính (Hosting PHP VN ~15k–30k/tháng hoặc VPS VN):</b> Upload <code>dmcl-proxy.php</code> lên <code>public_html</code> Hosting VN (hoặc chạy <code>dmcl-vn-proxy.js</code> trên VPS VN) rồi dán link HTTPS vào ô đầu tiên và bấm <b>Kiểm tra &amp; Lưu</b>.</li>
               </ol>
               <div class="ssg-guide-btn-row">
-                <button type="button" class="ssg-btn ssg-btn-sm ssg-btn-blue" id="ssgBtnCopyDmclPhp">📋 Copy mã PHP Hosting VN (dmcl-proxy.php)</button>
-                <button type="button" class="ssg-btn ssg-btn-sm" id="ssgBtnCopyDmclNode">📋 Copy mã Node VPS VN (dmcl-vn-proxy.js)</button>
+                <a href="dmcl-chrome-extension.zip" download class="ssg-btn ssg-btn-sm ssg-btn-primary">⬇️ Tải tiện ích Chrome miễn phí (.zip)</a>
+                <button type="button" class="ssg-btn ssg-btn-sm ssg-btn-blue" id="ssgBtnCopyDmclPhp">📋 Copy PHP Hosting VN</button>
+                <button type="button" class="ssg-btn ssg-btn-sm" id="ssgBtnCopyDmclNode">📋 Copy Node VPS VN</button>
               </div>
             </div>
 
@@ -2344,6 +2437,7 @@
     if (!document.getElementById('sectionSoSanhGia')) return;
     ssgState.initialized = true;
     loadLocalState();
+    initDmclExtensionBridge();
     renderView();
     startCloudConfigSync();
     if (typeof document !== 'undefined') {
@@ -2383,6 +2477,7 @@
     getState: () => ({
       proxyUrl: ssgState.proxyUrl,
       dmclProxyUrl: ssgState.dmclProxyUrl,
+      dmclExtReady: isDmclExtensionReady(),
       query: ssgState.query,
       dmxPrice: ssgState.dmxPrice,
       results: ssgState.results

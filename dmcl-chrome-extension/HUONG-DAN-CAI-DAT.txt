@@ -1,0 +1,9 @@
+HƯỚNG DẪN CÀI TIỆN ÍCH CHROME / EDGE — SO SÁNH GIÁ ĐIỆN MÁY CHỢ LỚN (30 GIÂY)
+================================================================================
+1. Mở Chrome (hoặc Edge / Cốc Cốc) và gõ vào thanh địa chỉ:
+   chrome://extensions
+2. Bật công tắc "Chế độ dành cho nhà phát triển" (Developer mode) ở góc trên phải.
+3. Bấm "Tải tiện ích đã giải nén" (Load unpacked) -> chọn đúng thư mục
+   "dmcl-chrome-extension" này -> bấm Select / Chọn.
+4. Tải lại trang https://leevu221-lang.github.io/phanca/sosanhgia/
+   -> Điện Máy Chợ Lớn sẽ tự động hiển thị ảnh, tên SP, giá bán y hệt 4 trang còn lại!

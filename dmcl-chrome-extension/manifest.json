@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "So Sánh Giá — Điện Máy Chợ Lớn",
+  "version": "1.0.0",
+  "description": "Tự động lấy giá trực tiếp từ dienmaycholon.com cho công cụ So Sánh Giá Đối Thủ (miễn phí 100%, không cần server).",
+  "host_permissions": [
+    "https://dienmaycholon.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leevu221-lang.github.io/phanca/*",
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "icons": {
+    "128": "icon.png"
+  }
+}
