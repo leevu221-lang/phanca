@@ -2698,7 +2698,7 @@
         </div>
 
         <div class="sk-hero-actions">
-          <button type="button" class="sk-btn sk-btn-primary" id="skBtnExportCombinedPng">🖼️ Xuất ảnh Mục 1 &amp; 5</button>
+          <button type="button" class="sk-btn sk-btn-primary" id="skBtnExportCombinedPng">🖼️ XUẤT ẢNH TỔNG QUAN</button>
           <button type="button" class="sk-btn" id="skBtnAdjustTarget">🎯 Điều chỉnh Target</button>
           <button type="button" class="sk-btn sk-btn-blue" id="skBtnExportPng">📸 Xuất ảnh Dashboard</button>
           <button type="button" class="sk-btn" id="skBtnCopyZalo" hidden style="display:none;">📋 Copy báo cáo Zalo</button>
@@ -3874,7 +3874,7 @@
     const safeDate = ((m && m.reportDate) || 'hom-nay').replace(/[^0-9a-zA-Z]+/g, '-');
     const blob = dataUrlToPngBlob(dataUrl);
     openPngPreviewModal({
-      title: `Xem Trước Ảnh Gộp Mục 1 & 5${contestGroupLabel ? ` (${contestGroupLabel})` : ''} — ${storeTitle}`,
+      title: `Xem Trước Ảnh Tổng Quan${contestGroupLabel ? ` (${contestGroupLabel})` : ''} — ${storeTitle}`,
       fileName: `bao-cao-muc-1-va-5${contestGroupSlug ? `-nhom-${contestGroupSlug}` : ''}-${safeDate}.png`,
       dataUrl,
       blob
