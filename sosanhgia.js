@@ -23,20 +23,30 @@
   'use strict';
 
   const SSG_LOCAL_PROXY_KEY = 'PHANCA_SOSANHGIA_PROXY_URL_V1';
+  const SSG_LOCAL_DMCL_PROXY_KEY = 'PHANCA_SOSANHGIA_DMCL_PROXY_URL_V1';
   const SSG_LOCAL_HISTORY_KEY = 'PHANCA_SOSANHGIA_HISTORY_V1';
   const SSG_LOCAL_PINNED_KEY = 'PHANCA_SOSANHGIA_PINNED_V1';
   const SSG_CLOUD_DOC_ID = 'sosanhgia_config';
   const LEGACY_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwWReDEObkH5b2YRNbNpkCbqNkbdlcNyneotqaEgG_4hDhLUIm8pVt8cfOYCkO6Dg_X/exec';
   const DEFAULT_PROXY_URL = 'https://sosanhgia-proxy.leevu221.workers.dev';
+  const DEFAULT_DMCL_PROXY_URL = '';
 
   function isAppsScriptProxy(url) {
     return /script\.google\.com/i.test(String(url || ''));
   }
 
-  function isCloudProxyBlockedForSite(siteId, proxyUrl) {
-    if (siteId !== 'dmcl') return false;
-    const u = String(proxyUrl || '');
-    return !u || /workers\.dev|script\.google\.com/i.test(u);
+  function getEffectiveProxyForSite(siteId) {
+    if (siteId === 'dmcl') {
+      if (ssgState.dmclProxyUrl) return ssgState.dmclProxyUrl;
+      const u = String(ssgState.proxyUrl || '');
+      if (u && !/workers\.dev|script\.google\.com/i.test(u)) return u;
+      return '';
+    }
+    return ssgState.proxyUrl || '';
+  }
+
+  function isCloudProxyBlockedForSite(siteId) {
+    return siteId === 'dmcl' && !getEffectiveProxyForSite('dmcl');
   }
 
   function resolveEffectiveProxyUrl(raw) {
@@ -110,6 +120,7 @@
   const ssgState = {
     initialized: false,
     proxyUrl: '',
+    dmclProxyUrl: '',
     query: '',
     dmxPrice: 0,
     searching: false,
@@ -121,7 +132,7 @@
     history: [], // [{ name, dmxPrice, searchedAt }]
     pinned: [], // [{ id, name, dmxPrice, addedAt }]
     cloudListening: false,
-    proxyGuideTab: 'worker' // 'worker' | 'gas'
+    proxyGuideTab: 'dmcl_vn' // 'dmcl_vn' | 'worker' | 'gas'
   };
 
   let ssgDb = null;
@@ -208,8 +219,11 @@
     try {
       const saved = normalizeProxyUrl(localStorage.getItem(SSG_LOCAL_PROXY_KEY) || '');
       ssgState.proxyUrl = resolveEffectiveProxyUrl(saved);
+      const savedDmcl = normalizeProxyUrl(localStorage.getItem(SSG_LOCAL_DMCL_PROXY_KEY) || '');
+      ssgState.dmclProxyUrl = savedDmcl || DEFAULT_DMCL_PROXY_URL;
     } catch (e) {
       ssgState.proxyUrl = DEFAULT_PROXY_URL;
+      ssgState.dmclProxyUrl = DEFAULT_DMCL_PROXY_URL;
     }
     const hist = readLocalJson(SSG_LOCAL_HISTORY_KEY, []);
     ssgState.history = Array.isArray(hist) ? hist.slice(0, 12) : [];
@@ -256,6 +270,17 @@
               } else {
                 localStorage.removeItem(SSG_LOCAL_PROXY_KEY);
               }
+            } catch (e) { }
+            changed = true;
+          }
+        }
+        if (typeof data.dmclProxyUrl === 'string') {
+          const cleanDmcl = normalizeProxyUrl(data.dmclProxyUrl) || DEFAULT_DMCL_PROXY_URL;
+          if (cleanDmcl !== ssgState.dmclProxyUrl) {
+            ssgState.dmclProxyUrl = cleanDmcl;
+            try {
+              if (data.dmclProxyUrl.trim()) localStorage.setItem(SSG_LOCAL_DMCL_PROXY_KEY, cleanDmcl);
+              else localStorage.removeItem(SSG_LOCAL_DMCL_PROXY_KEY);
             } catch (e) { }
             changed = true;
           }
@@ -1113,11 +1138,11 @@
     // Gọi SONG SONG TỪNG TRANG RIÊNG LẺ để mỗi trang về kết quả ngay lập tức và 1 trang chậm/bị chặn IP không kéo tụt trang khác!
     const proxyTargets = targetSites.filter((c) => !c.directCors);
     if (proxyTargets.length) {
-      const usingGas = isAppsScriptProxy(ssgState.proxyUrl);
       proxyTargets.forEach((c) => {
-        // Riêng Điện Máy Chợ Lớn chặn IP đám mây quốc tế (Cloudflare/GAS):
-        // mở sẵn chế độ xem nhanh 1 chạm + nhập giá tức thì (0ms, không chờ lỗi 8,5s)
-        if (isCloudProxyBlockedForSite(c.id, ssgState.proxyUrl)) {
+        const siteProxy = getEffectiveProxyForSite(c.id);
+        // Riêng Điện Máy Chợ Lớn chỉ nhận IP Việt Nam:
+        // nếu chưa gắn Proxy VN riêng (dmcl-proxy.php / dmcl-vn-proxy.js) -> mở sẵn chế độ xem 1 chạm (0ms, không chờ lỗi 8,5s)
+        if (isCloudProxyBlockedForSite(c.id)) {
           ssgState.results[c.id] = {
             status: 'manual_quick',
             match: null,
@@ -1130,13 +1155,14 @@
           renderView();
           return;
         }
-        if (!ssgState.proxyUrl) {
+        if (!siteProxy) {
           applySiteError(c.id, 'Trang này chặn truy cập trực tiếp từ trình duyệt (CORS). Kết nối Proxy miễn phí 1 lần để lấy giá tự động.', 'need_proxy');
           return;
         }
+        const usingGas = isAppsScriptProxy(siteProxy);
         tasks.push((async () => {
           try {
-            const url = buildProxySearchUrl(ssgState.proxyUrl, q, c.id, forceFresh);
+            const url = buildProxySearchUrl(siteProxy, q, c.id, forceFresh);
             const json = await fetchJsonWithTimeout(url, forceFresh ? { method: 'GET', cache: 'no-store' } : { method: 'GET' }, 11500);
             const r = json && json.results && json.results[c.id];
             if (r && r.ok) {
@@ -1609,18 +1635,23 @@
   // ---------------- CÀI ĐẶT PROXY LẤY GIÁ ĐỦ 5/5 TRANG ----------------
   const proxySourceCache = {};
 
-  function openProxyModal() {
+  function openProxyModal(initialTab) {
+    if (typeof initialTab === 'string' && initialTab) {
+      ssgState.proxyGuideTab = initialTab;
+    }
     const modal = document.getElementById('ssgProxyModal');
     const inp = document.getElementById('ssgProxyUrlInput');
+    const dmclInp = document.getElementById('ssgDmclProxyUrlInput');
     const statusBox = document.getElementById('ssgProxyTestStatus');
     if (inp) inp.value = ssgState.proxyUrl || '';
+    if (dmclInp) dmclInp.value = ssgState.dmclProxyUrl || '';
     if (statusBox) {
       statusBox.textContent = '';
       statusBox.className = 'ssg-proxy-status';
     }
     renderProxyGuideTab();
     // Tải trước mã nguồn Proxy để bấm Copy hoạt động ngay cả trên Safari iOS / Zalo WebView
-    ['sosanhgia-worker.js', 'sosanhgia-proxy.gs'].forEach((fn) => {
+    ['dmcl-proxy.php', 'dmcl-vn-proxy.js', 'sosanhgia-worker.js', 'sosanhgia-proxy.gs'].forEach((fn) => {
       if (proxySourceCache[fn]) return;
       const rootPath = (typeof window.__PHANCA_APP_ROOT_PATH === 'string' && window.__PHANCA_APP_ROOT_PATH) ? window.__PHANCA_APP_ROOT_PATH : './';
       fetch(`${rootPath}${fn}?t=${Date.now()}`, { cache: 'no-store' })
@@ -1643,15 +1674,19 @@
   }
 
   function renderProxyGuideTab() {
-    const isWorker = ssgState.proxyGuideTab === 'worker';
+    const cur = ssgState.proxyGuideTab || 'dmcl_vn';
+    const bV = document.getElementById('ssgGuideTabDmclVn');
     const bW = document.getElementById('ssgGuideTabWorker');
     const bG = document.getElementById('ssgGuideTabGas');
+    const pV = document.getElementById('ssgGuidePanelDmclVn');
     const pW = document.getElementById('ssgGuidePanelWorker');
     const pG = document.getElementById('ssgGuidePanelGas');
-    if (bW) bW.classList.toggle('is-active', isWorker);
-    if (bG) bG.classList.toggle('is-active', !isWorker);
-    if (pW) pW.style.display = isWorker ? 'block' : 'none';
-    if (pG) pG.style.display = !isWorker ? 'block' : 'none';
+    if (bV) bV.classList.toggle('is-active', cur === 'dmcl_vn');
+    if (bW) bW.classList.toggle('is-active', cur === 'worker');
+    if (bG) bG.classList.toggle('is-active', cur === 'gas');
+    if (pV) pV.style.display = cur === 'dmcl_vn' ? 'block' : 'none';
+    if (pW) pW.style.display = cur === 'worker' ? 'block' : 'none';
+    if (pG) pG.style.display = cur === 'gas' ? 'block' : 'none';
   }
 
   async function copyProxySourceFile(filename, label) {
@@ -1695,24 +1730,24 @@
 
   async function testAndSaveProxyUrl() {
     const inp = document.getElementById('ssgProxyUrlInput');
+    const dmclInp = document.getElementById('ssgDmclProxyUrlInput');
     const statusBox = document.getElementById('ssgProxyTestStatus');
     const btn = document.getElementById('ssgBtnSaveProxy');
-    const raw = inp ? inp.value.trim() : '';
+    const rawMain = inp ? inp.value.trim() : '';
+    const rawDmcl = dmclInp ? dmclInp.value.trim() : '';
 
-    if (!raw) {
-      ssgState.proxyUrl = '';
-      try { localStorage.removeItem(SSG_LOCAL_PROXY_KEY); } catch (e) { }
-      await saveCloudConfig({ proxyUrl: '' });
-      closeProxyModal();
-      renderView();
-      showMsg('Đã gỡ URL Proxy (vẫn giữ tra trực tiếp FPT Shop & Nguyễn Kim).', 'info');
+    const cleanMain = rawMain ? normalizeProxyUrl(rawMain) : '';
+    const cleanDmcl = rawDmcl ? normalizeProxyUrl(rawDmcl) : '';
+    if (rawMain && !cleanMain) {
+      if (statusBox) {
+        statusBox.textContent = '❌ URL Proxy chính phải bắt đầu bằng https://';
+        statusBox.className = 'ssg-proxy-status is-err';
+      }
       return;
     }
-
-    const clean = normalizeProxyUrl(raw);
-    if (!clean) {
+    if (rawDmcl && !cleanDmcl) {
       if (statusBox) {
-        statusBox.textContent = '❌ URL phải bắt đầu bằng https:// (VD: https://sosanhgia-proxy.tenban.workers.dev)';
+        statusBox.textContent = '❌ URL Proxy ĐM Chợ Lớn (IP VN) phải bắt đầu bằng https:// (VD: https://ten-mien.vn/dmcl-proxy.php)';
         statusBox.className = 'ssg-proxy-status is-err';
       }
       return;
@@ -1724,27 +1759,46 @@
       statusBox.className = 'ssg-proxy-status is-info';
     }
     try {
-      const sep = clean.includes('?') ? '&' : '?';
-      const res = await fetchJsonWithTimeout(`${clean}${sep}ping=1`, { method: 'GET' }, 10000);
-      if (!res || res.ok !== true) throw new Error('Phản hồi không đúng định dạng Proxy So Sánh Giá.');
-      ssgState.proxyUrl = clean;
-      try { localStorage.setItem(SSG_LOCAL_PROXY_KEY, clean); } catch (e) { }
-      const synced = await saveCloudConfig({ proxyUrl: clean });
+      if (cleanMain) {
+        const sep = cleanMain.includes('?') ? '&' : '?';
+        const res = await fetchJsonWithTimeout(`${cleanMain}${sep}ping=1`, { method: 'GET' }, 10000);
+        if (!res || res.ok !== true) throw new Error('Proxy chính không trả đúng định dạng.');
+      }
+      if (cleanDmcl) {
+        const sepD = cleanDmcl.includes('?') ? '&' : '?';
+        const resD = await fetchJsonWithTimeout(`${cleanDmcl}${sepD}ping=1`, { method: 'GET' }, 10000);
+        if (!resD || resD.ok !== true) throw new Error('Proxy ĐM Chợ Lớn không trả đúng định dạng (kiểm tra file dmcl-proxy.php / dmcl-vn-proxy.js).');
+      }
+
+      ssgState.proxyUrl = cleanMain || DEFAULT_PROXY_URL;
+      ssgState.dmclProxyUrl = cleanDmcl || DEFAULT_DMCL_PROXY_URL;
+      try {
+        if (cleanMain) localStorage.setItem(SSG_LOCAL_PROXY_KEY, cleanMain);
+        else localStorage.removeItem(SSG_LOCAL_PROXY_KEY);
+        if (cleanDmcl) localStorage.setItem(SSG_LOCAL_DMCL_PROXY_KEY, cleanDmcl);
+        else localStorage.removeItem(SSG_LOCAL_DMCL_PROXY_KEY);
+      } catch (e) { }
+
+      const synced = await saveCloudConfig({
+        proxyUrl: cleanMain,
+        dmclProxyUrl: cleanDmcl
+      });
+      const full5 = Boolean(getEffectiveProxyForSite('dmcl'));
       if (statusBox) {
         statusBox.textContent = synced
-          ? '✅ Kết nối thành công 5/5 trang & đã đồng bộ Cloud cho tất cả thiết bị!'
-          : '✅ Kết nối thành công 5/5 trang (đã lưu trên thiết bị này)!';
+          ? (full5 ? '✅ Kết nối thành công ĐỦ 5/5 TRANG (kể cả ĐM Chợ Lớn) & đã đồng bộ Cloud cho toàn bộ thiết bị!' : '✅ Đã lưu cấu hình Proxy & đồng bộ Cloud!')
+          : (full5 ? '✅ Kết nối thành công ĐỦ 5/5 TRANG trên thiết bị này!' : '✅ Đã lưu cấu hình Proxy trên thiết bị này!');
         statusBox.className = 'ssg-proxy-status is-ok';
       }
-      showMsg('✅ Đã kết nối Proxy lấy giá tự động đủ 5/5 đối thủ!', 'success');
+      showMsg(full5 ? '✅ Đã mở khóa tự động đủ 5/5 đối thủ (bao gồm Điện Máy Chợ Lớn)!' : '✅ Đã cập nhật cấu hình Proxy!', 'success');
       setTimeout(() => {
         closeProxyModal();
         renderView();
-        if (ssgState.query) runCompareSearch(ssgState.query, ssgState.dmxPrice);
+        if (ssgState.query) runCompareSearch(ssgState.query, ssgState.dmxPrice, '', true);
       }, 650);
     } catch (err) {
       if (statusBox) {
-        statusBox.textContent = `❌ Không kết nối được Proxy (${err && err.message ? err.message : err}). Kiểm tra lại quyền truy cập "Anyone" (Apps Script) hoặc URL Worker.`;
+        statusBox.textContent = `❌ Lỗi kiểm tra Proxy (${err && err.message ? err.message : err}). Hãy kiểm tra HTTPS và quyền truy cập công khai.`;
         statusBox.className = 'ssg-proxy-status is-err';
       }
     } finally {
@@ -1940,7 +1994,7 @@
             <div class="ssg-manual-box">
               <div class="ssg-manual-top">
                 <a href="${esc(searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn is-dmcl-open">🔍 Mở nhanh trên ${esc(c.domain)} ↗</a>
-                <span class="ssg-manual-hint">Xem giá bằng mạng VN rồi nhập nhanh để gộp bảng Zalo / PNG</span>
+                <button type="button" class="ssg-link-btn is-primary" data-ssg-open-dmcl-proxy="1">🇻🇳 Gắn Proxy IP VN (tự động)</button>
               </div>
               <form class="ssg-manual-form" data-ssg-manual-form="${c.id}" autocomplete="off">
                 <input type="text" inputmode="numeric" class="ssg-manual-inp" data-ssg-manual-inp="${c.id}" placeholder="Nhập giá ĐMCL (VD: 39.990.000)">
@@ -1988,8 +2042,8 @@
               <div class="ssg-brand-info">
                 <div class="ssg-brand-name">${esc(c.name)}</div>
                 <div class="ssg-brand-domain">${esc(c.domain)}</div>
-                <span class="ssg-mode-tag ${c.directCors ? 'is-direct' : (isCloudProxyBlockedForSite(c.id, ssgState.proxyUrl) ? 'is-manual' : (hasProxy ? 'is-proxy-ok' : 'is-proxy-off'))}">
-                  ${c.directCors ? '⚡ Trực tiếp' : (isCloudProxyBlockedForSite(c.id, ssgState.proxyUrl) ? '👆 Xem 1 chạm' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy'))}
+                <span class="ssg-mode-tag ${c.directCors ? 'is-direct' : (isCloudProxyBlockedForSite(c.id) ? 'is-manual' : (getEffectiveProxyForSite(c.id) ? 'is-proxy-ok' : 'is-proxy-off'))}">
+                  ${c.directCors ? '⚡ Trực tiếp' : (isCloudProxyBlockedForSite(c.id) ? '👆 Xem 1 chạm' : (c.id === 'dmcl' && getEffectiveProxyForSite('dmcl') ? '🇻🇳 Proxy VN' : (hasProxy ? '🌐 Qua Proxy' : '🔌 Cần Proxy')))}
                 </span>
               </div>
             </div>
@@ -2015,8 +2069,8 @@
             </div>
           </div>
           <div class="ssg-topbar-actions">
-            <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? (isAppsScriptProxy(ssgState.proxyUrl) ? 'is-warn' : 'is-connected') : 'is-warn'}" id="ssgBtnOpenProxy">
-              ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên Cloudflare' : '🟢 4/5 tự động · ĐMCL xem 1 chạm')}
+            <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? (getEffectiveProxyForSite('dmcl') ? 'is-connected' : (isAppsScriptProxy(ssgState.proxyUrl) ? 'is-warn' : 'is-connected')) : 'is-warn'}" id="ssgBtnOpenProxy">
+              ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (getEffectiveProxyForSite('dmcl') ? '🟢 Đủ 5/5 trang tự động (có Proxy VN)' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên Cloudflare' : '🟢 4/5 tự động · Gắn Proxy VN (ĐMCL)'))}
             </button>
           </div>
         </div>
@@ -2060,23 +2114,41 @@
           </div>
           <div class="sk-modal-body">
             <div class="ssg-proxy-explain">
-              <strong>Vì sao cần bước này?</strong>
-              <span><b>FPT Shop</b> và <b>Nguyễn Kim</b> đã mở sẵn nên lấy giá trực tiếp ngay lập tức. 3 trang còn lại (<b>Điện Máy Chợ Lớn, CellphoneS, Viettel Store</b>) chặn trình duyệt truy cập chéo (CORS), nên cần 1 đường dẫn Proxy miễn phí. <b>Chỉ cần 1 người cài 1 lần duy nhất</b>, URL sẽ tự lưu lên Cloud cho toàn bộ siêu thị cùng dùng!</span>
+              <strong>Tình trạng 5 trang:</strong>
+              <span><b>Nguyễn Kim &amp; FPT Shop</b> chạy trực tiếp. <b>CellphoneS &amp; Viettel Store</b> chạy qua Cloudflare Worker. Riêng <b>Điện Máy Chợ Lớn</b> chặn toàn bộ IP nước ngoài, chỉ cần upload 1 file <code>dmcl-proxy.php</code> lên Hosting PHP Việt Nam (~15k–30k/tháng) hoặc chạy <code>dmcl-vn-proxy.js</code> trên VPS VN rồi dán link vào ô bên dưới — <b>tự động đồng bộ Cloud đủ 5/5 cho mọi thiết bị!</b></span>
             </div>
 
             <div class="sk-field">
-              <label class="sk-label" for="ssgProxyUrlInput">Đường dẫn Proxy (Cloudflare Worker hoặc Google Apps Script)</label>
+              <label class="sk-label" for="ssgDmclProxyUrlInput">🇻🇳 URL Proxy IP Việt Nam cho Điện Máy Chợ Lớn (tự động 5/5)</label>
+              <input type="url" id="ssgDmclProxyUrlInput" class="sk-input" value="${esc(ssgState.dmclProxyUrl)}"
+                placeholder="VD: https://ten-mien-cua-ban.vn/dmcl-proxy.php hoặc https://dmcl.ten-mien.vn">
+            </div>
+
+            <div class="sk-field">
+              <label class="sk-label" for="ssgProxyUrlInput">⚡ URL Proxy chính (CellphoneS &amp; Viettel Store — đã cài sẵn Cloudflare Worker)</label>
               <input type="url" id="ssgProxyUrlInput" class="sk-input" value="${esc(ssgState.proxyUrl)}"
-                placeholder="https://sosanhgia-proxy.ten-ban.workers.dev hoặc https://script.google.com/macros/s/.../exec">
+                placeholder="https://sosanhgia-proxy.ten-ban.workers.dev">
             </div>
             <div id="ssgProxyTestStatus" class="ssg-proxy-status"></div>
 
             <div class="ssg-guide-tabs">
-              <button type="button" class="ssg-guide-tab is-active" id="ssgGuideTabWorker">⚡ Cách 1: Cloudflare Worker (Siêu nhanh · Miễn phí)</button>
-              <button type="button" class="ssg-guide-tab" id="ssgGuideTabGas">📄 Cách 2: Google Apps Script (Dùng Gmail · 0 cần thẻ)</button>
+              <button type="button" class="ssg-guide-tab is-active" id="ssgGuideTabDmclVn">🇻🇳 Proxy VN ĐM Chợ Lớn (PHP / VPS)</button>
+              <button type="button" class="ssg-guide-tab" id="ssgGuideTabWorker">⚡ Cloudflare Worker</button>
+              <button type="button" class="ssg-guide-tab" id="ssgGuideTabGas">📄 Google Apps Script</button>
             </div>
 
-            <div id="ssgGuidePanelWorker" class="ssg-guide-panel">
+            <div id="ssgGuidePanelDmclVn" class="ssg-guide-panel">
+              <ol class="ssg-guide-steps">
+                <li><b>Hosting PHP Việt Nam (dễ nhất, ~15k–30k/tháng ở AZDIGI / Vietnix / TinoHost / HostVN):</b> Copy file <code>dmcl-proxy.php</code> → vào cPanel/DirectAdmin → <code>public_html</code> → tạo file <code>dmcl-proxy.php</code> và dán code vào → dán link <code>https://ten-mien.vn/dmcl-proxy.php</code> lên ô đầu tiên rồi bấm <b>Kiểm tra &amp; Lưu</b>.</li>
+                <li><b>Hoặc VPS Việt Nam (Node.js &ge; 18):</b> Chạy <code>pm2 start dmcl-vn-proxy.js --name dmcl-proxy</code> (cổng 8787), trỏ HTTPS qua Nginx hoặc <code>cloudflared tunnel --url http://127.0.0.1:8787</code> rồi dán link lên ô đầu tiên.</li>
+              </ol>
+              <div class="ssg-guide-btn-row">
+                <button type="button" class="ssg-btn ssg-btn-sm ssg-btn-blue" id="ssgBtnCopyDmclPhp">📋 Copy mã PHP Hosting VN (dmcl-proxy.php)</button>
+                <button type="button" class="ssg-btn ssg-btn-sm" id="ssgBtnCopyDmclNode">📋 Copy mã Node VPS VN (dmcl-vn-proxy.js)</button>
+              </div>
+            </div>
+
+            <div id="ssgGuidePanelWorker" class="ssg-guide-panel" style="display:none;">
               <ol class="ssg-guide-steps">
                 <li>Bấm nút bên dưới để copy sẵn toàn bộ mã nguồn <code>sosanhgia-worker.js</code>.</li>
                 <li>Mở <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer">dash.cloudflare.com</a> → <b>Workers &amp; Pages</b> → <b>Create Worker</b> → đặt tên (VD: <code>sosanhgia-proxy</code>) → <b>Deploy</b> → <b>Edit code</b>.</li>
@@ -2191,7 +2263,11 @@
     });
 
     host.querySelectorAll('[data-ssg-open-proxy]').forEach((btn) => {
-      btn.addEventListener('click', openProxyModal);
+      btn.addEventListener('click', () => openProxyModal());
+    });
+
+    host.querySelectorAll('[data-ssg-open-dmcl-proxy]').forEach((btn) => {
+      btn.addEventListener('click', () => openProxyModal('dmcl_vn'));
     });
 
     host.querySelectorAll('[data-ssg-manual-inp]').forEach((inp) => {
@@ -2228,12 +2304,15 @@
     const btnCancelProxy = document.getElementById('ssgBtnCancelProxy');
     const btnSaveProxy = document.getElementById('ssgBtnSaveProxy');
     const proxyModal = document.getElementById('ssgProxyModal');
+    const tabDmclVn = document.getElementById('ssgGuideTabDmclVn');
     const tabWorker = document.getElementById('ssgGuideTabWorker');
     const tabGas = document.getElementById('ssgGuideTabGas');
+    const btnCopyDmclPhp = document.getElementById('ssgBtnCopyDmclPhp');
+    const btnCopyDmclNode = document.getElementById('ssgBtnCopyDmclNode');
     const btnCopyWorker = document.getElementById('ssgBtnCopyWorkerCode');
     const btnCopyGas = document.getElementById('ssgBtnCopyGasCode');
 
-    if (btnOpenProxy) btnOpenProxy.addEventListener('click', openProxyModal);
+    if (btnOpenProxy) btnOpenProxy.addEventListener('click', () => openProxyModal());
     if (btnCloseProxy) btnCloseProxy.addEventListener('click', closeProxyModal);
     if (btnCancelProxy) btnCancelProxy.addEventListener('click', closeProxyModal);
     if (btnSaveProxy) btnSaveProxy.addEventListener('click', testAndSaveProxyUrl);
@@ -2242,8 +2321,11 @@
         if (e.target === proxyModal) closeProxyModal();
       });
     }
+    if (tabDmclVn) tabDmclVn.addEventListener('click', () => { ssgState.proxyGuideTab = 'dmcl_vn'; renderProxyGuideTab(); });
     if (tabWorker) tabWorker.addEventListener('click', () => { ssgState.proxyGuideTab = 'worker'; renderProxyGuideTab(); });
     if (tabGas) tabGas.addEventListener('click', () => { ssgState.proxyGuideTab = 'gas'; renderProxyGuideTab(); });
+    if (btnCopyDmclPhp) btnCopyDmclPhp.addEventListener('click', () => copyProxySourceFile('dmcl-proxy.php', 'PHP Hosting VN (dmcl-proxy.php)'));
+    if (btnCopyDmclNode) btnCopyDmclNode.addEventListener('click', () => copyProxySourceFile('dmcl-vn-proxy.js', 'Node.js VPS VN (dmcl-vn-proxy.js)'));
     if (btnCopyWorker) btnCopyWorker.addEventListener('click', () => copyProxySourceFile('sosanhgia-worker.js', 'Cloudflare Worker'));
     if (btnCopyGas) btnCopyGas.addEventListener('click', () => copyProxySourceFile('sosanhgia-proxy.gs', 'Google Apps Script'));
 
@@ -2300,6 +2382,7 @@
     COMPETITORS,
     getState: () => ({
       proxyUrl: ssgState.proxyUrl,
+      dmclProxyUrl: ssgState.dmclProxyUrl,
       query: ssgState.query,
       dmxPrice: ssgState.dmxPrice,
       results: ssgState.results
