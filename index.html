@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="sticker.css?v=20261225_v10">
   <link rel="stylesheet" href="sticker-giasoc.css?v=20261225_v111">
   <link rel="stylesheet" href="trienkhai.css?v=20261225_v11">
-  <link rel="stylesheet" href="suckhoe.css?v=20270102_v64">
+  <link rel="stylesheet" href="suckhoe.css?v=20270102_v65">
   <link rel="stylesheet" href="baocaocvst.css?v=20261228_v7">
   <link rel="stylesheet" href="baocao8nttt.css?v=20261228_v9">
   <link rel="stylesheet" href="baocaotruyenthong.css?v=20261231_v3">
@@ -137,7 +137,7 @@
         window.__PHANCA_INITIAL_DIRECT_TAB = directTab;
         window.__PHANCA_HAS_ROOT_ORIGIN = hasRootOrigin;
         window.__PHANCA_ACTIVE_TAB_SLUG = directSlug;
-        window.__PHANCA_APP_VERSION = '20270102_v314';
+        window.__PHANCA_APP_VERSION = '20270102_v315';
         if (directTab) {
           if (!hasRootOrigin) {
             document.documentElement.classList.add('single-tab-mode', 'single-tab-' + directTab);
@@ -965,6 +965,8 @@
                 </div>
               </div>
             </div>
+            <button type="button" class="sk-btn sk-btn-sm sk-btn-wipe-data" id="skBtnWipeData"
+              title="Xoá trắng dữ liệu báo cáo cũ của mã siêu thị này để nạp lại từ đầu">🧹 Xoá dữ liệu cũ</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skBtnSaveHistory"
               title="Lưu chụp một mốc lịch sử của siêu thị này">💾 Lưu lịch sử</button>
             <button type="button" class="sk-btn sk-btn-sm" id="skBtnChangePass"
@@ -7332,6 +7334,58 @@ RẺ HƠN</textarea>
     </div>
   </div>
 
+  <!-- Modal Xoá Trắng Dữ Liệu Cũ Của Siêu Thị -->
+  <div id="skWipeDataModal" class="sk-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="skWipeDataTitle"
+    aria-hidden="true">
+    <div class="sk-modal-card is-narrow">
+      <div class="sk-modal-head">
+        <h3 id="skWipeDataTitle">🧹 Xoá Trắng Dữ Liệu Cũ</h3>
+        <button type="button" class="sk-modal-close" id="skBtnCloseWipe" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="sk-modal-body">
+        <div class="sk-wipe-warn-box">
+          <strong>⚠️ Xoá dữ liệu của mã ST <span id="skWipeStoreCode"></span></strong>
+          <span>Chọn các mục cần xoá trắng để nạp lại ảnh báo cáo mới. Dữ liệu đã xoá sẽ tự động đồng bộ sạch trên Cloud và mọi thiết bị đang đăng nhập cùng mã ST này.</span>
+        </div>
+        <div class="sk-wipe-options">
+          <label class="sk-wipe-opt">
+            <input type="checkbox" id="skWipeChkStore" checked>
+            <div>
+              <strong>🏪 Tab 1 — Sức Khoẻ Siêu Thị</strong>
+              <span>KPI Lũy kế, KPI Realtime, BC Thi đua Lũy kế &amp; Realtime, Target điều chỉnh</span>
+            </div>
+          </label>
+          <label class="sk-wipe-opt">
+            <input type="checkbox" id="skWipeChkStaff" checked>
+            <div>
+              <strong>👥 Tab 2 — Sức Khoẻ Nhân Viên</strong>
+              <span>Doanh thu QĐ Lũy kế &amp; Realtime, BC Thi đua NV (Ma trận), Tỷ trọng Trả góp, khay ảnh</span>
+            </div>
+          </label>
+          <label class="sk-wipe-opt">
+            <input type="checkbox" id="skWipeChkHistory" checked>
+            <div>
+              <strong>🕒 Các mốc lịch sử đã lưu</strong>
+              <span>Xoá danh sách mốc chụp cũ của mã siêu thị này</span>
+            </div>
+          </label>
+          <label class="sk-wipe-opt is-optional">
+            <input type="checkbox" id="skWipeChkRoster">
+            <div>
+              <strong>📋 Cấu hình Danh sách nhân viên (Roster)</strong>
+              <span>Mặc định giữ nguyên để không phải nhập lại danh sách NV của siêu thị</span>
+            </div>
+          </label>
+        </div>
+        <p class="sk-wipe-safe-note">🔒 Mật khẩu đăng nhập và dữ liệu của các mã siêu thị khác không bị ảnh hưởng.</p>
+      </div>
+      <div class="sk-modal-foot">
+        <button type="button" class="sk-btn" id="skBtnCancelWipe">Hủy</button>
+        <button type="button" class="sk-btn sk-btn-danger-solid" id="skBtnConfirmWipe">🧹 Xác nhận xoá trắng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Điều Chỉnh Target DT (Mục 1) & Target Ngành Hàng (Mục 5) -->
   <div id="skTargetAdjustModal" class="sk-modal-backdrop" role="dialog" aria-modal="true"
     aria-labelledby="skTargetAdjustTitle" aria-hidden="true">
@@ -7663,7 +7717,7 @@ RẺ HƠN</textarea>
   <script src="suckhoe-tragop.js?v=20270102_v3"></script>
   <script src="suckhoe-thidua-nv.js?v=20270102_v46"></script>
   <script src="suckhoe-tonghop-nv.js?v=20261230_v2"></script>
-  <script src="suckhoe.js?v=20270102_v54"></script>
+  <script src="suckhoe.js?v=20270102_v55"></script>
   <script src="baocaocvst.js?v=20261228_v7"></script>
   <script src="baocao8nttt.js?v=20261228_v11"></script>
   <script src="baocaotruyenthong.js?v=20261231_v4"></script>

@@ -5003,15 +5003,15 @@
         : (activeCode ? [{ code: activeCode, storeName: getActiveStoreDisplayName(), lastUsedAt: Date.now() }] : []);
       listHost.innerHTML = itemsToShow.map((st) => {
         const isCur = st.code === activeCode;
-        const subName = st.storeName ? esc(st.storeName) : (isCur ? 'Siêu thị đang mở' : 'Bấm để chuyển nhanh');
+        const subName = st.storeName ? escapeHtml(st.storeName) : (isCur ? 'Siêu thị đang mở' : 'Bấm để chuyển nhanh');
         return `
           <div class="sk-sw-item${isCur ? ' is-current' : ''}">
-            <button type="button" class="sk-sw-item-btn" data-sk-switch-code="${esc(st.code)}"${isCur ? ' disabled' : ''}>
-              <span class="sk-sw-code">🏬 ${esc(st.code)}</span>
+            <button type="button" class="sk-sw-item-btn" data-sk-switch-code="${escapeHtml(st.code)}"${isCur ? ' disabled' : ''}>
+              <span class="sk-sw-code">🏬 ${escapeHtml(st.code)}</span>
               <span class="sk-sw-name">${subName}</span>
               ${isCur ? '<span class="sk-sw-active-tag">Đang mở</span>' : '<span class="sk-sw-go">Chuyển →</span>'}
             </button>
-            ${!isCur ? `<button type="button" class="sk-sw-remove" data-sk-remove-code="${esc(st.code)}" title="Gỡ mã ST ${esc(st.code)} khỏi danh sách chuyển nhanh trên máy này" aria-label="Gỡ mã ST ${esc(st.code)}">✕</button>` : ''}
+            ${!isCur ? `<button type="button" class="sk-sw-remove" data-sk-remove-code="${escapeHtml(st.code)}" title="Gỡ mã ST ${escapeHtml(st.code)} khỏi danh sách chuyển nhanh trên máy này" aria-label="Gỡ mã ST ${escapeHtml(st.code)}">✕</button>` : ''}
           </div>`;
       }).join('');
     }
@@ -5029,10 +5029,10 @@
           <div class="sk-login-saved-chips">
             ${saved.map((st) => `
               <span class="sk-login-saved-chip">
-                <button type="button" class="sk-login-saved-go" data-sk-switch-code="${esc(st.code)}" title="${esc(st.storeName || ('Vào nhanh mã ST ' + st.code))}">
-                  <strong>🏬 ${esc(st.code)}</strong>${st.storeName ? `<span class="sk-login-saved-sub">${esc(st.storeName)}</span>` : ''}
+                <button type="button" class="sk-login-saved-go" data-sk-switch-code="${escapeHtml(st.code)}" title="${escapeHtml(st.storeName || ('Vào nhanh mã ST ' + st.code))}">
+                  <strong>🏬 ${escapeHtml(st.code)}</strong>${st.storeName ? `<span class="sk-login-saved-sub">${escapeHtml(st.storeName)}</span>` : ''}
                 </button>
-                <button type="button" class="sk-login-saved-rm" data-sk-remove-code="${esc(st.code)}" title="Gỡ khỏi máy này" aria-label="Gỡ ${esc(st.code)}">✕</button>
+                <button type="button" class="sk-login-saved-rm" data-sk-remove-code="${escapeHtml(st.code)}" title="Gỡ khỏi máy này" aria-label="Gỡ ${escapeHtml(st.code)}">✕</button>
               </span>
             `).join('')}
           </div>`;
@@ -6132,6 +6132,123 @@
     );
   }
 
+  function openWipeDataModal() {
+    if (!skState.storeCode) return;
+    if (isAnyScanning()) {
+      showSkToast(`⏳ Đang quét ảnh OCR cho mã ST ${skState.storeCode}. Vui lòng chờ quét xong rồi mới xoá dữ liệu!`, 'info');
+      return;
+    }
+    closeStoreSwitcherMenu();
+    const modal = document.getElementById('skWipeDataModal');
+    const codeSpan = document.getElementById('skWipeStoreCode');
+    const chkStore = document.getElementById('skWipeChkStore');
+    const chkStaff = document.getElementById('skWipeChkStaff');
+    const chkHist = document.getElementById('skWipeChkHistory');
+    const chkRoster = document.getElementById('skWipeChkRoster');
+    if (codeSpan) codeSpan.textContent = skState.storeCode;
+    if (chkStore) chkStore.checked = true;
+    if (chkStaff) chkStaff.checked = true;
+    if (chkHist) chkHist.checked = true;
+    if (chkRoster) chkRoster.checked = false;
+    if (modal) {
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function closeWipeDataModal() {
+    const modal = document.getElementById('skWipeDataModal');
+    if (modal) {
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  async function executeWipeStoreData(opts = {}) {
+    if (!skState.storeCode) return false;
+    if (isAnyScanning()) {
+      showSkToast(`⏳ Đang quét ảnh OCR cho mã ST ${skState.storeCode}. Vui lòng chờ quét xong!`, 'info');
+      return false;
+    }
+    const wipeStore = opts.store !== false;
+    const wipeStaff = opts.staff !== false;
+    const wipeHistory = opts.history !== false;
+    const wipeRoster = Boolean(opts.roster);
+    if (!wipeStore && !wipeStaff && !wipeHistory && !wipeRoster) {
+      showSkToast('Vui lòng chọn ít nhất 1 mục cần xoá trắng.', 'info');
+      return false;
+    }
+
+    const code = skState.storeCode;
+    const wipedKeys = [];
+    const nowTs = Date.now();
+
+    if (wipeStore) {
+      skState.current = null;
+      skState.realtimeCurrent = null;
+      skState.sourceImageUrl = '';
+      skState.rawOcrCards = [];
+      skState.activeSavedId = null;
+      const keepRewardPrefs = (skState.targetOverrides && skState.targetOverrides.rewardPrefs) || null;
+      skState.targetOverrides = {
+        updatedAt: Math.max((Number(skState.targetOverrides && skState.targetOverrides.updatedAt) || 0) + 1, nowTs),
+        realtime: null,
+        cumulative: null,
+        rewardPrefs: keepRewardPrefs
+      };
+      if (window.SucKhoeThiDuaModule && typeof window.SucKhoeThiDuaModule.clearContest === 'function') {
+        window.SucKhoeThiDuaModule.clearContest('all');
+      }
+      wipedKeys.push('current', 'realtimeCurrent', 'contest', 'realtimeContest', 'targetOverrides');
+    }
+
+    if (wipeStaff) {
+      if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearData === 'function') {
+        window.SucKhoeNhanVienModule.clearData();
+      }
+      if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearRealtimeData === 'function') {
+        window.SucKhoeNhanVienModule.clearRealtimeData();
+      }
+      if (window.SucKhoeThiDuaNhanVienModule && typeof window.SucKhoeThiDuaNhanVienModule.clearData === 'function') {
+        window.SucKhoeThiDuaNhanVienModule.clearData();
+      }
+      if (window.SucKhoeTraGopModule && typeof window.SucKhoeTraGopModule.clearData === 'function') {
+        window.SucKhoeTraGopModule.clearData();
+      }
+      wipedKeys.push('staffHealth', 'realtimeStaffHealth', 'staffContest', 'staffInstallment');
+    }
+
+    if (wipeHistory) {
+      skState.savedReports = [];
+      skState.activeSavedId = null;
+      wipedKeys.push('reports');
+    }
+
+    if (wipeRoster) {
+      if (window.SucKhoeNhanVienModule && typeof window.SucKhoeNhanVienModule.clearRoster === 'function') {
+        window.SucKhoeNhanVienModule.clearRoster();
+      }
+      wipedKeys.push('staffRoster');
+    }
+
+    closeWipeDataModal();
+    renderDashboard();
+    renderAuthViewState();
+
+    const syncTasks = [syncActiveStoreToCloud(wipedKeys, code)];
+    if (wipeStore) syncTasks.push(syncTargetOverridesToCloud(code));
+    const results = await Promise.all(syncTasks);
+    const allOk = results.every(Boolean);
+
+    showSkToast(
+      allOk
+        ? `🧹 Đã xoá trắng dữ liệu cũ của mã ST ${code} & đồng bộ sạch lên Cloud!`
+        : `🧹 Đã xoá trắng dữ liệu cũ trên máy cho mã ST ${code} (đang chờ mạng đồng bộ Cloud).`,
+      allOk ? 'success' : 'info'
+    );
+    return true;
+  }
+
   // ---------------- BIND EVENTS & INIT ----------------
   function bindEvents() {
     const fileInput = document.getElementById('skInputFile');
@@ -6144,6 +6261,7 @@
     const btnPickContest = document.getElementById('skBtnPickContest');
     const btnSample = document.getElementById('skBtnLoadSample');
     const btnSampleEmpty = document.getElementById('skBtnEmptySample');
+    const btnWipeData = document.getElementById('skBtnWipeData');
     const btnSaveHistory = document.getElementById('skBtnSaveHistory');
     const btnChangePass = document.getElementById('skBtnChangePass');
     const btnLogout = document.getElementById('skBtnLogoutStore');
@@ -6169,16 +6287,6 @@
         }
       })
       : null;
-
-    // Bấm vào nhãn MÃ ST để kéo đồng bộ mới nhất từ Cloud ngay lập tức
-    const storePill = document.getElementById('skActiveStoreCode') && document.getElementById('skActiveStoreCode').closest('.sk-store-pill');
-    if (storePill) {
-      storePill.style.cursor = 'pointer';
-      storePill.title = 'Bấm để đồng bộ dữ liệu mới nhất từ Cloud';
-      storePill.addEventListener('click', () => {
-        if (skState.storeCode) ensureStoreCloudFresh(true);
-      });
-    }
 
     // Tự động kéo dữ liệu mới nhất từ Cloud khi quay lại tab laptop / bật màn hình / có mạng trở lại
     if (typeof document.addEventListener === 'function') {
@@ -6334,6 +6442,7 @@
     };
     if (btnSample) btnSample.addEventListener('click', loadSample);
     if (btnSampleEmpty) btnSampleEmpty.addEventListener('click', loadSample);
+    if (btnWipeData) btnWipeData.addEventListener('click', openWipeDataModal);
     if (btnSaveHistory) btnSaveHistory.addEventListener('click', saveSnapshotToHistory);
     if (btnChangePass) btnChangePass.addEventListener('click', openChangePasswordModal);
     if (btnLogout) btnLogout.addEventListener('click', () => logoutStore(false));
@@ -6395,7 +6504,38 @@
       if (e.key === 'Escape' && switchMenu && switchMenu.classList.contains('is-open')) {
         closeStoreSwitcherMenu();
       }
+      if (e.key === 'Escape') {
+        const wModal = document.getElementById('skWipeDataModal');
+        if (wModal && wModal.classList.contains('is-open')) closeWipeDataModal();
+      }
     });
+
+    // Wipe Old Data modal events
+    const wipeModal = document.getElementById('skWipeDataModal');
+    const btnCloseWipe = document.getElementById('skBtnCloseWipe');
+    const btnCancelWipe = document.getElementById('skBtnCancelWipe');
+    const btnConfirmWipe = document.getElementById('skBtnConfirmWipe');
+    if (btnCloseWipe) btnCloseWipe.addEventListener('click', closeWipeDataModal);
+    if (btnCancelWipe) btnCancelWipe.addEventListener('click', closeWipeDataModal);
+    if (btnConfirmWipe) {
+      btnConfirmWipe.addEventListener('click', async () => {
+        const chkStore = document.getElementById('skWipeChkStore');
+        const chkStaff = document.getElementById('skWipeChkStaff');
+        const chkHist = document.getElementById('skWipeChkHistory');
+        const chkRoster = document.getElementById('skWipeChkRoster');
+        await executeWipeStoreData({
+          store: Boolean(chkStore && chkStore.checked),
+          staff: Boolean(chkStaff && chkStaff.checked),
+          history: Boolean(chkHist && chkHist.checked),
+          roster: Boolean(chkRoster && chkRoster.checked)
+        });
+      });
+    }
+    if (wipeModal) {
+      wipeModal.addEventListener('click', (e) => {
+        if (e.target === wipeModal) closeWipeDataModal();
+      });
+    }
 
     // Change Password modal events
     const chgModal = document.getElementById('skChangePassModal');
@@ -6454,6 +6594,7 @@
       const editModal = document.getElementById('skEditModal');
       const tdEditModal = document.getElementById('skContestEditModal');
       const chgModal = document.getElementById('skChangePassModal');
+      const wipeModal = document.getElementById('skWipeDataModal');
       const taModal = document.getElementById('skTargetAdjustModal');
       const nvModal = document.getElementById('skStaffEditModal');
       const nvAllocModal = document.getElementById('skStaffTargetModal');
@@ -6461,6 +6602,7 @@
       if ((editModal && editModal.classList.contains('is-open')) ||
           (tdEditModal && tdEditModal.classList.contains('is-open')) ||
           (chgModal && chgModal.classList.contains('is-open')) ||
+          (wipeModal && wipeModal.classList.contains('is-open')) ||
           (taModal && taModal.classList.contains('is-open')) ||
           (nvModal && nvModal.classList.contains('is-open')) ||
           (nvAllocModal && nvAllocModal.classList.contains('is-open')) ||
@@ -6830,6 +6972,8 @@
     isAnyScanning,
     openChangePasswordModal,
     submitChangePasswordModal,
+    openWipeDataModal,
+    executeWipeStoreData,
     syncNow: syncActiveStoreToCloud,
     syncRewardPrefsNow,
     pullNow: (showFeedback = true) => pullStoreFromServer(skState.storeCode, showFeedback),
