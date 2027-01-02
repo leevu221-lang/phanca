@@ -254,22 +254,7 @@
             changed = true;
           }
         }
-        if (Array.isArray(data.pinned)) {
-          const cleanPin = data.pinned
-            .filter((p) => p && typeof p.name === 'string' && p.name.trim())
-            .slice(0, 40)
-            .map((p) => ({
-              id: String(p.id || ('p_' + stripVn(p.name).replace(/[^a-z0-9]+/g, '_'))),
-              name: p.name.trim(),
-              dmxPrice: parseVndNum(p.dmxPrice),
-              addedAt: Number(p.addedAt) || Date.now()
-            }));
-          if (JSON.stringify(cleanPin) !== JSON.stringify(ssgState.pinned)) {
-            ssgState.pinned = cleanPin;
-            writeLocalJson(SSG_LOCAL_PINNED_KEY, cleanPin);
-            changed = true;
-          }
-        }
+        // Danh sách ghim SP lưu riêng từng thiết bị (localStorage) để nhiều siêu thị không ghi đè nhau
         if (changed && ssgState.initialized) renderView();
       }, () => { });
     } catch (e) { }
@@ -776,19 +761,253 @@
     }).filter((it) => it.name);
   }
 
-  function buildProxySearchUrl(proxyBase, query, siteParam = 'all') {
+  function buildProxySearchUrl(proxyBase, query, siteParam = 'all', forceFresh = false) {
     const sep = proxyBase.includes('?') ? '&' : '?';
-    return `${proxyBase}${sep}q=${encodeURIComponent(query)}&site=${encodeURIComponent(siteParam)}`;
+    return `${proxyBase}${sep}q=${encodeURIComponent(query)}&site=${encodeURIComponent(siteParam)}${forceFresh ? '&fresh=1' : ''}`;
   }
 
-  async function fetchViaProxy(proxyBase, query, siteParam = 'all') {
-    const url = buildProxySearchUrl(proxyBase, query, siteParam);
+  async function fetchViaProxy(proxyBase, query, siteParam = 'all', forceFresh = false) {
+    const url = buildProxySearchUrl(proxyBase, query, siteParam, forceFresh);
     // Không gửi custom headers để tránh CORS preflight khi dùng Google Apps Script Web App
-    const json = await fetchJsonWithTimeout(url, { method: 'GET' }, 15000);
+    const json = await fetchJsonWithTimeout(url, forceFresh ? { method: 'GET', cache: 'no-store' } : { method: 'GET' }, 15000);
     if (!json || json.ok === false || !json.results) {
       throw new Error((json && json.error) || 'Proxy không trả về dữ liệu hợp lệ');
     }
     return json.results;
+  }
+
+  // ---------------- GỢI Ý TÌM KIẾM TRỰC TIẾP (LIVE AUTOCOMPLETE) ----------------
+  const suggestState = {
+    open: false,
+    loading: false,
+    items: [], // [{ query, label, price, image, tag, isPin, dmxPrice }]
+    activeIdx: -1,
+    seq: 0,
+    timer: null,
+    cache: new Map()
+  };
+
+  function expandSuggestionQuery(raw) {
+    return String(raw || '').trim()
+      .replace(/\bip\s*(\d{2})\s*pm\b/gi, 'iPhone $1 Pro Max')
+      .replace(/\bip\s*(\d{2})\s*pro\b/gi, 'iPhone $1 Pro')
+      .replace(/\bip\s*(\d{2})\b/gi, 'iPhone $1')
+      .replace(/\bs(\d{2})u\b/gi, 'Samsung Galaxy S$1 Ultra');
+  }
+
+  function cleanSuggestionQueryName(rawName) {
+    let s = String(rawName || '').trim();
+    if (!s) return '';
+    // Bỏ mã màu/mã vùng cuối trong ngoặc đơn kiểu (MFYM4ZP/A), (MJXQ4XA), (VN/A)
+    s = s.replace(/\s*\([A-Z0-9/-]{4,14}\)\s*$/i, '').trim();
+    // Bỏ phần sau dấu "|" kiểu "| Chính hãng VN/A"
+    s = s.replace(/\s*\|.*$/, '').trim();
+    // Bỏ tiền tố loại chung cho điện thoại / máy tính bảng để tìm gọn khớp cả 5 web
+    s = s.replace(/^(?:Điện thoại|Dien thoai|Máy tính bảng|May tinh bang)\s+/i, '').trim();
+    // Với dòng điện thoại/tablet phổ biến, cắt hậu tố màu sắc ở cuối để khớp mọi màu trên 5 web
+    if (/\b(?:iphone|galaxy|redmi|xiaomi|oppo|reno|vivo|realme|honor|ipad|pixel|poco)\b/i.test(stripVn(s))) {
+      s = s.replace(/\s+(?:Bạc|Đen|Trắng|Xanh(?:\s+(?:Đậm|Nhạt|Dương|Lá|Ngọc|Titan|Rêu|Đen|Biển))?|Cam(?:\s+Vũ\s+Trụ)?|Đỏ(?:\s+\w+)?|Tím(?:\s+\w+)?|Vàng(?:\s+\w+)?|Hồng(?:\s+\w+)?|Xám(?:\s+\w+)?|Titan(?:\s+(?:Sa\s+Mạc|Tự\s+Nhiên|Đen|Trắng|Xám))?|Nâu|Kem|Silver|Black|White|Blue|Gold|Orange|Purple|Pink|Gray|Grey)\s*$/i, '').trim();
+    }
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function closeSuggestBox() {
+    suggestState.open = false;
+    suggestState.activeIdx = -1;
+    const box = document.getElementById('ssgSuggestBox');
+    if (box) {
+      box.classList.remove('is-open');
+      box.innerHTML = '';
+    }
+  }
+
+  function renderSuggestBox() {
+    const box = document.getElementById('ssgSuggestBox');
+    if (!box) return;
+    if (!suggestState.open) {
+      box.classList.remove('is-open');
+      box.innerHTML = '';
+      return;
+    }
+    if (!suggestState.items.length && suggestState.loading) {
+      box.innerHTML = `<div class="ssg-suggest-empty">⏳ Đang tìm gợi ý sản phẩm...</div>`;
+      box.classList.add('is-open');
+      return;
+    }
+    if (!suggestState.items.length) {
+      box.classList.remove('is-open');
+      box.innerHTML = '';
+      return;
+    }
+    const headerNote = suggestState.loading ? 'Đang cập nhật thêm...' : 'Bấm chọn để so sánh giá 5 web ngay';
+    box.innerHTML = `
+      <div class="ssg-suggest-head">
+        <span>✨ GỢI Ý SẢN PHẨM</span>
+        <span>${headerNote}</span>
+      </div>
+      ${suggestState.items.map((it, idx) => `
+        <button type="button" class="ssg-suggest-item${idx === suggestState.activeIdx ? ' is-active' : ''}" data-ssg-sug-idx="${idx}">
+          ${it.image
+            ? `<img class="ssg-suggest-thumb" src="${esc(it.image)}" alt="" onerror="this.style.display='none'">`
+            : `<span class="ssg-suggest-ico">${it.isPin ? '📌' : '🔍'}</span>`}
+          <div class="ssg-suggest-meta">
+            <div class="ssg-suggest-name">${esc(it.query)}</div>
+            <div class="ssg-suggest-sub">
+              <span class="ssg-suggest-tag${it.isPin ? ' is-pin' : ''}">${esc(it.tag)}</span>
+              ${it.label && it.label !== it.query ? `<span>${esc(it.label)}</span>` : ''}
+            </div>
+          </div>
+          ${it.price > 0 ? `<span class="ssg-suggest-price">${fmtVnd(it.price)}</span>` : ''}
+        </button>
+      `).join('')}
+    `;
+    box.classList.add('is-open');
+
+    box.querySelectorAll('[data-ssg-sug-idx]').forEach((btn) => {
+      // Dùng mousedown để bắt trước blur trên desktop & click trên mobile
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const idx = parseInt(btn.getAttribute('data-ssg-sug-idx'), 10);
+        pickSuggestionByIdx(idx);
+      });
+    });
+  }
+
+  function pickSuggestionByIdx(idx) {
+    const it = suggestState.items[idx];
+    if (!it) return;
+    closeSuggestBox();
+    const dmxInp = document.getElementById('ssgDmxPriceInput');
+    const curDmx = dmxInp ? parseVndNum(dmxInp.value) : ssgState.dmxPrice;
+    runCompareSearch(it.query, it.dmxPrice || curDmx);
+  }
+
+  function buildLocalSuggestions(rawInput) {
+    const normIn = stripVn(expandSuggestionQuery(rawInput)).replace(/\s+/g, ' ').trim();
+    const toks = normIn.split(' ').filter(Boolean);
+    const out = [];
+    const seen = new Set();
+
+    const tryAdd = (name, tag, isPin, dmxPrice) => {
+      const n = stripVn(name);
+      if (toks.length && !toks.every((t) => n.includes(t))) return;
+      const key = normalizeForMatch(name);
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ query: name, label: '', price: dmxPrice || 0, image: '', tag, isPin, dmxPrice: dmxPrice || 0 });
+    };
+
+    ssgState.pinned.forEach((p) => tryAdd(p.name, 'Đã ghim', true, p.dmxPrice));
+    ssgState.history.forEach((h) => tryAdd(h.name, 'Vừa tra', false, h.dmxPrice));
+    QUICK_SAMPLE_PRODUCTS.forEach((s) => tryAdd(s.name, 'Phổ biến', false, 0));
+    return { out: out.slice(0, 4), seen };
+  }
+
+  function requestLiveSuggestions(rawInput) {
+    const trimmed = String(rawInput || '').trim();
+    if (suggestState.timer) {
+      clearTimeout(suggestState.timer);
+      suggestState.timer = null;
+    }
+    if (trimmed.length < 2) {
+      closeSuggestBox();
+      return;
+    }
+
+    const { out: localItems, seen: localSeen } = buildLocalSuggestions(trimmed);
+    suggestState.open = true;
+    suggestState.items = localItems;
+    suggestState.activeIdx = -1;
+    suggestState.loading = true;
+    renderSuggestBox();
+
+    const expanded = expandSuggestionQuery(trimmed);
+    const cacheKey = normalizeForMatch(expanded);
+    const cachedLive = suggestState.cache.get(cacheKey);
+    if (cachedLive && (Date.now() - cachedLive.ts) < 180000) {
+      const merged = [...localItems];
+      cachedLive.items.forEach((it) => {
+        const k = normalizeForMatch(it.query);
+        if (!localSeen.has(k) && merged.length < 8) {
+          localSeen.add(k);
+          merged.push(it);
+        }
+      });
+      suggestState.items = merged;
+      suggestState.loading = false;
+      renderSuggestBox();
+      return;
+    }
+
+    const mySeq = ++suggestState.seq;
+    suggestState.timer = setTimeout(async () => {
+      try {
+        const wantsAcc = ACCESSORY_RE.test(normalizeForMatch(expanded));
+        const [fptRes, nkRes] = await Promise.allSettled([
+          fetchDirectFptShop(expanded),
+          fetchDirectNguyenKim(expanded)
+        ]);
+        if (mySeq !== suggestState.seq || !suggestState.open) return;
+
+        const liveCandidates = [];
+        const addSourceItems = (arr, sourceTag) => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach((it) => {
+            if (!it || !it.name) return;
+            const norm = normalizeForMatch(it.name);
+            if (!wantsAcc && ACCESSORY_RE.test(norm)) return;
+            if (USED_RE.test(norm)) return;
+            const cleanQ = cleanSuggestionQueryName(it.name);
+            if (!cleanQ || cleanQ.length < 3) return;
+            liveCandidates.push({
+              query: cleanQ,
+              label: cleanQ !== it.name ? it.name : '',
+              price: parseVndNum(it.price),
+              image: it.image || '',
+              tag: sourceTag,
+              isPin: false,
+              dmxPrice: 0
+            });
+          });
+        };
+
+        if (fptRes.status === 'fulfilled') addSourceItems(fptRes.value, 'FPT Shop');
+        if (nkRes.status === 'fulfilled') addSourceItems(nkRes.value, 'Nguyễn Kim');
+
+        const dedupLive = [];
+        const liveSeen = new Set();
+        liveCandidates.forEach((it) => {
+          const k = normalizeForMatch(it.query);
+          if (liveSeen.has(k)) return;
+          liveSeen.add(k);
+          dedupLive.push(it);
+        });
+
+        if (suggestState.cache.size >= 60) {
+          const firstK = suggestState.cache.keys().next().value;
+          if (firstK) suggestState.cache.delete(firstK);
+        }
+        suggestState.cache.set(cacheKey, { items: dedupLive.slice(0, 8), ts: Date.now() });
+
+        const merged = [...localItems];
+        const mergedSeen = new Set(localItems.map((x) => normalizeForMatch(x.query)));
+        dedupLive.forEach((it) => {
+          const k = normalizeForMatch(it.query);
+          if (!mergedSeen.has(k) && merged.length < 8) {
+            mergedSeen.add(k);
+            merged.push(it);
+          }
+        });
+        suggestState.items = merged;
+        suggestState.loading = false;
+        renderSuggestBox();
+      } catch (e) {
+        if (mySeq === suggestState.seq) {
+          suggestState.loading = false;
+          renderSuggestBox();
+        }
+      }
+    }, 220);
   }
 
   function recordSearchHistory(name, dmxPrice) {
@@ -802,7 +1021,8 @@
     writeLocalJson(SSG_LOCAL_HISTORY_KEY, ssgState.history);
   }
 
-  async function runCompareSearch(rawQuery, rawDmxPrice, onlySiteId = '') {
+  async function runCompareSearch(rawQuery, rawDmxPrice, onlySiteId = '', forceFresh = false) {
+    closeSuggestBox();
     const q = String(rawQuery !== undefined ? rawQuery : ssgState.query).trim();
     if (!q || q.length < 2) {
       showMsg('Vui lòng nhập tên sản phẩm hoặc mã model (tối thiểu 2 ký tự).', 'info');
@@ -870,7 +1090,7 @@
           // Nếu trực tiếp lỗi và có Proxy -> thử qua Proxy dự phòng
           if (ssgState.proxyUrl) {
             try {
-              const pr = await fetchViaProxy(ssgState.proxyUrl, q, c.id);
+              const pr = await fetchViaProxy(ssgState.proxyUrl, q, c.id, forceFresh);
               const r = pr && pr[c.id];
               if (r && r.ok) {
                 applySiteItems(c.id, r.items || [], 'proxy');
@@ -896,8 +1116,8 @@
         proxyTargets.forEach((c) => {
           tasks.push((async () => {
             try {
-              const url = buildProxySearchUrl(ssgState.proxyUrl, q, c.id);
-              const json = await fetchJsonWithTimeout(url, { method: 'GET' }, 11500);
+              const url = buildProxySearchUrl(ssgState.proxyUrl, q, c.id, forceFresh);
+              const json = await fetchJsonWithTimeout(url, forceFresh ? { method: 'GET', cache: 'no-store' } : { method: 'GET' }, 11500);
               const r = json && json.results && json.results[c.id];
               if (r && r.ok) {
                 applySiteItems(c.id, r.items || [], 'proxy');
@@ -932,8 +1152,8 @@
     }
   }
 
-  // ---------------- GHIM SẢN PHẨM SO SÁNH NHANH (ĐỒNG BỘ CLOUD) ----------------
-  async function togglePinCurrentProduct() {
+  // ---------------- GHIM SẢN PHẨM SO SÁNH NHANH (LƯU RIÊNG TỪNG THIẾT BỊ) ----------------
+  function togglePinCurrentProduct() {
     const q = String(ssgState.query || '').trim();
     if (!q) {
       showMsg('Hãy nhập hoặc tìm 1 sản phẩm trước khi ghim.', 'info');
@@ -952,18 +1172,16 @@
         addedAt: Date.now()
       });
       ssgState.pinned = ssgState.pinned.slice(0, 40);
-      showMsg(`📌 Đã ghim "${q}" vào danh sách bấm tra nhanh (đồng bộ Cloud)!`, 'success');
+      showMsg(`📌 Đã ghim "${q}" vào máy này (riêng biệt, không lẫn với siêu thị khác)!`, 'success');
     }
     writeLocalJson(SSG_LOCAL_PINNED_KEY, ssgState.pinned);
     renderView();
-    await saveCloudConfig({ pinned: ssgState.pinned });
   }
 
-  async function removePinnedById(id) {
+  function removePinnedById(id) {
     ssgState.pinned = ssgState.pinned.filter((p) => p.id !== id);
     writeLocalJson(SSG_LOCAL_PINNED_KEY, ssgState.pinned);
     renderView();
-    await saveCloudConfig({ pinned: ssgState.pinned });
   }
 
   // ---------------- TÍNH TOÁN TỔNG HỢP ----------------
@@ -1446,7 +1664,7 @@
     const pinnedHtml = ssgState.pinned.length
       ? `
       <div class="ssg-chip-group">
-        <div class="ssg-chip-group-label">📌 SẢN PHẨM ĐÃ GHIM (BẤM ĐỂ SO SÁNH NGAY · ĐỒNG BỘ CLOUD)</div>
+        <div class="ssg-chip-group-label">📌 SẢN PHẨM ĐÃ GHIM (BẤM ĐỂ SO SÁNH NGAY · LƯU RIÊNG MÁY NÀY)</div>
         <div class="ssg-chips">
           ${ssgState.pinned.map((p) => `
             <span class="ssg-chip is-pinned">
@@ -1690,7 +1908,8 @@
             <div class="ssg-field-main">
               <label class="ssg-label" for="ssgQueryInput">TÊN SẢN PHẨM HOẶC MÃ MODEL CẦN SO SÁNH</label>
               <input type="search" id="ssgQueryInput" class="ssg-input" value="${esc(ssgState.query)}"
-                placeholder="VD: iPhone 18 Pro Max 256GB, Tivi Samsung UA55M77H, Daikin ATKF25ZVMV..." required>
+                placeholder="Gõ 2-3 ký tự (VD: ip 18, ua55, daikin, reno13) để chọn nhanh..." required>
+              <div id="ssgSuggestBox" class="ssg-suggest-box" role="listbox" aria-label="Gợi ý sản phẩm"></div>
             </div>
             <div class="ssg-field-price">
               <label class="ssg-label" for="ssgDmxPriceInput">GIÁ SIÊU THỊ MÌNH (TÙY CHỌN)</label>
@@ -1779,9 +1998,35 @@
         dmxInp.value = n ? n.toLocaleString('vi-VN') : '';
       });
     }
+    if (qInp) {
+      qInp.addEventListener('input', () => {
+        requestLiveSuggestions(qInp.value);
+      });
+      qInp.addEventListener('focus', () => {
+        if (qInp.value.trim().length >= 2) requestLiveSuggestions(qInp.value);
+      });
+      qInp.addEventListener('keydown', (e) => {
+        if (!suggestState.open || !suggestState.items.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          suggestState.activeIdx = (suggestState.activeIdx + 1) % suggestState.items.length;
+          renderSuggestBox();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          suggestState.activeIdx = (suggestState.activeIdx - 1 + suggestState.items.length) % suggestState.items.length;
+          renderSuggestBox();
+        } else if (e.key === 'Enter' && suggestState.activeIdx >= 0) {
+          e.preventDefault();
+          pickSuggestionByIdx(suggestState.activeIdx);
+        } else if (e.key === 'Escape') {
+          closeSuggestBox();
+        }
+      });
+    }
     if (form) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
+        closeSuggestBox();
         const q = qInp ? qInp.value.trim() : '';
         const p = dmxInp ? parseVndNum(dmxInp.value) : 0;
         runCompareSearch(q, p);
@@ -1823,7 +2068,7 @@
     host.querySelectorAll('[data-ssg-retry]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const siteId = btn.getAttribute('data-ssg-retry');
-        runCompareSearch(ssgState.query, ssgState.dmxPrice, siteId);
+        runCompareSearch(ssgState.query, ssgState.dmxPrice, siteId, true);
       });
     });
 
@@ -1859,7 +2104,7 @@
     const btnPin = document.getElementById('ssgBtnPinProduct');
     const btnCopy = document.getElementById('ssgBtnCopyZalo');
     const btnPng = document.getElementById('ssgBtnExportPng');
-    if (btnRe) btnRe.addEventListener('click', () => runCompareSearch(ssgState.query, ssgState.dmxPrice));
+    if (btnRe) btnRe.addEventListener('click', () => runCompareSearch(ssgState.query, ssgState.dmxPrice, '', true));
     if (btnPin) btnPin.addEventListener('click', togglePinCurrentProduct);
     if (btnCopy) btnCopy.addEventListener('click', copyZaloReport);
     if (btnPng) btnPng.addEventListener('click', exportComparePng);
@@ -1872,6 +2117,13 @@
     loadLocalState();
     renderView();
     startCloudConfigSync();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('click', (e) => {
+        const target = e && e.target;
+        if (target && typeof target.closest === 'function' && target.closest('.ssg-field-main')) return;
+        closeSuggestBox();
+      });
+    }
   }
 
   function onOpen() {
@@ -1893,6 +2145,8 @@
     matchStrictProduct,
     parseQueryProfile,
     scoreCandidateAgainstProfile,
+    expandSuggestionQuery,
+    cleanSuggestionQueryName,
     COMPETITORS,
     getState: () => ({
       proxyUrl: ssgState.proxyUrl,

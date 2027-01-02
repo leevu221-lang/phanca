@@ -17,11 +17,32 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Accept',
-  'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'public, max-age=180'
+  'Content-Type': 'application/json; charset=utf-8'
 };
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const CACHE_TTL_MS = 180 * 1000; // Lưu tạm 3 phút trong RAM Worker (chạy ngay trên *.workers.dev)
+const MAX_CACHE_ENTRIES = 450;
+const SITE_CACHE = new Map(); // key -> { data, ts }
+const IN_FLIGHT = new Map();  // key -> Promise (gộp nhiều request trùng đang chạy thành 1)
+
+function normalizeCacheQuery(q) {
+  return String(q || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function setSiteCache(key, data) {
+  if (SITE_CACHE.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = SITE_CACHE.keys().next().value;
+    if (oldestKey) SITE_CACHE.delete(oldestKey);
+  }
+  SITE_CACHE.set(key, { data, ts: Date.now() });
+}
 
 function stripVnSlug(str) {
   return String(str || '')
@@ -309,6 +330,37 @@ const SITE_HANDLERS = {
   viettelstore: searchViettelStore
 };
 
+async function fetchSiteWithCache(siteId, query, forceFresh) {
+  const key = `${siteId}|${normalizeCacheQuery(query)}`;
+  const now = Date.now();
+  if (!forceFresh) {
+    const hit = SITE_CACHE.get(key);
+    if (hit && (now - hit.ts) < CACHE_TTL_MS) {
+      return { ...hit.data, cached: true, cacheAgeSec: Math.round((now - hit.ts) / 1000) };
+    }
+    const pending = IN_FLIGHT.get(key);
+    if (pending) {
+      const res = await pending;
+      return { ...res, cached: true, coalesced: true };
+    }
+  }
+  const job = (async () => {
+    try {
+      const res = await SITE_HANDLERS[siteId](query);
+      if (res && res.ok) {
+        setSiteCache(key, res);
+      }
+      return { ...res, cached: false };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err), items: [], cached: false };
+    } finally {
+      IN_FLIGHT.delete(key);
+    }
+  })();
+  IN_FLIGHT.set(key, job);
+  return await job;
+}
+
 export default {
   async fetch(request) {
     if (request.method === 'OPTIONS') {
@@ -316,13 +368,20 @@ export default {
     }
     const u = new URL(request.url);
     if (u.searchParams.get('ping') === '1') {
-      return new Response(JSON.stringify({ ok: true, service: 'sosanhgia-worker', sites: Object.keys(SITE_HANDLERS) }), { headers: CORS_HEADERS });
+      return new Response(JSON.stringify({
+        ok: true,
+        service: 'sosanhgia-worker',
+        cacheTtlSec: Math.round(CACHE_TTL_MS / 1000),
+        cacheSize: SITE_CACHE.size,
+        sites: Object.keys(SITE_HANDLERS)
+      }), { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } });
     }
     const q = (u.searchParams.get('q') || '').trim();
     if (!q || q.length < 2) {
       return new Response(JSON.stringify({ ok: false, error: 'Thiếu từ khóa tìm kiếm (q).' }), { status: 400, headers: CORS_HEADERS });
     }
     const siteParam = (u.searchParams.get('site') || 'all').toLowerCase().trim();
+    const forceFresh = u.searchParams.get('fresh') === '1';
     const targetSites = siteParam === 'all'
       ? Object.keys(SITE_HANDLERS)
       : siteParam.split(',').map((s) => s.trim()).filter((s) => SITE_HANDLERS[s]);
@@ -332,19 +391,23 @@ export default {
     }
 
     const entries = await Promise.all(
-      targetSites.map(async (siteId) => {
-        try {
-          const res = await SITE_HANDLERS[siteId](q);
-          return [siteId, res];
-        } catch (err) {
-          return [siteId, { ok: false, error: String(err && err.message ? err.message : err), items: [] }];
-        }
-      })
+      targetSites.map(async (siteId) => [siteId, await fetchSiteWithCache(siteId, q, forceFresh)])
     );
 
     const results = {};
-    entries.forEach(([k, v]) => { results[k] = v; });
+    let hitCount = 0;
+    entries.forEach(([k, v]) => {
+      results[k] = v;
+      if (v && v.cached) hitCount++;
+    });
 
-    return new Response(JSON.stringify({ ok: true, query: q, ts: Date.now(), results }), { headers: CORS_HEADERS });
+    const cacheStatus = hitCount === entries.length ? 'HIT' : (hitCount > 0 ? 'PARTIAL' : 'MISS');
+    const respHeaders = {
+      ...CORS_HEADERS,
+      'Cache-Control': forceFresh ? 'no-store' : 'public, max-age=180',
+      'X-SSG-Cache': cacheStatus
+    };
+
+    return new Response(JSON.stringify({ ok: true, query: q, ts: Date.now(), cache: cacheStatus, results }), { headers: respHeaders });
   }
 };
