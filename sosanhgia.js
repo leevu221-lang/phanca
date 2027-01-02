@@ -26,10 +26,17 @@
   const SSG_LOCAL_HISTORY_KEY = 'PHANCA_SOSANHGIA_HISTORY_V1';
   const SSG_LOCAL_PINNED_KEY = 'PHANCA_SOSANHGIA_PINNED_V1';
   const SSG_CLOUD_DOC_ID = 'sosanhgia_config';
-  const DEFAULT_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwWReDEObkH5b2YRNbNpkCbqNkbdlcNyneotqaEgG_4hDhLUIm8pVt8cfOYCkO6Dg_X/exec';
+  const LEGACY_GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwWReDEObkH5b2YRNbNpkCbqNkbdlcNyneotqaEgG_4hDhLUIm8pVt8cfOYCkO6Dg_X/exec';
+  const DEFAULT_PROXY_URL = 'https://sosanhgia-proxy.leevu221.workers.dev';
 
   function isAppsScriptProxy(url) {
     return /script\.google\.com/i.test(String(url || ''));
+  }
+
+  function resolveEffectiveProxyUrl(raw) {
+    const clean = normalizeProxyUrl(raw);
+    if (!clean || clean === LEGACY_GAS_PROXY_URL) return DEFAULT_PROXY_URL;
+    return clean;
   }
 
   const COMPETITORS = [
@@ -194,7 +201,7 @@
   function loadLocalState() {
     try {
       const saved = normalizeProxyUrl(localStorage.getItem(SSG_LOCAL_PROXY_KEY) || '');
-      ssgState.proxyUrl = saved || DEFAULT_PROXY_URL;
+      ssgState.proxyUrl = resolveEffectiveProxyUrl(saved);
     } catch (e) {
       ssgState.proxyUrl = DEFAULT_PROXY_URL;
     }
@@ -234,12 +241,15 @@
         const data = snap.data() || {};
         let changed = false;
         if (typeof data.proxyUrl === 'string') {
-          const clean = normalizeProxyUrl(data.proxyUrl) || DEFAULT_PROXY_URL;
+          const clean = resolveEffectiveProxyUrl(data.proxyUrl);
           if (clean !== ssgState.proxyUrl) {
             ssgState.proxyUrl = clean;
             try {
-              if (data.proxyUrl.trim()) localStorage.setItem(SSG_LOCAL_PROXY_KEY, clean);
-              else localStorage.removeItem(SSG_LOCAL_PROXY_KEY);
+              if (data.proxyUrl.trim() && normalizeProxyUrl(data.proxyUrl) !== LEGACY_GAS_PROXY_URL) {
+                localStorage.setItem(SSG_LOCAL_PROXY_KEY, clean);
+              } else {
+                localStorage.removeItem(SSG_LOCAL_PROXY_KEY);
+              }
             } catch (e) { }
             changed = true;
           }

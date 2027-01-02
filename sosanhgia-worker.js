@@ -74,7 +74,13 @@ async function searchDMCL(query) {
   const k1 = String(query || '').trim().replace(/\s+/g, '-');
   const url = `https://dienmaycholon.com/api/product/result?k=${encodeURIComponent(slug)}&k1=${encodeURIComponent(k1)}&offset=20`;
   const resp = await fetchWithTimeout(url, {
-    headers: { 'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://dienmaycholon.com/' }
+    headers: {
+      'User-Agent': UA,
+      'Accept': 'application/json, text/plain, */*',
+      'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8',
+      'Referer': 'https://dienmaycholon.com/',
+      'X-Requested-With': 'XMLHttpRequest'
+    }
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const json = await resp.json();
@@ -255,8 +261,12 @@ async function searchViettelStore(query) {
     method: 'POST',
     headers: {
       'User-Agent': UA,
+      'Accept': 'text/html, */*; q=0.01',
+      'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8',
       'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-      'Referer': 'https://viettelstore.vn/ket-qua-tim-kiem.html'
+      'Origin': 'https://viettelstore.vn',
+      'Referer': 'https://viettelstore.vn/ket-qua-tim-kiem.html',
+      'X-Requested-With': 'XMLHttpRequest'
     },
     body
   });
