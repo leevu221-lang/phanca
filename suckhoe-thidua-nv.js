@@ -161,13 +161,16 @@
     { name: 'Bảo hiểm 1 đổi 1 FE', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && (c.includes('1doi1') || c.includes('1d6i1') || (k.includes('doi') && k.includes('fe')) || c.includes('1fe')) },
     { name: 'Bảo hiểm NCC', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('ncc') },
     { name: 'Bảo hiểm tổng', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('tong') },
-    { name: 'Điện thoại Vivo & Realme', unit: 'DT', match: (k, c) => k.includes('vivo') || k.includes('realme') },
+    { name: 'Điện thoại Vivo & Realme', unit: 'DT', match: (k, c) => k.includes('vivo') && k.includes('realme') },
+    { name: 'Điện thoại realme', unit: 'DT', match: (k, c) => k.includes('realme') && !k.includes('vivo') },
+    { name: 'Điện thoại vivo', unit: 'DT', match: (k, c) => k.includes('vivo') && !k.includes('realme') },
     { name: 'Trả chậm Home Credit', unit: 'DT', match: (k, c) => k.includes('home') && k.includes('credit') },
     { name: 'Trả chậm FE, Shinhan, MC, TPBank', unit: 'DT', match: (k, c) => (k.includes('shinhan') || (k.includes('tpbank') && (k.includes('fe') || k.includes('mc') || k.includes('tra') || k.includes('cham')))) },
     { name: 'Trả chậm (Không tính HC) & Ví trả sau', unit: 'DT', match: (k, c) => (k.includes('tra cham') && (k.includes('khong') || k.includes('hc') || k.includes('vi') || c.includes('vitra'))) || c.includes('khongtinhhc') },
     { name: 'Ví trả sau', unit: 'DT', match: (k, c) => c === 'vitrasau' || (k.includes('vi') && k.includes('tra') && k.includes('sau')) },
     { name: 'Mở thẻ tín dụng VPBank, TPBank', unit: 'SL', match: (k, c) => (k.includes('vpbank') || (k.includes('the') && (k.includes('tin') || k.includes('dung')) && k.includes('tpbank'))) },
-    { name: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: (k, c) => k.includes('vay') && (k.includes('tien mat') || k.includes('mo the')) },
+    { name: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: (k, c) => k.includes('vay') && k.includes('mo the') },
+    { name: 'Vay tiền mặt', unit: 'DT', match: (k, c) => k.includes('vay') && k.includes('tien mat') && !k.includes('mo the') },
     { name: 'Nạp rút tiền', unit: 'SL', match: (k, c) => c.includes('napruttien') || c.includes('naprat') || (k.includes('nap') && (k.includes('rut') || /r[au]t\s*t/.test(k))) },
     { name: 'Sim + VAS', unit: 'DT', match: (k, c) => (k.includes('sim') && (k.includes('vas') || k.includes('va5') || k.includes('va8') || k.includes('vs'))) || c.includes('simvas') },
     { name: 'SIM', unit: 'SL', match: (k, c) => /^sim(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || c === 'sim' || c === 'simst' || c === 'sim8t' },
@@ -199,8 +202,8 @@
   function isStoreSubtotalName(rawName) {
     const s = String(rawName || '').trim();
     if (!s) return false;
-    // Khớp mã siêu thị dạng ĐML_CMA_LVL, bML_CMA_LVL, DMX_HCM_Q1, TGDD_... (kể cả khi OCR đọc nhầm Đ -> b/D/0/O/8/I)
-    if (/(?:[ĐDbB0O8I1]M[LX]|TGDD|BHX)_[A-Z0-9_]{2,}/i.test(s)) return true;
+    // Khớp mã siêu thị dạng ĐML_CMA_LVL, ĐMS3_CMA_VMY, bML_CMA_LVL, DMX_HCM_Q1, TGDD_... (kể cả khi OCR đọc nhầm Đ -> b/D/0/O/8/I)
+    if (/(?:[ĐDbB0O8I1]M[LXSM]\d?|TGDD?|TZ|BHX)_[A-Z0-9_]{2,}/i.test(s)) return true;
     if (/\b[A-Za-zĐđ0-9]{2,5}_[A-Za-z0-9]{2,5}_[A-Za-z0-9]{2,5}\b/.test(s)) return true;
     const norm = stripVn(s);
     if (/\b\d{1,4}[a-z]?\s+nguyen\s+t[a-z]{1,3}\s+thanh\b/i.test(norm)) return true;
@@ -2436,6 +2439,11 @@
       let greenPx = 0;
       let amberPx = 0;
       let redPx = 0;
+      let trackPx = 0;
+      let trackWhiteBgPx = 0;
+      let pctGreenPx = 0;
+      let pctAmberPx = 0;
+      let pctRedPx = 0;
       const yA = Math.max(tableStartY, rc.y0 - 4);
       const yB = Math.min(h - 1, rc.y1 + 6);
 
@@ -2449,16 +2457,30 @@
       for (let y = Math.max(0, rc.cy - 10); y <= Math.min(h - 1, rc.cy + 14); y += 2) {
         for (let x = Math.round(w * 0.58); x < Math.round(w * 0.78); x += 3) {
           const p = pxAt(x, y);
+          if (p.lum >= 195 && p.lum <= 245 && p.sat <= 16) trackPx++;
+          else if (p.lum >= 247 && p.sat <= 12) trackWhiteBgPx++;
           if (p.sat < 62) continue;
           if (p.g > p.r + 22 && p.g > p.b + 12) greenPx++;
           else if (p.r > 180 && p.g > 105 && p.g < 215 && p.b < 85) amberPx++;
           else if (p.r > 170 && p.g < 105 && p.b < 115) redPx++;
         }
+        for (let x = Math.round(w * 0.79); x < Math.round(w * 0.90); x += 2) {
+          const p = pxAt(x, y);
+          if (p.sat < 30 || p.lum > 228) continue;
+          if (p.g > p.r + 16 && p.g > p.b + 10) pctGreenPx++;
+          else if (p.r > 155 && p.g > 95 && p.g < 215 && p.b < 115 && (p.r - p.b) >= 35) pctAmberPx++;
+          else if (p.r > 145 && (p.r - p.g) >= 22 && (p.r - p.b) >= 22) pctRedPx++;
+        }
       }
 
-      const barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 5)
+      let barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 5)
         ? 'green'
         : ((amberPx >= redPx && amberPx >= 5) ? 'amber' : (redPx >= 5 ? 'red' : 'none'));
+      if (barColor === 'none' && trackPx >= 10 && trackWhiteBgPx >= 16) {
+        if (pctGreenPx >= pctAmberPx && pctGreenPx >= pctRedPx && pctGreenPx >= 4) barColor = 'green';
+        else if (pctAmberPx >= pctRedPx && pctAmberPx >= 4) barColor = 'amber';
+        else if (pctRedPx >= 4) barColor = 'red';
+      }
       if (barColor !== 'none') coloredBarRows++;
 
       return {

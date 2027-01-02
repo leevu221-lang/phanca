@@ -460,13 +460,16 @@
     { name: 'Bảo hiểm 1 đổi 1 FE', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && (c.includes('1doi1') || c.includes('1d6i1') || (k.includes('doi') && k.includes('fe')) || c.includes('1fe')) },
     { name: 'Bảo hiểm NCC', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('ncc') },
     { name: 'Bảo hiểm tổng', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('tong') },
-    { name: 'Điện thoại Vivo & Realme', unit: 'DT', match: (k, c) => k.includes('vivo') || k.includes('realme') },
+    { name: 'Điện thoại Vivo & Realme', unit: 'DT', match: (k, c) => k.includes('vivo') && k.includes('realme') },
+    { name: 'Điện thoại realme', unit: 'DT', match: (k, c) => k.includes('realme') && !k.includes('vivo') },
+    { name: 'Điện thoại vivo', unit: 'DT', match: (k, c) => k.includes('vivo') && !k.includes('realme') },
     { name: 'Trả chậm Home Credit', unit: 'DT', match: (k, c) => k.includes('home') && k.includes('credit') },
     { name: 'Trả chậm FE, Shinhan, MC, TPBank', unit: 'DT', match: (k, c) => (k.includes('shinhan') || (k.includes('tpbank') && (k.includes('fe') || k.includes('mc') || k.includes('tra') || k.includes('cham')))) },
     { name: 'Trả chậm (Không tính HC) & Ví trả sau', unit: 'DT', match: (k, c) => (k.includes('tra cham') && (k.includes('khong') || k.includes('hc') || k.includes('vi') || c.includes('vitra'))) || c.includes('khongtinhhc') },
     { name: 'Ví trả sau', unit: 'DT', match: (k, c) => c === 'vitrasau' || (k.includes('vi') && k.includes('tra') && k.includes('sau')) },
     { name: 'Mở thẻ tín dụng VPBank, TPBank', unit: 'SL', match: (k, c) => (k.includes('vpbank') || (k.includes('the') && (k.includes('tin') || k.includes('dung')) && k.includes('tpbank'))) },
-    { name: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: (k, c) => k.includes('vay') && (k.includes('tien mat') || k.includes('mo the')) },
+    { name: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: (k, c) => k.includes('vay') && k.includes('mo the') },
+    { name: 'Vay tiền mặt', unit: 'DT', match: (k, c) => k.includes('vay') && k.includes('tien mat') && !k.includes('mo the') },
     { name: 'Nạp rút tiền', unit: 'SL', match: (k, c) => c.includes('napruttien') || c.includes('naprat') || (k.includes('nap') && (k.includes('rut') || /r[au]t\s*t/.test(k))) },
     { name: 'Sim + VAS', unit: 'DT', match: (k, c) => (k.includes('sim') && (k.includes('vas') || k.includes('va5') || k.includes('va8') || k.includes('vs'))) || c.includes('simvas') },
     { name: 'SIM', unit: 'SL', match: (k, c) => /^sim(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || c === 'sim' || c === 'simst' || c === 'sim8t' },
@@ -859,18 +862,140 @@
     }
     const hLines = [];
     hRaw.forEach((y) => {
-      if (!hLines.length || y - hLines[hLines.length - 1][hLines[hLines.length - 1].length - 1] > 5) {
+      // Tách từng dải liền nhau (gap > 1) để phân biệt rõ đường kẻ ngang 1–3px với dải nền xám dày của tiêu đề / lề dưới
+      if (!hLines.length || y - hLines[hLines.length - 1][hLines[hLines.length - 1].length - 1] > 1) {
         hLines.push([y]);
       } else {
         hLines[hLines.length - 1].push(y);
       }
     });
-    const hCenters = hLines.map((c) => Math.round(c.reduce((a, b) => a + b, 0) / c.length));
+    const thinHCenters = hLines
+      .filter((c) => (c[c.length - 1] - c[0] + 1) <= 14)
+      .map((c) => Math.round(c.reduce((a, b) => a + b, 0) / c.length));
+    const topThickBands = hLines
+      .filter((c) => (c[c.length - 1] - c[0] + 1) >= 16 && c[0] <= h * 0.28 && c[c.length - 1] <= h * 0.36);
+    const botThickBands = hLines
+      .filter((c) => (c[c.length - 1] - c[0] + 1) >= 15 && c[0] >= h * 0.85);
+    const hasThickHeaderBand = topThickBands.length > 0;
+    const thickHeaderBottomY = hasThickHeaderBand
+      ? topThickBands[topThickBands.length - 1][topThickBands[topThickBands.length - 1].length - 1]
+      : 0;
+    const hCenters = hasThickHeaderBand
+      ? [thickHeaderBottomY, ...thinHCenters.filter((y) => y > thickHeaderBottomY + 12)]
+      : thinHCenters.slice();
+    if (botThickBands.length && hCenters.length && botThickBands[0][0] > hCenters[hCenters.length - 1] + 15) {
+      hCenters.push(botThickBands[0][0]);
+    } else if (hCenters.length && (h - hCenters[hCenters.length - 1]) >= 24) {
+      hCenters.push(h - 2);
+    }
+
+    function detectGridNameLeftX(gridRows, nameRightX) {
+      if (!gridRows || !gridRows.length) return Math.round(w * 0.042);
+      const xScan0 = Math.round(w * 0.008);
+      const xScan1 = Math.min(nameRightX - 8, Math.round(w * 0.12));
+      const thresh = Math.max(2, Math.floor(gridRows.length * 0.25));
+      const runs = [];
+      for (let x = xScan0; x <= xScan1; x++) {
+        let rc = 0;
+        for (let r = 0; r < gridRows.length; r++) {
+          const yA = gridRows[r].cellY0 + 4;
+          const yB = gridRows[r].cellY1 - 4;
+          let hasDark = false;
+          for (let y = yA; y < yB; y += 2) {
+            if (pxAt(x, y).lum < 160) {
+              hasDark = true;
+              break;
+            }
+          }
+          if (hasDark) rc++;
+        }
+        if (rc >= thresh) {
+          if (!runs.length || x - runs[runs.length - 1][1] > 2) runs.push([x, x]);
+          else runs[runs.length - 1][1] = x;
+        }
+      }
+      if (runs.length >= 2) {
+        const r0 = runs[0];
+        const r1 = runs[1];
+        const r0W = r0[1] - r0[0] + 1;
+        const gap = r1[0] - r0[1];
+        if (r0[0] >= Math.round(w * 0.012) && r0W <= Math.max(16, Math.round(w * 0.022)) && gap >= Math.max(5, Math.round(w * 0.005))) {
+          return Math.floor((r0[1] + r1[0]) / 2);
+        }
+      }
+      if (runs.length >= 1 && runs[0][0] >= Math.round(w * 0.02) && runs[0][0] <= Math.round(w * 0.10)) {
+        return Math.max(4, runs[0][0] - 4);
+      }
+      return Math.round(w * 0.025);
+    }
+
+    function detectWideGridProjRect(vLeft, vRight) {
+      const innerW = vRight - vLeft;
+      const scan0 = vLeft + Math.round(innerW * 0.50);
+      const scan1 = vRight - 3;
+      const rowStart = hasThickHeaderBand ? 0 : (hCenters[0] < h * 0.36 ? 1 : 0);
+      const rowBounds = [];
+      for (let i = rowStart; i < hCenters.length - 1; i++) {
+        const y0 = hCenters[i] + 4;
+        const y1 = hCenters[i + 1] - 4;
+        if (y1 - y0 >= 14) rowBounds.push([y0, y1]);
+      }
+      if (!rowBounds.length) {
+        return { x0: vLeft + Math.round(innerW * 0.72), x1: scan1 };
+      }
+      const inkCnt = new Uint16Array(w);
+      let rightInk = scan1;
+      for (let x = scan0; x <= scan1; x++) {
+        let ic = 0;
+        for (let r = 0; r < rowBounds.length; r++) {
+          const y0 = rowBounds[r][0];
+          const y1 = rowBounds[r][1];
+          for (let y = y0; y < y1; y += 2) {
+            const p = pxAt(x, y);
+            if ((p.sat >= 28 && p.lum <= 226) || p.lum <= 165) {
+              ic++;
+              break;
+            }
+          }
+        }
+        inkCnt[x] = ic;
+        if (ic >= 2) rightInk = x;
+      }
+
+      const minGapW = Math.max(10, Math.round(w * 0.012));
+      const findRightmostGap = (maxInkAllowed) => {
+        const gaps = [];
+        let cur = null;
+        for (let x = scan0; x <= scan1; x++) {
+          if (inkCnt[x] <= maxInkAllowed) {
+            if (!cur) cur = [x, x];
+            else cur[1] = x;
+          } else if (cur) {
+            gaps.push(cur);
+            cur = null;
+          }
+        }
+        if (cur) gaps.push(cur);
+        const valid = gaps.filter((g) => g[1] < rightInk && (g[1] - g[0] + 1) >= minGapW);
+        return valid.length ? valid[valid.length - 1] : null;
+      };
+
+      const chosen = findRightmostGap(0) || findRightmostGap(Math.max(1, Math.floor(rowBounds.length * 0.05)));
+      if (chosen) {
+        const projX0 = Math.max(chosen[0] + 2, Math.floor((chosen[0] + chosen[1]) / 2));
+        if (scan1 - projX0 >= Math.round(w * 0.03)) {
+          return { x0: projX0, x1: scan1 };
+        }
+      }
+      return { x0: vLeft + Math.round(innerW * 0.72), x1: scan1 };
+    }
 
     function scanBorderedGridRows(nameRightX, pctX0, pctX1) {
-      let headerTopY = hCenters[0] < h * 0.36 ? hCenters[0] : 0;
-      let headerBottomY = hCenters[0] < h * 0.36 ? hCenters[1] : hCenters[0];
-      const startRowIdx = hCenters[0] < h * 0.36 ? 1 : 0;
+      let headerTopY = 0;
+      let headerBottomY = hasThickHeaderBand
+        ? thickHeaderBottomY
+        : (hCenters[0] < h * 0.36 ? hCenters[1] : hCenters[0]);
+      const startRowIdx = hasThickHeaderBand ? 0 : (hCenters[0] < h * 0.36 ? 1 : 0);
       const gridRows = [];
       let coloredPctRows = 0;
 
@@ -891,11 +1016,11 @@
           for (let x = Math.round(w * 0.012); x < Math.round(w * 0.062); x += 2) {
             if (pxAt(x, y).lum < 155) plusMarginPx++;
           }
-          for (let x = Math.round(w * 0.068); x < nameRightX - 6; x += 3) {
+          for (let x = Math.round(w * 0.045); x < nameRightX - 6; x += 3) {
             const p = pxAt(x, y);
             if (p.lum < 155) darkNamePx++;
           }
-          for (let x = Math.round(w * 0.05); x < Math.round(w * 0.14); x++) {
+          for (let x = Math.round(w * 0.035); x < Math.round(w * 0.14); x++) {
             const p = pxAt(x, y);
             if (p.r > 185 && p.g > 130 && p.b < 95) goldPx++;
           }
@@ -928,7 +1053,6 @@
       }
       // Nếu dòng đầu tiên không có dấu + mở rộng, không có sao vàng, không có màu % (chính là hàng tiêu đề CHƯƠNG TRÌNH bị lọt vào) -> loại bỏ
       if (gridRows.length >= 2 && gridRows[0].barColor === 'none' && !gridRows[0].star && gridRows[0].plusMarginPx < 6 && gridRows[0].cellY0 < h * 0.40) {
-        headerTopY = gridRows[0].cellY0;
         headerBottomY = gridRows[0].cellY1;
         gridRows.shift();
       }
@@ -943,9 +1067,10 @@
     const g6V4 = g6V3 ? vCenters.find((x) => x >= Math.max(g6V3 + w * 0.06, w * 0.77) && x <= w * 0.94) : null;
     const g6VRight = g6V4 ? vCenters.find((x) => x >= g6V4 + w * 0.05) : null;
 
-    if (g6V0 && g6V1 && g6V2 && g6V3 && g6V4 && hCenters.length >= 6) {
+    if (g6V0 && g6V1 && g6V2 && g6V3 && g6V4 && hCenters.length >= 5) {
       const res6 = scanBorderedGridRows(g6V0, g6V3 + 4, g6V4 - 4);
       if (res6.gridRows.length >= 4 && res6.coloredPctRows >= 3) {
+        const nameLeft6 = detectGridNameLeftX(res6.gridRows, g6V0 - 4);
         return {
           layout: 'cumulative_grid',
           width: w,
@@ -955,7 +1080,7 @@
           rows: res6.gridRows,
           coloredBarRows: res6.coloredPctRows,
           colMap: {
-            name: { x0: Math.round(w * 0.068), x1: g6V0 - 4 },
+            name: { x0: nameLeft6, x1: g6V0 - 4 },
             actual: { x0: g6V0 + 4, x1: g6V1 - 4 },
             target: { x0: g6V1 + 4, x1: g6V2 - 4 },
             cumPct: { x0: g6V2 + 4, x1: g6V3 - 4 },
@@ -966,16 +1091,48 @@
       }
     }
 
-    // 0b. Khớp 4 đường kẻ dọc của Bảng Kẻ Ô 5 Cột REALTIME (v0~39%, v1~56%, v2~73%, v3~86%)
+    // 0b. Khớp Bảng Kẻ Ô 5 Cột Chế độ LƯỚI có thanh tiến độ trong cột % (v0~33%, v1~46%, v2~58%, v3~88%, cột % rộng >= 18% width)
+    const b5V0 = vCenters.find((x) => x >= w * 0.24 && x <= w * 0.46);
+    const b5V1 = b5V0 ? vCenters.find((x) => x >= Math.max(b5V0 + w * 0.08, w * 0.38) && x <= w * 0.64) : null;
+    const b5V2 = b5V1 ? vCenters.find((x) => x >= Math.max(b5V1 + w * 0.08, w * 0.50) && x <= w * 0.74) : null;
+    const b5V3 = b5V2 ? vCenters.find((x) => x >= Math.max(b5V2 + w * 0.18, w * 0.76) && x <= w * 0.95) : null;
+    const b5VRight = b5V3 ? vCenters.find((x) => x >= b5V3 + w * 0.05) : null;
+
+    if (b5V0 && b5V1 && b5V2 && b5V3 && hCenters.length >= 5) {
+      const projRect5Bar = detectWideGridProjRect(b5V2, b5V3);
+      const res5Bar = scanBorderedGridRows(b5V0, projRect5Bar.x0, projRect5Bar.x1);
+      if (res5Bar.gridRows.length >= 4 && res5Bar.coloredPctRows >= 3) {
+        const nameLeft5Bar = detectGridNameLeftX(res5Bar.gridRows, b5V0 - 4);
+        return {
+          layout: 'grid_5col_bar',
+          width: w,
+          height: h,
+          headerTopY: res5Bar.headerTopY,
+          headerBottomY: res5Bar.headerBottomY,
+          rows: res5Bar.gridRows,
+          coloredBarRows: res5Bar.coloredPctRows,
+          colMap: {
+            name: { x0: nameLeft5Bar, x1: b5V0 - 4 },
+            actual: { x0: b5V0 + 4, x1: b5V1 - 4 },
+            target: { x0: b5V1 + 4, x1: b5V2 - 4 },
+            projected: projRect5Bar,
+            rank: { x0: b5V3 + 4, x1: b5VRight ? (b5VRight - 3) : Math.min(w - 3, w - Math.round(w * 0.008)) }
+          }
+        };
+      }
+    }
+
+    // 0c. Khớp 4 đường kẻ dọc của Bảng Kẻ Ô 5 Cột REALTIME gọn (không thanh tiến độ: v0~39%, v1~56%, v2~73%, v3~86%)
     const gridV0 = vCenters.find((x) => x >= w * 0.26 && x <= w * 0.46);
     const gridV1 = gridV0 ? vCenters.find((x) => x >= Math.max(gridV0 + w * 0.08, w * 0.47) && x <= w * 0.64) : null;
     const gridV2 = gridV1 ? vCenters.find((x) => x >= Math.max(gridV1 + w * 0.08, w * 0.63) && x <= w * 0.80) : null;
     const gridV3 = gridV2 ? vCenters.find((x) => x >= Math.max(gridV2 + w * 0.07, w * 0.78) && x <= w * 0.94) : null;
     const gridVRight = gridV3 ? vCenters.find((x) => x >= gridV3 + w * 0.05) : null;
 
-    if (gridV0 && gridV1 && gridV2 && gridV3 && hCenters.length >= 6) {
+    if (gridV0 && gridV1 && gridV2 && gridV3 && hCenters.length >= 5) {
       const res5 = scanBorderedGridRows(gridV0, gridV2 + 4, gridV3 - 4);
       if (res5.gridRows.length >= 4 && res5.coloredPctRows >= 3) {
+        const nameLeft5 = detectGridNameLeftX(res5.gridRows, gridV0 - 4);
         return {
           layout: 'realtime_grid',
           width: w,
@@ -985,7 +1142,7 @@
           rows: res5.gridRows,
           coloredBarRows: res5.coloredPctRows,
           colMap: {
-            name: { x0: Math.round(w * 0.068), x1: gridV0 - 4 },
+            name: { x0: nameLeft5, x1: gridV0 - 4 },
             actual: { x0: gridV0 + 4, x1: gridV1 - 4 },
             target: { x0: gridV1 + 4, x1: gridV2 - 4 },
             projected: { x0: gridV2 + 4, x1: gridV3 - 4 },
@@ -1075,13 +1232,18 @@
         cy: Math.round((b[0] + b[1]) / 2)
       }));
 
-    // 3. Kiểm tra màu thanh tiến độ (đỏ / cam / xanh lá) ở vùng x = 57%..80% + sao vàng ★ ở x = 3%..9%
+    // 3. Kiểm tra màu thanh tiến độ (đỏ / cam / xanh lá) ở vùng x = 58%..79% + chữ % màu ở x = 79%..90% (cho siêu thị nhỏ nhiều dòng 0%) + sao vàng ★ ở x = 3%..9%
     let coloredBarRows = 0;
     const rows = rowCenters.map((rc) => {
       let goldPx = 0;
       let greenPx = 0;
       let amberPx = 0;
       let redPx = 0;
+      let trackPx = 0;
+      let trackWhiteBgPx = 0;
+      let pctGreenPx = 0;
+      let pctAmberPx = 0;
+      let pctRedPx = 0;
       const yA = Math.max(0, rc.cy - 14);
       const yB = Math.min(h - 1, rc.cy + 18);
 
@@ -1092,16 +1254,30 @@
         }
         for (let x = Math.round(w * 0.58); x < Math.round(w * 0.79); x += 3) {
           const p = pxAt(x, y);
+          if (p.lum >= 195 && p.lum <= 245 && p.sat <= 16) trackPx++;
+          else if (p.lum >= 247 && p.sat <= 12) trackWhiteBgPx++;
           if (p.sat < 65) continue;
           if (p.g > p.r + 25 && p.g > p.b + 15) greenPx++;
           else if (p.r > 185 && p.g > 110 && p.g < 210 && p.b < 80) amberPx++;
           else if (p.r > 175 && p.g < 105 && p.b < 110) redPx++;
         }
+        for (let x = Math.round(w * 0.79); x < Math.round(w * 0.90); x += 2) {
+          const p = pxAt(x, y);
+          if (p.sat < 30 || p.lum > 228) continue;
+          if (p.g > p.r + 16 && p.g > p.b + 10) pctGreenPx++;
+          else if (p.r > 155 && p.g > 95 && p.g < 215 && p.b < 115 && (p.r - p.b) >= 35) pctAmberPx++;
+          else if (p.r > 145 && (p.r - p.g) >= 22 && (p.r - p.b) >= 22) pctRedPx++;
+        }
       }
 
-      const barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 10)
+      let barColor = (greenPx >= amberPx && greenPx >= redPx && greenPx >= 10)
         ? 'green'
         : ((amberPx >= redPx && amberPx >= 10) ? 'amber' : (redPx >= 10 ? 'red' : 'none'));
+      if (barColor === 'none' && trackPx >= 12 && trackWhiteBgPx >= 20) {
+        if (pctGreenPx >= pctAmberPx && pctGreenPx >= pctRedPx && pctGreenPx >= 5) barColor = 'green';
+        else if (pctAmberPx >= pctRedPx && pctAmberPx >= 5) barColor = 'amber';
+        else if (pctRedPx >= 5) barColor = 'red';
+      }
       if (barColor !== 'none') coloredBarRows++;
 
       return {
@@ -1253,6 +1429,7 @@
   // ---------------- TẠO ẢNH CỘT SẠCH WATERMARK (XÓA 100% CHỮ MỜ 43751 / LINH VŨ) ----------------
   function renderWatermarkFreeStripCanvas(srcCanvas, rect, scale = 1.8, opts = {}) {
     const stripGoldStars = Boolean(opts && opts.stripGoldStars);
+    const darkCutoff = (opts && Number.isFinite(opts.darkCutoff)) ? opts.darkCutoff : 168;
     const pad = 20;
     const sw = Math.max(10, Math.round(rect.x1 - rect.x0));
     const sh = Math.max(10, Math.round(rect.y1 - rect.y0));
@@ -1284,12 +1461,13 @@
       // Ở cột tên: xóa toàn bộ biểu tượng sao vàng/cam ★ (kể cả viền đổ bóng ấm r-b >= 40) để OCR không sinh <7?, S7, #
       const isGoldStar = stripGoldStars && r > 125 && g > 70 && b < 120 && (r - b) >= 40;
       const isColoredInk = !isGoldStar && sat >= 42 && lum <= 212;
-      const isDarkInk = !isGoldStar && lum <= 168;
+      const isDarkInk = !isGoldStar && lum <= darkCutoff;
 
       if (isColoredInk) {
         d[i] = d[i + 1] = d[i + 2] = 20;
       } else if (isDarkInk) {
-        const v = Math.max(0, Math.min(255, Math.round((lum - 45) * 1.9)));
+        const span = Math.max(80, darkCutoff - 45);
+        const v = Math.max(0, Math.min(255, Math.round(((lum - 45) / span) * 235)));
         d[i] = d[i + 1] = d[i + 2] = v;
       } else {
         d[i] = d[i + 1] = d[i + 2] = 255;
@@ -1456,11 +1634,13 @@
     if (capM) capturedAt = capM[1];
 
     let storePath = '';
-    const storeM = flat.match(/[›>»]\s*([^·•|\n]+)/);
-    if (storeM) {
-      storePath = cleanStorePath(storeM[1]);
-    } else {
-      const codeM = flat.match(/([A-ZĐ]{2,5}_[A-Z0-9_]+(?:\s*-\s*[^·•\n]+)?)/);
+    const storeSegs = flat.match(/[›>»]\s*([^›>»·•|\n]+)/g);
+    if (storeSegs && storeSegs.length) {
+      const lastSeg = storeSegs[storeSegs.length - 1].replace(/^[›>»]\s*/, '');
+      storePath = cleanStorePath(lastSeg);
+    }
+    if (!storePath || /^c[uụ]m\s+\d+$/i.test(stripVn(storePath))) {
+      const codeM = flat.match(/((?:\d{3,6}\s*[-–—]\s*)?[A-ZĐ][A-ZĐ0-9]{1,5}_[A-Z0-9_]+(?:\s*[-–—]\s*[^·•|\n]+)?)/);
       if (codeM) storePath = cleanStorePath(codeM[1]);
     }
 
@@ -1599,7 +1779,7 @@
     let rankArr = [];
 
     try {
-      const isBorderedGrid = geom.layout === 'realtime_grid' || geom.layout === 'cumulative_grid';
+      const isBorderedGrid = geom.layout === 'realtime_grid' || geom.layout === 'cumulative_grid' || geom.layout === 'grid_5col_bar';
       const yTop = isBorderedGrid
         ? Math.max(0, geom.rows[0].cellY0 - 4)
         : Math.max(0, (geom.rows[0] ? geom.rows[0].y0 : geom.headerBottomY) - 14);
@@ -1661,7 +1841,7 @@
 
       // 1. Header
       onProgress('Đang đọc tiêu đề & thông tin siêu thị (1/5)...', 26);
-      const headStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: 0, y0: geom.headerTopY || 0, x1: geom.width, y1: Math.max(50, geom.headerBottomY) }, 1.6);
+      const headStrip = renderWatermarkFreeStripCanvas(srcCanvas, { x0: 0, y0: geom.headerTopY || 0, x1: geom.width, y1: Math.max(50, geom.headerBottomY) }, 1.6, { darkCutoff: 192 });
       const headRes = await worker.recognize(headStrip.canvas);
       headerText = (headRes && headRes.data && headRes.data.text) || '';
 
@@ -1843,7 +2023,7 @@
       const barPctVal = isRt ? (it.projPct !== null ? it.projPct : (it.cumPct || 0)) : (it.cumPct || 0);
       const barW = Math.min(100, Math.max(4, barPctVal));
       let gapHtml = '<span class="sk-td-gap-muted">—</span>';
-      if (it.gap !== null) {
+      if (it.gap !== null && !(it.actual === 0 && it.target === 0)) {
         if (it.gap > 0) {
           gapHtml = `<span class="sk-td-gap ${it.status === 'miss' ? 'is-miss' : 'is-near'}">Thiếu ${fmtVal(it.gap, it.unit)}</span>`;
         } else {
@@ -2365,10 +2545,10 @@
         ctx.fillStyle = '#475569';
         ctx.fillText(fmtVal(it.target, it.unit), 920, midTextY);
 
-        const gapStr = it.gap !== null
+        const gapStr = (it.gap !== null && !(it.actual === 0 && it.target === 0))
           ? (it.gap > 0 ? `Thiếu ${fmtVal(it.gap, it.unit)}` : `Vượt +${fmtVal(Math.abs(it.gap), it.unit)}`)
           : '—';
-        ctx.fillStyle = it.gap !== null ? (it.gap > 0 ? (it.status === 'near' ? '#b45309' : '#dc2626') : '#15803d') : '#94a3b8';
+        ctx.fillStyle = (it.gap !== null && !(it.actual === 0 && it.target === 0)) ? (it.gap > 0 ? (it.status === 'near' ? '#b45309' : '#dc2626') : '#15803d') : '#94a3b8';
         ctx.fillText(gapStr, 1140, midTextY);
 
         // Progress bar

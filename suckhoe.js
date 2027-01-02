@@ -1872,7 +1872,7 @@
           } else if (forcedMode === 'auto' && typeof tdMod.detectContestTableGeometry === 'function') {
             const tdGeom = tdMod.detectContestTableGeometry(srcCanvas);
             const matchContest = tdGeom.rows.length >= 4 && tdGeom.coloredBarRows >= 3;
-            isContest = matchContest && (!looksLikeMultiColKpiGrid || tdGeom.layout === 'realtime_grid' || tdGeom.layout === 'cumulative_grid');
+            isContest = matchContest && (!looksLikeMultiColKpiGrid || tdGeom.layout === 'realtime_grid' || tdGeom.layout === 'cumulative_grid' || tdGeom.layout === 'grid_5col_bar');
           } else if (forcedMode === 'auto' && typeof tdMod.isContestTableImage === 'function') {
             isContest = !looksLikeMultiColKpiGrid && tdMod.isContestTableImage(srcCanvas);
           }

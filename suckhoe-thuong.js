@@ -285,11 +285,11 @@
   function detectChannelFromPath(storePath) {
     const norm = stripVn(storePath || '');
     if (!norm) return '';
-    if (/\bDML\b|DML_/.test(norm)) return 'DML';
-    if (/\bDMM\b|DMM_/.test(norm)) return 'DMM';
-    if (/\bDMS\b|DMS_/.test(norm)) return 'DMS';
-    if (/\bTGD\b|TGD_|TGDD/.test(norm)) return 'TGD';
-    if (/\bTZ\b|TZ_|TOPZONE/.test(norm)) return 'TZ';
+    if (/\bDML\d?\b|DML\d?_/.test(norm)) return 'DML';
+    if (/\bDMM\d?\b|DMM\d?_/.test(norm)) return 'DMM';
+    if (/\bDMS\d?\b|DMS\d?_/.test(norm)) return 'DMS';
+    if (/\bTGD\d?\b|TGD\d?_|TGDD/.test(norm)) return 'TGD';
+    if (/\bTZ\d?\b|TZ\d?_|TOPZONE/.test(norm)) return 'TZ';
     return '';
   }
 
