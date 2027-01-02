@@ -467,16 +467,16 @@
     { name: 'Ví trả sau', unit: 'DT', match: (k, c) => c === 'vitrasau' || (k.includes('vi') && k.includes('tra') && k.includes('sau')) },
     { name: 'Mở thẻ tín dụng VPBank, TPBank', unit: 'SL', match: (k, c) => (k.includes('vpbank') || (k.includes('the') && (k.includes('tin') || k.includes('dung')) && k.includes('tpbank'))) },
     { name: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: (k, c) => k.includes('vay') && (k.includes('tien mat') || k.includes('mo the')) },
-    { name: 'Nạp rút tiền', unit: 'SL', match: (k, c) => c.includes('napruttien') || (k.includes('nap') && k.includes('rut')) },
+    { name: 'Nạp rút tiền', unit: 'SL', match: (k, c) => c.includes('napruttien') || c.includes('naprat') || (k.includes('nap') && (k.includes('rut') || /r[au]t\s*t/.test(k))) },
     { name: 'Sim + VAS', unit: 'DT', match: (k, c) => (k.includes('sim') && (k.includes('vas') || k.includes('va5') || k.includes('va8') || k.includes('vs'))) || c.includes('simvas') },
-    { name: 'SIM', unit: 'SL', match: (k, c) => /^sim(?:\s+(?:st|sl|s1|si))?$/.test(k) || c === 'sim' || c === 'simst' },
-    { name: 'VAS', unit: 'SL', match: (k, c) => /^vas(?:\s+(?:st|sl|s1|si))?$/.test(k) || c === 'vas' },
+    { name: 'SIM', unit: 'SL', match: (k, c) => /^sim(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || c === 'sim' || c === 'simst' || c === 'sim8t' },
+    { name: 'VAS', unit: 'SL', match: (k, c) => /^vas(?:\s+(?:st|sl|s1|si|8t|8l))?$/.test(k) || c === 'vas' },
     { name: 'Tủ lạnh đặc quyền', unit: 'DT', match: (k, c) => (k.includes('tu lanh') || c.includes('tulanh')) && (k.includes('dac quyen') || c.includes('dacquyen')) },
     { name: 'Tủ đông, Tủ mát Sanaky', unit: 'DT', match: (k, c) => k.includes('sanaky') || ((k.includes('tu dong') || c.includes('tudong')) && (k.includes('tu mat') || c.includes('tumat')) && !k.includes('tu lanh')) },
     { name: 'Tủ lạnh, Tủ đông, Tủ mát', unit: 'DT', match: (k, c) => k.includes('tu lanh') && (k.includes('tu dong') || k.includes('tu mat')) },
     { name: 'Máy giặt đặc quyền', unit: 'DT', match: (k, c) => (k.includes('may giat') || c.includes('maygiat')) && (k.includes('dac quyen') || c.includes('dacquyen')) },
     { name: 'Máy giặt, Máy sấy, Máy rửa chén', unit: 'DT', match: (k, c) => (k.includes('may giat') && (k.includes('say') || k.includes('rua') || k.includes('chen'))) || c.includes('maygiatmaysay') },
-    { name: 'Máy sấy, Máy rửa chén', unit: 'DT', match: (k, c) => !k.includes('may giat') && (k.includes('may say') || c.includes('maysay')) && (k.includes('rua') || k.includes('chen')) },
+    { name: 'Máy sấy, Máy rửa chén', unit: 'DT', match: (k, c) => !k.includes('may giat') && (k.includes('may say') || c.includes('maysay') || k.includes('mav sav') || c.includes('mavsav') || (k.includes('say') && k.includes('rua'))) && (k.includes('rua') || k.includes('chen')) },
     { name: 'Máy nước nóng', unit: 'DT', match: (k, c) => (k.includes('nuoc nong') || c.includes('nuocnong')) },
     { name: 'Nồi cơm, Nồi chiên', unit: 'DT', match: (k, c) => (k.includes('noi com') || c.includes('noicom')) && (k.includes('chien') || k.includes('noi')) },
     { name: 'Gia dụng chung', unit: 'DT', match: (k, c) => (k.includes('gia dung') || c.includes('giadung')) && k.includes('chung') },
@@ -486,7 +486,7 @@
     { name: 'Tai nghe', unit: 'DT', match: (k, c) => c === 'tainghe' || /^tai\s*nghe$/.test(k) },
     { name: 'Camera', unit: 'DT', match: (k, c) => c === 'camera' || /^camera$/.test(k) },
     { name: 'Sạc dự phòng', unit: 'DT', match: (k, c) => c.includes('sacduphong') || (k.includes('sac') && k.includes('du') && k.includes('phong')) },
-    { name: 'Đèn NLMT', unit: 'SL', match: (k, c) => k.includes('nlmt') || c.includes('dennlmt') },
+    { name: 'Đèn NLMT', unit: 'DT', flexibleUnit: true, match: (k, c) => k.includes('nlmt') || c.includes('dennlmt') },
     { name: 'Máy lọc nước', unit: 'DT', match: (k, c) => (k.includes('may') && k.includes('loc') && (k.includes('nuoc') || k.includes('nuec') || k.includes('nuo'))) || c.includes('maylocnu') },
     { name: 'Hút bụi / Máy Lọc KK / Hút Ẩm / Tạo Ẩm', unit: 'DT', match: (k, c) => k.includes('hut bui') || (k.includes('loc kk') && (k.includes('hut am') || k.includes('tao am'))) },
     { name: 'Máy Lạnh', unit: 'SL', match: (k, c) => /^may\s*lanh$/.test(k) || c === 'maylanh' },
@@ -501,44 +501,55 @@
     s = s.replace(/^(?:[+\-*•★☆■□·.#®@©<>?\/\\|]+\s*|(?:<7\??|S7|57|87)\s+)+/i, '').trim();
     s = s.replace(/^[+\-*•★☆■□·.#®@©<>?\/\\|\s]+/, '').trim();
 
-    // 2. Tách tiền tố tháng (VD: "T12 - ", "T12-", "T12 ") nếu có để chuẩn hóa phần tên ngành hàng bên trong
+    // 2. Tách tiền tố tháng (VD: "T12 - ", "TO1-", "TO01-") nếu có để chuẩn hóa phần tên ngành hàng bên trong
     let monthPrefix = '';
-    const mPref = s.match(/^(T\d{1,2})\s*[-–—:]?\s*(.+)$/i);
+    const mPref = s.match(/^(T[0O]{0,2}\d{1,2})\s*[-–—:]?\s*(.+)$/i);
     if (mPref && mPref[2] && mPref[2].trim().length >= 2) {
-      monthPrefix = mPref[1].toUpperCase();
-      s = mPref[2].trim();
+      const mNum = parseInt(mPref[1].slice(1).replace(/[Oo]/g, '0'), 10);
+      if (Number.isFinite(mNum) && mNum >= 1 && mNum <= 12) {
+        monthPrefix = `T${String(mNum).padStart(2, '0')}`;
+        s = mPref[2].trim();
+      }
     }
 
-    // 3. Xác định đơn vị DT / SL và xóa lỗi OCR khung viền pill ở cuối tên (or, br, oT, ot, DI, D1, pr, Dpr, ort, b1, si...)
+    // 3. Xác định đơn vị DT / SL và xóa lỗi OCR khung viền pill ở cuối tên (or, br, oT, ot, Dï, Dĩ, D7, ©7, pï, P°ï, °r, 8t...)
     let unit = String(existingUnit || '').toUpperCase() === 'SL' ? 'SL' : 'DT';
+    let hasExplicitUnit = false;
     const explicitUnit = s.match(/\b(DT|SL)\s*$/i);
     if (explicitUnit) {
       unit = explicitUnit[1].toUpperCase();
+      hasExplicitUnit = true;
       s = s.slice(0, explicitUnit.index).trim();
-    } else if (/\bSL\b/.test(s) || /\b(?:si|s1|5l|st)\s*$/i.test(s)) {
+    } else if (/\bSL\b/.test(s) || /\b(?:si|s1|5l|st|8t|8l)\s*$/i.test(s)) {
       unit = 'SL';
-      s = s.replace(/\b(?:SL|si|s1|5l|st)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
+      hasExplicitUnit = true;
+      s = s.replace(/\b(?:SL|si|s1|5l|st|8t|8l)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
     } else {
-      // Xóa lặp lại tối đa 2 lần các ký tự nhiễu pill [DT] ở cuối (kể cả DporT, Dpr, Dpot, opr, bot...)
-      for (let pass = 0; pass < 2; pass++) {
+      // Xóa lặp lại tối đa 3 lần các ký tự nhiễu pill [DT] ở cuối (kể cả Dï, Dĩ, D7, ©7, ©T, P°ï, pï, Dpï, °r, DporT...)
+      for (let pass = 0; pass < 3; pass++) {
         const next = s
-          .replace(/(?:\s+|\.)(?:DT|oT|ot|0T|or|br|0r|DI|D1|pr|opr|bot|Dpr|DporT|Dpor|Dpot|porT|DprT|DpT|DorT|Dor|ort|b1|Dr|pt|bt|pT)\s*$/i, '')
+          .replace(/(?:\s+|\.)(?:[°©®][a-zA-Z0-9]{0,2}|[DdPp][pbo0°r]{0,2}[iïĩ7]|p[iïĩ]|DT|oT|ot|0T|or|br|0r|DI|D1|pr|opr|bot|Dpr|DporT|Dpor|Dpot|porT|DprT|DpT|DorT|Dor|ort|b1|Dr|pt|bt|pT)\s*$/i, '')
           .replace(/(?:\s+|\.)D[pbo0r]{1,3}[tT1I]\s*$/i, '')
           .trim();
         if (next === s) break;
+        hasExplicitUnit = true;
         s = next;
       }
     }
     s = s.replace(/[.,\s]+$/, '').replace(/\s{2,}/g, ' ').trim();
 
-    // 4. Chuẩn hóa chính tả tiếng Việt chuẩn ĐMX/TGDĐ theo từ điển 21 ngành hàng
+    // 4. Chuẩn hóa chính tả tiếng Việt chuẩn ĐMX/TGDĐ theo từ điển ngành hàng
     const key = stripVn(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const compact = key.replace(/\s+/g, '');
     const matched = CANONICAL_CONTEST_PROGRAMS.find((entry) => entry.match(key, compact));
     if (matched) {
       s = matched.name;
-      if (!existingUnit) unit = matched.unit;
-      else if (matched.unit === 'SL') unit = 'SL';
+      if (!matched.flexibleUnit) {
+        if (!existingUnit && !hasExplicitUnit) unit = matched.unit;
+        else if (matched.unit === 'SL') unit = 'SL';
+      } else if (!existingUnit && !hasExplicitUnit) {
+        unit = matched.unit;
+      }
     } else {
       // Sửa lỗi chính tả OCR tiếng Việt phổ biến cho các chương trình mới ngoài từ điển
       s = s
@@ -579,9 +590,11 @@
     if (!rawName) return null;
     const cleaned = cleanProgramNameAndUnit(rawName, raw.unit);
     const name = cleaned.name || rawName;
-    const unit = cleaned.unit;
     const actual = (raw.actual === null || raw.actual === undefined || raw.actual === '') ? null : Number(raw.actual);
     const target = (raw.target === null || raw.target === undefined || raw.target === '') ? null : Number(raw.target);
+    const hasDecimalVal = (Number.isFinite(actual) && Math.abs(actual - Math.round(actual)) >= 0.005) ||
+      (Number.isFinite(target) && Math.abs(target - Math.round(target)) >= 0.005);
+    const unit = hasDecimalVal ? 'DT' : cleaned.unit;
     let cumPct = (raw.cumPct === null || raw.cumPct === undefined || raw.cumPct === '') ? null : Number(raw.cumPct);
     let projPct = (raw.projPct === null || raw.projPct === undefined || raw.projPct === '') ? null : Number(raw.projPct);
     if (isContestHeaderNoiseRow(name, actual, target, cumPct, projPct)) return null;
@@ -725,6 +738,29 @@
       : (fallbackPeriod ? normPeriod(fallbackPeriod) : (inferredRealtime ? 'realtime' : 'cumulative'));
     const items = Array.isArray(raw.items) ? raw.items.map((it) => normalizeContestItem(it, period)).filter(Boolean) : [];
     if (!items.length) return null;
+    // Tự kiểm tra & sửa lỗi OCR rớt dấu chấm thập phân trên cột Target DT (VD: Bảo hiểm NCC 37.63 -> 3763 lớn hơn cả Target cả siêu thị!)
+    if (period === 'cumulative') {
+      let storeTargetDt = 0;
+      try {
+        const st = (typeof window !== 'undefined' && window.SucKhoeModule && typeof window.SucKhoeModule.getState === 'function')
+          ? window.SucKhoeModule.getState()
+          : null;
+        storeTargetDt = Number(st && st.current && st.current.targetDt) || 0;
+      } catch (e) { }
+      if (storeTargetDt > 0) {
+        items.forEach((it) => {
+          if (!it || it.unit === 'SL' || !Number.isFinite(it.target) || !Number.isInteger(it.target) || it.target < 1000) return;
+          if (it.target > storeTargetDt * 1.15 && (it.actual === 0 || it.actual === null)) {
+            const fixedT = Math.round((it.target / 100) * 100) / 100;
+            if (fixedT > 0 && fixedT <= storeTargetDt) {
+              it.target = fixedT;
+              it.origTarget = fixedT;
+              it.gap = it.actual !== null ? Math.round((fixedT - it.actual) * 100) / 100 : null;
+            }
+          }
+        });
+      }
+    }
     // Tự kiểm tra & sửa các outlier % Dự kiến OCR bất thường (VD: 2342.7% khi lũy kế 6.4% và hệ số BI trung vị ~20.25)
     if (period === 'cumulative') {
       const dtRatios = [];

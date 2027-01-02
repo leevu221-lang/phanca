@@ -515,6 +515,13 @@
     return { code: '', name: cleaned };
   }
 
+  function isStaffFooterOrHeaderNoise(code, name) {
+    if (String(code || '').trim()) return false;
+    const norm = stripVn(String(name || '')).replace(/[^a-z0-9:/\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!norm) return true;
+    return /(?:^|\b)(?:don\s*vi|vi\s*:\s*trieu|trieu\s*dong|nhan\s*vien\s*\/|nganh\s*hang\s*bi|nhom\s*hang\s*bi|chup\s*luc|trang\s*\d+\s*\/\s*\d+|so\s*luong\s+doanh\s*thu|doanh\s*thu\s*qd\s+dt\s*qd)/.test(norm);
+  }
+
   function normalizeStaffItem(raw) {
     if (!raw || typeof raw !== 'object') return null;
     let code = String(raw.code || '').trim();
@@ -525,6 +532,7 @@
       name = sp.name;
     }
     if (!name && !code) return null;
+    if (isStaffFooterOrHeaderNoise(code, name)) return null;
     if (!name) name = `NV ${code}`;
 
     // Tương thích ngược nếu cache cũ lưu trường actual
@@ -558,7 +566,7 @@
 
     // Tự tính tổng DT QĐ và kiểm tra chéo / điền khuyết % Tỉ trọng
     const totalDt = items.reduce((acc, it) => acc + (Number.isFinite(it.dtQd) ? it.dtQd : 0), 0);
-    const hasMainSellers = items.some((it) => (it.dtQd || 0) >= 20);
+    const hasMainSellers = totalDt >= 200 && items.some((it) => (it.dtQd || 0) >= 20);
     const hasPositive = items.some((it) => (it.dtQd || 0) > 0);
     items.forEach((it) => {
       if (totalDt > 0) {
@@ -804,12 +812,10 @@
       };
     }
 
-    // 1. Tìm dải thanh tiêu đề bảng xám nhạt (cao >= 18px, y trong 3%..22%)
-    let headerBand = null;
-    let inGray = false;
-    let gStart = 0;
+    // 1. Tìm dải thanh tiêu đề bảng xám nhạt (hỗ trợ cả siêu thị nhỏ 2–5 NV có ảnh thấp, header nằm ở 22%..48% chiều cao)
     const yScan0 = Math.round(h * 0.03);
-    const yScan1 = Math.round(h * 0.22);
+    const yScan1 = Math.min(h - 32, Math.round(h * 0.50));
+    const grayYs = [];
     for (let y = yScan0; y <= yScan1; y++) {
       let grayCnt = 0;
       let tot = 0;
@@ -818,21 +824,18 @@
         const p = pxAt(x, y);
         if (p.lum >= 220 && p.lum <= 249 && p.sat <= 15) grayCnt++;
       }
-      const isGrayRow = (grayCnt / Math.max(1, tot)) > 0.52;
-      if (isGrayRow && !inGray) {
-        inGray = true;
-        gStart = y;
-      } else if (!isGrayRow && inGray) {
-        if (y - gStart >= 16) {
-          headerBand = [gStart, y];
-          break;
-        }
-        inGray = false;
+      if ((grayCnt / Math.max(1, tot)) > 0.52) grayYs.push(y);
+    }
+    // Gộp các dải xám thuộc cùng 1 thanh tiêu đề (chữ đen đậm giữa thanh tiêu đề có thể làm ngắt tỉ lệ xám 6–12px khi thu nhỏ 1600px)
+    const grayBands = [];
+    grayYs.forEach((y) => {
+      if (!grayBands.length || y - grayBands[grayBands.length - 1][1] > 12) {
+        grayBands.push([y, y]);
+      } else {
+        grayBands[grayBands.length - 1][1] = y;
       }
-    }
-    if (!headerBand && inGray && (yScan1 - gStart >= 16)) {
-      headerBand = [gStart, yScan1];
-    }
+    });
+    const headerBand = grayBands.find((b) => (b[1] - b[0] + 1) >= 16) || null;
 
     const tableStartY = headerBand ? (headerBand[1] + 2) : Math.round(h * 0.11);
     const tableEndY = Math.round(h * 0.965);
@@ -880,7 +883,7 @@
     }
 
     const blueBands = extractBands(blueCounts, 4);
-    const chosenBands = blueBands.length >= 3 ? blueBands : extractBands(darkCounts, 4);
+    const chosenBands = blueBands.length >= 2 ? blueBands : extractBands(darkCounts, 4);
 
     // 3. Kiểm tra xem có thanh tiến độ màu (xanh/cam/đỏ) của bảng BC Thi đua ở x = 58%..80% không
     let barColorPx = 0;
@@ -917,17 +920,19 @@
   }
 
   function isStaffRevenueTableImage(canvas) {
-    if (!canvas || canvas.width < 400 || canvas.height < 280) return false;
+    if (!canvas || canvas.width < 400 || canvas.height < 220) return false;
     const aspect = canvas.width / canvas.height;
     if (aspect < 0.8) return false;
     const geo = detectStaffTableGeometry(canvas);
-    if (!geo.headerBand || geo.blueRowCount < 3 || geo.barColorRatio >= 0.008) return false;
-    // Loại trừ ảnh lưới thẻ KPI: dải header bảng thật luôn mảnh gọn (<= 16% chiều cao) và các dòng tên xanh có chiều cao đồng đều
-    const hdrH = geo.headerBand[1] - geo.headerBand[0];
-    if (hdrH < 16 || hdrH > canvas.height * 0.16) return false;
+    if (!geo.headerBand || geo.blueRowCount < 2 || geo.barColorRatio >= 0.008) return false;
+    // Loại trừ ảnh lưới thẻ KPI: dải header bảng thật luôn mảnh gọn theo bề rộng (<= 9% width, <= 30% height cho ảnh ngắn 2–5 NV)
+    const hdrH = geo.headerBand[1] - geo.headerBand[0] + 1;
+    const maxHdrH = Math.min(Math.round(canvas.width * 0.095), Math.max(96, Math.round(canvas.height * 0.30)));
+    if (hdrH < 16 || hdrH > maxHdrH) return false;
     const heights = (geo.rowBands || []).map((b) => b[1] - b[0]).sort((a, b) => a - b);
     const medRowH = heights.length ? heights[Math.floor(heights.length / 2)] : 0;
-    if (medRowH < 7 || medRowH > Math.max(46, canvas.height * 0.07)) return false;
+    const maxRowH = Math.min(Math.round(canvas.width * 0.045), Math.max(46, Math.round(canvas.height * 0.12)));
+    if (medRowH < 7 || medRowH > maxRowH) return false;
     return true;
   }
 
@@ -1254,6 +1259,7 @@
         name = sp.name;
       }
       if (!name && !code) return null;
+      if (isStaffFooterOrHeaderNoise(code, name)) return null;
       if (!name) name = `NV ${code}`;
       const qty = (it.qty === null || it.qty === undefined || it.qty === '') ? 0 : Math.round(Number(it.qty) || 0);
       const dtQd = (it.dtQd === null || it.dtQd === undefined || it.dtQd === '') ? 0 : Math.round((Number(it.dtQd) || 0) * 100) / 100;
