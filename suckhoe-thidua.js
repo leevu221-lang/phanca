@@ -1745,7 +1745,7 @@
 
     const targetPeriod = normPeriod(parsed.period);
     const skMod = typeof window !== 'undefined' ? window.SucKhoeModule : null;
-    if (opts && opts.sessionCtx && skMod && typeof skMod.isSessionCurrent === 'function' && !skMod.isSessionCurrent(opts.sessionCtx)) {
+    if (callbacks && callbacks.sessionCtx && skMod && typeof skMod.isSessionCurrent === 'function' && !skMod.isSessionCurrent(callbacks.sessionCtx)) {
       return parsed;
     }
     tdState.contests[targetPeriod] = parsed;
