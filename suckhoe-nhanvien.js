@@ -348,9 +348,15 @@
       const storeDateMatch = !hasExplicitStaffDate
         || !fromStore
         || (fromStore.day === elapsedDays && (!fromStore.month || fromStore.month === month));
-      const withinSanity = biFactor >= 1.0
-        && biFactor <= 31.5
-        && Math.abs(biFactor - calendarFactor) / calendarFactor <= 0.12;
+      // Đầu tháng (ngày 1-7, đặc biệt ngày lễ/cuối tuần như 01/01) hệ số trọng số ngày của BI
+      // có thể chênh 35%-55% so với tỉ lệ lịch thuần (VD: 20.27 so với 31.0)
+      const minBi = elapsedDays <= 7
+        ? Math.max(1.0, calendarFactor * 0.40)
+        : Math.max(1.0, calendarFactor * 0.65);
+      const maxBi = elapsedDays <= 7
+        ? Math.min(daysInMonth * 1.65, calendarFactor * 1.65)
+        : Math.min(daysInMonth * 1.45, calendarFactor * 1.40);
+      const withinSanity = biFactor >= minBi && biFactor <= maxBi;
       if (storeDateMatch && withinSanity) {
         factor = biFactor;
         source = 'store_bi';
@@ -1266,6 +1272,18 @@
       };
     }).filter(Boolean);
     if (!items.length) return null;
+    // Tự kiểm tra chéo & tự sửa lỗi OCR cột % Tỉ trọng (VD: 11.7% bị đọc rớt số 1 thành 1.7%)
+    const totalDt = items.reduce((acc, it) => acc + (Number.isFinite(it.dtQd) ? it.dtQd : 0), 0);
+    items.forEach((it) => {
+      if (totalDt > 0) {
+        const calcShare = Math.round(((it.dtQd / totalDt) * 100) * 10) / 10;
+        if (it.sharePct === null || Math.abs(it.sharePct - calcShare) > 0.6) {
+          it.sharePct = Math.abs(calcShare) < 0.05 ? 0 : calcShare;
+        }
+      } else if (it.sharePct === null) {
+        it.sharePct = 0;
+      }
+    });
     return {
       period: 'realtime',
       title: String(raw.title || 'DOANH THU NHÂN VIÊN · REALTIME').trim().toLocaleUpperCase('vi-VN'),
@@ -2066,59 +2084,47 @@
         workerVie = await Tesseract.createWorker('eng');
       }
       workerNum = await Tesseract.createWorker('eng');
-      try {
-        await workerNum.setParameters({
-          tessedit_char_whitelist: '0123456789.,-%— '
-        });
-      } catch (e) { }
+      if (typeof workerNum.setParameters === 'function') {
+        try {
+          await workerNum.setParameters({
+            tessedit_pageseg_mode: '7',
+            tessedit_char_whitelist: '0123456789.,+-% '
+          });
+        } catch (e) { }
+      }
 
       // 1. Header
-      onProgress('Đang đọc tiêu đề & thời điểm báo cáo...', 26);
+      onProgress('Đang đọc tiêu đề & thời điểm báo cáo...', 24);
       const headerCanvas = buildHeaderStripCanvas(srcCanvas, geo.headerBand ? geo.headerBand[0] : Math.round(geo.h * 0.09));
       const headRes = await workerVie.recognize(headerCanvas);
       const headerText = (headRes && headRes.data && headRes.data.text) ? headRes.data.text.trim() : '';
 
       // 2. Cột 1: Mã NV - Họ tên (chữ xanh)
-      onProgress(`Đang đọc tên ${rowCount} nhân viên...`, 42);
+      onProgress(`Đang đọc tên ${rowCount} nhân viên...`, 36);
       const nameStrip = buildSlotColumnStripCanvas(srcCanvas, 0.036, 0.292, geo.rowCenters, geo.avgPitch, 'blue');
       const nameRes = await workerVie.recognize(nameStrip.canvas);
       const nameSlots = mapOcrResultToSlots(nameRes, rowCount, nameStrip.slotH);
 
-      // 3. Cột 2: Số lượng
-      onProgress('Đang đọc cột Số lượng...', 56);
-      const qtyStrip = buildSlotColumnStripCanvas(srcCanvas, 0.300, 0.392, geo.rowCenters, geo.avgPitch, 'dark');
-      const qtyRes = await workerNum.recognize(qtyStrip.canvas);
-      const qtySlots = mapOcrResultToSlots(qtyRes, rowCount, qtyStrip.slotH);
-
-      // 4. Cột 3: Doanh thu QĐ
-      onProgress('Đang đọc cột Doanh thu QĐ...', 70);
-      const dtStrip = buildSlotColumnStripCanvas(srcCanvas, 0.396, 0.515, geo.rowCenters, geo.avgPitch, 'dark');
-      const dtRes = await workerNum.recognize(dtStrip.canvas);
-      const dtSlots = mapOcrResultToSlots(dtRes, rowCount, dtStrip.slotH);
-
-      // 5. Cột 4: DT QĐ Khoản vay
-      onProgress('Đang đọc cột DT QĐ Khoản vay...', 82);
-      const loanStrip = buildSlotColumnStripCanvas(srcCanvas, 0.520, 0.642, geo.rowCenters, geo.avgPitch, 'dark');
-      const loanRes = await workerNum.recognize(loanStrip.canvas);
-      const loanSlots = mapOcrResultToSlots(loanRes, rowCount, loanStrip.slotH);
-
-      // 6. Cột 5: % Tỉ trọng
-      onProgress('Đang đọc cột % Tỉ trọng & kiểm tra chéo...', 92);
-      const shareStrip = buildSlotColumnStripCanvas(srcCanvas, 0.646, 0.740, geo.rowCenters, geo.avgPitch, 'dark');
-      const shareRes = await workerNum.recognize(shareStrip.canvas);
-      const shareSlots = mapOcrResultToSlots(shareRes, rowCount, shareStrip.slotH);
-
+      // 3-6. Quét từng ô số với PSM 7, cắt khít mực và nhận diện dấu âm hình học (chống rớt dấu "-" & lệch số)
       const dumpLines = [];
       const items = [];
       for (let i = 0; i < rowCount; i++) {
+        const pctNow = 40 + Math.round(((i + 1) / rowCount) * 54);
+        onProgress(`Đang đọc số liệu NV ${i + 1}/${rowCount}...`, pctNow);
+        const cy = geo.rowCenters[i];
         const rawName = nameSlots[i] || `Nhân viên ${i + 1}`;
         const sp = splitCodeAndName(rawName);
-        const qty = parseNum(qtySlots[i]);
-        const dtQd = parseNum(dtSlots[i]);
-        const loanQd = parseNum(loanSlots[i]);
-        const sharePct = parseNum(shareSlots[i]);
+        const qtyStr = await ocrStaffNumericCell(srcCanvas, 0.300, 0.392, cy, geo.avgPitch, workerNum);
+        const dtStr = await ocrStaffNumericCell(srcCanvas, 0.396, 0.515, cy, geo.avgPitch, workerNum);
+        const loanStr = await ocrStaffNumericCell(srcCanvas, 0.520, 0.642, cy, geo.avgPitch, workerNum);
+        const shareStr = await ocrStaffNumericCell(srcCanvas, 0.646, 0.740, cy, geo.avgPitch, workerNum);
 
-        dumpLines.push(`#${i + 1}: ${rawName} | SL=${qtySlots[i]} | DT=${dtSlots[i]} | Vay=${loanSlots[i]} | %=${shareSlots[i]}`);
+        const qty = parseNum(qtyStr);
+        const dtQd = parseNum(dtStr);
+        const loanQd = parseNum(loanStr);
+        const sharePct = parseNum(shareStr);
+
+        dumpLines.push(`#${i + 1}: ${rawName} | SL=${qtyStr} | DT=${dtStr} | Vay=${loanStr} | %=${shareStr}`);
         items.push({
           code: sp.code,
           name: sp.name || rawName,
@@ -2131,7 +2137,7 @@
         });
       }
 
-      nvState.rawOcrDump = `=== HEADER ===\n${headerText}\n\n=== 20 DÒNG TÁCH CỘT ===\n${dumpLines.join('\n')}`;
+      nvState.rawOcrDump = `=== HEADER ===\n${headerText}\n\n=== ${rowCount} DÒNG TÁCH Ô ===\n${dumpLines.join('\n')}`;
       const meta = parseHeaderMetadata(headerText, items.length);
 
       // Khớp danh sách cấu hình (chuẩn hóa Họ tên có dấu, Bộ phận, Target mặc định) + giữ cấu hình Target riêng trước đó

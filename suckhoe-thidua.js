@@ -457,19 +457,37 @@
     { name: 'CE Samsung', unit: 'DT', match: (k, c) => c.includes('cesamsung') || (k.includes('ce') && k.includes('samsung')) },
     { name: 'Điện thoại OPPO', unit: 'DT', match: (k, c) => k.includes('oppo') },
     { name: 'Tivi TCL', unit: 'DT', match: (k, c) => k.includes('tcl') },
+    { name: 'Bảo hiểm 1 đổi 1 FE', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && (c.includes('1doi1') || c.includes('1d6i1') || (k.includes('doi') && k.includes('fe')) || c.includes('1fe')) },
     { name: 'Bảo hiểm NCC', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('ncc') },
     { name: 'Bảo hiểm tổng', unit: 'DT', match: (k, c) => (k.includes('bao') || k.includes('hiem')) && k.includes('tong') },
     { name: 'Điện thoại Vivo & Realme', unit: 'DT', match: (k, c) => k.includes('vivo') || k.includes('realme') },
     { name: 'Trả chậm Home Credit', unit: 'DT', match: (k, c) => k.includes('home') && k.includes('credit') },
+    { name: 'Trả chậm FE, Shinhan, MC, TPBank', unit: 'DT', match: (k, c) => (k.includes('shinhan') || (k.includes('tpbank') && (k.includes('fe') || k.includes('mc') || k.includes('tra') || k.includes('cham')))) },
     { name: 'Trả chậm (Không tính HC) & Ví trả sau', unit: 'DT', match: (k, c) => (k.includes('tra cham') && (k.includes('khong') || k.includes('hc') || k.includes('vi') || c.includes('vitra'))) || c.includes('khongtinhhc') },
-    { name: 'Tủ lạnh, Tủ đông, Tủ mát', unit: 'DT', match: (k, c) => k.includes('tu lanh') && (k.includes('tu dong') || k.includes('tu mat')) },
-    { name: 'Máy giặt, Máy sấy, Máy rửa chén', unit: 'DT', match: (k, c) => (k.includes('may giat') && (k.includes('say') || k.includes('rua') || k.includes('chen'))) || c.includes('maygiatmaysay') },
+    { name: 'Ví trả sau', unit: 'DT', match: (k, c) => c === 'vitrasau' || (k.includes('vi') && k.includes('tra') && k.includes('sau')) },
+    { name: 'Mở thẻ tín dụng VPBank, TPBank', unit: 'SL', match: (k, c) => (k.includes('vpbank') || (k.includes('the') && (k.includes('tin') || k.includes('dung')) && k.includes('tpbank'))) },
     { name: 'Vay tiền mặt & Mở thẻ', unit: 'DT', match: (k, c) => k.includes('vay') && (k.includes('tien mat') || k.includes('mo the')) },
+    { name: 'Nạp rút tiền', unit: 'SL', match: (k, c) => c.includes('napruttien') || (k.includes('nap') && k.includes('rut')) },
+    { name: 'Sim + VAS', unit: 'DT', match: (k, c) => (k.includes('sim') && (k.includes('vas') || k.includes('va5') || k.includes('va8') || k.includes('vs'))) || c.includes('simvas') },
+    { name: 'SIM', unit: 'SL', match: (k, c) => /^sim(?:\s+(?:st|sl|s1|si))?$/.test(k) || c === 'sim' || c === 'simst' },
+    { name: 'VAS', unit: 'SL', match: (k, c) => /^vas(?:\s+(?:st|sl|s1|si))?$/.test(k) || c === 'vas' },
+    { name: 'Tủ lạnh đặc quyền', unit: 'DT', match: (k, c) => (k.includes('tu lanh') || c.includes('tulanh')) && (k.includes('dac quyen') || c.includes('dacquyen')) },
+    { name: 'Tủ đông, Tủ mát Sanaky', unit: 'DT', match: (k, c) => k.includes('sanaky') || ((k.includes('tu dong') || c.includes('tudong')) && (k.includes('tu mat') || c.includes('tumat')) && !k.includes('tu lanh')) },
+    { name: 'Tủ lạnh, Tủ đông, Tủ mát', unit: 'DT', match: (k, c) => k.includes('tu lanh') && (k.includes('tu dong') || k.includes('tu mat')) },
+    { name: 'Máy giặt đặc quyền', unit: 'DT', match: (k, c) => (k.includes('may giat') || c.includes('maygiat')) && (k.includes('dac quyen') || c.includes('dacquyen')) },
+    { name: 'Máy giặt, Máy sấy, Máy rửa chén', unit: 'DT', match: (k, c) => (k.includes('may giat') && (k.includes('say') || k.includes('rua') || k.includes('chen'))) || c.includes('maygiatmaysay') },
+    { name: 'Máy sấy, Máy rửa chén', unit: 'DT', match: (k, c) => !k.includes('may giat') && (k.includes('may say') || c.includes('maysay')) && (k.includes('rua') || k.includes('chen')) },
+    { name: 'Máy nước nóng', unit: 'DT', match: (k, c) => (k.includes('nuoc nong') || c.includes('nuocnong')) },
+    { name: 'Nồi cơm, Nồi chiên', unit: 'DT', match: (k, c) => (k.includes('noi com') || c.includes('noicom')) && (k.includes('chien') || k.includes('noi')) },
+    { name: 'Gia dụng chung', unit: 'DT', match: (k, c) => (k.includes('gia dung') || c.includes('giadung')) && k.includes('chung') },
+    { name: 'Phụ kiện - Đồng hồ', unit: 'DT', match: (k, c) => (k.includes('phu kien') || c.includes('phukien')) && (k.includes('dong') || k.includes('pong') || k.includes('hd') || k.includes('ho')) },
     { name: 'Đồng hồ & Smartwatch', unit: 'DT', match: (k, c) => k.includes('smartwatch') || (k.includes('dong') && k.includes('watch')) },
     { name: 'Tablet & Điện thoại Android', unit: 'DT', match: (k, c) => k.includes('tablet') && k.includes('android') },
+    { name: 'Tai nghe', unit: 'DT', match: (k, c) => c === 'tainghe' || /^tai\s*nghe$/.test(k) },
+    { name: 'Camera', unit: 'DT', match: (k, c) => c === 'camera' || /^camera$/.test(k) },
+    { name: 'Sạc dự phòng', unit: 'DT', match: (k, c) => c.includes('sacduphong') || (k.includes('sac') && k.includes('du') && k.includes('phong')) },
     { name: 'Đèn NLMT', unit: 'SL', match: (k, c) => k.includes('nlmt') || c.includes('dennlmt') },
     { name: 'Máy lọc nước', unit: 'DT', match: (k, c) => (k.includes('may') && k.includes('loc') && (k.includes('nuoc') || k.includes('nuec') || k.includes('nuo'))) || c.includes('maylocnu') },
-    { name: 'Sim + VAS', unit: 'DT', match: (k, c) => (k.includes('sim') && (k.includes('vas') || k.includes('va5') || k.includes('va8') || k.includes('vs'))) || c.includes('simvas') },
     { name: 'Hút bụi / Máy Lọc KK / Hút Ẩm / Tạo Ẩm', unit: 'DT', match: (k, c) => k.includes('hut bui') || (k.includes('loc kk') && (k.includes('hut am') || k.includes('tao am'))) },
     { name: 'Máy Lạnh', unit: 'SL', match: (k, c) => /^may\s*lanh$/.test(k) || c === 'maylanh' },
     { name: 'Điện tử', unit: 'DT', match: (k, c) => /^dien\s*tu$/.test(k) || c === 'dientu' },
@@ -497,14 +515,14 @@
     if (explicitUnit) {
       unit = explicitUnit[1].toUpperCase();
       s = s.slice(0, explicitUnit.index).trim();
-    } else if (/\bSL\b/.test(s) || /\b(?:si|s1|5l)\s*$/i.test(s)) {
+    } else if (/\bSL\b/.test(s) || /\b(?:si|s1|5l|st)\s*$/i.test(s)) {
       unit = 'SL';
-      s = s.replace(/\b(?:SL|si|s1|5l)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
+      s = s.replace(/\b(?:SL|si|s1|5l|st)\b\s*$/i, '').replace(/\bSL\b/g, '').trim();
     } else {
-      // Xóa lặp lại tối đa 2 lần các ký tự nhiễu pill [DT] ở cuối (kể cả DporT, Dpr, Dpot...)
+      // Xóa lặp lại tối đa 2 lần các ký tự nhiễu pill [DT] ở cuối (kể cả DporT, Dpr, Dpot, opr, bot...)
       for (let pass = 0; pass < 2; pass++) {
         const next = s
-          .replace(/(?:\s+|\.)(?:DT|oT|ot|0T|or|br|0r|DI|D1|pr|Dpr|DporT|Dpor|Dpot|porT|DprT|DpT|DorT|Dor|ort|b1|Dr|pt|bt|pT)\s*$/i, '')
+          .replace(/(?:\s+|\.)(?:DT|oT|ot|0T|or|br|0r|DI|D1|pr|opr|bot|Dpr|DporT|Dpor|Dpot|porT|DprT|DpT|DorT|Dor|ort|b1|Dr|pt|bt|pT)\s*$/i, '')
           .replace(/(?:\s+|\.)D[pbo0r]{1,3}[tT1I]\s*$/i, '')
           .trim();
         if (next === s) break;
@@ -612,7 +630,7 @@
     (items || []).forEach((it) => {
       if (it && it.cumPct > 0 && it.projPct > 0) {
         const r = it.projPct / it.cumPct;
-        if (r >= 0.9 && r <= 3.5) ratios.push(r);
+        if (r >= 0.9 && r <= 35) ratios.push(r);
       }
     });
     if (!ratios.length) return 1;
@@ -707,6 +725,38 @@
       : (fallbackPeriod ? normPeriod(fallbackPeriod) : (inferredRealtime ? 'realtime' : 'cumulative'));
     const items = Array.isArray(raw.items) ? raw.items.map((it) => normalizeContestItem(it, period)).filter(Boolean) : [];
     if (!items.length) return null;
+    // Tự kiểm tra & sửa các outlier % Dự kiến OCR bất thường (VD: 2342.7% khi lũy kế 6.4% và hệ số BI trung vị ~20.25)
+    if (period === 'cumulative') {
+      const dtRatios = [];
+      const slRatios = [];
+      items.forEach((it) => {
+        if (it && it.cumPct >= 0.5 && Number.isFinite(it.projPct) && it.projPct > 0) {
+          const r = it.projPct / it.cumPct;
+          if (r >= 0.9 && r <= 35) {
+            if (it.unit === 'SL') slRatios.push(r);
+            else dtRatios.push(r);
+          }
+        }
+      });
+      const med = (arr) => {
+        if (!arr.length) return null;
+        const s = [...arr].sort((a, b) => a - b);
+        return s[Math.floor(s.length / 2)];
+      };
+      const medDt = med(dtRatios);
+      const medSl = med(slRatios);
+      items.forEach((it) => {
+        const f = it.unit === 'SL' ? (medSl || medDt) : medDt;
+        if (!f || !it.cumPct || it.cumPct < 0.5 || !Number.isFinite(it.projPct)) return;
+        const r = it.projPct / it.cumPct;
+        if (it.projPct > 500 && r > Math.max(45, f * 2.8)) {
+          const healed = Math.round((it.cumPct * f) * 10) / 10;
+          it.projPct = healed;
+          it.origProjPct = healed;
+          it.status = classifyStatus(healed);
+        }
+      });
+    }
     return {
       title: rawTitle,
       period,
