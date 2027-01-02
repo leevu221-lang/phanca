@@ -2241,15 +2241,15 @@
             <div class="ssg-manual-box">
               <div class="ssg-manual-top">
                 <a href="${esc(searchLink)}" target="_blank" rel="noopener noreferrer" class="ssg-link-btn is-dmcl-open">🔍 Mở nhanh trên ${esc(c.domain)} ↗</a>
-                <button type="button" class="ssg-link-btn is-primary" data-ssg-open-dmcl-proxy="1">🧩 Cài tiện ích Chrome / Proxy VN (tự động)</button>
+                <button type="button" class="ssg-link-btn is-primary ssg-desktop-only" data-ssg-open-dmcl-proxy="1">🧩 Cài tiện ích Chrome / Proxy VN (tự động)</button>
               </div>
               <form class="ssg-manual-form" data-ssg-manual-form="${c.id}" autocomplete="off">
-                <input type="text" inputmode="numeric" class="ssg-manual-inp" data-ssg-manual-inp="${c.id}" placeholder="Nhập giá ĐMCL (VD: 39.990.000)">
+                <input type="text" inputmode="numeric" class="ssg-manual-inp" data-ssg-manual-inp="${c.id}" placeholder="Nhập giá ĐMCL...">
                 <button type="submit" class="ssg-btn ssg-btn-sm ssg-btn-blue">✓ Lưu giá</button>
                 <button type="button" class="ssg-btn ssg-btn-sm" data-ssg-manual-none="${c.id}">❌ Báo không có</button>
               </form>
             </div>`;
-          priceColHtml = `<span class="ssg-badge is-manual-ready">👆 Xem 1 chạm</span>`;
+          priceColHtml = `<span class="ssg-badge is-manual-ready ssg-desktop-only">👆 Xem 1 chạm</span>`;
         } else if (r.status === 'need_proxy') {
           bodyHtml = `
             <div class="ssg-proxy-need-box">
@@ -2283,7 +2283,7 @@
         }
 
         return `
-          <div class="ssg-row${isLowest ? ' is-lowest-row' : ''}${r.status === 'not_found' ? ' is-notfound-row' : ''}">
+          <div class="ssg-row${isLowest ? ' is-lowest-row' : ''}${r.status === 'not_found' ? ' is-notfound-row' : ''}${r.status === 'manual_quick' ? ' is-manual-row' : ''}">
             <div class="ssg-col-brand">
               <span class="ssg-brand-bar" style="background:${c.color};"></span>
               <div class="ssg-brand-info">
@@ -2315,7 +2315,7 @@
               <div class="ssg-head-sub">Điện Máy Chợ Lớn · Nguyễn Kim · FPT Shop · CellphoneS · Viettel Store</div>
             </div>
           </div>
-          <div class="ssg-topbar-actions">
+          <div class="ssg-topbar-actions ssg-desktop-only">
             <button type="button" class="ssg-btn ssg-btn-sm ${hasProxy ? ((isDmclExtensionReady() || getEffectiveProxyForSite('dmcl')) ? 'is-connected' : (isAppsScriptProxy(ssgState.proxyUrl) ? 'is-warn' : 'is-connected')) : 'is-warn'}" id="ssgBtnOpenProxy">
               ${!hasProxy ? '🟡 2/5 trực tiếp · Kết nối đủ 5 trang' : (isDmclExtensionReady() ? '🟢 Đủ 5/5 trang tự động (Tiện ích Chrome)' : (getEffectiveProxyForSite('dmcl') ? '🟢 Đủ 5/5 trang tự động (có Proxy VN)' : (isAppsScriptProxy(ssgState.proxyUrl) ? '🟢 3/5 tự động · Nâng lên Cloudflare' : '🟢 4/5 tự động · Mở khóa ĐM Chợ Lớn')))}
             </button>

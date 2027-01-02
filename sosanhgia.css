@@ -1139,6 +1139,23 @@
   }
 }
 
+@media (max-width: 768px) {
+  .ssg-desktop-only {
+    display: none !important;
+  }
+  .ssg-row.is-manual-row .ssg-col-price {
+    display: none !important;
+  }
+  .ssg-manual-form {
+    width: 100%;
+  }
+  .ssg-manual-inp {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 600px) {
   .ssg-wrap {
     padding: 0 10px;
